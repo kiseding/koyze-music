@@ -4136,10 +4136,8 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
     controller: _swipes,
     itemKey: itemKey,
     enabled: enabled,
-    actionIcon: Icons.playlist_play_rounded,
-    iconOnly: true,
-    actionExtent: 64,
-    actionColor: AppColors.accentOf(context),
+    actionExtent: 68,
+    actionBuilder: _buildNextButton,
     actionLabel: S.of(context).playNext,
     onAction: () async {
       await schedule();
@@ -4147,6 +4145,49 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
     },
     child: child,
   );
+
+  Widget _buildNextButton(BuildContext context, VoidCallback onPressed) {
+    final accent = AppColors.accentTextOf(context);
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: Center(
+        child: Tooltip(
+          message: S.of(context).playNext,
+          excludeFromSemantics: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkResponse(
+              onTap: onPressed,
+              radius: 22,
+              child: SizedBox.square(
+                dimension: 48,
+                child: Center(
+                  child: SizedBox.square(
+                    dimension: 40,
+                    child: GlassSurface(
+                      style: AppGlassStyle.chrome,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.fromBorderSide(
+                        AppGlass.hairline(context, emphasized: true),
+                      ),
+                      color: accent,
+                      alphaScale: 0.55,
+                      shareBackdrop: false,
+                      child: Icon(
+                        Icons.skip_next_rounded,
+                        size: 26,
+                        color: accent,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   /// 长按任意一行进入编辑模式。编辑的是播放器里已载入的队列，
   /// 与原来那张独立的「编辑播放队列」面板是同一份数据，只是不再叠一层。
@@ -4666,7 +4707,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                             _playNextFromEdit(index);
                           },
                           icon: Icon(
-                            Icons.playlist_play_rounded,
+                            Icons.skip_next_rounded,
                             color: muted,
                             size: 22,
                           ),

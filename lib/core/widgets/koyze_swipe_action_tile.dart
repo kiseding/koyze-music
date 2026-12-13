@@ -40,6 +40,7 @@ class KoyzeSwipeActionTile extends StatefulWidget {
     required this.actionLabel,
     required this.onAction,
     this.actionIcon = Icons.delete_outline_rounded,
+    this.actionBuilder,
     this.iconOnly = false,
     this.actionColor,
     this.actionExtent = 84,
@@ -54,6 +55,9 @@ class KoyzeSwipeActionTile extends StatefulWidget {
   final String actionLabel;
   final VoidCallback onAction;
   final IconData actionIcon;
+
+  /// 自定义露出的按钮，点击仍走统一的收起和触感反馈。
+  final Widget Function(BuildContext, VoidCallback onPressed)? actionBuilder;
   final bool iconOnly;
   final Color? actionColor;
   final double actionExtent;
@@ -249,7 +253,10 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
           Positioned(
             top: 0,
             bottom: 0,
-            right: 0,
+            // 透明行没有卡片底色遮挡，让自定义按钮跟随手势从右侧滑入。
+            right: widget.actionBuilder == null
+                ? 0
+                : (openFraction - 1) * actionWidth,
             width: actionWidth,
             child: IgnorePointer(
               ignoring: openFraction < 0.35,
@@ -261,39 +268,41 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
                   child: Semantics(
                     button: true,
                     label: widget.actionLabel,
-                    child: Material(
-                      key: const ValueKey('koyze-swipe-action-button'),
-                      color: actionBg,
-                      borderRadius: widget.borderRadius,
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: _handleActionTap,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              widget.actionIcon,
-                              color: Colors.white,
-                              size: widget.iconOnly ? 26 : 20,
-                            ),
-                            if (!widget.iconOnly) ...[
-                              const SizedBox(height: 3),
-                              Text(
-                                widget.actionLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                    child:
+                        widget.actionBuilder?.call(context, _handleActionTap) ??
+                        Material(
+                          key: const ValueKey('koyze-swipe-action-button'),
+                          color: actionBg,
+                          borderRadius: widget.borderRadius,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: _handleActionTap,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  widget.actionIcon,
                                   color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.1,
+                                  size: widget.iconOnly ? 26 : 20,
                                 ),
-                              ),
-                            ],
-                          ],
+                                if (!widget.iconOnly) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    widget.actionLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
                   ),
                 ),
               ),
