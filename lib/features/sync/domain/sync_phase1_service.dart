@@ -264,7 +264,7 @@ final class SyncPhase1Service {
       AppLog.instance.record(
         'cloud.sync',
         '跳过 ${skipped.length} 条超大事件（上限 1.5 MiB）：'
-        '${skipped.map((event) => event.eventType).toSet().join('、')}',
+            '${skipped.map((event) => event.eventType).toSet().join('、')}',
         level: AppLogLevel.warning,
       );
     }
@@ -293,12 +293,15 @@ final class SyncPhase1Service {
           );
         } on DioException catch (error) {
           final rejected = _rejectingEvent(error);
-          if (rejected == null) rethrow;
+          if (rejected == null ||
+              !remaining.any((event) => event.eventId == rejected.eventId)) {
+            rethrow;
+          }
           await outbox.removeProcessed({rejected.eventId});
           AppLog.instance.record(
             'cloud.sync',
             '跳过被服务端拒绝的事件 ${rejected.eventType} '
-            '(${rejected.entityId})：${error.response?.data}',
+                '(${rejected.entityId})：${error.response?.data}',
             level: AppLogLevel.warning,
           );
           remaining = [
@@ -307,16 +310,20 @@ final class SyncPhase1Service {
           ];
           continue;
         }
-        final accepted =
-            (result['acceptedEventIds'] as List?)
-                ?.map((value) => value.toString())
-                .toSet() ??
-            const <String>{};
+        final ids = result['acceptedEventIds'];
+        if (ids is! List) throw const FormatException('缺少同步上传确认');
+        final accepted = remaining.map((e) => e.eventId).toSet()
+          ..retainAll(ids.whereType<String>());
         await outbox.removeProcessed(accepted);
         uploaded.addAll(
           remaining.where((event) => accepted.contains(event.eventId)),
         );
         completedEvents += accepted.length;
+        if (accepted.length != remaining.length) {
+          throw StateError(
+            '云端未确认全部变更，待重试 ${remaining.length - accepted.length} 条',
+          );
+        }
         break;
       }
     }
@@ -477,45 +484,45 @@ final class SyncPhase1Service {
           (status['favoriteCount'] as num?)?.toInt() ?? 0;
       final cloudHasFavorites = cloudFavoriteCount > 0;
       onProgress?.call('检查云端数据');
-      if (firstSync && cloudHasFavorites) {
-        // Login-first only: cloud favorites win. Later incremental sync must
-        // not clear local or re-seed the discarded songs.
-        onProgress?.call('云端已有收藏，改用云端数据');
-        await _discardPendingFavoriteUploads(account);
-        await _clearLocalFavorites();
-      }
+      final useCloudFavorites = firstSync && cloudHasFavorites;
+      // 只在快照应用成功后移除旧收藏事件，下载期间新增的操作仍需上传。
+      final superseded = useCloudFavorites
+          ? await _pendingFavoriteUploads(account)
+          : const <String>[];
       // Seed the full local list only when this account has never established a
       // favorite baseline (first login, empty cloud). Never re-queue every
       // favorite just because localCount > cloudCount — starring one song
       // would otherwise upload the entire list and stall the device.
-      await _ensureFavoriteBaseline(account);
-      if (firstSync && status['hasCloudData'] == true) {
+      if (!useCloudFavorites) await _ensureFavoriteBaseline(account);
+      if (firstSync && (status['hasCloudData'] == true || cloudHasFavorites)) {
         // New devices should land on the compacted cloud state first. Replaying
         // the full favorite.add/remove history makes the list grow then shrink.
         onProgress?.call('下载云端数据');
         await _bootstrapFromSnapshot(
           preserveLocalFavoritesIfCloudEmpty: !cloudHasFavorites,
+          requireFavorites: cloudHasFavorites,
           cursorScope: accountScope,
         );
+        if (useCloudFavorites) {
+          await outbox.removeProcessed(superseded);
+        }
+      }
+      // 首次合并已完成，待上传事件已持久化。必须在发出第一批前记录，
+      // 否则重试时会把刚上传的部分收藏当成完整的云端快照。
+      if (firstSync && accountId != null) {
+        if (useCloudFavorites) await identity.markFavoriteBaseline(accountId);
+        await identity.markFirstLoginCompleted(accountId);
+        if (accountScope != null) {
+          await identity.markLastSyncedAccount(accountScope);
+        }
       }
       await identity.setState(account, SyncAccountState.syncing);
       onProgress?.call('上传本地变更');
       await push();
       onProgress?.call('应用其他设备变更');
-      if (accountId != null &&
-          !(await outbox.load()).any(
-            (event) =>
-                event.accountId == accountId &&
-                event.eventId.startsWith('evt_favbase_'),
-          )) {
-        await identity.markFavoriteBaseline(accountId);
-      }
       await _pullAll(cursorScope: accountScope);
       await identity.markSynced(account);
-      if (accountId != null) {
-        await identity.markFirstLoginCompleted(accountId);
-      }
-      if (accountScope != null) {
+      if (!firstSync && accountScope != null) {
         await identity.markLastSyncedAccount(accountScope);
       }
       await identity.markFirstLoginUsed();
@@ -539,12 +546,13 @@ final class SyncPhase1Service {
     if (accountId == null || service == null) return;
     if (await identity.hasFavoriteBaseline(accountId)) return;
     final favorites = await service.getAllSongs('favorites');
+    final baseline = <SyncEvent>[];
     for (final song in favorites) {
       final digest = sha256
           .convert(utf8.encode('$accountId|${song.identityKey}'))
           .toString()
           .substring(0, 32);
-      await outbox.append(
+      baseline.add(
         SyncEvent(
           eventId: 'evt_favbase_$digest',
           localUserId: account.localUserId,
@@ -557,20 +565,19 @@ final class SyncPhase1Service {
         ),
       );
     }
-    if (favorites.isEmpty) await identity.markFavoriteBaseline(accountId);
+    await outbox.appendAll(baseline);
+    await identity.markFavoriteBaseline(accountId);
   }
 
-  Future<void> _discardPendingFavoriteUploads(SyncAccount account) async {
+  Future<List<String>> _pendingFavoriteUploads(SyncAccount account) async {
     final events = await outbox.load();
-    final discarded = [
+    return [
       for (final event in events)
         if ((event.accountId == account.accountId || event.accountId == null) &&
             (event.eventType == 'favorite.add' ||
                 event.eventType == 'favorite.remove'))
           event.eventId,
     ];
-    if (discarded.isEmpty) return;
-    await outbox.removeProcessed(discarded);
   }
 
   Future<void> _clearLocalFavorites() async {
@@ -596,6 +603,7 @@ final class SyncPhase1Service {
 
   Future<void> _bootstrapFromSnapshot({
     bool preserveLocalFavoritesIfCloudEmpty = false,
+    bool requireFavorites = false,
     String? cursorScope,
   }) async {
     final scope =
@@ -604,20 +612,21 @@ final class SyncPhase1Service {
           (await identity.load()).accountId ?? api.accountId ?? api.username,
         );
     final snapshot = await api.fetchSyncSnapshot();
+    final snapshotCursor = snapshot['cursor'];
+    if (snapshotCursor is! int || snapshotCursor < 0) {
+      throw const FormatException('云端快照缺少有效同步进度');
+    }
     await _applySnapshot(
       snapshot,
+      requireFavorites: requireFavorites,
       preserveLocalFavoritesIfCloudEmpty: preserveLocalFavoritesIfCloudEmpty,
     );
-    final snapshotCursor = (snapshot['cursor'] as num?)?.toInt();
-    if (snapshotCursor != null && snapshotCursor >= 0) {
-      await cursor.write(snapshotCursor, scope: scope);
-    } else {
-      await cursor.clear(scope: scope);
-    }
+    await cursor.write(snapshotCursor, scope: scope);
   }
 
   Future<void> _applySnapshot(
     Map<String, dynamic> snapshot, {
+    required bool requireFavorites,
     bool preserveLocalFavoritesIfCloudEmpty = false,
   }) async {
     final service = _playlists;
@@ -633,15 +642,16 @@ final class SyncPhase1Service {
     }
     final playlists = <Playlist>[];
     for (final raw in rawPlaylists) {
-      if (raw is! Map) continue;
+      if (raw is! Map || raw['songs'] is! List) {
+        throw const FormatException('云端歌单快照不完整');
+      }
       final map = Map<String, dynamic>.from(raw);
-      final songs = (map['songs'] is List ? map['songs'] as List : const [])
-          .whereType<Map>()
-          .map(_snapshotSong)
-          .whereType<MusicItem>()
-          .toList(growable: false);
+      final songs = [
+        for (final rawSong in map['songs'] as List)
+          _snapshotSong(rawSong) ?? (throw const FormatException('云端歌单歌曲无效')),
+      ];
       final id = map['id']?.toString() ?? '';
-      if (id.isEmpty) continue;
+      if (id.isEmpty) throw const FormatException('云端歌单缺少 ID');
       playlists.add(
         Playlist(
           id: id == 'love' ? 'favorites' : id,
@@ -659,6 +669,9 @@ final class SyncPhase1Service {
       0,
       (count, playlist) => count + playlist.songs.length,
     );
+    if (requireFavorites && snapshotFavoriteCount == 0) {
+      throw StateError('云端收藏与快照不一致，已保留本机收藏');
+    }
     final localFavoriteCount = service.favorites?.songCount ?? 0;
     if (preserveLocalFavoritesIfCloudEmpty &&
         snapshotFavoriteCount == 0 &&
@@ -675,22 +688,7 @@ final class SyncPhase1Service {
         );
       }
     }
-    if (preserveLocalFavoritesIfCloudEmpty) {
-      // Same guard for the other device-local system playlists: a snapshot
-      // never carries them, and replaceAll would rebuild them empty, wiping
-      // the local play history and the on-device library.
-      for (final systemId in const ['recent', 'local']) {
-        if (playlists.any((playlist) => playlist.id == systemId)) continue;
-        final local = service.getPlaylist(systemId);
-        if (local == null) continue;
-        playlists.add(
-          local.copyWith(songs: await service.getAllSongs(systemId)),
-        );
-      }
-    }
-    await service.withoutSyncRecording(
-      () => service.replaceAll(playlists, syncable: false),
-    );
+    await service.replaceFromCloud(playlists);
     onApplyingRemote?.call(true);
     try {
       final settings = snapshot['settings'];
@@ -749,18 +747,10 @@ final class SyncPhase1Service {
     }
   }
 
-  Future<List<Map<String, dynamic>>> _pullAll({String? cursorScope}) async {
-    final all = <Map<String, dynamic>>[];
+  Future<void> _pullAll({String? cursorScope}) async {
     while (true) {
       final result = await pull(cursorScope: cursorScope);
-      if (result['events'] is List) {
-        all.addAll(
-          (result['events'] as List).whereType<Map>().map(
-            Map<String, dynamic>.from,
-          ),
-        );
-      }
-      if (result['hasMore'] != true) return all;
+      if (result['hasMore'] != true) return;
     }
   }
 
@@ -793,13 +783,21 @@ final class SyncPhase1Service {
         _accountScope(
           (await identity.load()).accountId ?? api.accountId ?? api.username,
         );
-    final result = await api.pullSyncEvents(
-      cursor: await cursor.read(scope: scope),
-    );
-    final applied = await applyPulledEvents(result['events']);
+    final previous = await cursor.read(scope: scope);
+    final result = await api.pullSyncEvents(cursor: previous);
+    final next = result['cursor'];
+    final events = result['events'];
+    if (next is! int ||
+        events is! List ||
+        result['hasMore'] is! bool ||
+        (events.isEmpty
+            ? next != previous || result['hasMore'] == true
+            : next <= previous)) {
+      throw const FormatException('云端同步分页异常，已保留上次进度');
+    }
+    final applied = await applyPulledEvents(events);
     if (!applied) throw StateError('同步数据尚未准备好，Cursor 未推进');
-    final next = (result['cursor'] as num?)?.toInt();
-    if (next != null) await cursor.write(next, scope: scope);
+    if (next != previous) await cursor.write(next, scope: scope);
     return result;
   }
 

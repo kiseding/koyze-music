@@ -657,6 +657,24 @@ class PlaylistService {
     }, revisionScope: PlaylistMutationScope.local);
   }
 
+  /// 在写入队列内读取设备歌单，避免下载快照期间的新播放记录被覆盖。
+  Future<void> replaceFromCloud(List<Playlist> playlists) {
+    bool deviceOnly(Playlist p) => p.id == 'local' || p.id == 'recent';
+    return _mutate<void>((current) {
+      final next = [
+        ...playlists.where((p) => !deviceOnly(p)),
+        ...current.where(deviceOnly),
+      ];
+      _validatePlaylistIds(next);
+      final repaired = _withSystemPlaylists(next);
+      return (
+        next: repaired,
+        result: null,
+        changed: !_samePlaylists(current, repaired),
+      );
+    }, notifySync: false);
+  }
+
   Future<void> replaceAll(List<Playlist> playlists, {bool syncable = true}) {
     return _mutate<void>(
       (current) {
@@ -854,7 +872,11 @@ class PlaylistService {
         payload: payload,
       );
     } catch (error) {
-      AppLog.instance.record('playlist', 'offline outbox unavailable: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'playlist',
+        'offline outbox unavailable: $error',
+        level: AppLogLevel.warning,
+      );
       // Local-first mutations must not fail because the offline outbox is unavailable.
     }
   }

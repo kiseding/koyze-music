@@ -24,19 +24,27 @@ final class SyncOutboxRepository {
           events.add(SyncEvent.fromJson(Map<String, dynamic>.from(decoded)));
         }
       } catch (error) {
-        AppLog.instance.record('sync', 'corrupted event skipped: $error', level: AppLogLevel.warning);
+        AppLog.instance.record(
+          'sync',
+          'corrupted event skipped: $error',
+          level: AppLogLevel.warning,
+        );
         // Ignore one corrupted event without losing the remaining queue.
       }
     }
     return events;
   }
 
-  Future<void> append(SyncEvent event) async {
+  Future<void> append(SyncEvent event) => appendAll([event]);
+
+  Future<void> appendAll(List<SyncEvent> batch) async {
+    if (batch.isEmpty) return;
     await _enqueue(() async {
       final events = await load();
-      if (events.any((item) => item.eventId == event.eventId)) return;
-      events.add(event);
-      await _save(events);
+      final ids = events.map((item) => item.eventId).toSet();
+      final before = events.length;
+      events.addAll(batch.where((event) => ids.add(event.eventId)));
+      if (events.length != before) await _save(events);
     });
   }
 

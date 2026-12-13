@@ -37,10 +37,8 @@ void main() {
       expect(source, contains('_snapshotSong'));
       expect(source, contains('snapshotFavoriteCount == 0 &&'));
       expect(source, contains('localFavoriteCount > 0'));
-      expect(source, contains('_discardPendingFavoriteUploads'));
       expect(source, contains('_clearLocalFavorites'));
       expect(source, contains('preserveLocalFavoritesIfCloudEmpty'));
-      expect(source, contains('firstSync && cloudHasFavorites'));
       expect(
         source,
         isNot(contains('cloudFavoriteCount < localFavoriteCount')),
@@ -268,7 +266,10 @@ void main() {
       final report = await service.pushLocalEventsOnly();
 
       // 坏事件被摘掉，两条正常事件照常落库，队列清空。
-      expect(api.pushedEntityIds, containsAll(['tx:tx:song_1', 'tx:tx:song_2']));
+      expect(
+        api.pushedEntityIds,
+        containsAll(['tx:tx:song_1', 'tx:tx:song_2']),
+      );
       expect(api.pushedEntityIds, isNot(contains('bad_setting')));
       expect(report?.counts, {'收藏': 2});
       expect(await outbox.load(), isEmpty);
@@ -533,6 +534,107 @@ void main() {
       (await harness.playlists.getAllSongs('favorites')).map((song) => song.id),
       ['keep-local'],
     );
+  });
+
+  test('首次快照下载失败或收藏缺失时保留本机收藏和待上传记录，重试后再替换', () async {
+    final local = _song('keep', 'Keep');
+    final h = await _FirstLoginHarness.create(
+      localFavorites: [local],
+      status: const {'hasCloudData': true, 'favoriteCount': 1},
+      snapshot: _favoriteSnapshot([], cursor: 5),
+    );
+    final event = await h.phase1.enqueue(
+      eventType: 'favorite.add',
+      entityId: local.identityKey,
+    );
+    h.api.failDownload = true;
+    await expectLater(h.phase1.sync(), throwsA(isA<SocketException>()));
+    h.api.failDownload = false;
+    await expectLater(h.phase1.sync(), throwsStateError);
+    expect(h.playlists.favorites!.songs.single.id, 'keep');
+    expect((await h.outbox.load()).single.eventId, event.eventId);
+    expect(await h.phase1.cursor.read(scope: 'acct_1'), 0);
+    h.api.snapshot = _favoriteSnapshot([_song('remote', 'Remote')], cursor: 6);
+    await h.phase1.sync();
+    expect(h.playlists.favorites!.songs.single.id, 'remote');
+    expect(h.api.pushedEvents, isEmpty);
+    expect(await h.outbox.load(), isEmpty);
+  });
+
+  test('首次云端收藏同步和全量重同步都保留最近播放与本地音乐', () async {
+    final h = await _FirstLoginHarness.create(
+      localFavorites: [],
+      status: const {'hasCloudData': true, 'favoriteCount': 1},
+      snapshot: _favoriteSnapshot([_song('cloud', 'Cloud')], cursor: 4),
+    );
+    await h.playlists.replaceLocalSongs([_song('device', 'Device')]);
+    await h.playlists.addToRecent(_song('recent', 'Recent'));
+    await h.phase1.sync();
+    await h.phase1.fullResync();
+    expect((await h.playlists.getAllSongs('local')).single.id, 'device');
+    expect((await h.playlists.getAllSongs('recent')).single.id, 'recent');
+  });
+
+  test('首次上传只确认一首后重试，不用部分云端收藏覆盖本地列表', () async {
+    final songs = [_song('a', 'A'), _song('b', 'B')];
+    final status = <String, dynamic>{'hasCloudData': false, 'favoriteCount': 0};
+    final h = await _FirstLoginHarness.create(
+      localFavorites: songs,
+      status: status,
+      snapshot: _favoriteSnapshot([songs.first], cursor: 1),
+    );
+    h.api.confirmFirstOnly = true;
+    await expectLater(h.phase1.sync(), throwsStateError);
+    final pending = (await h.outbox.load()).single.eventId;
+    status.addAll({'hasCloudData': true, 'favoriteCount': 1});
+    final restarted = await _FirstLoginHarness.create(
+      localFavorites: await h.playlists.getAllSongs('favorites'),
+      status: status,
+      snapshot: h.api.snapshot,
+    );
+    await restarted.phase1.sync();
+    expect(restarted.playlists.favorites!.songCount, 2);
+    expect(restarted.api.pushedEvents.single['eventId'], pending);
+    expect(await restarted.outbox.load(), isEmpty);
+  });
+
+  test('部分确认只移除本批已确认的事件，重试仅发送剩余事件', () async {
+    final h = await _FirstLoginHarness.create(
+      localFavorites: [],
+      status: const {},
+      snapshot: const {},
+    );
+    final a = await h.phase1.enqueue(eventType: 'setting.set', entityId: 'a');
+    final b = await h.phase1.enqueue(eventType: 'setting.set', entityId: 'b');
+    h.api.confirmed = [a.eventId, 'unknown'];
+    await expectLater(h.phase1.push(), throwsStateError);
+    expect((await h.outbox.load()).single.eventId, b.eventId);
+    h.api.confirmed = null;
+    h.api.pushedEvents.clear();
+    await h.phase1.push();
+    expect(h.api.pushedEvents.single['eventId'], b.eventId);
+    expect(await h.outbox.load(), isEmpty);
+  });
+
+  test('分页没有前进或进度倒退时保留断点', () async {
+    final h = await _FirstLoginHarness.create(
+      localFavorites: [],
+      status: const {},
+      snapshot: const {},
+    );
+    await h.phase1.cursor.write(8, scope: 'test');
+    for (final invalid in [
+      {'cursor': 8, 'events': [], 'hasMore': true},
+      {'cursor': 7, 'events': [], 'hasMore': false},
+      {'cursor': 9, 'events': [], 'hasMore': false},
+    ]) {
+      h.api.page = invalid;
+      await expectLater(
+        h.phase1.pull(cursorScope: 'test'),
+        throwsFormatException,
+      );
+      expect(await h.phase1.cursor.read(scope: 'test'), 8);
+    }
   });
 
   test('unloaded session change does not wipe synced identity', () async {
@@ -961,6 +1063,10 @@ final class _FirstLoginCloudApi extends CloudApiClient {
   String? resolvedUsername;
   final pushedEvents = <Map<String, dynamic>>[];
   int snapshotCalls = 0;
+  bool failDownload = false;
+  bool confirmFirstOnly = false;
+  List<String>? confirmed;
+  Map<String, dynamic>? page;
 
   @override
   bool get isLoggedIn => true;
@@ -978,7 +1084,12 @@ final class _FirstLoginCloudApi extends CloudApiClient {
   }) async {
     pushedEvents.addAll(events.map(Map<String, dynamic>.from));
     return {
-      'acceptedEventIds': [for (final event in events) event['eventId']],
+      'acceptedEventIds':
+          confirmed ??
+          [
+            for (final event in confirmFirstOnly ? events.take(1) : events)
+              event['eventId'],
+          ],
     };
   }
 
@@ -988,11 +1099,12 @@ final class _FirstLoginCloudApi extends CloudApiClient {
   @override
   Future<Map<String, dynamic>> fetchSyncSnapshot() async {
     snapshotCalls++;
+    if (failDownload) throw const SocketException('offline');
     return snapshot;
   }
 
   @override
   Future<Map<String, dynamic>> pullSyncEvents({required int cursor}) async {
-    return {'events': const [], 'hasMore': false, 'cursor': cursor};
+    return page ?? {'events': const [], 'hasMore': false, 'cursor': cursor};
   }
 }
