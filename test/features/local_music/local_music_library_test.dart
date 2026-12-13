@@ -61,7 +61,9 @@ void main() {
       final storage = StorageService.forTesting(
         await SharedPreferences.getInstance(),
       );
-      final imports = await Directory('${tempDir.path}/imports').create();
+      final imports = await Directory(
+        '${tempDir.path}${Platform.pathSeparator}imports',
+      ).create();
       final paths = <String>[];
       final entries = <Map<String, dynamic>>[];
       for (final suffix in ['', ' (2)', ' (3)']) {
@@ -69,13 +71,15 @@ void main() {
         final file = await File(
           '${imports.path}${Platform.pathSeparator}$name',
         ).writeAsBytes([1, 2, 3]);
+        // 旧版扫描器用 stat 保存毫秒时间；Linux 的 lastModified() 只精确到秒。
+        final stat = await file.stat();
         paths.add(file.path);
         entries.add({
           'path': file.path,
           'fileName': name,
           'title': '晴天$suffix',
-          'size': 3,
-          'modifiedAt': (await file.lastModified()).toIso8601String(),
+          'size': stat.size,
+          'modifiedAt': stat.modified.toIso8601String(),
         });
       }
       await storage.setString('local_music_imports_dir_v1', imports.path);
@@ -102,7 +106,10 @@ void main() {
       final restored = createLibrary();
       await restored.init();
       await restored.rescanAll();
-      expect(restored.songs.single.meta?['localLyrics'], '歌词');
+      final song = restored.songs.single;
+      expect(song.meta?['filePath'], paths[1]);
+      expect(song.meta?['localLyrics'], '歌词');
+      expect(song.artwork, 'https://example.com/cover.jpg');
       expect(await imports.list().length, 3);
       await File(restored.files.keys.single).delete();
       await restored.rescanAll();
