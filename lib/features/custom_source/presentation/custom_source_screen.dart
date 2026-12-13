@@ -772,6 +772,9 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                       : () async {
                           final clipboard = await readClipboard();
                           if (!dialogContext.mounted) return;
+                          if (clipboard.status == ClipboardReadStatus.cancelled) {
+                            return;
+                          }
                           if (clipboard.status == ClipboardReadStatus.denied) {
                             showAppNotification(
                               S.of(context).clipboardPermissionDenied,

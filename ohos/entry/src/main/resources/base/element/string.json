@@ -11,6 +11,18 @@
     {
       "name": "EntryAbility_label",
       "value": "Koyze"
+    },
+    {
+      "name": "clipboard_paste_title",
+      "value": "Read clipboard"
+    },
+    {
+      "name": "clipboard_paste_hint",
+      "value": "Tap Paste below to fill the link from your clipboard."
+    },
+    {
+      "name": "clipboard_paste_cancel",
+      "value": "Cancel"
     }
   ]
 }

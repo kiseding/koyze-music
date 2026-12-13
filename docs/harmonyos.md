@@ -261,11 +261,21 @@ Flutter 自带的 `Clipboard` 走 `SystemChannels.platform`，鸿蒙引擎没有
   后者是 system_basic 的受限权限，需要在 AGC 申请 Profile 才会生效。
 
 本应用**没有**声明 `READ_PASTEBOARD`：声明了但签名 Profile 里没有对应 ACL，
-鸿蒙会拒绝安装，而当前发布用的是 CI 自签。因此读取被拒时按
-`clipboard_denied` 回给 Dart，界面提示「系统未授权读取剪切板，请在输入框
-长按粘贴」，不再误报「剪切板中没有链接」。
+鸿蒙会拒绝安装，而当前发布用的是 CI 自签。读取走 PasteButton：
 
-如果以后要在鸿蒙上直接读取，需同时做两件事：AGC 申请带该权限的 Profile，
+- Dart 调用 `readClipboard()` → 原生 `ClipboardBridge.getData`；
+- `ClipboardPasteOverlay` 通过 AppStorage 让 `pages/Index.ets` 显示一层
+  ArkUI 粘贴确认界面，里面是系统 `PasteButton` 安全控件；
+- 用户点「粘贴」后临时授权，原生立即 `getData()` 并把文本回给 Flutter；
+- 用户取消时回 `clipboard_cancelled`，界面静默返回，不提示「剪贴板为空」；
+- 控件样式不合法或系统拒绝授权时回 `clipboard_denied`，界面提示
+  「系统未授权读取剪切板，请在输入框长按粘贴」。
+
+安全控件必须在屏幕上完整可见，不能有负 padding、裁剪或半透明遮挡，否则
+系统会拒绝授权（日志关键字 `SecurityComponentCheckFail`）。因此这层 UI
+是原生 ArkUI 的，不随 Flutter 主题变化。
+
+如果以后要在鸿蒙上静默读取，需同时做两件事：AGC 申请带该权限的 Profile，
 并在 `module.json5` 的 `requestPermissions` 里声明——只改代码不换 Profile
 不会生效。
 

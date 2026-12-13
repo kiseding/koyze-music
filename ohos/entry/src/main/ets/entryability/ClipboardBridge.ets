@@ -8,6 +8,7 @@ import { MethodCallHandler, MethodResult } from '@ohos/flutter_ohos/src/main/ets
 import { pasteboard } from '@kit.BasicServicesKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import ClipboardPasteOverlay from './ClipboardPasteOverlay';
 
 const DOMAIN: number = 0x0000;
 const TAG: string = 'KoyzeClipboard';
@@ -24,7 +25,9 @@ const TAG: string = 'KoyzeClipboard';
 ///
 /// 这里用系统 pasteboard 补上，协议与 Dart 侧 `app_clipboard.dart` 对应：
 /// `setData{text}` / `getData -> String`。写入不需要权限；读取从 API 12 起
-/// 受管控，未授权时回 `clipboard_denied`，由界面提示用户手动粘贴。
+/// 受管控，必须由用户点击 PasteButton 安全控件临时授权。`getData` 会先在
+/// 页面上弹出粘贴控件，用户点击后返回文本；取消回 `clipboard_cancelled`，
+/// 控件授权失败回 `clipboard_denied`。
 export default class ClipboardBridge implements MethodCallHandler {
   onMethodCall(call: MethodCall, result: MethodResult): void {
     // onMethodCall 必须同步返回，真正的异步操作在 dispatch 里跑；
@@ -76,34 +79,29 @@ export default class ClipboardBridge implements MethodCallHandler {
 
   /// 读取。
   ///
-  /// 鸿蒙从 API 12 起限制普通应用读取剪贴板：要么用 PasteButton 安全控件，
-  /// 要么申请受限权限 `ohos.permission.READ_PASTEBOARD`（system_basic，
-  /// 需 AGC 审批 Profile）。本应用两者都没有，所以这里大概率会拿到
-  /// 201（权限校验失败）——必须把这种失败和「剪贴板是空的」区分开，
-  /// 否则界面会一直说「剪贴板中没有内容」，而用户明明刚复制过。
+  /// 鸿蒙从 API 12 起限制普通应用读取剪贴板，唯一免权限通道是 PasteButton
+  /// 安全控件。这里把请求交给 `ClipboardPasteOverlay`，由 `pages/Index.ets`
+  /// 渲染控件；用户点击后再读，取消则回 `clipboard_cancelled`。
   private async getData(result: MethodResult): Promise<void> {
     try {
-      const systemPasteboard: pasteboard.SystemPasteboard =
-        pasteboard.getSystemPasteboard();
-      const data: pasteboard.PasteData = await systemPasteboard.getData();
+      const outcome = await ClipboardPasteOverlay.request();
+      if (outcome.cancelled) {
+        result.error('clipboard_cancelled', '用户取消了粘贴', null);
+        return;
+      }
+      if (outcome.denied) {
+        result.error('clipboard_denied', '粘贴控件未授权', null);
+        return;
+      }
       // 非文本条目（图片、文件）取不到纯文本，返回空串由 Dart 侧当作
       // 「没有可用内容」，与 Flutter 其它平台的行为一致。
-      const text: string = data.getPrimaryText();
-      result.success(text === undefined || text === null ? '' : text);
+      result.success(outcome.text);
     } catch (error) {
       const failure = error as BusinessError;
       const code: number = failure.code === undefined ? -1 : failure.code;
       const message: string = (error as Error).message ?? '';
-      const denied: boolean = code === 201 ||
-        message.toLowerCase().indexOf('permission') >= 0;
-      hilog.warn(DOMAIN, TAG, 'getData failed, code=%{public}d denied=%{public}s msg=%{public}s',
-        code, denied ? 'true' : 'false', message);
-      if (denied) {
-        result.error('clipboard_denied', message === '' ? '剪贴板读取未授权' : message, null);
-        return;
-      }
-      // 空剪贴板、没有文本记录等业务错误：按「没有内容」返回，不报错。
-      result.success('');
+      hilog.warn(DOMAIN, TAG, 'getData failed, code=%{public}d msg=%{public}s', code, message);
+      result.error('clipboard_failed', message === '' ? '剪贴板读取失败' : message, null);
     }
   }
 

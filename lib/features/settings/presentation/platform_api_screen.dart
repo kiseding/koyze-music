@@ -953,6 +953,9 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                       : () async {
                           final clipboard = await readClipboard();
                           if (!dialogContext.mounted) return;
+                          if (clipboard.status == ClipboardReadStatus.cancelled) {
+                            return;
+                          }
                           if (clipboard.status == ClipboardReadStatus.denied) {
                             showAppNotification(
                               s.clipboardPermissionDenied,

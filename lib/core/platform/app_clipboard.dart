@@ -22,10 +22,11 @@
 /// 申请 `ohos.permission.READ_PASTEBOARD`——那是 system_basic 级的受限权限，
 /// 要在 AGC 申请 Profile 才能生效，自签构建拿不到。
 ///
-/// 因此读取要区分「没有内容」和「系统没给权限」：后者继续显示
-/// 「剪贴板是空的」会误导用户以为复制失败了。本应用没有声明那个受限权限
-/// （声明了但 Profile 里没有 ACL，鸿蒙会直接拒绝安装），所以未授权时只能
-/// 提示用户手动粘贴。
+/// 本应用走 PasteButton：调用 `getData` 时，鸿蒙原生层会先显示一个粘贴
+/// 确认层，用户点击「粘贴」后才真正读取（见 `ClipboardPasteOverlay.ets`）。
+/// 所以鸿蒙上读取必然多一次点击；用户取消时返回 [ClipboardReadStatus.cancelled]，
+/// 界面不应提示「剪贴板是空的」。本应用没有声明 `READ_PASTEBOARD`
+/// （声明了但 Profile 里没有 ACL，鸿蒙会直接拒绝安装）。
 library;
 
 import 'dart:io';
@@ -49,6 +50,9 @@ enum ClipboardReadStatus {
 
   /// 系统拒绝读取（鸿蒙未授予剪贴板权限）。
   denied,
+
+  /// 用户取消了鸿蒙的粘贴控件（不是错误，界面静默处理即可）。
+  cancelled,
 }
 
 /// 一次剪贴板读取的结果。
@@ -57,6 +61,7 @@ class ClipboardReadResult {
 
   const ClipboardReadResult.empty() : this(ClipboardReadStatus.empty);
   const ClipboardReadResult.denied() : this(ClipboardReadStatus.denied);
+  const ClipboardReadResult.cancelled() : this(ClipboardReadStatus.cancelled);
   const ClipboardReadResult.withText(String value)
     : this(ClipboardReadStatus.text, value);
 
@@ -95,6 +100,9 @@ Future<ClipboardReadResult> readClipboard() async {
     } on PlatformException catch (error) {
       if (error.code == 'clipboard_denied') {
         return const ClipboardReadResult.denied();
+      }
+      if (error.code == 'clipboard_cancelled') {
+        return const ClipboardReadResult.cancelled();
       }
       debugPrint('[Clipboard] 鸿蒙通道读取失败: ${error.code} ${error.message}');
       return const ClipboardReadResult.empty();

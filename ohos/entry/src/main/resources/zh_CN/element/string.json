@@ -11,6 +11,18 @@
     {
       "name": "EntryAbility_label",
       "value": "Koyze"
+    },
+    {
+      "name": "clipboard_paste_title",
+      "value": "读取剪贴板"
+    },
+    {
+      "name": "clipboard_paste_hint",
+      "value": "点击下方「粘贴」按钮，把剪贴板里的链接填入输入框。"
+    },
+    {
+      "name": "clipboard_paste_cancel",
+      "value": "取消"
     }
   ]
 }
