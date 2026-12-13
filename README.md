@@ -502,7 +502,7 @@ npm ci
 npm run validate
 ```
 
-持续集成按职责拆分：`quality.yml` 在 Pull Request 与推送 `main` 时跑分析、4 分片测试、Workers 校验与文档链接检查；各平台构建在推送 `main` 或 `v*` 标签时运行；`build-web-docker.yml` 在每次 push 时构建 Web 镜像并做容器冒烟测试。标签构建会把产物上传到对应的 GitHub Release；全部平台构建结束后，`release-checksums.yml` 从 Release 下载产物并汇总出唯一的 `SHA256SUMS.txt`。
+持续集成按职责拆分：`quality.yml` 在 Pull Request、推送 `main` 与 `v*` 标签时跑分析、4 分片测试、Workers 校验与文档链接检查，是唯一的分析 / 全量测试门禁；各平台构建在推送 `main` 或 `v*` 标签时运行，只负责出包；`build-web-docker.yml` 在每次 push 时构建 Web 镜像并做容器冒烟测试。标签构建会把产物上传到对应的 GitHub Release；全部平台构建结束后，`release-checksums.yml` 从 Release 下载产物并汇总出唯一的 `SHA256SUMS.txt`。
 
 | 工作流 | 覆盖范围 | 产物 / 检查 |
 | --- | --- | --- |

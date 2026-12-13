@@ -614,18 +614,20 @@ void main() {
     final workflow = File(
       '.github/workflows/build-android.yml',
     ).readAsStringSync();
-    final analyze = workflow.indexOf('run: flutter analyze --no-fatal-infos');
-    final test = workflow.indexOf('run: flutter test --exclude-tags live');
     final build = workflow.indexOf('flutter build apk --release');
     final signingCheck = workflow.indexOf(
       'name: Require Android release signing secrets',
     );
 
-    expect(analyze, greaterThanOrEqualTo(0));
-    expect(test, greaterThan(analyze));
-    expect(build, greaterThan(test));
+    // 分析和全量测试只在 quality.yml 跑（那边 analyze 是 --fatal-infos，
+    // 测试按 4 片并行，push 到 main 和打 v* tag 都会触发）。Android 构建
+    // 只负责出 APK；再跑一遍既拖时间，又会让两处对同一份代码给出不同结论。
+    expect(workflow, isNot(contains('run: flutter analyze')));
+    expect(workflow, isNot(contains('run: flutter test')));
+
+    expect(build, greaterThanOrEqualTo(0));
     expect(signingCheck, greaterThanOrEqualTo(0));
-    expect(signingCheck, lessThan(analyze));
+    expect(signingCheck, lessThan(build));
     expect(workflow, contains('--split-per-abi'));
     expect(workflow, contains('Koyze-\${version}-\${abi}.apk'));
     expect(workflow, contains('for apk in build/android-release/*.apk'));
@@ -639,6 +641,20 @@ void main() {
     expect(workflow, contains('apksigner" verify'));
     expect(workflow, contains('zipalign" -c -P 16 -v 4'));
     expect(workflow, isNot(contains('jarsigner')));
+  });
+
+  test('Quality gate also runs on release tags', () {
+    final workflow = File('.github/workflows/quality.yml').readAsStringSync();
+
+    // 各平台构建不再自己跑全量测试，发版 tag 必须同样过 quality.yml；
+    // 只挂 main 的话，从 release 分支或修复提交直接打 tag 就绕过了全部门禁。
+    // 用正则而不是多行字面量：换行符怎么检出都不影响这条断言。
+    expect(
+      RegExp(
+        r'push:\s+branches:\s+-\s+main\s+tags:\s+-\s+.v\*.',
+      ).hasMatch(workflow),
+      isTrue,
+    );
   });
 
   test('Android Gradle prefers GCS Maven Central to avoid CI 429s', () {
