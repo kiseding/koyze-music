@@ -76,24 +76,7 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: KoyzePageAppBar(
-        title: widget.artistName,
-        actions: [
-          songs.maybeWhen(
-            data: (items) => items.isEmpty
-                ? const SizedBox.shrink()
-                : TextButton.icon(
-                    onPressed: () => _playAll(ref, items),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.accentTextOf(context),
-                    ),
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(S.of(context).playAll),
-                  ),
-            orElse: () => const SizedBox.shrink(),
-          ),
-        ],
-      ),
+      appBar: KoyzePageAppBar(title: widget.artistName),
       body: songs.when(
         loading: () => ShellContentFrame(
           child: SingleChildScrollView(
@@ -200,13 +183,6 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
         },
       ),
     );
-  }
-
-  void _playAll(WidgetRef ref, List<MusicItem> songs) {
-    final ordered = groupSongsByAlbum(
-      songs,
-    ).expand((group) => group.songs).toList();
-    _play(ref, ordered, 0);
   }
 
   void _play(WidgetRef ref, List<MusicItem> songs, int index) {

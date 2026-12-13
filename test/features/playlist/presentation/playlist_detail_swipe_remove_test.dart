@@ -63,75 +63,84 @@ void main() {
   }
 
   for (final playlistId in ['favorites', 'local', 'recent', 'custom-1']) {
-    testWidgets(
-      '$playlistId rows have no 3-dot button and remove via left swipe',
-      (tester) async {
-        final now = DateTime.utc(2026);
-        final songs = [track(0), track(1)];
-        final playlists = [
-          Playlist(
-            id: 'favorites',
-            name: 'Favorites',
-            createdAt: now,
-            updatedAt: now,
-            songs: playlistId == 'favorites' ? songs : const [],
-          ),
-          Playlist(
-            id: 'local',
-            name: 'Local music',
-            createdAt: now,
-            updatedAt: now,
-            songs: playlistId == 'local' ? songs : const [],
-          ),
-          Playlist(
-            id: 'recent',
-            name: 'Recent',
-            createdAt: now,
-            updatedAt: now,
-            songs: playlistId == 'recent' ? songs : const [],
-          ),
-          Playlist(
-            id: 'custom-1',
-            name: 'Road Trip',
-            createdAt: now,
-            updatedAt: now,
-            songs: playlistId == 'custom-1' ? songs : const [],
-          ),
-        ];
+    testWidgets('$playlistId rows expose the appropriate left swipe action', (
+      tester,
+    ) async {
+      final now = DateTime.utc(2026);
+      final songs = [track(0), track(1)];
+      final playlists = [
+        Playlist(
+          id: 'favorites',
+          name: 'Favorites',
+          createdAt: now,
+          updatedAt: now,
+          songs: playlistId == 'favorites' ? songs : const [],
+        ),
+        Playlist(
+          id: 'local',
+          name: 'Local music',
+          createdAt: now,
+          updatedAt: now,
+          songs: playlistId == 'local' ? songs : const [],
+        ),
+        Playlist(
+          id: 'recent',
+          name: 'Recent',
+          createdAt: now,
+          updatedAt: now,
+          songs: playlistId == 'recent' ? songs : const [],
+        ),
+        Playlist(
+          id: 'custom-1',
+          name: 'Road Trip',
+          createdAt: now,
+          updatedAt: now,
+          songs: playlistId == 'custom-1' ? songs : const [],
+        ),
+      ];
 
-        final container = await pumpPlaylist(
-          tester,
-          playlistId: playlistId,
-          playlists: playlists,
-        );
+      final container = await pumpPlaylist(
+        tester,
+        playlistId: playlistId,
+        playlists: playlists,
+      );
 
-        // Song rows show 1-based sequential numbers and have no 3-dot button.
-        expect(find.text('1'), findsOneWidget);
-        expect(find.text('2'), findsOneWidget);
-        final rowOverflowIcons = find.descendant(
-          of: find.byType(KoyzeSwipeActionTile),
-          matching: find.byIcon(Icons.more_vert),
-        );
-        expect(rowOverflowIcons, findsNothing);
+      // Song rows show 1-based sequential numbers and have no 3-dot button.
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      final rowOverflowIcons = find.descendant(
+        of: find.byType(KoyzeSwipeActionTile),
+        matching: find.byIcon(Icons.more_vert),
+      );
+      expect(rowOverflowIcons, findsNothing);
 
-        // Swipe left on the first song to reveal the Remove button.
-        expect(find.text('Song 0'), findsOneWidget);
+      expect(find.text('Song 0'), findsOneWidget);
+      expect(find.text('Remove'), findsNothing);
+
+      await tester.drag(find.text('Song 0'), const Offset(-130, 0));
+      await tester.pumpAndSettle();
+
+      if (playlistId == 'favorites') {
         expect(find.text('Remove'), findsNothing);
-
-        await tester.drag(find.text('Song 0'), const Offset(-130, 0));
+        await tester.tap(find.byIcon(Icons.playlist_add_rounded));
         await tester.pumpAndSettle();
-
-        expect(find.text('Remove'), findsOneWidget);
-        await tester.tap(find.text('Remove'));
+        await tester.tap(find.text('Road Trip'));
         await tester.pumpAndSettle();
+        final service = container.read(playlistServiceProvider);
+        expect(service.getPlaylist('custom-1')!.songs.single.id, 'track-0');
+        expect(service.getPlaylist('favorites')!.songCount, 2);
+        return;
+      }
+      expect(find.text('Remove'), findsOneWidget);
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
 
-        final updated = container
-            .read(playlistServiceProvider)
-            .getPlaylist(playlistId)!;
-        expect(updated.songCount, 1);
-        expect(updated.songs.single.id, 'track-1');
-      },
-    );
+      final updated = container
+          .read(playlistServiceProvider)
+          .getPlaylist(playlistId)!;
+      expect(updated.songCount, 1);
+      expect(updated.songs.single.id, 'track-1');
+    });
   }
 }
 

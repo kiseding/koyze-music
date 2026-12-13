@@ -18,6 +18,11 @@ final class LazyPlaylistOrder {
   final List<int> _indices;
   int _cursor = 0;
 
+  void skipRemaining(int index) {
+    final position = _indices.indexOf(index, _cursor);
+    if (position >= 0) _indices.removeAt(position);
+  }
+
   int? takeNext() {
     if (_cursor >= _indices.length) return null;
     return _indices[_cursor++];
@@ -81,6 +86,8 @@ final class LazyPlaylistWindow {
   int? _lastLoadedIndex;
 
   int? get lastLoadedIndex => _lastLoadedIndex;
+
+  void skipRemaining(int index) => _order.skipRemaining(index);
 
   Future<List<MusicItem>> take(int count) async {
     return (await takeEntries(count)).map((entry) => entry.song).toList();

@@ -7,17 +7,11 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/artwork_collage.dart';
 import '../../../core/widgets/artwork_image.dart';
-import '../../../core/widgets/pressable.dart';
 import '../../../l10n/app_strings.dart';
 import '../../player/domain/music_item.dart';
 import '../domain/playlist.dart';
 
 /// 歌单详情页的视觉锚点页头。
-///
-/// 之前这个页面是「AppBar 标题（收藏列表 (892)）+ 直接顶上来的一列歌曲」，
-/// 既没有封面体量，也没有显眼的「播放全部 / 随机」主操作——那些操作藏在
-/// 右上角小图标和三点菜单里。这里补一块随滚动收起的页头：88pt 封面拼贴
-/// + 标题/元信息 + 两枚操作胶囊。
 ///
 /// 为什么不做成可滚动内容里的第一项：列表是按 `itemExtent` 固定行高的
 /// 分页列表，页头进列表会把「定位到某首歌」的偏移计算全打乱；同时横屏下
@@ -30,8 +24,6 @@ class PlaylistHeroHeader extends StatefulWidget {
     required this.songs,
     required this.scrollController,
     required this.topInset,
-    required this.onPlayAll,
-    required this.onShuffle,
     this.enabled = true,
   });
 
@@ -44,16 +36,10 @@ class PlaylistHeroHeader extends StatefulWidget {
   /// 页头要自己让出顶栏（页面开着 extendBodyBehindAppBar）。
   final double topInset;
 
-  final VoidCallback onPlayAll;
-  final VoidCallback onShuffle;
-
   /// 多选/编辑态下收起页头，把屏幕让给列表。
   final bool enabled;
 
-  /// 展开高度。留 136 是为了让「两行标题 + 元信息 + 两枚胶囊」在窄屏
-  /// 也放得下：88 封面 + 上下 8/12 留白之后内容区约 116，正好覆盖
-  /// 2×22 标题 + 5 + 16 元信息 + 10 + 32 胶囊。
-  static const double expandedExtent = 136;
+  static const double expandedExtent = 108;
 
   @override
   State<PlaylistHeroHeader> createState() => _PlaylistHeroHeaderState();
@@ -107,9 +93,7 @@ class _PlaylistHeroHeaderState extends State<PlaylistHeroHeader> {
 
   Widget _body(BuildContext context) {
     final playlist = widget.playlist;
-    final name = S
-        .of(context)
-        .builtinPlaylistName(playlist.id, playlist.name);
+    final name = S.of(context).builtinPlaylistName(playlist.id, playlist.name);
     final accent = AppColors.accentOf(context);
     final artworks = <String?>[
       if (playlist.coverUrl != null) playlist.coverUrl,
@@ -176,24 +160,6 @@ class _PlaylistHeroHeaderState extends State<PlaylistHeroHeader> {
                     AppColors.secondaryText(context),
                   ).copyWith(fontFeatures: AppText.tabular),
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    _CapsuleButton(
-                      label: S.of(context).playAll,
-                      icon: Icons.play_arrow_rounded,
-                      filled: true,
-                      onTap: playlist.songCount > 0 ? widget.onPlayAll : null,
-                    ),
-                    const SizedBox(width: 8),
-                    _CapsuleButton(
-                      label: S.of(context).shufflePlay,
-                      icon: Icons.shuffle_rounded,
-                      filled: false,
-                      onTap: playlist.songCount > 0 ? widget.onShuffle : null,
-                    ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -243,34 +209,27 @@ Widget _playlistFallbackCover(
 
 /// 歌单详情页在横屏/宽屏下的左侧粘性视觉摘要栏。
 ///
-/// 放大展示歌单封面拼贴、标题、元信息与「播放全部 / 随机」双操作胶囊，
+/// 放大展示歌单封面拼贴、标题与元信息，
 /// 让右侧整栏专注歌曲列表；封面通过 [ArtworkImage] 自动遵守入场动效延迟加载。
 class PlaylistHeroSidebar extends StatelessWidget {
   const PlaylistHeroSidebar({
     super.key,
     required this.playlist,
     required this.songs,
-    required this.onPlayAll,
-    required this.onShuffle,
   });
 
   final Playlist playlist;
   final List<MusicItem> songs;
-  final VoidCallback onPlayAll;
-  final VoidCallback onShuffle;
 
   @override
   Widget build(BuildContext context) {
-    final name = S
-        .of(context)
-        .builtinPlaylistName(playlist.id, playlist.name);
+    final name = S.of(context).builtinPlaylistName(playlist.id, playlist.name);
     final accent = AppColors.accentOf(context);
     final isDark = AppColors.isDark(context);
     final artworks = <String?>[
       if (playlist.coverUrl != null) playlist.coverUrl,
       for (final song in songs) song.artwork,
     ];
-    final playable = playlist.songCount > 0;
     return LayoutBuilder(
       builder: (context, constraints) {
         final available = constraints.maxWidth.isFinite
@@ -350,91 +309,10 @@ class PlaylistHeroSidebar extends StatelessWidget {
                   AppColors.secondaryText(context),
                 ).copyWith(fontFeatures: AppText.tabular),
               ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _CapsuleButton(
-                    label: S.of(context).playAll,
-                    icon: Icons.play_arrow_rounded,
-                    filled: true,
-                    onTap: playable ? onPlayAll : null,
-                  ),
-                  _CapsuleButton(
-                    label: S.of(context).shufflePlay,
-                    icon: Icons.shuffle_rounded,
-                    filled: false,
-                    onTap: playable ? onShuffle : null,
-                  ),
-                ],
-              ),
             ],
           ),
         );
       },
-    );
-  }
-}
-
-/// 页头里的小胶囊按钮：实心强调色 / 淡描边两种。
-class _CapsuleButton extends StatelessWidget {
-  const _CapsuleButton({
-    required this.label,
-    required this.icon,
-    required this.filled,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool filled;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = AppColors.accentOf(context);
-    final accentText = AppColors.accentTextOf(context);
-    final onAccent = AppColors.onAccentOf(context);
-    final enabled = onTap != null;
-    final fg = filled
-        ? onAccent
-        : (enabled ? accentText : AppColors.mutedText(context));
-    return Pressable(
-      semanticLabel: label,
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: filled
-              ? accent.withValues(alpha: enabled ? 1 : 0.35)
-              : accent.withValues(alpha: enabled ? 0.12 : 0.06),
-          borderRadius: BorderRadius.circular(999),
-          border: filled
-              ? null
-              : Border.all(
-                  color: accent.withValues(alpha: enabled ? 0.32 : 0.12),
-                ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 17, color: fg),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                color: fg,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                height: 1.0,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

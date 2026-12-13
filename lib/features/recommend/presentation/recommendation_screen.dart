@@ -15,6 +15,7 @@ import '../../ai/presentation/ai_provider.dart';
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlist/presentation/playlist_provider.dart';
+import '../../playlist/presentation/playlist_picker.dart';
 import '../domain/recommendation_tuning.dart';
 import 'recommendation_provider.dart';
 import '../../../core/widgets/adaptive_song_list.dart';
@@ -140,51 +141,61 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
                                   constraints.maxWidth,
                                 ) >
                                 1;
-                            return AdaptiveSongList.builder(
-                              padding: _listPadding(bodyContext),
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              landscapeItemExtent: AppSong.rowExtent,
-                              crossAxisSpacing: 12,
-                              mainAxisSpacing: 8,
-                              itemCount: recommendations.length,
-                              itemBuilder: (context, index) {
-                                final rec = recommendations[index];
-                                final rankColor = AppColors.isDark(context)
-                                    ? kRecommendColor
-                                    : _kRecommendColorLight;
-                                final subtitle = rec.reasons.isEmpty
-                                    ? rec.song.singer
-                                    : '${rec.song.singer} · ${rec.reasons.join('、')}';
-                                return KoyzeSongTile(
-                                  song: rec.song,
-                                  index: index,
-                                  highlightTopThree: true,
-                                  rankAccentColor: rankColor,
-                                  subtitle: subtitle,
-                                  margin: multiCol
-                                      ? EdgeInsets.zero
-                                      : EdgeInsets.only(
-                                          bottom:
-                                              index ==
-                                                  recommendations.length - 1
-                                              ? 0
-                                              : 8,
-                                        ),
-                                  trailing: FavoriteButton(
+                            return PlaylistSwipeList(
+                              builder: (controller) => AdaptiveSongList.builder(
+                                padding: _listPadding(bodyContext),
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                landscapeItemExtent: AppSong.rowExtent,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 8,
+                                itemCount: recommendations.length,
+                                itemBuilder: (context, index) {
+                                  final rec = recommendations[index];
+                                  final rankColor = AppColors.isDark(context)
+                                      ? kRecommendColor
+                                      : _kRecommendColorLight;
+                                  return swipeToAddSong(
+                                    context: context,
+                                    controller: controller,
                                     song: rec.song,
-                                    isFavorite: isFavoriteMusic(
-                                      rec.song,
-                                      favoriteSongs,
-                                    ),
-                                  ),
-                                  onTap: () => playProvider.playPlaylist(
-                                    recommendations.map((r) => r.song).toList(),
                                     index: index,
-                                    manualPlayName:
-                                        recommendations[index].song.name,
-                                  ),
-                                );
-                              },
+                                    margin: multiCol
+                                        ? EdgeInsets.zero
+                                        : EdgeInsets.only(
+                                            bottom:
+                                                index ==
+                                                    recommendations.length - 1
+                                                ? 0
+                                                : 8,
+                                          ),
+                                    child: KoyzeSongTile(
+                                      song: rec.song,
+                                      index: index,
+                                      highlightTopThree: true,
+                                      rankAccentColor: rankColor,
+                                      subtitle: rec.reasons.isEmpty
+                                          ? rec.song.singer
+                                          : '${rec.song.singer} · ${rec.reasons.join('、')}',
+                                      margin: EdgeInsets.zero,
+                                      trailing: FavoriteButton(
+                                        song: rec.song,
+                                        isFavorite: isFavoriteMusic(
+                                          rec.song,
+                                          favoriteSongs,
+                                        ),
+                                      ),
+                                      onTap: () => playProvider.playPlaylist(
+                                        recommendations
+                                            .map((r) => r.song)
+                                            .toList(),
+                                        index: index,
+                                        manualPlayName:
+                                            recommendations[index].song.name,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
                             );
                           },
                         ),

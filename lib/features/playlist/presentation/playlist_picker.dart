@@ -7,6 +7,60 @@ import '../../../core/widgets/auto_text_input.dart';
 import '../../player/domain/music_item.dart';
 import 'playlist_provider.dart';
 import '../../../core/widgets/koyze_sheet.dart';
+import '../../../core/widgets/koyze_swipe_action_tile.dart';
+
+class PlaylistSwipeList extends StatefulWidget {
+  const PlaylistSwipeList({super.key, required this.builder});
+  final Widget Function(KoyzeSwipeController controller) builder;
+
+  @override
+  State<PlaylistSwipeList> createState() => _PlaylistSwipeListState();
+}
+
+class _PlaylistSwipeListState extends State<PlaylistSwipeList> {
+  final controller = KoyzeSwipeController();
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollStartNotification>(
+        onNotification: (_) {
+          controller.close();
+          return false;
+        },
+        child: widget.builder(controller),
+      );
+}
+
+Widget swipeToAddSong({
+  required BuildContext context,
+  required KoyzeSwipeController controller,
+  required MusicItem song,
+  required int index,
+  required Widget child,
+  bool enabled = true,
+  EdgeInsetsGeometry? margin,
+}) => KoyzeSwipeActionTile(
+  itemKey: (index, song.identityKey),
+  enabled: enabled,
+  controller: controller,
+  margin: margin,
+  actionLabel: S.of(context).addToPlaylist,
+  actionIcon: Icons.playlist_add_rounded,
+  iconOnly: true,
+  actionExtent: 64,
+  actionColor: AppColors.accentOf(context),
+  onAction: () => showKoyzeSheet(
+    context: context,
+    builder: (_) => _PlaylistPickerContent(song: song, customOnly: true),
+  ),
+  child: child,
+);
 
 /// 歌单选择器 BottomSheet
 /// 用于将歌曲添加到指定歌单
@@ -23,7 +77,8 @@ Future<void> showPlaylistPicker({
 
 class _PlaylistPickerContent extends ConsumerStatefulWidget {
   final MusicItem song;
-  const _PlaylistPickerContent({required this.song});
+  final bool customOnly;
+  const _PlaylistPickerContent({required this.song, this.customOnly = false});
 
   @override
   ConsumerState<_PlaylistPickerContent> createState() =>
@@ -86,7 +141,13 @@ class _PlaylistPickerContentState
   @override
   Widget build(BuildContext context) {
     final playlists = ref.watch(playlistsProvider);
-    final userPlaylists = playlists.where((p) => p.id != 'recent').toList();
+    final userPlaylists = playlists
+        .where(
+          (p) =>
+              p.id != 'recent' &&
+              (!widget.customOnly || (p.id != 'favorites' && p.id != 'local')),
+        )
+        .toList();
 
     return Column(
       mainAxisSize: MainAxisSize.min,

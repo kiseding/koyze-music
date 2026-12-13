@@ -86,11 +86,7 @@ void main() {
     // 长按任意一行进入多选。
     await tester.longPress(find.text('Song 0'));
     await tester.pumpAndSettle();
-    expect(
-      tester.takeException(),
-      isNull,
-      reason: '多选工具条出现时不该有 RenderFlex 溢出',
-    );
+    expect(tester.takeException(), isNull, reason: '多选工具条出现时不该有 RenderFlex 溢出');
 
     expect(find.byIcon(Icons.select_all), findsOneWidget);
     expect(find.byTooltip('全选'), findsOneWidget);
@@ -138,26 +134,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('批量取消收藏是实心药丸按钮，带选中数量且可点', (tester) async {
+  testWidgets('关闭键右侧显示已选数量，垃圾桶可批量取消收藏', (tester) async {
     await pumpFavorites(tester, favoritesWith(30));
 
     await tester.longPress(find.text('Song 0'));
     await tester.pumpAndSettle();
 
-    // 批量取消收藏是这个工具条里唯一的破坏性动作，必须和旁边两个裸图标
-    // 按钮有明确层级差：实心爱心（不是描边 favorite_border）、专属底座
-    // （带底色和描边）、把当前选中数量直接写在按钮上。
-    expect(
-      find.byIcon(Icons.favorite),
-      findsOneWidget,
-      reason: '批量取消收藏应该用实心心形；描边心形在 48pt 下和下载图标分不开',
-    );
-    // 数量跟随选中数：刚进多选是 1 首。
-    expect(find.text('1'), findsOneWidget, reason: '按钮上应显示当前选中数量');
-
+    expect(find.byIcon(Icons.delete_outline_rounded), findsOneWidget);
+    final count = tester.getRect(find.text('已选 1 首'));
+    final close = tester.getRect(find.byIcon(Icons.close));
+    expect(count.left - close.right, inInclusiveRange(0, 32));
     await tester.tap(find.byIcon(Icons.select_all));
     await tester.pumpAndSettle();
-    expect(find.text('30'), findsOneWidget, reason: '全选后按钮上的数量应变成 30');
+    expect(find.text('已选 30 首'), findsOneWidget);
 
     // 关键：这个按钮必须真的能点到（不能像 leading 里那样落在盒子外）。
     expect(
@@ -198,11 +187,7 @@ void main() {
     final pillBase = decorated.where(
       (d) => d.border != null && d.borderRadius == BorderRadius.circular(14),
     );
-    expect(
-      pillBase,
-      isNotEmpty,
-      reason: '底座应该是圆角 14 的填充 + 描边，和裸图标按钮区分开',
-    );
+    expect(pillBase, isNotEmpty, reason: '底座应该是圆角 14 的填充 + 描边，和裸图标按钮区分开');
 
     // 底色和描边都必须是 error 色（destructive），且是半透明淡色底——
     // 实心红底会读成「主操作」，而这个动作是破坏性的。

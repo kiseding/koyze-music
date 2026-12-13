@@ -386,6 +386,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       const AudioEnhancementSettings();
 
   final PrepareForPlayback? _prepareForPlayback;
+
   /// Optional platform task that keeps natural track handoff runnable.
   final BeginAutoNextBackgroundTask? beginAutoNextBackgroundTask;
   final Duration _outputRouteRecoveryTimeout;
@@ -400,6 +401,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   final List<MediaItem> _queue = [];
   final QueueOccurrenceLedger _occurrences = QueueOccurrenceLedger();
   int? _activeOccurrenceId;
+  ({int from, int to})? _playNextOverride;
   int _currentIndex = 0;
 
   /// 单调世代：setPlaylist/切歌时递增，取消过期的异步解析/播放
@@ -961,6 +963,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   /// Lowers playback while another app plays, without changing user volume.
   void duckPlaybackVolume() => _volume.duck();
+
   /// Restores the user's volume after the temporary duck ends.
   void restoreDuckedPlaybackVolume() => _volume.restore();
 
@@ -2798,6 +2801,13 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final playback = playbackState.value;
     final shuffle = _shuffleActive;
     if (forward) {
+      final pending = _playNextOverride;
+      if (pending != null &&
+          pending.from == _activeOccurrenceId &&
+          _currentIndex + 1 < _queue.length &&
+          _occurrenceIdAt(_currentIndex + 1) == pending.to) {
+        return _currentIndex + 1;
+      }
       return nextQueueIndex(
         currentIndex: _currentIndex,
         queueLength: _queue.length,
@@ -2888,6 +2898,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       return;
     }
     final nextOccurrence = _occurrenceIdAt(nextIndex);
+    _playNextOverride = null;
     final nextItem = _queue[nextIndex];
     _bumpGeneration();
     _cancelForegroundCacheWork();
@@ -4230,6 +4241,18 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   @override
   Future<void> updateQueue(List<MediaItem> queue) =>
       _runPublicOperation<void>(() => _updateQueue(queue), disposedValue: null);
+
+  /// 指定紧邻当前曲目的队列条目优先于随机抽取，只生效一次。
+  void prioritizeNext(MediaItem item) {
+    final current = _activeOccurrenceId;
+    final next = _currentIndex + 1;
+    if (current == null ||
+        next >= _queue.length ||
+        !identical(_queue[next], item)) {
+      return;
+    }
+    _playNextOverride = (from: current, to: _occurrenceIdAt(next));
+  }
 
   Future<void> _updateQueue(List<MediaItem> queue) async {
     if (_disposed) return;

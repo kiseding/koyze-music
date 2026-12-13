@@ -676,7 +676,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('威朗 Pro 8:3 首页 3×2 免滚快捷网格与专辑详情首屏可见播放全部', (tester) async {
+  testWidgets('威朗 Pro 8:3 首页快捷网格与专辑详情布局', (tester) async {
     tester.view.physicalSize = const Size(998, 432);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -706,7 +706,7 @@ void main() {
     expect(find.text('卡片'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // 2. 专辑详情在 432dp 矮屏下，左侧播放全部按钮首屏直接可见无需滚动
+    // 专辑详情在矮屏下也只保留歌曲播放入口。
     await tester.pumpWidget(
       ProviderScope(
         key: const ValueKey('verano-album'),
@@ -745,11 +745,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final playAllButtons = find.text('播放全部');
-    expect(playAllButtons, findsWidgets);
-    // 左侧详情卡片内的「播放全部」按钮底部必须在 432dp 屏幕高度内
-    final sidebarPlayAll = playAllButtons.last;
-    expect(tester.getBottomLeft(sidebarPlayAll).dy, lessThanOrEqualTo(432));
+    expect(find.text('播放全部'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -837,9 +833,18 @@ void main() {
       screenW: 1600,
       screenH: 720,
     );
-    expect((actualCoverRect.left - expectedRect.left).abs(), lessThanOrEqualTo(1.0));
-    expect((actualCoverRect.top - expectedRect.top).abs(), lessThanOrEqualTo(1.0));
-    expect((actualCoverRect.width - expectedRect.width).abs(), lessThanOrEqualTo(1.0));
+    expect(
+      (actualCoverRect.left - expectedRect.left).abs(),
+      lessThanOrEqualTo(1.0),
+    );
+    expect(
+      (actualCoverRect.top - expectedRect.top).abs(),
+      lessThanOrEqualTo(1.0),
+    );
+    expect(
+      (actualCoverRect.width - expectedRect.width).abs(),
+      lessThanOrEqualTo(1.0),
+    );
     // 1.0x 座舱播放器主播放键放大至 72dp 保障车机触控安全
     final playBtn = tester.getSize(find.byType(PlayPulseButton));
     expect(playBtn.width, greaterThanOrEqualTo(72));
@@ -878,9 +883,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('设置页「横屏缩放」仅在横屏下可见，并支持切换 1.0× / 1.5× / 2.0×', (
-    tester,
-  ) async {
+  testWidgets('设置页「横屏缩放」仅在横屏下可见，并支持切换 1.0× / 1.5× / 2.0×', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final storage = StorageService.forTesting(
       await SharedPreferences.getInstance(),
@@ -953,9 +956,9 @@ void main() {
     // 3. 小屏手机横屏（852×393）打开选择器时 1.5× / 2.0× 诚实置灰不可点，绝不误选
     tester.view.physicalSize = const Size(852, 393);
     tester.view.devicePixelRatio = 1.0;
-    await container.read(landscapeScaleProvider.notifier).setScale(
-      LandscapeUiScale.auto,
-    );
+    await container
+        .read(landscapeScaleProvider.notifier)
+        .setScale(LandscapeUiScale.auto);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -1028,7 +1031,10 @@ void main() {
 
     // 右侧子页不注入伪造 padding.top，KoyzePageAppBar 保持清爽 60dp 而非 94dp 玻璃块
     expect(rightTopPadding, 0.0);
-    expect(tester.getSize(find.byType(KoyzePageAppBar)).height, koyzeToolbarHeight);
+    expect(
+      tester.getSize(find.byType(KoyzePageAppBar)).height,
+      koyzeToolbarHeight,
+    );
     expect(find.text('HI-RES'), findsOneWidget);
     final firstTile = tester.getTopLeft(find.text('搜索'));
     final secondTile = tester.getTopLeft(find.text('收藏列表'));

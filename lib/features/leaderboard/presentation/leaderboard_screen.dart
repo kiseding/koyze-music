@@ -23,6 +23,7 @@ import '../../../core/widgets/pressable.dart';
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlist/presentation/playlist_provider.dart';
+import '../../playlist/presentation/playlist_picker.dart';
 import 'leaderboard_provider.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/loading_widget.dart';
@@ -971,7 +972,7 @@ class _HeroChartCard extends ConsumerWidget {
                               Text(
                                 [
                                   for (var i = 0; i < topSongs.length; i++)
-                                    '${i + 1} ${topSongs[i].name}',
+                                    '${i + 1}.${topSongs[i].name}',
                                 ].join('   '),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -1218,37 +1219,17 @@ class _HalfChartCard extends ConsumerWidget {
                   for (var index = 0; index < topSongs.length; index++)
                     Padding(
                       padding: EdgeInsets.only(top: index == 0 ? 0 : 2),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 12,
-                            child: Text(
-                              '${index + 1}',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                height: 1.2,
-                                fontWeight: FontWeight.w400,
-                                color: Colors.white.withValues(alpha: 0.78),
-                                fontFeatures: AppText.tabular,
-                                shadows: const [_overlayTextShadow],
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              topSongs[index].name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                height: 1.2,
-                                fontWeight: FontWeight.w400,
-                                color: Colors.white.withValues(alpha: 0.78),
-                                shadows: const [_overlayTextShadow],
-                              ),
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        '${index + 1}.${topSongs[index].name}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          height: 1.2,
+                          fontWeight: FontWeight.w400,
+                          color: Colors.white.withValues(alpha: 0.78),
+                          shadows: const [_overlayTextShadow],
+                        ),
                       ),
                     ),
                 ],
@@ -1491,7 +1472,7 @@ class _LeaderboardChartTile extends ConsumerWidget {
         ? null
         : [
             for (var index = 0; index < topSongs.length; index++)
-              '${index + 1} ${topSongs[index].name}',
+              '${index + 1}.${topSongs[index].name}',
           ].join('   ');
 
     return Pressable(
@@ -1528,36 +1509,42 @@ class _LeaderboardChartTile extends ConsumerWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    category.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.1,
-                      height: 1.2,
-                      color: AppColors.onScaffold(context),
-                    ),
-                  ),
-                  if (songLine != null) ...[
-                    const SizedBox(height: 3),
+              child: SizedBox(
+                height: 50,
+                child: Column(
+                  mainAxisAlignment: songLine == null
+                      ? MainAxisAlignment.center
+                      : MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      songLine,
+                      category.name,
+                      textHeightBehavior: koyzeFlushTextHeightBehavior,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.1,
                         height: 1.2,
-                        color: AppColors.mutedText(context),
+                        color: AppColors.onScaffold(context),
                       ),
                     ),
+                    if (songLine != null) ...[
+                      Text(
+                        songLine,
+                        textHeightBehavior: koyzeFlushTextHeightBehavior,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          height: 1.2,
+                          color: AppColors.mutedText(context),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -1598,7 +1585,10 @@ class _LeaderboardChartCell extends ConsumerWidget {
         : songs.take(3).toList(growable: false);
     final songLine = topSongs.isEmpty
         ? null
-        : [for (final song in topSongs) song.name].join(' · ');
+        : [
+            for (var i = 0; i < topSongs.length; i++)
+              '${i + 1}.${topSongs[i].name}',
+          ].join('   ');
 
     return Pressable(
       captureExpandRect: true,
@@ -1636,24 +1626,28 @@ class _LeaderboardChartCell extends ConsumerWidget {
             ),
             const SizedBox(width: 11),
             Expanded(
-              child: KoyzeCoverAlignedText(
-                coverExtent: 44,
-                gap: 5,
-                title: Text(
-                  category.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textHeightBehavior: koyzeFlushTextHeightBehavior,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1.18,
-                    color: AppColors.onScaffold(context),
-                  ),
-                ),
-                subtitle: songLine == null
-                    ? null
-                    : Text(
+              child: SizedBox(
+                height: spacious ? 54 : 44,
+                child: Column(
+                  mainAxisAlignment: songLine == null
+                      ? MainAxisAlignment.center
+                      : MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      category.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textHeightBehavior: koyzeFlushTextHeightBehavior,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.18,
+                        color: AppColors.onScaffold(context),
+                      ),
+                    ),
+                    if (songLine != null)
+                      Text(
                         songLine,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -1664,6 +1658,8 @@ class _LeaderboardChartCell extends ConsumerWidget {
                           color: AppColors.mutedText(context),
                         ),
                       ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(width: 6),
@@ -2343,29 +2339,38 @@ class LeaderboardDetailScreenById extends ConsumerWidget {
             }
             return ShellContentFrame(
               maxWidth: 1180,
-              child: AdaptiveSongList.builder(
-                cacheExtent: 420,
-                landscapeItemExtent: AppSong.rowExtent + 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 8,
-                padding: koyzeAppBarContentPadding(
-                  context,
-                  extra: 8,
-                  bottom: 24 + MediaQuery.paddingOf(context).bottom,
-                ),
-                itemCount: songs.length,
-                itemBuilder: (context, index) => _LeaderboardSongRow(
-                  song: songs[index],
-                  index: index,
-                  onTap: () {
-                    ref
-                        .read(playerServiceProvider)
-                        .setQueue(
-                          songs,
-                          startIndex: index,
-                          manualPlayName: songs[index].name,
-                        );
-                  },
+              child: PlaylistSwipeList(
+                builder: (controller) => AdaptiveSongList.builder(
+                  cacheExtent: 420,
+                  landscapeItemExtent: AppSong.rowExtent + 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 8,
+                  padding: koyzeAppBarContentPadding(
+                    context,
+                    extra: 8,
+                    bottom: 24 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  itemCount: songs.length,
+                  itemBuilder: (context, index) => swipeToAddSong(
+                    context: context,
+                    controller: controller,
+                    song: songs[index],
+                    index: index,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: _LeaderboardSongRow(
+                      song: songs[index],
+                      index: index,
+                      onTap: () {
+                        ref
+                            .read(playerServiceProvider)
+                            .setQueue(
+                              songs,
+                              startIndex: index,
+                              manualPlayName: songs[index].name,
+                            );
+                      },
+                    ),
+                  ),
                 ),
               ),
             );
@@ -2397,7 +2402,7 @@ class _LeaderboardSongRow extends ConsumerWidget {
       index: index,
       highlightTopThree: true,
       showAlbum: true,
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: EdgeInsets.zero,
       onTap: onTap,
       trailing: FavoriteButton(
         song: song,

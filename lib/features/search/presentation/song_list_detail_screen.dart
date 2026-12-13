@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +9,6 @@ import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/koyze_song_tile.dart';
 import '../../../core/widgets/landscape_split_pane.dart';
-import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
@@ -72,27 +69,11 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
     }
   }
 
-  void _playAll() {
-    if (_songs.isEmpty) return;
-    ref
-        .read(playerServiceProvider)
-        .setQueue(_songs, startIndex: 0, manualPlayName: _songs.first.name);
-  }
-
-  void _playShuffled() {
-    if (_songs.isEmpty) return;
-    final shuffled = List<MusicItem>.of(_songs)..shuffle(math.Random());
-    ref
-        .read(playerServiceProvider)
-        .setQueue(shuffled, startIndex: 0, manualPlayName: shuffled.first.name);
-  }
-
   @override
   Widget build(BuildContext context) {
     final favoriteSongs =
         ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final accentText = AppColors.accentTextOf(context);
     final topInset = koyzeAppBarExtent(context);
     return Container(
       color: Theme.of(context).scaffoldBackgroundColor,
@@ -100,28 +81,7 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
         backgroundColor: Colors.transparent,
         // 列表可滚动到栏内部（栏高度不变），顶栏磨砂才可见。
         extendBodyBehindAppBar: true,
-        appBar: KoyzePageAppBar(
-          title: widget.songList.name,
-          actions: [
-            if (_songs.isNotEmpty)
-              TextButton.icon(
-                onPressed: _playAll,
-                icon: Icon(
-                  Icons.play_arrow_rounded,
-                  color: accentText,
-                  size: 20,
-                ),
-                label: Text(
-                  S.of(context).playAll,
-                  style: TextStyle(
-                    color: accentText,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-          ],
-        ),
+        appBar: KoyzePageAppBar(title: widget.songList.name),
         body: ShellContentFrame(
           maxWidth: 1180,
           child: _isLoading
@@ -163,8 +123,6 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
                   leading: _SongListSidebar(
                     songList: widget.songList,
                     songs: _songs,
-                    onPlayAll: _playAll,
-                    onShuffle: _playShuffled,
                   ),
                   trailing: _buildSongList(
                     context,
@@ -237,23 +195,13 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
 }
 
 class _SongListSidebar extends StatelessWidget {
-  const _SongListSidebar({
-    required this.songList,
-    required this.songs,
-    required this.onPlayAll,
-    required this.onShuffle,
-  });
+  const _SongListSidebar({required this.songList, required this.songs});
 
   final MusicItem songList;
   final List<MusicItem> songs;
-  final VoidCallback onPlayAll;
-  final VoidCallback onShuffle;
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppColors.accentOf(context);
-    final accentText = AppColors.accentTextOf(context);
-    final onAccent = AppColors.onAccentOf(context);
     final isDark = AppColors.isDark(context);
     final cover = (songList.artwork?.isNotEmpty ?? false)
         ? songList.artwork
@@ -343,82 +291,6 @@ class _SongListSidebar extends StatelessWidget {
                 style: AppText.caption(
                   AppColors.mutedText(context),
                 ).copyWith(fontFeatures: AppText.tabular),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Pressable(
-                    semanticLabel: S.of(context).playAll,
-                    onTap: onPlayAll,
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      height: 34,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: accent,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.play_arrow_rounded,
-                            size: 18,
-                            color: onAccent,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            S.of(context).playAll,
-                            style: TextStyle(
-                              color: onAccent,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              height: 1.0,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Pressable(
-                    semanticLabel: S.of(context).shufflePlay,
-                    onTap: onShuffle,
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      height: 34,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: accent.withValues(alpha: 0.32),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.shuffle_rounded,
-                            size: 17,
-                            color: accentText,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            S.of(context).shufflePlay,
-                            style: TextStyle(
-                              color: accentText,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              height: 1.0,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ],
           ),

@@ -70,50 +70,52 @@ void main() {
     },
   );
 
-  test('refreshQueuePlaybackResolution clears stale urls but keeps the playing item',
-      () async {
-    audioHandler = handler;
-    MediaItem item(String id, Map<String, dynamic> extras) =>
-        MediaItem(id: id, title: id, extras: extras);
-    await handler.updateQueue([
-      item('a', {
-        'url': 'file:///tmp/a.mp3',
-        'actualQuality': '320k',
-        'cacheKey': 'k-a',
-        'platform': 'test',
-      }),
-      item('b', {
-        'url': 'file:///tmp/b.mp3',
-        'remoteUrl': 'https://example.com/b.flac',
-        'actualQuality': 'flac',
-        'cacheKey': 'k-b',
-        'urlValidUntil': 1,
-        'platform': 'test',
-      }),
-    ]);
+  test(
+    'refreshQueuePlaybackResolution clears stale urls but keeps the playing item',
+    () async {
+      audioHandler = handler;
+      MediaItem item(String id, Map<String, dynamic> extras) =>
+          MediaItem(id: id, title: id, extras: extras);
+      await handler.updateQueue([
+        item('a', {
+          'url': 'file:///tmp/a.mp3',
+          'actualQuality': '320k',
+          'cacheKey': 'k-a',
+          'platform': 'test',
+        }),
+        item('b', {
+          'url': 'file:///tmp/b.mp3',
+          'remoteUrl': 'https://example.com/b.flac',
+          'actualQuality': 'flac',
+          'cacheKey': 'k-b',
+          'urlValidUntil': 1,
+          'platform': 'test',
+        }),
+      ]);
 
-    final service = PlayerService();
-    await service.refreshQueuePlaybackResolution();
+      final service = PlayerService();
+      await service.refreshQueuePlaybackResolution();
 
-    final items = handler.queueItems;
-    expect(handler.currentQueueIndex, 0);
-    expect(handler.mediaItem.value?.id, 'a');
-    // 当前曲保留旧快照：它已经装好源，改字段只会让音质栏瞬间变空。
-    expect(items[0].extras?['actualQuality'], '320k');
-    expect(items[0].extras?['url'], 'file:///tmp/a.mp3');
-    // 尚未播放的曲目清掉快照，下一次播放会按新配置重新解析，
-    // 音质与时长才补得回来。
-    for (final key in [
-      'url',
-      'remoteUrl',
-      'cacheKey',
-      'actualQuality',
-      'urlValidUntil',
-    ]) {
-      expect(items[1].extras?.containsKey(key), isFalse, reason: key);
-    }
-    expect(items[1].extras?['platform'], 'test');
-  });
+      final items = handler.queueItems;
+      expect(handler.currentQueueIndex, 0);
+      expect(handler.mediaItem.value?.id, 'a');
+      // 当前曲保留旧快照：它已经装好源，改字段只会让音质栏瞬间变空。
+      expect(items[0].extras?['actualQuality'], '320k');
+      expect(items[0].extras?['url'], 'file:///tmp/a.mp3');
+      // 尚未播放的曲目清掉快照，下一次播放会按新配置重新解析，
+      // 音质与时长才补得回来。
+      for (final key in [
+        'url',
+        'remoteUrl',
+        'cacheKey',
+        'actualQuality',
+        'urlValidUntil',
+      ]) {
+        expect(items[1].extras?.containsKey(key), isFalse, reason: key);
+      }
+      expect(items[1].extras?['platform'], 'test');
+    },
+  );
 
   test(
     'manual skip stays responsive after mode toggles on a lazy paged playlist',
@@ -197,37 +199,40 @@ void main() {
     },
   );
 
-  test('all-disliked paged playlist clears old queue and lazy loader', () async {
-    audioHandler = handler;
-    final oldSong = MusicItem(
-      id: 'old',
-      name: 'old',
-      singer: '',
-      source: 'test',
-      url: 'file:///tmp/old.mp3',
-    );
-    final service = PlayerService(isDisliked: (_) async => true);
-    await service.playPlaylist([oldSong]);
-    await service.playPagedPlaylist(
-      songCount: 2,
-      startIndex: 0,
-      playlistId: 'all-disliked',
-      loadPage: (_, __) async => [
-        oldSong,
-        MusicItem(
-          id: 'also-disliked',
-          name: 'also-disliked',
-          singer: '',
-          source: 'test',
-        ),
-      ],
-    );
+  test(
+    'all-disliked paged playlist clears old queue and lazy loader',
+    () async {
+      audioHandler = handler;
+      final oldSong = MusicItem(
+        id: 'old',
+        name: 'old',
+        singer: '',
+        source: 'test',
+        url: 'file:///tmp/old.mp3',
+      );
+      final service = PlayerService(isDisliked: (_) async => true);
+      await service.playPlaylist([oldSong]);
+      await service.playPagedPlaylist(
+        songCount: 2,
+        startIndex: 0,
+        playlistId: 'all-disliked',
+        loadPage: (_, __) async => [
+          oldSong,
+          MusicItem(
+            id: 'also-disliked',
+            name: 'also-disliked',
+            singer: '',
+            source: 'test',
+          ),
+        ],
+      );
 
-    expect(handler.queueItems, isEmpty);
-    expect(handler.mediaItem.value, isNull);
-    expect(service.currentLazyPlaylistId, isNull);
-    expect(service.currentLazyPlaylistSongCount, 0);
-  });
+      expect(handler.queueItems, isEmpty);
+      expect(handler.mediaItem.value, isNull);
+      expect(service.currentLazyPlaylistId, isNull);
+      expect(service.currentLazyPlaylistSongCount, 0);
+    },
+  );
 
   test('all-disliked regular playlist clears the old queue', () async {
     audioHandler = handler;
@@ -1386,6 +1391,7 @@ void main() {
     MusicItem song(int i) => MusicItem(
       id: 'q$i',
       name: 'Track $i',
+      url: 'file:///tmp/q$i.mp3',
       singer: 'Artist',
       source: 'test',
     );
@@ -1403,6 +1409,34 @@ void main() {
 
     List<String> titles() =>
         handler.queueItems.map((item) => item.title).toList();
+
+    test('插播前面的歌曲保留当前曲目，随机模式也先播选中项', () async {
+      final service = await readyQueue(startIndex: 2);
+      await service.setShuffleMode(true);
+      await service.queueNextAt(0, service.queue.first);
+      expect(titles(), ['Track 1', 'Track 2', 'Track 0', 'Track 3']);
+      expect(service.currentIndex, 1);
+      await handler.skipToNext();
+      expect(service.mediaItem?.title, 'Track 0');
+    });
+
+    test('分页插播未加载的歌曲后继续原队列，本轮跳过原位置', () async {
+      audioHandler = handler;
+      final service = PlayerService();
+      final songs = List.generate(40, song);
+      await service.playPagedPlaylist(
+        songCount: 40,
+        startIndex: 0,
+        playlistId: 'list',
+        loadPage: (offset, limit) async =>
+            songs.skip(offset).take(limit).toList(),
+      );
+      await service.queueNextFromPage('list', 32, songs[32]);
+      for (final i in [32, ...List.generate(31, (i) => i + 1), 33]) {
+        await handler.skipToNext();
+        expect(service.mediaItem?.title, 'Track $i');
+      }
+    });
 
     test('moving an item reorders the queue', () async {
       final service = await readyQueue();

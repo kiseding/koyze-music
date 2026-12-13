@@ -40,6 +40,7 @@ class KoyzeSwipeActionTile extends StatefulWidget {
     required this.actionLabel,
     required this.onAction,
     this.actionIcon = Icons.delete_outline_rounded,
+    this.iconOnly = false,
     this.actionColor,
     this.actionExtent = 84,
     this.borderRadius = const BorderRadius.all(Radius.circular(16)),
@@ -53,6 +54,7 @@ class KoyzeSwipeActionTile extends StatefulWidget {
   final String actionLabel;
   final VoidCallback onAction;
   final IconData actionIcon;
+  final bool iconOnly;
   final Color? actionColor;
   final double actionExtent;
   final BorderRadius borderRadius;
@@ -272,20 +274,22 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
                             Icon(
                               widget.actionIcon,
                               color: Colors.white,
-                              size: 20,
+                              size: widget.iconOnly ? 26 : 20,
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              widget.actionLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                height: 1.1,
+                            if (!widget.iconOnly) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                widget.actionLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.1,
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),

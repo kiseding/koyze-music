@@ -118,21 +118,6 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
                 data: (songs) => songs.isEmpty
                     ? const SizedBox.shrink()
                     : FxIconButton(
-                        tooltip: S.of(context).playAll,
-                        icon: Icon(
-                          Icons.play_circle_fill,
-                          color: accent,
-                          size: 28,
-                        ),
-                        onPressed: () => _play(songs, 0),
-                      ),
-                orElse: () => const SizedBox.shrink(),
-              ),
-            if (connected)
-              songsAsync.maybeWhen(
-                data: (songs) => songs.isEmpty
-                    ? const SizedBox.shrink()
-                    : FxIconButton(
                         tooltip: _scraping
                             ? S.of(context).scraping
                             : S.of(context).scrapeArtworkLyrics,

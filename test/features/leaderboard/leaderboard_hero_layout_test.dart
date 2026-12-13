@@ -12,6 +12,8 @@
 //
 // 静态榜单通过测试平台提供，不发网络请求；补图链路用桩掉掉。
 import 'package:audio_service/audio_service.dart';
+import 'package:koyze/features/playlist/domain/playlist.dart';
+import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,7 +76,10 @@ void main() {
     StorageService.resetInstanceForTesting();
   });
 
-  Future<void> pumpLeaderboard(WidgetTester tester) async {
+  Future<void> pumpLeaderboard(
+    WidgetTester tester, {
+    bool detail = false,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -83,6 +88,16 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          favoriteSongsProvider.overrideWith((ref) async => []),
+          playlistsProvider.overrideWithValue([
+            for (final id in ['favorites', 'recent', 'local', '旅行'])
+              Playlist(
+                id: id,
+                name: id,
+                createdAt: DateTime.utc(2026),
+                updatedAt: DateTime.utc(2026),
+              ),
+          ]),
           platformManagerProvider.overrideWith(
             (ref) => BuiltInSourceManager(
               platforms: [
@@ -154,14 +169,16 @@ void main() {
             (ref) => Stream<MediaItem?>.value(null),
           ),
         ],
-        child: const RootShellLayout(
+        child: RootShellLayout(
           usesSideNavigation: false,
           child: MaterialApp(
             // 语言配置照抄 lib/app.dart：断言用中文文案。
-            locale: Locale('zh'),
+            locale: const Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: LeaderboardScreen(),
+            home: detail
+                ? const LeaderboardDetailScreenById(id: 'tx:hero', name: '热歌榜')
+                : const LeaderboardScreen(),
           ),
         ),
       ),
@@ -224,12 +241,12 @@ void main() {
     expect(title.top, lessThan(rect.top + rect.height * 0.4));
 
     // 左下角两首歌：只取前两首，第三首不出现。
-    final firstSong = tester.getRect(find.text('新歌一'));
-    final secondSong = tester.getRect(find.text('新歌二'));
+    final firstSong = tester.getRect(find.text('1.新歌一'));
+    final secondSong = tester.getRect(find.text('2.新歌二'));
     expect(firstSong.left, lessThan(rect.left + rect.width * 0.5));
     expect(firstSong.top, greaterThan(rect.top + rect.height * 0.4));
     expect(secondSong.top, greaterThan(firstSong.top));
-    expect(find.text('新歌三'), findsNothing);
+    expect(find.textContaining('新歌三'), findsNothing);
 
     // 副卡播放键 36，紧凑行同步从 30 提到 34。
     expect(
@@ -287,11 +304,23 @@ void main() {
     expect(boss.width, greaterThan(left.width));
   });
 
+  testWidgets('榜单歌曲左滑可打开自定义歌单选择器', (tester) async {
+    await pumpLeaderboard(tester, detail: true);
+    expect(find.textContaining('歌手'), findsWidgets);
+    await tester.drag(find.text('歌A'), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.playlist_add_rounded).hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('旅行'), findsOneWidget);
+    expect(find.byIcon(Icons.queue_music_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_rounded), findsNothing);
+  });
+
   testWidgets('主卡的计数与榜首行随歌曲落地，拼贴三格', (tester) async {
     await pumpLeaderboard(tester);
 
     expect(find.text('5 首'), findsOneWidget);
-    expect(find.text('1 歌A   2 歌B   3 歌C'), findsOneWidget);
+    expect(find.text('1.歌A   2.歌B   3.歌C'), findsOneWidget);
 
     final hero = find
         .ancestor(of: find.text('热歌榜'), matching: find.byType(Pressable))

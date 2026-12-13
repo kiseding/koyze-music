@@ -62,6 +62,7 @@ import '../../lyric/presentation/lyric_provider.dart';
 import '../../lyric/presentation/lyric_share_card.dart';
 import '../../home/presentation/widgets/mini_bar.dart';
 import '../../../core/widgets/koyze_sheet.dart';
+import '../../../core/widgets/koyze_swipe_action_tile.dart';
 import '../../../core/motion/motion_tokens.dart';
 import 'widgets/player_progress_bar.dart';
 import 'widgets/player_spectrum_strip.dart';
@@ -395,9 +396,8 @@ class _PlayerProgress extends ConsumerWidget {
                       // HorizontalDragGestureRecognizer；用普通 GestureDetector
                       // 时谁先判定胜利不确定，PageView 常在中途把后续事件抢
                       // 走，拇指就变成走两下停一下、只能「一段一段」地拖。
-                      double ratioAt(Offset local) => width <= 0
-                          ? 0.0
-                          : (local.dx / width).clamp(0.0, 1.0);
+                      double ratioAt(Offset local) =>
+                          width <= 0 ? 0.0 : (local.dx / width).clamp(0.0, 1.0);
                       final interactiveTrack = RawGestureDetector(
                         behavior: HitTestBehavior.opaque,
                         gestures: <Type, GestureRecognizerFactory>{
@@ -555,7 +555,11 @@ class _FullPlayerArtworkSwitcherState extends State<_FullPlayerArtworkSwitcher>
       try {
         await precacheImage(provider, context);
       } catch (error) {
-        AppLog.instance.record('player', 'artwork load failed: $error', level: AppLogLevel.warning);
+        AppLog.instance.record(
+          'player',
+          'artwork load failed: $error',
+          level: AppLogLevel.warning,
+        );
         // Fall back to the default artwork, but keep the old cover visible until
         // the fallback transition starts. This avoids a blank flash on load fail.
       }
@@ -779,10 +783,7 @@ Rect _fullArtworkRect(
       final m = _cockpitLayoutMetrics(usableW, outerH);
       return Rect.fromLTWH(
         safeLeft + m.hPad,
-        safeTop +
-            _kCockpitAppBarHeight +
-            m.topPad +
-            (m.innerH - m.artSide) / 2,
+        safeTop + _kCockpitAppBarHeight + m.topPad + (m.innerH - m.artSide) / 2,
         m.artSide,
         m.artSide,
       );
@@ -1486,392 +1487,384 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final playerContent = ValueListenableBuilder<double>(
       valueListenable: playerRouteProgress,
       builder: (context, progress, _) {
-          // 读取真实布局几何（上一帧已布局），morph 覆盖层终点与页面内容
-          // 严格一致，展开/收起全程无跳变；未布局（首帧）时回退估算值。
-          _recordMorphTargets();
-          final media = MediaQuery.of(context);
-          final bottomInset = media.padding.bottom > media.viewPadding.bottom
-              ? media.padding.bottom
-              : media.viewPadding.bottom;
-          final bottomSpacing = bottomInset == 0 ? 2.0 : 0.0;
-          final textScale = media.textScaler.scale(1).clamp(1.0, 2.0);
-          final navHeight =
-              36.0 + (textScale - 1) * 20 + bottomInset + bottomSpacing;
-          // 收起目标必须与壳层实际摆放的迷你栏完全一致：竖屏是 66 高的玻璃
-          // 栏，横屏/桌面是 78 高的悬浮卡。这里曾固定按 66 算，桌面和横屏下
-          // 打开播放器时飞行封面比真实封面小一圈、还低 12px，头几帧再弹回
-          // 原位，肉眼就是"打开前闪一下"。
-          final miniHeight = usesSideNavigation
-              ? kMiniBarFloatingHeight
-              : kMiniBarHeight;
-          const miniGap = 11.0;
-          final bottomClearance = bottomInset == 0 ? 11.0 : 0.0;
-          final trailingInset = media.padding.right > media.viewPadding.right
-              ? media.padding.right
-              : media.viewPadding.right;
-          final contentRightInset = usesSideNavigation
-              ? (trailingInset > 20 ? trailingInset : 20.0)
-              : 0.0;
-          // 横屏迷你栏没有底栏，底部与侧边栏保持相同的安全区留白。
-          final miniBottom = usesSideNavigation
-              ? bottomInset + kMiniBarBottomGap
-              : bottomInset == 0
-              ? navHeight + 16 + bottomClearance + miniGap
-              : navHeight + miniGap;
-          final pageWidth = screenW - contentRightInset;
-          final ultraWide = isUltraWideCockpitOf(context);
-          final miniInset = miniPlayerSideInset(
-            pageWidth: pageWidth,
-            usesSideNavigation: usesSideNavigation,
-            ultraWide: ultraWide,
-          );
-          final miniWidth = (screenW - contentRightInset - miniInset * 2).clamp(
-            0.0,
-            screenW,
-          );
-          // 竖屏收起目标是底部迷你播放条；横屏是浮动迷你卡片。
-          final miniBar = KoyzeMiniBarMetrics(
-            screen: Size(screenW, screenH),
-            bottomInset: bottomInset,
-          );
-          final miniRect = usesSideNavigation
-              ? Rect.fromLTWH(
-                  miniInset,
-                  screenH - miniBottom - miniHeight,
-                  miniWidth,
-                  miniHeight,
-                )
-              : miniBar.barRect;
-          final fullRect = Offset.zero & Size(screenW, screenH);
-          final portraitLyrics = _currentPage == 1 && !landscape;
-          final lyricCollapsing =
-              portraitLyrics &&
-              (progress < 1 ||
-                  playerRouteDismissLocked ||
-                  _draggingDown ||
-                  _collapsing ||
-                  _settleController.isAnimating ||
-                  edgeDragActive);
-          final closeT = 1 - progress;
-          // 对称收起（卡片式）：矩形从全屏线性收向目标——封面页→底部 dock，
-          // 歌词页→dock 上方的控件行；内容以矩形中心锚定并按宽度比等比缩放，
-          // 上下从两侧对称裁剪（焦点 = 矩形中心）。
-          final lyricCollapseRect = usesSideNavigation
-              ? _miniLyricRowRect(miniRect)
-              : Rect.fromCenter(
-                  center: miniRect.center,
-                  width: 210,
-                  height: 18,
-                );
-          final collapseTarget = lyricCollapsing ? lyricCollapseRect : miniRect;
-          final currentRect = Rect.lerp(collapseTarget, fullRect, progress)!;
-          final miniArtworkRect = usesSideNavigation
-              ? _miniArtworkRect(miniRect)
-              : miniBar.artworkRect;
-          // 记录值再校验一次：旋屏/分屏之后旧的屏幕坐标就失效了，此时退回
-          // 按当前尺寸估算的矩形，避免封面从屏幕外起飞或落到屏幕外。
-          final measuredArtwork = _artworkRect;
-          final fullArtworkRect =
-              measuredArtwork != null && _isSaneArtworkRect(measuredArtwork)
-              ? measuredArtwork
-              : _fullArtworkRect(context, screenW: screenW, screenH: screenH);
-          final artworkMorphRect = Rect.lerp(
-            miniArtworkRect,
-            fullArtworkRect,
-            progress,
-          )!;
-          final miniPlayButtonRect = usesSideNavigation
-              ? _miniPlayButtonRect(miniRect)
-              : miniBar.playRect;
-          final lyricTargetRect =
-              _lyricPlayRect ??
-              _fullLyricPlayButtonRect(
-                context,
-                screenW: screenW,
-                screenH: screenH,
+        // 读取真实布局几何（上一帧已布局），morph 覆盖层终点与页面内容
+        // 严格一致，展开/收起全程无跳变；未布局（首帧）时回退估算值。
+        _recordMorphTargets();
+        final media = MediaQuery.of(context);
+        final bottomInset = media.padding.bottom > media.viewPadding.bottom
+            ? media.padding.bottom
+            : media.viewPadding.bottom;
+        final bottomSpacing = bottomInset == 0 ? 2.0 : 0.0;
+        final textScale = media.textScaler.scale(1).clamp(1.0, 2.0);
+        final navHeight =
+            36.0 + (textScale - 1) * 20 + bottomInset + bottomSpacing;
+        // 收起目标必须与壳层实际摆放的迷你栏完全一致：竖屏是 66 高的玻璃
+        // 栏，横屏/桌面是 78 高的悬浮卡。这里曾固定按 66 算，桌面和横屏下
+        // 打开播放器时飞行封面比真实封面小一圈、还低 12px，头几帧再弹回
+        // 原位，肉眼就是"打开前闪一下"。
+        final miniHeight = usesSideNavigation
+            ? kMiniBarFloatingHeight
+            : kMiniBarHeight;
+        const miniGap = 11.0;
+        final bottomClearance = bottomInset == 0 ? 11.0 : 0.0;
+        final trailingInset = media.padding.right > media.viewPadding.right
+            ? media.padding.right
+            : media.viewPadding.right;
+        final contentRightInset = usesSideNavigation
+            ? (trailingInset > 20 ? trailingInset : 20.0)
+            : 0.0;
+        // 横屏迷你栏没有底栏，底部与侧边栏保持相同的安全区留白。
+        final miniBottom = usesSideNavigation
+            ? bottomInset + kMiniBarBottomGap
+            : bottomInset == 0
+            ? navHeight + 16 + bottomClearance + miniGap
+            : navHeight + miniGap;
+        final pageWidth = screenW - contentRightInset;
+        final ultraWide = isUltraWideCockpitOf(context);
+        final miniInset = miniPlayerSideInset(
+          pageWidth: pageWidth,
+          usesSideNavigation: usesSideNavigation,
+          ultraWide: ultraWide,
+        );
+        final miniWidth = (screenW - contentRightInset - miniInset * 2).clamp(
+          0.0,
+          screenW,
+        );
+        // 竖屏收起目标是底部迷你播放条；横屏是浮动迷你卡片。
+        final miniBar = KoyzeMiniBarMetrics(
+          screen: Size(screenW, screenH),
+          bottomInset: bottomInset,
+        );
+        final miniRect = usesSideNavigation
+            ? Rect.fromLTWH(
+                miniInset,
+                screenH - miniBottom - miniHeight,
+                miniWidth,
+                miniHeight,
+              )
+            : miniBar.barRect;
+        final fullRect = Offset.zero & Size(screenW, screenH);
+        final portraitLyrics = _currentPage == 1 && !landscape;
+        final lyricCollapsing =
+            portraitLyrics &&
+            (progress < 1 ||
+                playerRouteDismissLocked ||
+                _draggingDown ||
+                _collapsing ||
+                _settleController.isAnimating ||
+                edgeDragActive);
+        final closeT = 1 - progress;
+        // 对称收起（卡片式）：矩形从全屏线性收向目标——封面页→底部 dock，
+        // 歌词页→dock 上方的控件行；内容以矩形中心锚定并按宽度比等比缩放，
+        // 上下从两侧对称裁剪（焦点 = 矩形中心）。
+        final lyricCollapseRect = usesSideNavigation
+            ? _miniLyricRowRect(miniRect)
+            : Rect.fromCenter(center: miniRect.center, width: 210, height: 18);
+        final collapseTarget = lyricCollapsing ? lyricCollapseRect : miniRect;
+        final currentRect = Rect.lerp(collapseTarget, fullRect, progress)!;
+        final miniArtworkRect = usesSideNavigation
+            ? _miniArtworkRect(miniRect)
+            : miniBar.artworkRect;
+        // 记录值再校验一次：旋屏/分屏之后旧的屏幕坐标就失效了，此时退回
+        // 按当前尺寸估算的矩形，避免封面从屏幕外起飞或落到屏幕外。
+        final measuredArtwork = _artworkRect;
+        final fullArtworkRect =
+            measuredArtwork != null && _isSaneArtworkRect(measuredArtwork)
+            ? measuredArtwork
+            : _fullArtworkRect(context, screenW: screenW, screenH: screenH);
+        final artworkMorphRect = Rect.lerp(
+          miniArtworkRect,
+          fullArtworkRect,
+          progress,
+        )!;
+        final miniPlayButtonRect = usesSideNavigation
+            ? _miniPlayButtonRect(miniRect)
+            : miniBar.playRect;
+        final lyricTargetRect =
+            _lyricPlayRect ??
+            _fullLyricPlayButtonRect(
+              context,
+              screenW: screenW,
+              screenH: screenH,
+            );
+        final controlsTargetRect =
+            _controlsPlayRect ??
+            _fullControlsPlayButtonRect(
+              context,
+              screenW: screenW,
+              screenH: screenH,
+            );
+        // 播放键 morph：打开时从迷你栏按钮起飞到当前页按钮位（控件栏/歌词页），
+        // 关闭/拖动时反向**跟手归位**回迷你栏按钮——按钮随滑动进度实时
+        // 缩小并移向迷你栏，松手后从当前位置继续，直到被迷你栏接管。
+        final playButtonTarget = portraitLyrics
+            ? lyricTargetRect
+            : controlsTargetRect;
+        // 播放按钮不跟随整体进度隐没：保持原位置不动，直到动效进入
+        // 最后 35%（progress < 0.35）才开始飞回迷你栏归位，确保肉眼
+        // 可见的归位过程。
+        final btnMorphT = (progress / 0.35).clamp(0.0, 1.0);
+        final playButtonMorphRect = Rect.lerp(
+          playButtonTarget,
+          miniPlayButtonRect,
+          1 - btnMorphT,
+        )!;
+        // 下滑/收拢/回弹期间（拖动中或 settle 动画进行中）除"飞行封面"外
+        // 其它元素随进度线性渐隐：位移 0~10%（progress 1→0.9）内切到
+        // 全透明，回弹时同样线性恢复——松手瞬间不会因公式切换而"卡一下"。
+        final animating =
+            _draggingDown ||
+            _collapsing ||
+            _settleController.isAnimating ||
+            edgeDragActive;
+        // overlay（飞行封面/播放按钮）只在"打开已完成"时让位正文；
+        // 一旦进入关闭/手势驱动则全程可见（封面/按钮随进度完整归位）。
+        final closing = animating || playerRouteDismissLocked;
+        // 仅关闭时：chrome（标题栏、歌名、歌词、进度、按钮、磨砂背景）
+        // 从 progress 1 起就快速淡出，到封面还没明显缩小之前已经全透明，
+        // 只剩飞行封面继续收进迷你栏。
+        //
+        // 以前只有最后 5%（1.00→0.95）才淡，封面已经缩成小方块时其它
+        // 元素还全亮着，看起来就是「封面在动、其它元素没跟着变透明」。
+        // 歌词页收拢另有「整页 shrink 到歌词行」的动效，保留原来的
+        // 「最后一刻再砍层」，让歌词内容在收拢过程中一直可见。
+        final dismissing = closing && progress < 1;
+        final chromeFadeStart = lyricCollapsing ? 0.95 : 0.85;
+        final chromeFade = dismissing
+            ? ((progress - chromeFadeStart) / (1 - chromeFadeStart)).clamp(
+                0.0,
+                1.0,
+              )
+            : 1.0;
+        // 关闭时控件/磨砂/背景走 chromeFade；打开按进度淡入正文。
+        //
+        // 正文是按**宽度比**缩放的（见下方 Transform.scale），而迷你栏本来
+        // 就有约 95% 屏宽，所以第一帧正文就已经是最终尺寸的 94%，到六成
+        // 进度已是 98%。卡片只往上长高，正文于是变成「早就落位、只被一张
+        // 黑幕从下往上揭开」：最先露出来的是最底下的进度条和时间，还被卡片
+        // 下缘切掉半截，观感像界面没搭好。打开时改成随进度淡入，卡片先长成
+        // 形，内容再浮现；关闭保持不透明，否则收拢开头会先灰一层。
+        final contentOpacity = closing
+            ? 1.0
+            : Curves.easeOut.transform(
+                ((progress - 0.50) / 0.42).clamp(0.0, 1.0),
               );
-          final controlsTargetRect =
-              _controlsPlayRect ??
-              _fullControlsPlayButtonRect(
+        // 独立飞行封面在路由未完成时全程可见，大封面必须同步隐藏；否则
+        // 冷启动/快照回读慢时会同时看到全屏封面和缩放中的第二张封面。
+        // progress=1 时交棒给正文封面。
+        // 歌词页关闭：最后 1% 砍掉整层，由真实迷你栏接管。
+        final hideLayer = lyricCollapsing && closeT >= 0.99;
+        // 正文常驻全屏 RepaintBoundary：只有它和它的子层会被抓成位图，
+        // 转场期间逐帧变化的只是外层那张 RawImage 的矩形/透明度。
+        // 正文节点不换父级，PageView 页码、拖拽手势和播放状态都留得住。
+        //
+        // 签名不含 progress：进度 tick 不再重建整页，但 provider 变化
+        // （频谱开关、音质、切歌…）仍会照常刷新正文。
+        final cockpitLandscape = _isCockpitLandscape(
+          context,
+          landscape: landscape,
+          screenW: screenW,
+          screenH: screenH,
+        );
+        final studioLandscape =
+            !cockpitLandscape && landscape && screenW >= 780 && screenH >= 460;
+        final dualPaneStage = studioLandscape || cockpitLandscape;
+        final bodySignature = (
+          currentMusic,
+          playerService,
+          isPlaying,
+          playMode,
+          duration,
+          screenH,
+          screenW,
+          landscape,
+          cockpitLandscape,
+          studioLandscape,
+          _studioRightTab,
+          dismissThreshold,
+          _snapshotReady,
+          _snapshotCaptureFailed,
+          mediaForQuality,
+          spectrumForBody,
+          spectrumSupported,
+          resolvingPlayback,
+          // 页码决定标题（正在播放/歌词）和返回箭头方向。漏了它，
+          // 缓存正文在切到歌词页后仍是封面页那一份，标题和箭头不动。
+          _currentPage,
+          // seek 态必须进签名：进度条要拿 `seeking` 才能进入预览模式。
+          // 漏了它，拖动时正文一直是缓存里那份 `seeking: false`，进度条
+          // 继续跟着真实播放位置走——手指在拖、条子自己往前爬，看起来
+          // 就是「拖不动，只能一段一段地拖或点」。
+          _seeking,
+        );
+        final body = bodySignature == _cachedBodySignature
+            ? _cachedBody!
+            : _cachedBody = _buildPlayerBody(
                 context,
-                screenW: screenW,
-                screenH: screenH,
+                currentMusic,
+                playerService,
+                isPlaying,
+                playMode,
+                duration,
+                screenH,
+                screenW,
+                landscape,
+                dismissThreshold,
+                // chrome 淡出统一在外层做，正文不再随进度重建。
+                1.0,
               );
-          // 播放键 morph：打开时从迷你栏按钮起飞到当前页按钮位（控件栏/歌词页），
-          // 关闭/拖动时反向**跟手归位**回迷你栏按钮——按钮随滑动进度实时
-          // 缩小并移向迷你栏，松手后从当前位置继续，直到被迷你栏接管。
-          final playButtonTarget = portraitLyrics
-              ? lyricTargetRect
-              : controlsTargetRect;
-          // 播放按钮不跟随整体进度隐没：保持原位置不动，直到动效进入
-          // 最后 35%（progress < 0.35）才开始飞回迷你栏归位，确保肉眼
-          // 可见的归位过程。
-          final btnMorphT = (progress / 0.35).clamp(0.0, 1.0);
-          final playButtonMorphRect = Rect.lerp(
-            playButtonTarget,
-            miniPlayButtonRect,
-            1 - btnMorphT,
-          )!;
-          // 下滑/收拢/回弹期间（拖动中或 settle 动画进行中）除"飞行封面"外
-          // 其它元素随进度线性渐隐：位移 0~10%（progress 1→0.9）内切到
-          // 全透明，回弹时同样线性恢复——松手瞬间不会因公式切换而"卡一下"。
-          final animating =
-              _draggingDown ||
-              _collapsing ||
-              _settleController.isAnimating ||
-              edgeDragActive;
-          // overlay（飞行封面/播放按钮）只在"打开已完成"时让位正文；
-          // 一旦进入关闭/手势驱动则全程可见（封面/按钮随进度完整归位）。
-          final closing = animating || playerRouteDismissLocked;
-          // 仅关闭时：chrome（标题栏、歌名、歌词、进度、按钮、磨砂背景）
-          // 从 progress 1 起就快速淡出，到封面还没明显缩小之前已经全透明，
-          // 只剩飞行封面继续收进迷你栏。
+        _cachedBodySignature = bodySignature;
+        final useSnapshot =
+            _routeSnapshot != null &&
+            progress < 1 &&
+            !hideLayer &&
+            (progress > 0 || closing);
+        // 抓图那一帧必须让 layer 真的画出来（opacity 为 0 会跳过绘制）；
+        // chrome 已淡到 0 的收拢尾段例外，那时按全透明放行点击。
+        final double liveOpacity;
+        if (_snapshotCaptureFailed) {
+          // 没有位图：打开时正文随进度淡入（contentOpacity），不再首帧
+          // 全亮——否则顶栏「正在播放」、歌名、控件会在 morph 成形前就整体
+          // 落位，就是用户看到的「正在播放先落位」。关闭时和其它路径一样
+          // 随 chromeFade 淡出——否则封面缩小时标题/歌词/按钮/背景一直亮着，
+          // 就是「封面在动、其它元素没跟着变透明」。
           //
-          // 以前只有最后 5%（1.00→0.95）才淡，封面已经缩成小方块时其它
-          // 元素还全亮着，看起来就是「封面在动、其它元素没跟着变透明」。
-          // 歌词页收拢另有「整页 shrink 到歌词行」的动效，保留原来的
-          // 「最后一刻再砍层」，让歌词内容在收拢过程中一直可见。
-          final dismissing = closing && progress < 1;
-          final chromeFadeStart = lyricCollapsing ? 0.95 : 0.85;
-          final chromeFade = dismissing
-              ? ((progress - chromeFadeStart) / (1 - chromeFadeStart)).clamp(
-                  0.0,
-                  1.0,
-                )
-              : 1.0;
-          // 关闭时控件/磨砂/背景走 chromeFade；打开按进度淡入正文。
-          //
-          // 正文是按**宽度比**缩放的（见下方 Transform.scale），而迷你栏本来
-          // 就有约 95% 屏宽，所以第一帧正文就已经是最终尺寸的 94%，到六成
-          // 进度已是 98%。卡片只往上长高，正文于是变成「早就落位、只被一张
-          // 黑幕从下往上揭开」：最先露出来的是最底下的进度条和时间，还被卡片
-          // 下缘切掉半截，观感像界面没搭好。打开时改成随进度淡入，卡片先长成
-          // 形，内容再浮现；关闭保持不透明，否则收拢开头会先灰一层。
-          final contentOpacity = closing
+          // 下限留 1%（[_hiddenLiveOpacity]）：RenderOpacity 在 alpha=0 时
+          // 整棵子树跳过绘制，抓图边界拿不到 layer；1% 肉眼不可见，又能让
+          // toImage 始终拍到全 alpha 的终态内容（外层 Opacity 不进入
+          // OffsetLayer.toImage 的场景，见 framework layer.dart）。
+          liveOpacity = closing
+              ? chromeFade
+              : math.max(contentOpacity, _hiddenLiveOpacity);
+        } else if (chromeFade <= 0) {
+          liveOpacity = 0.0;
+        } else if (!_snapshotReady) {
+          // 抓图进行中：打开时同样随进度淡入，位图若早到（≤接管窗口）就
+          // 由窗口内容顶替，正文保持 1% 不抢戏；关闭时正文是唯一画面，
+          // 保持全亮等位图或 chromeFade 接管。
+          liveOpacity = closing
               ? 1.0
-              : Curves.easeOut.transform(
-                  ((progress - 0.50) / 0.42).clamp(0.0, 1.0),
-                );
-          // 独立飞行封面在路由未完成时全程可见，大封面必须同步隐藏；否则
-          // 冷启动/快照回读慢时会同时看到全屏封面和缩放中的第二张封面。
-          // progress=1 时交棒给正文封面。
-          // 歌词页关闭：最后 1% 砍掉整层，由真实迷你栏接管。
-          final hideLayer = lyricCollapsing && closeT >= 0.99;
-          // 正文常驻全屏 RepaintBoundary：只有它和它的子层会被抓成位图，
-          // 转场期间逐帧变化的只是外层那张 RawImage 的矩形/透明度。
-          // 正文节点不换父级，PageView 页码、拖拽手势和播放状态都留得住。
-          //
-          // 签名不含 progress：进度 tick 不再重建整页，但 provider 变化
-          // （频谱开关、音质、切歌…）仍会照常刷新正文。
-          final cockpitLandscape = _isCockpitLandscape(
-            context,
-            landscape: landscape,
-            screenW: screenW,
-            screenH: screenH,
-          );
-          final studioLandscape =
-              !cockpitLandscape && landscape && screenW >= 780 && screenH >= 460;
-          final dualPaneStage = studioLandscape || cockpitLandscape;
-          final bodySignature = (
-            currentMusic,
-            playerService,
-            isPlaying,
-            playMode,
-            duration,
-            screenH,
-            screenW,
-            landscape,
-            cockpitLandscape,
-            studioLandscape,
-            _studioRightTab,
-            dismissThreshold,
-            _snapshotReady,
-            _snapshotCaptureFailed,
-            mediaForQuality,
-            spectrumForBody,
-            spectrumSupported,
-            resolvingPlayback,
-            // 页码决定标题（正在播放/歌词）和返回箭头方向。漏了它，
-            // 缓存正文在切到歌词页后仍是封面页那一份，标题和箭头不动。
-            _currentPage,
-            // seek 态必须进签名：进度条要拿 `seeking` 才能进入预览模式。
-            // 漏了它，拖动时正文一直是缓存里那份 `seeking: false`，进度条
-            // 继续跟着真实播放位置走——手指在拖、条子自己往前爬，看起来
-            // 就是「拖不动，只能一段一段地拖或点」。
-            _seeking,
-          );
-          final body = bodySignature == _cachedBodySignature
-              ? _cachedBody!
-              : _cachedBody = _buildPlayerBody(
-                  context,
-                  currentMusic,
-                  playerService,
-                  isPlaying,
-                  playMode,
-                  duration,
-                  screenH,
-                  screenW,
-                  landscape,
-                  dismissThreshold,
-                  // chrome 淡出统一在外层做，正文不再随进度重建。
-                  1.0,
-                );
-          _cachedBodySignature = bodySignature;
-          final useSnapshot =
-              _routeSnapshot != null &&
-              progress < 1 &&
-              !hideLayer &&
-              (progress > 0 || closing);
-          // 抓图那一帧必须让 layer 真的画出来（opacity 为 0 会跳过绘制）；
-          // chrome 已淡到 0 的收拢尾段例外，那时按全透明放行点击。
-          final double liveOpacity;
-          if (_snapshotCaptureFailed) {
-            // 没有位图：打开时正文随进度淡入（contentOpacity），不再首帧
-            // 全亮——否则顶栏「正在播放」、歌名、控件会在 morph 成形前就整体
-            // 落位，就是用户看到的「正在播放先落位」。关闭时和其它路径一样
-            // 随 chromeFade 淡出——否则封面缩小时标题/歌词/按钮/背景一直亮着，
-            // 就是「封面在动、其它元素没跟着变透明」。
-            //
-            // 下限留 1%（[_hiddenLiveOpacity]）：RenderOpacity 在 alpha=0 时
-            // 整棵子树跳过绘制，抓图边界拿不到 layer；1% 肉眼不可见，又能让
-            // toImage 始终拍到全 alpha 的终态内容（外层 Opacity 不进入
-            // OffsetLayer.toImage 的场景，见 framework layer.dart）。
-            liveOpacity = closing
-                ? chromeFade
-                : math.max(contentOpacity, _hiddenLiveOpacity);
-          } else if (chromeFade <= 0) {
-            liveOpacity = 0.0;
-          } else if (!_snapshotReady) {
-            // 抓图进行中：打开时同样随进度淡入，位图若早到（≤接管窗口）就
-            // 由窗口内容顶替，正文保持 1% 不抢戏；关闭时正文是唯一画面，
-            // 保持全亮等位图或 chromeFade 接管。
-            liveOpacity = closing
-                ? 1.0
-                : math.max(contentOpacity, _hiddenLiveOpacity);
-          } else if (useSnapshot) {
-            liveOpacity = chromeFade * _hiddenLiveOpacity;
-          } else if (progress >= 1) {
-            liveOpacity = chromeFade;
-          } else {
-            liveOpacity = chromeFade * contentOpacity;
-          }
-          // 位图透明度。
-          //
-          // 打开时必须是 1：位图接管的那一刻，实时正文正被压到 1%（见
-          // [_hiddenLiveOpacity]），位图若还跟着 contentOpacity（0.5 之后才
-          // 浮现）就是 0，整页——包括封面虚化背景——瞬间消失，只剩飞行封面
-          // 在放大，到半程正文再淡回来。实测观感就是「打开动画走了两遍」。
-          // 位图里本来就是终态内容，直接顶替即可；大封面因为抓图时是隐藏
-          // 状态，由外层飞行封面盖住，两者几何一致。
-          //
-          // 关闭时位图跟 chromeFade 一起淡，和其它路径保持同一套收尾。
-          final snapshotOpacity = closing ? chromeFade : 1.0;
-          return Stack(
-            key: _morphStackKey,
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(
-                child: Opacity(
-                  opacity: liveOpacity,
-                  // 转场期间冻结流动背景的 ticker，别为一张即将被位图
-                  // 顶替的画面继续跑整屏虚化变换。
-                  child: TickerMode(
-                    // 抓图前停掉 ticker：歌词淡入等动画会让边界一直处于
-                    // needsPaint，toImage 会直接断言失败。
-                    // 没有快照时正文就是唯一画面源，不能因为等待 GPU
-                    // 回读而关闭 ticker；发布构建下回读可能一直失败。
-                    enabled: !useSnapshot,
-                    child: RepaintBoundary(key: _routeSnapshotKey, child: body),
-                  ),
+              : math.max(contentOpacity, _hiddenLiveOpacity);
+        } else if (useSnapshot) {
+          liveOpacity = chromeFade * _hiddenLiveOpacity;
+        } else if (progress >= 1) {
+          liveOpacity = chromeFade;
+        } else {
+          liveOpacity = chromeFade * contentOpacity;
+        }
+        // 位图透明度。
+        //
+        // 打开时必须是 1：位图接管的那一刻，实时正文正被压到 1%（见
+        // [_hiddenLiveOpacity]），位图若还跟着 contentOpacity（0.5 之后才
+        // 浮现）就是 0，整页——包括封面虚化背景——瞬间消失，只剩飞行封面
+        // 在放大，到半程正文再淡回来。实测观感就是「打开动画走了两遍」。
+        // 位图里本来就是终态内容，直接顶替即可；大封面因为抓图时是隐藏
+        // 状态，由外层飞行封面盖住，两者几何一致。
+        //
+        // 关闭时位图跟 chromeFade 一起淡，和其它路径保持同一套收尾。
+        final snapshotOpacity = closing ? chromeFade : 1.0;
+        return Stack(
+          key: _morphStackKey,
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              child: Opacity(
+                opacity: liveOpacity,
+                // 转场期间冻结流动背景的 ticker，别为一张即将被位图
+                // 顶替的画面继续跑整屏虚化变换。
+                child: TickerMode(
+                  // 抓图前停掉 ticker：歌词淡入等动画会让边界一直处于
+                  // needsPaint，toImage 会直接断言失败。
+                  // 没有快照时正文就是唯一画面源，不能因为等待 GPU
+                  // 回读而关闭 ticker；发布构建下回读可能一直失败。
+                  enabled: !useSnapshot,
+                  child: RepaintBoundary(key: _routeSnapshotKey, child: body),
                 ),
               ),
-              // 全屏时不再叠 morph 层：正文已经铺满，再盖一层 DecoratedBox
-              // 会吞掉拖拽手势；快照层只在真正转场期间出现。
-              if (!hideLayer && progress < 1 && (progress > 0 || closing))
-                Positioned.fromRect(
-                  rect: currentRect,
-                  // 收拢锁定后 sheet 缩在目标位置且不可见，必须放行点击，
-                  // 否则迷你栏要等路由移除后才能交互。
-                  child: IgnorePointer(
-                    ignoring: progress <= 0 && !animating,
-                    // 歌词页收拢时随进度浮现卡片阴影（与迷你栏同款）；
-                    // 封面页路径无阴影。
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(
-                          16 * (1 - progress),
-                        ),
-                        boxShadow: lyricCollapsing
-                            ? [
-                                BoxShadow(
-                                  color: Colors.black.withValues(
-                                    alpha:
-                                        (AppColors.isDark(context)
-                                            ? 0.40
-                                            : 0.10) *
-                                        closeT,
-                                  ),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 2),
+            ),
+            // 全屏时不再叠 morph 层：正文已经铺满，再盖一层 DecoratedBox
+            // 会吞掉拖拽手势；快照层只在真正转场期间出现。
+            if (!hideLayer && progress < 1 && (progress > 0 || closing))
+              Positioned.fromRect(
+                rect: currentRect,
+                // 收拢锁定后 sheet 缩在目标位置且不可见，必须放行点击，
+                // 否则迷你栏要等路由移除后才能交互。
+                child: IgnorePointer(
+                  ignoring: progress <= 0 && !animating,
+                  // 歌词页收拢时随进度浮现卡片阴影（与迷你栏同款）；
+                  // 封面页路径无阴影。
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16 * (1 - progress)),
+                      boxShadow: lyricCollapsing
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha:
+                                      (AppColors.isDark(context)
+                                          ? 0.40
+                                          : 0.10) *
+                                      closeT,
                                 ),
-                              ]
-                            : const <BoxShadow>[],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(
-                          16 * (1 - progress),
-                        ),
-                        child: OverflowBox(
-                          alignment: Alignment.center,
-                          minWidth: screenW,
-                          maxWidth: screenW,
-                          minHeight: screenH,
-                          maxHeight: screenH,
-                          child: Transform.scale(
-                            scale: currentRect.width / screenW,
-                            child: useSnapshot
-                                ? Opacity(
-                                    opacity: snapshotOpacity,
-                                    child: SizedBox(
+                                blurRadius: 12,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
+                          : const <BoxShadow>[],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16 * (1 - progress)),
+                      child: OverflowBox(
+                        alignment: Alignment.center,
+                        minWidth: screenW,
+                        maxWidth: screenW,
+                        minHeight: screenH,
+                        maxHeight: screenH,
+                        child: Transform.scale(
+                          scale: currentRect.width / screenW,
+                          child: useSnapshot
+                              ? Opacity(
+                                  opacity: snapshotOpacity,
+                                  child: SizedBox(
+                                    width: screenW,
+                                    height: screenH,
+                                    child: RawImage(
+                                      image: _routeSnapshot,
                                       width: screenW,
                                       height: screenH,
-                                      child: RawImage(
-                                        image: _routeSnapshot,
-                                        width: screenW,
-                                        height: screenH,
-                                        fit: BoxFit.fill,
-                                      ),
+                                      fit: BoxFit.fill,
                                     ),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
                         ),
                       ),
                     ),
                   ),
                 ),
-              if (_currentPage == 0 || dualPaneStage)
-                _RouteArtworkMorphOverlay(
-                  // 转场里的飞行封面。测试用它量矩形：这个矩形一旦和正文
-                  // 封面不一致，打开/关闭就会「闪一下」或飞出屏幕。
-                  key: const ValueKey('full-player-flight-artwork'),
-                  rect: artworkMorphRect,
-                  progress: progress,
-                  closing: closing,
-                  artwork: currentMusic.artwork,
-                  fallback: _defaultArtwork,
-                )
-              else if (!lyricCollapsing)
-                _RoutePlayButtonMorphOverlay(
-                  rect: playButtonMorphRect,
-                  progress: progress,
-                  closing: closing,
-                  isPlaying: isPlaying,
-                ),
-            ],
-          );
-        },
-      );
+              ),
+            if (_currentPage == 0 || dualPaneStage)
+              _RouteArtworkMorphOverlay(
+                // 转场里的飞行封面。测试用它量矩形：这个矩形一旦和正文
+                // 封面不一致，打开/关闭就会「闪一下」或飞出屏幕。
+                key: const ValueKey('full-player-flight-artwork'),
+                rect: artworkMorphRect,
+                progress: progress,
+                closing: closing,
+                artwork: currentMusic.artwork,
+                fallback: _defaultArtwork,
+              )
+            else if (!lyricCollapsing)
+              _RoutePlayButtonMorphOverlay(
+                rect: playButtonMorphRect,
+                progress: progress,
+                closing: closing,
+                isPlaying: isPlaying,
+              ),
+          ],
+        );
+      },
+    );
     return Theme.of(context).brightness == Brightness.dark
         ? DarkSystemBars(child: playerContent)
         : playerContent;
@@ -1946,11 +1939,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   final shouldClose =
                       _dragOffset > dismissThreshold || velocity > 900;
                   Duration settleFor(double target) {
-                    final remaining =
-                        (target - playerRouteProgress.value).abs().clamp(
-                          0.18,
-                          1.0,
-                        );
+                    final remaining = (target - playerRouteProgress.value)
+                        .abs()
+                        .clamp(0.18, 1.0);
                     final baseMs = target == 0 ? 220 : 240;
                     final speedBoost = velocity.abs() > 900
                         ? (900 / velocity.abs()).clamp(0.55, 1.0)
@@ -2058,12 +2049,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       ),
                     ),
                     Expanded(
-                      child: _isCockpitLandscape(
-                        context,
-                        landscape: landscape,
-                        screenW: screenW,
-                        screenH: screenH,
-                      )
+                      child:
+                          _isCockpitLandscape(
+                            context,
+                            landscape: landscape,
+                            screenW: screenW,
+                            screenH: screenH,
+                          )
                           ? _buildCockpitUltraWideBody(
                               context,
                               currentMusic: currentMusic,
@@ -2538,12 +2530,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           final tightHeight = innerH < 360;
           final compactControls = innerH < 430;
           return Padding(
-            padding: EdgeInsets.fromLTRB(
-              hPad,
-              m.topPad,
-              hPad,
-              m.bottomPad,
-            ),
+            padding: EdgeInsets.fromLTRB(hPad, m.topPad, hPad, m.bottomPad),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -2628,9 +2615,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               ),
                             ],
                             SizedBox(
-                              height: largeCockpit
-                                  ? 14
-                                  : (tightHeight ? 2 : 6),
+                              height: largeCockpit ? 14 : (tightHeight ? 2 : 6),
                             ),
                             _PlayerProgress(
                               duration: duration,
@@ -2690,7 +2675,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(24),
                       child: AnimatedSwitcher(
-                        duration: motionDuration(context, MotionDuration.normal),
+                        duration: motionDuration(
+                          context,
+                          MotionDuration.normal,
+                        ),
                         switchInCurve: MotionCurve.easeOut,
                         switchOutCurve: Curves.easeIn,
                         child: _studioRightTab == 0
@@ -3090,7 +3078,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         // 融入封面双色氛围弥散光晕，增强大封面漂浮纵深感。
                         BoxShadow(
                           color:
-                              (ref.watch(coverPaletteProvider).valueOrNull
+                              (ref
+                                          .watch(coverPaletteProvider)
+                                          .valueOrNull
                                           ?.secondary ??
                                       AppColors.accentOf(context))
                                   .withValues(
@@ -4088,6 +4078,7 @@ class _PlaybackQueueSheet extends ConsumerStatefulWidget {
 }
 
 class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
+  final _swipes = KoyzeSwipeController();
   bool _heartModeBusy = false;
 
   /// 长按任意一首进入编辑模式：面板不换一层，标题、列表原地变成可拖拽
@@ -4123,10 +4114,39 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
 
   @override
   void dispose() {
+    _swipes.dispose();
     super.dispose();
   }
 
-  Widget _wrapQueueScrollable(Widget child) => child;
+  Widget _wrapQueueScrollable(Widget child) =>
+      NotificationListener<ScrollStartNotification>(
+        onNotification: (_) {
+          _swipes.close();
+          return false;
+        },
+        child: child,
+      );
+
+  Widget _swipeNext({
+    required Object itemKey,
+    required bool enabled,
+    required Future<void> Function() schedule,
+    required Widget child,
+  }) => KoyzeSwipeActionTile(
+    controller: _swipes,
+    itemKey: itemKey,
+    enabled: enabled,
+    actionIcon: Icons.playlist_play_rounded,
+    iconOnly: true,
+    actionExtent: 64,
+    actionColor: AppColors.accentOf(context),
+    actionLabel: S.of(context).playNext,
+    onAction: () async {
+      await schedule();
+      if (mounted) setState(() {});
+    },
+    child: child,
+  );
 
   /// 长按任意一行进入编辑模式。编辑的是播放器里已载入的队列，
   /// 与原来那张独立的「编辑播放队列」面板是同一份数据，只是不再叠一层。
@@ -4184,8 +4204,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
 
   Future<void> _playNextFromEdit(int index) async {
     if (index < 0 || index >= _editItems.length) return;
-    final song = MusicItem.fromJson(_editItems[index].extras ?? const {});
-    await widget.playerService.playNext(song);
+    await widget.playerService.queueNextAt(index, _editItems[index]);
     if (!mounted) return;
     setState(() {
       _editItems = List<MediaItem>.of(widget.playerService.queue);
@@ -4315,81 +4334,90 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                   final isPlaying = globalIndex == currentIndex;
                   final isDark = AppColors.isDark(context);
                   final accentText = AppColors.accentTextOf(context);
-                  return Container(
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 1,
+                  return _swipeNext(
+                    itemKey: (globalIndex, item.identityKey),
+                    enabled: !isPlaying && !loading,
+                    schedule: () => widget.playerService.queueNextFromPage(
+                      widget.lazyPlaylistId!,
+                      globalIndex,
+                      item,
                     ),
-                    decoration: isPlaying
-                        ? BoxDecoration(
-                            color: AppColors.accentOf(
-                              context,
-                            ).withValues(alpha: isDark ? 0.14 : 0.09),
-                            borderRadius: BorderRadius.circular(12),
-                          )
-                        : null,
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 1,
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      minTileHeight: _queueTileHeight - 2,
-                      leading: SizedBox(
-                        width: 28,
-                        child: Center(
-                          child: isPlaying
-                              ? Icon(
-                                  Icons.play_arrow_rounded,
-                                  color: accentText,
-                                  size: 20,
-                                )
-                              : Text(
-                                  '${globalIndex + 1}',
-                                  style: TextStyle(
-                                    color: AppColors.mutedText(context),
-                                    fontSize: 13,
-                                    fontFeatures: AppText.tabular,
+                      decoration: isPlaying
+                          ? BoxDecoration(
+                              color: AppColors.accentOf(
+                                context,
+                              ).withValues(alpha: isDark ? 0.14 : 0.09),
+                              borderRadius: BorderRadius.circular(12),
+                            )
+                          : null,
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        minTileHeight: _queueTileHeight - 2,
+                        leading: SizedBox(
+                          width: 28,
+                          child: Center(
+                            child: isPlaying
+                                ? Icon(
+                                    Icons.play_arrow_rounded,
+                                    color: accentText,
+                                    size: 20,
+                                  )
+                                : Text(
+                                    '${globalIndex + 1}',
+                                    style: TextStyle(
+                                      color: AppColors.mutedText(context),
+                                      fontSize: 13,
+                                      fontFeatures: AppText.tabular,
+                                    ),
                                   ),
-                                ),
+                          ),
                         ),
-                      ),
-                      title: Text(
-                        item.name,
-                        style: TextStyle(
-                          color: isPlaying
-                              ? accentText
-                              : AppColors.onScaffold(context),
-                          fontSize: 14,
-                          fontWeight: isPlaying
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                        title: Text(
+                          item.name,
+                          style: TextStyle(
+                            color: isPlaying
+                                ? accentText
+                                : AppColors.onScaffold(context),
+                            fontSize: 14,
+                            fontWeight: isPlaying
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        item.singer,
-                        style: TextStyle(
-                          color: AppColors.mutedText(context),
-                          fontSize: 12,
+                        subtitle: Text(
+                          item.singer,
+                          style: TextStyle(
+                            color: AppColors.mutedText(context),
+                            fontSize: 12,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        trailing: FavoriteButton(
+                          song: item,
+                          isFavorite: isFavoriteMusic(item, favoriteSongs),
+                        ),
+                        onLongPress: _startEditing,
+                        onTap: loading
+                            ? null
+                            : () async {
+                                await _playAt(globalIndex);
+                                if (context.mounted) Navigator.pop(context);
+                              },
                       ),
-                      trailing: FavoriteButton(
-                        song: item,
-                        isFavorite: isFavoriteMusic(item, favoriteSongs),
-                      ),
-                      onLongPress: _startEditing,
-                      onTap: loading
-                          ? null
-                          : () async {
-                              await _playAt(globalIndex);
-                              if (context.mounted) Navigator.pop(context);
-                            },
                     ),
                   );
                 },
@@ -4429,9 +4457,10 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
     if (_editing) return _buildEditMode(context);
 
     final playlistId = widget.lazyPlaylistId;
+    ref.watch(currentMediaItemProvider);
     final currentIndex = playlistId != null
         ? _lazyCurrentIndex()
-        : widget.currentIndex;
+        : widget.playerService.currentIndex;
 
     if (playlistId != null) {
       final lazySongCount = widget.playerService.currentLazyPlaylistSongCount;
@@ -4545,10 +4574,13 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
           minimumSize: const Size(0, 36),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           shape: const StadiumBorder(),
-          backgroundColor: AppColors.accentOf(context).withValues(
-            alpha: AppColors.isDark(context) ? 0.16 : 0.11,
+          backgroundColor: AppColors.accentOf(
+            context,
+          ).withValues(alpha: AppColors.isDark(context) ? 0.16 : 0.11),
+          textStyle: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
           ),
-          textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
         ),
         child: Text(s.editDone),
       ),
@@ -4685,7 +4717,10 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
           minimumSize: const Size(0, 34),
           shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -4779,82 +4814,92 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                           final song = MusicItem.fromJson(
                             item.extras ?? const {},
                           );
-                          return Container(
-                            margin: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 1,
+                          return _swipeNext(
+                            itemKey: (queueIndex, item.id),
+                            enabled: !isPlaying,
+                            schedule: () => widget.playerService.queueNextAt(
+                              queueIndex,
+                              item,
                             ),
-                            decoration: isPlaying
-                                ? BoxDecoration(
-                                    color: AppColors.accentOf(
-                                      context,
-                                    ).withValues(alpha: isDark ? 0.14 : 0.09),
-                                    borderRadius: BorderRadius.circular(12),
-                                  )
-                                : null,
-                            child: ListTile(
-                              dense: true,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 10,
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 1,
                               ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              minTileHeight: _queueTileHeight - 2,
-                              leading: SizedBox(
-                                width: 28,
-                                child: Center(
-                                  child: isPlaying
-                                      ? Icon(
-                                          Icons.play_arrow_rounded,
-                                          color: accentText,
-                                          size: 20,
-                                        )
-                                      : Text(
-                                          '${queueIndex + 1}',
-                                          style: TextStyle(
-                                            color: AppColors.mutedText(context),
-                                            fontSize: 13,
-                                            fontFeatures: AppText.tabular,
+                              decoration: isPlaying
+                                  ? BoxDecoration(
+                                      color: AppColors.accentOf(
+                                        context,
+                                      ).withValues(alpha: isDark ? 0.14 : 0.09),
+                                      borderRadius: BorderRadius.circular(12),
+                                    )
+                                  : null,
+                              child: ListTile(
+                                dense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                minTileHeight: _queueTileHeight - 2,
+                                leading: SizedBox(
+                                  width: 28,
+                                  child: Center(
+                                    child: isPlaying
+                                        ? Icon(
+                                            Icons.play_arrow_rounded,
+                                            color: accentText,
+                                            size: 20,
+                                          )
+                                        : Text(
+                                            '${queueIndex + 1}',
+                                            style: TextStyle(
+                                              color: AppColors.mutedText(
+                                                context,
+                                              ),
+                                              fontSize: 13,
+                                              fontFeatures: AppText.tabular,
+                                            ),
                                           ),
-                                        ),
+                                  ),
                                 ),
-                              ),
-                              title: Text(
-                                item.title,
-                                style: TextStyle(
-                                  color: isPlaying
-                                      ? accentText
-                                      : AppColors.onScaffold(context),
-                                  fontSize: 14,
-                                  fontWeight: isPlaying
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
+                                title: Text(
+                                  item.title,
+                                  style: TextStyle(
+                                    color: isPlaying
+                                        ? accentText
+                                        : AppColors.onScaffold(context),
+                                    fontSize: 14,
+                                    fontWeight: isPlaying
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                item.artist ?? '',
-                                style: TextStyle(
-                                  color: AppColors.mutedText(context),
-                                  fontSize: 12,
+                                subtitle: Text(
+                                  item.artist ?? '',
+                                  style: TextStyle(
+                                    color: AppColors.mutedText(context),
+                                    fontSize: 12,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              trailing: FavoriteButton(
-                                song: song,
-                                isFavorite: isFavoriteMusic(
-                                  song,
-                                  favoriteSongs,
+                                trailing: FavoriteButton(
+                                  song: song,
+                                  isFavorite: isFavoriteMusic(
+                                    song,
+                                    favoriteSongs,
+                                  ),
                                 ),
+                                onLongPress: _startEditing,
+                                onTap: () async {
+                                  await _playAt(queueIndex);
+                                  if (context.mounted) Navigator.pop(context);
+                                },
                               ),
-                              onLongPress: _startEditing,
-                              onTap: () async {
-                                await _playAt(queueIndex);
-                                if (context.mounted) Navigator.pop(context);
-                              },
                             ),
                           );
                         },

@@ -33,7 +33,12 @@ class PlayerService {
   final ArtworkResolver? _artworkResolver;
   int _queueGeneration = 0;
 
-  int beginQueueReplacement() => ++_queueGeneration;
+  LazyPlaylistWindow? _lazyWindow;
+
+  int beginQueueReplacement() {
+    _lazyWindow = null;
+    return ++_queueGeneration;
+  }
 
   bool ownsQueueReplacement(int generation) => generation == _queueGeneration;
 
@@ -167,6 +172,7 @@ class PlayerService {
       loadPage: loadPage,
     );
     currentLazyPlaylistId = playlistId;
+    _lazyWindow = window;
     currentLazyPlaylistSongCount = songCount;
     nowPlayingLeaderboardId = null;
 
@@ -336,9 +342,10 @@ class PlayerService {
     List<MusicItem> songs,
   ) async {
     if (_isDisliked == null || songs.isEmpty) {
-      return (List<MusicItem>.of(songs), [
-        for (var i = 0; i < songs.length; i++) i,
-      ]);
+      return (
+        List<MusicItem>.of(songs),
+        [for (var i = 0; i < songs.length; i++) i],
+      );
     }
     final result = <MusicItem>[];
     final origins = <int>[];
@@ -509,7 +516,11 @@ class PlayerService {
       try {
         songs.add(MusicItem.fromJson(Map<String, dynamic>.from(extras)));
       } catch (error) {
-        AppLog.instance.record('player', 'non-MusicItem entry skipped: $error', level: AppLogLevel.warning);
+        AppLog.instance.record(
+          'player',
+          'non-MusicItem entry skipped: $error',
+          level: AppLogLevel.warning,
+        );
         // 队列项不是从 MusicItem 来的（本地扫描的曲目只有文件路径），跳过。
       }
     }
@@ -632,6 +643,61 @@ class PlayerService {
   int get currentIndex {
     if (audioHandler is! LxAudioHandler) return -1;
     return (audioHandler as LxAudioHandler).currentQueueIndex;
+  }
+
+  /// 原位调整已载入的条目，保留重复歌曲和分页加载器。
+  Future<void> queueNextAt(int index, MediaItem expected) async {
+    final items = List<MediaItem>.of(queue);
+    if (index < 0 ||
+        index >= items.length ||
+        !identical(items[index], expected)) {
+      return;
+    }
+    await _scheduleNext(items, index, expected);
+  }
+
+  Future<void> queueNextFromPage(
+    String playlistId,
+    int index,
+    MusicItem song,
+  ) async {
+    final window = _lazyWindow;
+    if (window == null ||
+        playlistId != currentLazyPlaylistId ||
+        index < 0 ||
+        index >= window.length) {
+      return;
+    }
+    final items = List<MediaItem>.of(queue);
+    final loaded = items.indexWhere(
+      (item) =>
+          item.extras?['_lazyPlaylistIndex'] == index &&
+          _mediaIdentity(item) == song.identityKey,
+    );
+    if (loaded < 0) window.skipRemaining(index);
+    await _scheduleNext(
+      items,
+      loaded,
+      loaded < 0
+          ? _convertToMediaItemSync(song, lazyPlaylistIndex: index)
+          : items[loaded],
+    );
+  }
+
+  Future<void> _scheduleNext(
+    List<MediaItem> items,
+    int index,
+    MediaItem item,
+  ) async {
+    final current = currentIndex;
+    if (current < 0 || current >= items.length || index == current) return;
+    final handler = audioHandler as LxAudioHandler;
+    if (index != current + 1) {
+      if (index >= 0) items.removeAt(index);
+      items.insert(index >= 0 && index < current ? current : current + 1, item);
+      await handler.updateQueue(items);
+    }
+    handler.prioritizeNext(item);
   }
 
   Future<void> playNext(MusicItem song) async {

@@ -8,7 +8,6 @@ import '../../../core/widgets/adaptive_song_list.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
-import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/koyze_song_tile.dart';
@@ -45,25 +44,7 @@ class NasPlaylistDetailScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       extendBodyBehindAppBar: true,
-      appBar: KoyzePageAppBar(
-        title: title,
-        actions: [
-          songsAsync.maybeWhen(
-            data: (songs) => songs.isEmpty
-                ? const SizedBox.shrink()
-                : FxIconButton(
-                    tooltip: S.of(context).playAll,
-                    icon: Icon(
-                      Icons.play_circle_fill,
-                      color: AppColors.accentOf(context),
-                      size: 28,
-                    ),
-                    onPressed: () => _play(context, ref, songs, 0),
-                  ),
-            orElse: () => const SizedBox.shrink(),
-          ),
-        ],
-      ),
+      appBar: KoyzePageAppBar(title: title),
       body: songsAsync.when(
         loading: () => ShellContentFrame(
           child: SingleChildScrollView(

@@ -26,7 +26,6 @@ class NasCollectionScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final on = AppColors.onScaffold(context);
     final muted = AppColors.mutedText(context);
-    final accent = AppColors.accentOf(context);
     final songs = collection.songs;
 
     return Scaffold(
@@ -38,11 +37,6 @@ class NasCollectionScreen extends ConsumerWidget {
             tooltip: S.of(context).downloadCollection,
             icon: Icon(Icons.download_outlined, color: on),
             onPressed: () => _downloadAll(context, ref, songs),
-          ),
-          FxIconButton(
-            tooltip: S.of(context).playAll,
-            icon: Icon(Icons.play_circle_fill, color: accent, size: 28),
-            onPressed: songs.isEmpty ? null : () => _play(ref, songs, 0),
           ),
         ],
       ),
@@ -165,7 +159,11 @@ class NasCollectionScreen extends ConsumerWidget {
           .read(playerServiceProvider)
           .playPlaylist(songs, index: index, manualPlayName: songs[index].name);
     } catch (error) {
-      AppLog.instance.record('nas', 'collection load failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'nas',
+        'collection load failed: $error',
+        level: AppLogLevel.warning,
+      );
       // 播放失败由播放器自己提示。
     }
   }

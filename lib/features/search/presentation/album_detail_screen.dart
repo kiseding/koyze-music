@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/artwork_image.dart';
-import '../../../core/widgets/card_play_button.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
@@ -12,7 +11,6 @@ import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/koyze_song_tile.dart';
 import '../../../core/widgets/landscape_split_pane.dart';
 import '../../../core/widgets/loading_widget.dart';
-import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../l10n/app_strings.dart';
 import '../../player/domain/music_item.dart';
@@ -75,21 +73,6 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
         title: widget.albumName.isEmpty
             ? S.of(context).unknownAlbum
             : widget.albumName,
-        actions: [
-          tracks.maybeWhen(
-            data: (list) => list.playable && list.songs.isNotEmpty
-                ? TextButton.icon(
-                    onPressed: () => _playFrom(list.songs, 0),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.accentTextOf(context),
-                    ),
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(S.of(context).playAll),
-                  )
-                : const SizedBox.shrink(),
-            orElse: () => const SizedBox.shrink(),
-          ),
-        ],
       ),
       body: ShellContentFrame(
         maxWidth: 1180,
@@ -144,14 +127,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
                       ];
                     }
                     return [
-                      SliverToBoxAdapter(
-                        child: _AlbumSummary(
-                          list: list,
-                          onPlayAll: list.playable && list.songs.isNotEmpty
-                              ? () => _playFrom(list.songs, 0)
-                              : null,
-                        ),
-                      ),
+                      SliverToBoxAdapter(child: _AlbumSummary(list: list)),
                       SliverPadding(
                         padding: EdgeInsets.fromLTRB(
                           AppSpace.pageHorizontal,
@@ -185,12 +161,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
                 0,
                 20 + bottomInset,
               ),
-              leading: _AlbumSidebarCard(
-                list: dataList,
-                onPlayAll: dataList.playable && dataList.songs.isNotEmpty
-                    ? () => _playFrom(dataList.songs, 0)
-                    : null,
-              ),
+              leading: _AlbumSidebarCard(list: dataList),
               trailing: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
                   0,
@@ -294,10 +265,9 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
 }
 
 class _AlbumSidebarCard extends StatelessWidget {
-  const _AlbumSidebarCard({required this.list, this.onPlayAll});
+  const _AlbumSidebarCard({required this.list});
 
   final AlbumTrackList list;
-  final VoidCallback? onPlayAll;
 
   Widget _coverFallback(BuildContext context, double extent) => Container(
     width: extent,
@@ -312,8 +282,6 @@ class _AlbumSidebarCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppColors.accentOf(context);
-    final onAccent = AppColors.onAccentOf(context);
     final isDark = AppColors.isDark(context);
     final artwork = list.songs
         .map((song) => song.artwork)
@@ -416,42 +384,6 @@ class _AlbumSidebarCard extends StatelessWidget {
                   fontFeatures: AppText.tabular,
                 ),
               ),
-              if (onPlayAll != null) ...[
-                const SizedBox(height: 14),
-                Pressable(
-                  semanticLabel: S.of(context).playAll,
-                  onTap: onPlayAll,
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    height: 36,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: accent,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.play_arrow_rounded,
-                          size: 19,
-                          color: onAccent,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          S.of(context).playAll,
-                          style: TextStyle(
-                            color: onAccent,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            height: 1.0,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         );
@@ -461,10 +393,9 @@ class _AlbumSidebarCard extends StatelessWidget {
 }
 
 class _AlbumSummary extends StatelessWidget {
-  const _AlbumSummary({required this.list, this.onPlayAll});
+  const _AlbumSummary({required this.list});
 
   final AlbumTrackList list;
-  final VoidCallback? onPlayAll;
 
   Widget _coverFallback(BuildContext context) => Container(
     width: 88,
@@ -479,7 +410,6 @@ class _AlbumSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppColors.accentOf(context);
     final artwork = list.songs
         .map((song) => song.artwork)
         .firstWhere((url) => url != null && url.isNotEmpty, orElse: () => null);
@@ -558,20 +488,6 @@ class _AlbumSummary extends StatelessWidget {
                 ],
               ),
             ),
-            if (onPlayAll != null) ...[
-              const SizedBox(width: 10),
-              CardPlayButton(
-                size: 42,
-                color: AppColors.onAccentOf(context),
-                backgroundColor: accent,
-                onPressed: onPlayAll,
-                icon: Icon(
-                  Icons.play_arrow_rounded,
-                  color: AppColors.onAccentOf(context),
-                  size: 24,
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -615,10 +531,7 @@ class _AlbumTrackRow extends StatelessWidget {
                 child: SizedBox(
                   width: 15,
                   height: 15,
-                  child: AppLoadingIndicator(
-                    strokeWidth: 2,
-                    color: accentText,
-                  ),
+                  child: AppLoadingIndicator(strokeWidth: 2, color: accentText),
                 ),
               ),
             )
