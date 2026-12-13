@@ -574,8 +574,10 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
       final playlistService = ref.read(playlistServiceProvider);
       final revision = ref.read(localMusicRevisionProvider.notifier);
       _progress(s.copyingAudioFiles(0, paths.length), total: paths.length);
+      var duplicates = 0;
       final imported = await library.importAudioFiles(
         paths,
+        onDuplicate: () => duplicates++,
         onCopyProgress: (done, total) => _progress(
           s.copyingAudioFiles(done, total),
           done: done,
@@ -584,12 +586,23 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
         onProgress: (done, total) =>
             _progress(s.readingMetadata(done, total), done: done, total: total),
       );
-      final summary = s.importM3uResult(
-        imported.length,
-        paths.length - imported.length,
-      );
-      if (imported.isEmpty) {
+      final summary = [
+        if (duplicates < paths.length)
+          s.importM3uResult(imported.length, paths.length - imported.length),
+        if (duplicates > 0) s.duplicateAudioSkipped(duplicates),
+      ].join('\n');
+      if (imported.isEmpty && duplicates == 0) {
         _finishUpdate(summary, AppNotificationType.warning);
+        return;
+      }
+      final duplicateResult = duplicates == paths.length
+          ? AppNotificationType.info
+          : AppNotificationType.warning;
+      // 旧版歌单可能仍有多份，或上次复制成功后同步中断。仅选中重复文件时
+      // 也要能恢复数量不符的歌单，数量一致时保留用户的排序。
+      if (imported.isEmpty &&
+          playlistService.local?.songCount == library.fileCount) {
+        _finishUpdate(summary, duplicateResult);
         return;
       }
       // 先同步可播放的本地歌曲，在线匹配仅处理这次新入库的文件。
@@ -605,7 +618,9 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
       } finally {
         revision.state++;
       }
-      if (mounted) {
+      if (imported.isEmpty) {
+        _finishUpdate(summary, duplicateResult);
+      } else if (mounted) {
         await _scrapeAndSync(library, summary: summary, onlyPaths: imported);
       }
     } catch (error, stackTrace) {

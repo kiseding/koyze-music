@@ -502,6 +502,7 @@
   "importedFiles": "导入的文件",
   "copyingAudioFiles": "正在复制音频文件 {done} / {total}",
   "importAudioFailed": "音频文件导入失败",
+  "duplicateAudioSkipped": "已跳过 {count} 首重复音频",
   "scanSourcesFailed": "有 {count} 个来源扫描失败",
   "localMatchResult": "已匹配 {matched} / {total} 首 · 封面 {artwork} 首 · 歌词 {lyrics} 首",
   "localMatchErrors": "有 {count} 首刮削失败，请稍后重试",

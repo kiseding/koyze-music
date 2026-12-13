@@ -1457,6 +1457,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importAudioFailed => '音频文件导入失败';
 
   @override
+  String duplicateAudioSkipped(int count) {
+    return '已跳过 $count 首重复音频';
+  }
+
+  @override
   String scanSourcesFailed(int count) {
     return '有 $count 个来源扫描失败';
   }

@@ -7,6 +7,7 @@ import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/features/playlist/data/playlist_repository.dart';
 import 'package:koyze/features/playlist/domain/playlist.dart';
 import 'package:koyze/features/playlist/presentation/playlist_detail_screen.dart';
+import 'package:koyze/features/playlist/presentation/playlist_hero_header.dart';
 import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/features/player/domain/player_service.dart';
@@ -92,6 +93,28 @@ void main() {
     await tester.pumpAndSettle();
     return storage;
   }
+
+  testWidgets('本地歌单在手机和宽屏均直接显示歌曲，播放全部仍可从菜单使用', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await pumpLocalPlaylist(
+      tester,
+      songsWithMissingArtwork(10, 10),
+      dismissed: true,
+    );
+    expect(find.byType(PlaylistHeroHeader), findsNothing);
+    expect(find.text('Song 0').hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Song 0')).dy, lessThan(130));
+    tester.view.physicalSize = const Size(1150, 720);
+    await tester.pumpAndSettle();
+    expect(find.byType(PlaylistHeroSidebar), findsNothing);
+    expect(find.text('Song 0').hitTestable(), findsOneWidget);
+    expect(find.text('Shuffle'), findsNothing);
+    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Play all'), findsOneWidget);
+  });
 
   testWidgets(
     'empty local playlist shows centered add-folder action and opens settings',

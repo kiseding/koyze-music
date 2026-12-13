@@ -12,10 +12,9 @@ final localMusicLibraryProvider = FutureProvider<LocalMusicLibrary>((
 ) async {
   final storage = await StorageService.instance;
   final scrapeStore = await ref.watch(musicScrapeStoreProvider.future);
-  final library = LocalMusicLibrary(
-    storage: storage,
-    scrapeStore: scrapeStore,
-  );
+  final library = LocalMusicLibrary(storage: storage, scrapeStore: scrapeStore);
+  // 首次加载旧索引时可能需要在后台核对副本，完成后再让页面读取歌数。
+  await library.init();
   return library;
 });
 

@@ -8,6 +8,7 @@ import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 
 import 'android_directory_access.dart';
+import 'local_audio_content_index.dart';
 import 'local_music_debug_log.dart';
 import 'local_music_scanner.dart';
 import 'local_scan_rules.dart';
@@ -61,6 +62,10 @@ class LocalMusicLibrary {
   /// path → 已解析元数据（刮削前）。
   final Map<String, Map<String, dynamic>> _files = {};
 
+  // 文件索引仍逐路径持久化。曲库、搜索、最近添加和刮削共用去重后的视图。
+  final _duplicatePaths = <String>{};
+  Future<void> _importQueue = Future.value();
+
   /// 已配置的扫描目录。
   List<String> _directories = [];
 
@@ -84,22 +89,31 @@ class LocalMusicLibrary {
       _directories.isNotEmpty ||
       _downloadDirectory != null ||
       androidMediaStoreEnabled;
-  int get fileCount => _files.length;
+  int get fileCount => _files.length - _duplicatePaths.length;
 
-  Map<String, Map<String, dynamic>> get files => Map.unmodifiable(_files);
+  Iterable<MapEntry<String, Map<String, dynamic>>> get _visibleEntries =>
+      _duplicatePaths.isEmpty
+      ? _files.entries
+      : _files.entries.where((entry) => !_duplicatePaths.contains(entry.key));
+
+  Map<String, Map<String, dynamic>> get files => Map.unmodifiable(
+    _duplicatePaths.isEmpty ? _files : Map.fromEntries(_visibleEntries),
+  );
 
   Map<String, dynamic>? scrapedIdentity(String path) =>
       _scrapeStore.identityOf(path);
 
   /// 解析出的全部本地歌曲（含刮削身份）。
-  List<MusicItem> get songs => _files.values.map(_toMusicItem).toList();
+  List<MusicItem> get songs => [
+    for (final entry in _visibleEntries) _toMusicItem(entry.value),
+  ];
 
   /// 按「文件修改时间」倒序的歌曲列表，用于「最近添加」这类规则歌单。
   ///
   /// 不另存一份「入库时间」：修改时间就是用户往目录里丢文件的时间，
   /// 而多存一个字段意味着老索引全要迁移一次。
   List<MusicItem> get songsByRecentlyAdded {
-    final entries = _files.values.toList()
+    final entries = _visibleEntries.map((entry) => entry.value).toList()
       ..sort((a, b) {
         final left = a['modifiedAt']?.toString() ?? '';
         final right = b['modifiedAt']?.toString() ?? '';
@@ -143,7 +157,8 @@ class LocalMusicLibrary {
         ...entry,
         'size': stat.size,
         'modifiedAt': stat.modified.toIso8601String(),
-      };
+      }..remove(LocalAudioContentIndex.digestKey);
+      await _refreshDuplicates();
       await _persistIndex();
     } catch (error) {
       LocalMusicDebugLog.warning(
@@ -177,11 +192,43 @@ class LocalMusicLibrary {
     );
     await SecurityScopedDirectory.restore();
     await _pruneMissingFiles();
+    if (await _refreshDuplicates()) await _persistIndex();
     _initialized = true;
     LocalMusicDebugLog.info(
       'library.init.finish',
       'files=${_files.length} scraped=${_scrapeStore.length}',
     );
+  }
+
+  /// 旧版可能把同一文件保存成多份。只折叠字节相同的条目，优先展示
+  /// 已有歌词、封面和匹配信息的那份。分数相同时沿用原有入库顺序。
+  Future<bool> _refreshDuplicates() async {
+    _duplicatePaths.removeWhere((path) => !_files.containsKey(path));
+    final changed = await LocalAudioContentIndex(_files).fillMissingDigests();
+    final byDigest = <String, String>{};
+    _duplicatePaths.clear();
+    for (final entry in _files.entries) {
+      final digest = entry.value[LocalAudioContentIndex.digestKey];
+      if (digest is! String || digest.isEmpty) continue;
+      final previous = byDigest[digest];
+      if (previous == null) {
+        byDigest[digest] = entry.key;
+      } else if (_metadataScore(entry.key) > _metadataScore(previous)) {
+        _duplicatePaths.add(previous);
+        byDigest[digest] = entry.key;
+      } else {
+        _duplicatePaths.add(entry.key);
+      }
+    }
+    return changed;
+  }
+
+  int _metadataScore(String path) {
+    final identity = scrapedIdentity(path);
+    final artwork = identity?['artwork'] ?? _files[path]?['artwork'];
+    return (_nonEmptyString(identity?['lyrics']) == null ? 0 : 4) +
+        (_nonEmptyString(artwork) == null ? 0 : 2) +
+        (identity == null ? 0 : 1);
   }
 
   /// iOS 更新后沙盒根路径可能变化。清理失效文件前先迁移已导入的索引和刮削结果。
@@ -382,6 +429,10 @@ class LocalMusicLibrary {
       }
       _files[track.path] = {
         'path': track.path,
+        if (previous?['size'] == track.size &&
+            previousModified == track.modifiedAt)
+          LocalAudioContentIndex.digestKey:
+              ?previous?[LocalAudioContentIndex.digestKey],
         'fileName': track.fileName,
         'extension': track.extension,
         'size': track.size,
@@ -426,6 +477,7 @@ class LocalMusicLibrary {
       _files.remove(path);
       _scrapeStore.discard(normalizeLocalMusicPath(path));
     }
+    await _refreshDuplicates();
     await Future.wait([_persistIndex(), _scrapeStore.flush()]);
     LocalMusicDebugLog.info(
       'library.platform_scan.finish',
@@ -533,7 +585,17 @@ class LocalMusicLibrary {
         continue;
       }
       if (Uri.tryParse(path)?.scheme == 'content') continue;
-      if (!await File(path).exists()) missing.add(path);
+      final stat = await File(path).stat();
+      if (stat.type != FileSystemEntityType.file) {
+        missing.add(path);
+        continue;
+      }
+      value['size'] ??= stat.size;
+      value['modifiedAt'] ??= stat.modified.toIso8601String();
+      if (value['size'] != stat.size ||
+          value['modifiedAt'] != stat.modified.toIso8601String()) {
+        value.remove(LocalAudioContentIndex.digestKey);
+      }
     }
     if (missing.isEmpty) return;
     LocalMusicDebugLog.warning(
@@ -646,6 +708,10 @@ class LocalMusicLibrary {
       }
       _files[storagePath] = {
         'path': storagePath,
+        if (currentEntry?['size'] == track.size &&
+            currentEntry?['modifiedAt'] == track.modifiedAt.toIso8601String())
+          LocalAudioContentIndex.digestKey:
+              ?currentEntry?[LocalAudioContentIndex.digestKey],
         'fileName': track.fileName,
         'extension': track.extension,
         'size': track.size,
@@ -691,6 +757,7 @@ class LocalMusicLibrary {
       _files.remove(path);
       _scrapeStore.discard(normalizeLocalMusicPath(path));
     }
+    await _refreshDuplicates();
     await Future.wait([_persistIndex(), _scrapeStore.flush()]);
     LocalMusicDebugLog.info(
       'library.add_directory.finish',
@@ -706,26 +773,65 @@ class LocalMusicLibrary {
     List<String> sourcePaths, {
     void Function(int copied, int total)? onCopyProgress,
     void Function(int scanned, int total)? onProgress,
+    void Function()? onDuplicate,
+  }) {
+    // 页面退出后仍有可能在复制。下次导入要等本批完成查重、复制和入库。
+    final batch = _importQueue.then(
+      (_) => _importAudioBatch(
+        sourcePaths,
+        onCopyProgress: onCopyProgress,
+        onProgress: onProgress,
+        onDuplicate: onDuplicate,
+      ),
+    );
+    _importQueue = batch.then<void>((_) {}, onError: (Object _) {});
+    return batch;
+  }
+
+  Future<Set<String>> _importAudioBatch(
+    List<String> sourcePaths, {
+    void Function(int copied, int total)? onCopyProgress,
+    void Function(int scanned, int total)? onProgress,
+    void Function()? onDuplicate,
   }) async {
     if (sourcePaths.isEmpty) return const {};
+    await init();
     final directory = await _importsDirectory();
     await directory.create(recursive: true);
-    final copied = <String>{};
+    final content = LocalAudioContentIndex(_files);
+    // 移除来源、扫描规则过滤或上次复制中断都可能留下未被索引的文件。
+    await for (final file in directory.list(followLinks: false)) {
+      if (file is File &&
+          !_files.containsKey(file.path) &&
+          kLocalAudioExtensions.contains(
+            _extensionOf(file.uri.pathSegments.last),
+          )) {
+        content.add(file.path, (await file.stat()).size);
+      }
+    }
+    final selected = <String>{};
     for (var i = 0; i < sourcePaths.length; i++) {
       final source = sourcePaths[i];
       try {
         if (source.isEmpty) continue;
         final file = File(source);
         final name = file.uri.pathSegments.last;
-        if (!kLocalAudioExtensions.contains(_extensionOf(name)) ||
-            !await file.exists() ||
-            await file.length() == 0) {
+        if (!kLocalAudioExtensions.contains(_extensionOf(name))) continue;
+        final stat = await file.stat();
+        if (stat.type != FileSystemEntityType.file || stat.size <= 0) continue;
+        final existing = await content.findCopy(file, stat.size);
+        if (existing != null) {
+          if (_files.containsKey(existing) ||
+              !selected.add(normalizeLocalMusicPath(existing))) {
+            onDuplicate?.call();
+          }
           continue;
         }
         final destination = await _reserveFile(directory, name);
         try {
           await file.copy(destination.path);
-          copied.add(normalizeLocalMusicPath(destination.path));
+          content.add(destination.path, stat.size);
+          selected.add(normalizeLocalMusicPath(destination.path));
         } catch (_) {
           if (await destination.exists()) await destination.delete();
           rethrow;
@@ -742,21 +848,20 @@ class LocalMusicLibrary {
     }
     LocalMusicDebugLog.info(
       'library.import_audio.copy',
-      'requested=${sourcePaths.length} copied=${copied.length} dir=${LocalMusicDebugLog.quote(directory.path)}',
+      'requested=${sourcePaths.length} selected=${selected.length} dir=${LocalMusicDebugLog.quote(directory.path)}',
     );
-    if (copied.isEmpty) return const {};
+    if (selected.isEmpty) return const {};
     _importsDirectoryPath = directory.path;
     await _storage.setString(_importsDirKey, directory.path);
     await addDirectory(directory.path, onProgress: onProgress);
-    // addDirectory 返回的是「本次解析到的文件总数」，含目录里的旧文件；
-    // 界面上要说「导入了 N 首」，只能是这批新文件里真的入库的那些。
+    // 目录扫描还会解析旧文件，只把本批新增或重新启用的歌曲交给刮削。
     final imported = {
-      for (final path in _files.keys)
-        if (copied.contains(normalizeLocalMusicPath(path))) path,
+      for (final entry in _visibleEntries)
+        if (selected.contains(normalizeLocalMusicPath(entry.key))) entry.key,
     };
     LocalMusicDebugLog.info(
       'library.import_audio.finish',
-      'copied=${copied.length} indexed=${imported.length} files=${_files.length}',
+      'selected=${selected.length} indexed=${imported.length} files=${_files.length}',
     );
     return imported;
   }
@@ -919,18 +1024,21 @@ class LocalMusicLibrary {
     // 同一文件已有刮削结果时保留它，避免把已缓存的封面和歌词覆盖掉。
     final current = _files[path];
     final previous = _scrapeStore.identityOf(path);
-    if (current != null &&
+    final unchanged =
+        current != null &&
         current['size'] == stat.size &&
         DateTime.tryParse(current['modifiedAt']?.toString() ?? '') ==
-            stat.modified &&
-        previous != null &&
-        !previous.containsKey('source')) {
+            stat.modified;
+    if (unchanged && previous != null && !previous.containsKey('source')) {
       return;
     }
     final dot = fileName.lastIndexOf('.');
     final extension = dot > 0 ? fileName.substring(dot + 1).toLowerCase() : '';
     _files[path] = {
       'path': path,
+      if (unchanged)
+        LocalAudioContentIndex.digestKey:
+            ?current[LocalAudioContentIndex.digestKey],
       'fileName': fileName,
       'extension': extension,
       'size': stat.size,
@@ -956,6 +1064,7 @@ class LocalMusicLibrary {
       'library.download_upsert.persist',
       'path=${LocalMusicDebugLog.quote(path)} file=${LocalMusicDebugLog.quote(fileName)} title=${LocalMusicDebugLog.quote(title)} artist=${LocalMusicDebugLog.quote(artist)} platform=$platform songmid=${LocalMusicDebugLog.quote(songmid)} hash=${LocalMusicDebugLog.quote(hash)} artwork=${LocalMusicDebugLog.present(artwork)}',
     );
+    if (!unchanged) await _refreshDuplicates();
     await Future.wait([_persistIndex(), _scrapeStore.flush()]);
   }
 
@@ -971,6 +1080,7 @@ class LocalMusicLibrary {
       (path, _) => normalizeLocalMusicPath(path).startsWith(prefix),
     );
     _scrapeStore.discardWhere((path) => path.startsWith(prefix));
+    await _refreshDuplicates();
     await Future.wait([
       _persistDirectories(),
       _persistIndex(),

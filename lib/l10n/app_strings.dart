@@ -666,6 +666,7 @@ class S {
   String copyingAudioFiles(int done, int total) =>
       _l10n.copyingAudioFiles(done, total);
   String get importAudioFailed => _l10n.importAudioFailed;
+  String duplicateAudioSkipped(int count) => _l10n.duplicateAudioSkipped(count);
   String scanSourcesFailed(int count) => _l10n.scanSourcesFailed(count);
   String localMatchResult(int matched, int total, int artwork, int lyrics) =>
       _l10n.localMatchResult(matched, total, artwork, lyrics);

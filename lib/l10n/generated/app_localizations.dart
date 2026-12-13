@@ -2918,6 +2918,12 @@ abstract class AppLocalizations {
   /// **'Could not import audio files'**
   String get importAudioFailed;
 
+  /// No description provided for @duplicateAudioSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Skipped 1 duplicate audio file} other{Skipped {count} duplicate audio files}}'**
+  String duplicateAudioSkipped(int count);
+
   /// No description provided for @scanSourcesFailed.
   ///
   /// In en, this message translates to:

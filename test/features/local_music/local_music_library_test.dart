@@ -26,7 +26,134 @@ void main() {
   });
 
   group('LocalMusicLibrary', () {
-    test('导入保留同名文件和特殊字符，重启及沙盒路径变更后仍能找到歌曲', () async {
+    test('相同音频导入三次或改名重选，只保存一份，重新添加来源时可复用', () async {
+      final storage = StorageService.forTesting(
+        await SharedPreferences.getInstance(),
+      );
+      LocalMusicLibrary createLibrary() => LocalMusicLibrary(
+        storage: storage,
+        documentsDirectory: () async => tempDir,
+      );
+      final source = await File(
+        '${tempDir.path}/曲目.mp3',
+      ).writeAsBytes([1, 2, 3]);
+      final renamed = await source.copy('${tempDir.path}/新名字.mp3');
+      final library = createLibrary();
+      await library.init();
+      final initial = await library.importAudioFiles([source.path]);
+      await library.importAudioFiles([source.path]);
+      await library.importAudioFiles([source.path]);
+      expect(library.fileCount, 1);
+      final imports = Directory(library.importedFilesDirectory!);
+      expect(await imports.list().length, 1);
+      final restored = createLibrary();
+      await restored.init();
+      expect(await restored.importAudioFiles([renamed.path]), isEmpty);
+      expect(restored.files.keys, initial);
+      await restored.removeDirectory(imports.path);
+      expect(restored.fileCount, 0);
+      expect(await restored.importAudioFiles([renamed.path]), initial);
+      expect(await imports.list().length, 1);
+      expect(await source.readAsBytes(), [1, 2, 3]);
+    });
+
+    test('升级时三份相同音频只显示一首，保留刮削结果，重扫仍可接替缺失的副本', () async {
+      final storage = StorageService.forTesting(
+        await SharedPreferences.getInstance(),
+      );
+      final imports = await Directory('${tempDir.path}/imports').create();
+      final paths = <String>[];
+      final entries = <Map<String, dynamic>>[];
+      for (final suffix in ['', ' (2)', ' (3)']) {
+        final name = '晴天$suffix.mp3';
+        final file = await File(
+          '${imports.path}${Platform.pathSeparator}$name',
+        ).writeAsBytes([1, 2, 3]);
+        paths.add(file.path);
+        entries.add({
+          'path': file.path,
+          'fileName': name,
+          'title': '晴天$suffix',
+          'size': 3,
+          'modifiedAt': (await file.lastModified()).toIso8601String(),
+        });
+      }
+      await storage.setString('local_music_imports_dir_v1', imports.path);
+      await storage.setStringList('local_music_dirs_v1', [imports.path]);
+      await storage.setJsonList('local_music_index_v1', entries);
+      await storage.setJsonList('local_music_scrape_v1', [
+        {
+          'path': paths[1],
+          'name': '晴天',
+          'lyrics': '歌词',
+          'artwork': 'https://example.com/cover.jpg',
+        },
+      ]);
+      LocalMusicLibrary createLibrary() => LocalMusicLibrary(
+        storage: storage,
+        documentsDirectory: () async => tempDir,
+      );
+      final library = createLibrary();
+      await library.init();
+      expect(library.fileCount, 1);
+      expect(library.files, hasLength(1));
+      expect(library.songs.single.meta?['localLyrics'], '歌词');
+      expect(library.songsByRecentlyAdded.single.id, library.songs.single.id);
+      final restored = createLibrary();
+      await restored.init();
+      await restored.rescanAll();
+      expect(restored.songs.single.meta?['localLyrics'], '歌词');
+      expect(await imports.list().length, 3);
+      await File(restored.files.keys.single).delete();
+      await restored.rescanAll();
+      expect(restored.fileCount, 1);
+      expect(await File(restored.files.keys.single).exists(), isTrue);
+      expect(await imports.list().length, 2);
+    });
+
+    test('同一份音频跨来源只收录一次，移除来源和修改副本后按实际内容更新', () async {
+      final library = LocalMusicLibrary(
+        storage: StorageService.forTesting(
+          await SharedPreferences.getInstance(),
+        ),
+        documentsDirectory: () async => tempDir,
+      );
+      await library.init();
+      final album = await Directory('${tempDir.path}/album').create();
+      final original = await File(
+        '${album.path}/studio.mp3',
+      ).writeAsBytes([1, 2, 3]);
+      final picked = await original.copy('${tempDir.path}/picked.mp3');
+      await library.addDirectory(album.path);
+      expect(await library.importAudioFiles([picked.path]), isEmpty);
+      expect(library.songs, hasLength(1));
+      expect(await Directory('${tempDir.path}/imports').list().length, 0);
+      await library.removeDirectory(album.path);
+
+      final batches = await Future.wait([
+        library.importAudioFiles([original.path]),
+        library.importAudioFiles([picked.path]),
+      ]);
+      expect(batches.map((paths) => paths.length), [1, 0]);
+      final imported = batches.first.single;
+      expect(await Directory(library.importedFilesDirectory!).list().length, 1);
+      await library.addDirectory(album.path);
+      expect(library.files.keys, [imported]);
+      expect(library.songsByRecentlyAdded, hasLength(1));
+
+      await original.writeAsBytes([1, 2, 4]);
+      await original.setLastModified(DateTime(2020));
+      await library.rescanAll();
+      expect(library.songs, hasLength(2));
+      await original.writeAsBytes([1, 2, 3]);
+      await library.rescanAll();
+      expect(library.songs, hasLength(1));
+      await library.removeDirectory(library.importedFilesDirectory!);
+      expect(library.songs.single.url, original.uri.toString());
+      expect(await File(imported).exists(), isTrue);
+    });
+
+    test('导入保留同名同大小的不同内容，重启及沙盒路径变更后仍能找到歌曲', () async {
       final storage = StorageService.forTesting(
         await SharedPreferences.getInstance(),
       );
@@ -52,22 +179,21 @@ void main() {
         '${tempDir.path}/missing.mp3',
         source.path,
       ], onCopyProgress: (done, total) => progress.add(done));
-      expect(imported, hasLength(2));
+      expect(imported, hasLength(1));
       expect(imported.intersection(initial), isEmpty);
       expect(progress, [1, 2, 3, 4]);
-      expect(library.fileCount, 3);
+      expect(library.fileCount, 2);
       final dir = library.importedFilesDirectory!;
       expect(library.directories, [dir]);
       expect(await File('$dir/$name').readAsBytes(), [1, 2, 3]);
-      for (final n in [2, 3]) {
-        expect(await File('$dir/歌 #1%20 ($n).MP3').readAsBytes(), [4, 5, 6]);
-      }
+      expect(await File('$dir/歌 #1%20 (2).MP3').readAsBytes(), [4, 5, 6]);
+      expect(await Directory(dir).list().length, 2);
       await source.delete();
       final restored = createLibrary();
       await restored.init();
       expect(restored.importedFilesDirectory, dir);
       await restored.rescanAll();
-      expect(restored.fileCount, 3);
+      expect(restored.fileCount, 2);
       final cover = File('${documents.path}/local_artwork/cover.jpg');
       await cover.create(recursive: true);
       await restored.applyScrapedIdentity(restored.files.keys.first, {
@@ -80,7 +206,7 @@ void main() {
       await moved.init();
       expect(moved.directories, [moved.importedFilesDirectory]);
       expect(moved.directories.single, isNot(dir));
-      expect(moved.fileCount, 3);
+      expect(moved.fileCount, 2);
       expect(
         moved.songs.map((song) => song.meta?['localLyrics']),
         contains('[00:01]歌词'),
@@ -121,6 +247,9 @@ void main() {
       ).writeAsBytes([1, 2]);
       expect(await library.importAudioFiles([small.path]), isEmpty);
       expect(library.songs, isEmpty);
+      await library.setScanRules(const LocalScanRules());
+      expect(await library.importAudioFiles([small.path]), hasLength(1));
+      expect(await Directory(library.importedFilesDirectory!).list().length, 1);
     });
 
     test('失效来源不阻止后续目录扫描，也不会误清理同前缀的目录', () async {

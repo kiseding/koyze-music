@@ -419,7 +419,7 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(
       channel,
-      (call) async => [source.path, '${dir.path}/missing.wav'],
+      (call) async => [source.path, source.path, '${dir.path}/missing.wav'],
     );
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final platform = _TestPlatform()..waitForSearch = Completer<void>();
@@ -450,7 +450,8 @@ void main() {
     expect(File.fromUri(Uri.parse(copied.url!)).readAsBytesSync(), [1, 2, 3]);
     platform.waitForSearch!.complete();
     await tester.pumpAndSettle();
-    expect(find.textContaining('导入 1 首，跳过 1 首'), findsOneWidget);
+    expect(find.textContaining('导入 1 首，跳过 2 首'), findsOneWidget);
+    expect(find.textContaining('已跳过 1 首重复音频'), findsOneWidget);
     expect(find.textContaining('已匹配 1 / 1 首'), findsOneWidget);
     expect(find.text('导入的文件'), findsOneWidget);
     expect(fixture.playlists.local!.songs.first.meta?['localLyrics'], isNull);
@@ -459,6 +460,50 @@ void main() {
       contains('测试歌词'),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('重选已入库的文件时更新旧歌单的三条记录，提示重复并跳过刮削', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('koyze-repeat-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final source = File('${dir.path}/晴天.mp3')..writeAsBytesSync([1, 2, 3]);
+    const channel = MethodChannel('koyze/security_scoped_directory');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async => [source.path]);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final platform = _TestPlatform();
+    final fixture = await pumpMatcher(
+      tester,
+      ios: true,
+      platform: platform,
+      documents: dir,
+    );
+    await tester.runAsync(
+      () => fixture.library.importAudioFiles([source.path]),
+    );
+    final song = fixture.library.songs.single;
+    await fixture.playlists.replaceLocalSongs([
+      song,
+      song.copyWith(id: 'local:2'),
+      song.copyWith(id: 'local:3'),
+    ]);
+    expect(fixture.playlists.local?.songCount, 3);
+    fixture.scanner.scanned.clear();
+    await tester.tap(find.text('导入音频文件'));
+    final clock = Stopwatch()..start();
+    final result = find.text('已跳过 1 首重复音频');
+    while (result.evaluate().isEmpty &&
+        clock.elapsed < const Duration(seconds: 8)) {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(result, findsOneWidget);
+    expect(fixture.playlists.local?.songs.single.id, song.id);
+    expect(fixture.scanner.scanned, isEmpty);
+    expect(platform.keywords, isEmpty);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
   testWidgets('多来源时首屏可导入和刮削，展开后能单独移除同名目录再收起', (tester) async {

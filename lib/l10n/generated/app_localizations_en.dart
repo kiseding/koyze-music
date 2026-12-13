@@ -1502,6 +1502,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importAudioFailed => 'Could not import audio files';
 
   @override
+  String duplicateAudioSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skipped $count duplicate audio files',
+      one: 'Skipped 1 duplicate audio file',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String scanSourcesFailed(int count) {
     return 'Could not scan $count sources';
   }

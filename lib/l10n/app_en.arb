@@ -516,6 +516,8 @@
     }
   },
   "importAudioFailed": "Could not import audio files",
+  "duplicateAudioSkipped": "{count, plural, =1{Skipped 1 duplicate audio file} other{Skipped {count} duplicate audio files}}",
+  "@duplicateAudioSkipped": {"placeholders": {"count": {"type": "int"}}},
   "scanSourcesFailed": "Could not scan {count} sources",
   "@scanSourcesFailed": {
     "placeholders": {"count": {"type": "int"}}
