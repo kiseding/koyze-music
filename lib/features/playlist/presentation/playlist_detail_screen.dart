@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -24,7 +23,6 @@ import '../../../core/widgets/auto_text_input.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/adaptive_song_list.dart';
 import '../../../core/widgets/empty_widget.dart';
-import '../../../core/widgets/landscape_split_pane.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/page_navigation_bar.dart';
 import '../../../core/widgets/pressable.dart';
@@ -32,7 +30,6 @@ import '../../../core/widgets/root_shell_layout.dart';
 import '../data/playlist_repository.dart';
 import '../domain/playlist.dart';
 import '../domain/m3u_playlist.dart';
-import 'playlist_hero_header.dart';
 import 'playlist_occurrence.dart';
 import 'playlist_provider.dart';
 import 'playlist_picker.dart';
@@ -889,23 +886,13 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
         : ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
     // 列表全屏可滚动到栏内部；顶部/底部预留栏空间，滚动时才进入渐变区。
     final topInset = _listTopInset(context);
-    // 收藏和本地音乐直接展示歌曲列表，横屏也不为播放侧栏留位。
-    final showHero = !isFavorites && playlist.id != 'local';
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final listBottomPad =
         bottomInset +
         (range.pageCount > 1 ? PageNavigationBar.listBottomPadding : 16);
 
-    Widget buildSongList({
-      required double top,
-      required bool splitMode,
-      required double listWidth,
-    }) {
-      final maxCols = splitMode ? 2 : null;
-      final columns = AdaptiveSongList.columnCountFor(
-        listWidth,
-        maxColumns: maxCols,
-      );
+    Widget buildSongList(BuildContext context, BoxConstraints constraints) {
+      final columns = AdaptiveSongList.columnCountFor(constraints.maxWidth);
       _lastListColumns = columns;
       final multiCol = columns > 1;
       return NotificationListener<ScrollStartNotification>(
@@ -920,12 +907,11 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           landscapeItemExtent: AppSong.rowExtent + 4,
           crossAxisSpacing: 12,
           mainAxisSpacing: 8,
-          maxColumns: maxCols,
           itemCount: songs.length,
           padding: EdgeInsets.only(
-            left: multiCol ? (splitMode ? 0 : AppSpace.pageHorizontal) : 0,
+            left: multiCol ? AppSpace.pageHorizontal : 0,
             right: multiCol ? AppSpace.pageHorizontal : 0,
-            top: top,
+            top: topInset,
             // 页码栏是悬浮控件，列表继续延伸到屏幕底部。
             bottom: listBottomPad,
           ),
@@ -936,11 +922,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
             final selected = _selectedFavoriteIds.contains(song.identityKey);
             final margin = multiCol
                 ? EdgeInsets.zero
-                : EdgeInsets.fromLTRB(
-                    splitMode ? 0 : AppSpace.pageHorizontal,
-                    4,
-                    AppSpace.pageHorizontal,
-                    4,
+                : const EdgeInsets.symmetric(
+                    horizontal: AppSpace.pageHorizontal,
+                    vertical: 4,
                   );
             final tile = KoyzeSongTile(
               song: song,
@@ -1009,69 +993,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           child: ShellContentFrame(
             maxWidth: 1180,
             child: RepaintBoundary(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final availableWidth = constraints.maxWidth;
-                  final useSplit =
-                      showHero && !isSelectionMode && availableWidth >= 640;
-                  final compactBody = Column(
-                    children: [
-                      // 可收起的封面和歌单信息。
-                      // 随滚动把自己收起。列表的 itemExtent 偏移体系不受影响。
-                      if (showHero)
-                        PlaylistHeroHeader(
-                          playlist: playlist,
-                          songs: songs,
-                          scrollController: _scrollController,
-                          topInset: topInset,
-                          enabled: !isSelectionMode,
-                        ),
-                      Expanded(
-                        child: buildSongList(
-                          // 有页头时，顶栏那一截由页头让出来，这里只留页头下的呼吸量；
-                          // 没有页头时列表从顶栏下缘开始，滚到栏背后。
-                          top: showHero ? 8 : topInset,
-                          splitMode: false,
-                          listWidth: availableWidth,
-                        ),
-                      ),
-                    ],
-                  );
-                  if (!useSplit) return compactBody;
-                  const gap = 18.0;
-                  final maxLeading = availableWidth >= 1200 ? 364.0 : 296.0;
-                  final leadingWidth = (availableWidth * 0.30)
-                      .clamp(224.0, maxLeading)
-                      .toDouble();
-                  final trailingWidth = math.max(
-                    0.0,
-                    availableWidth - leadingWidth - gap,
-                  );
-                  return LandscapeSplitPane(
-                    breakpoint: 640,
-                    leadingFraction: 0.30,
-                    minLeadingWidth: 224,
-                    maxLeadingWidth: maxLeading,
-                    gap: gap,
-                    leadingPadding: EdgeInsets.fromLTRB(
-                      AppSpace.pageHorizontal,
-                      topInset + 10,
-                      0,
-                      listBottomPad,
-                    ),
-                    leading: PlaylistHeroSidebar(
-                      playlist: playlist,
-                      songs: songs,
-                    ),
-                    trailing: buildSongList(
-                      top: topInset + 6,
-                      splitMode: true,
-                      listWidth: trailingWidth,
-                    ),
-                    compact: compactBody,
-                  );
-                },
-              ),
+              child: LayoutBuilder(builder: buildSongList),
             ),
           ),
         ),

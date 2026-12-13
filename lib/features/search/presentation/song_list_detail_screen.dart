@@ -4,11 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/adaptive_song_list.dart';
-import '../../../core/widgets/artwork_image.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/koyze_song_tile.dart';
-import '../../../core/widgets/landscape_split_pane.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
@@ -74,7 +72,6 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
     final favoriteSongs =
         ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final topInset = koyzeAppBarExtent(context);
     return Container(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Scaffold(
@@ -108,40 +105,13 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
                   icon: Icons.queue_music_rounded,
                   message: S.of(context).playlistEmpty,
                 )
-              : LandscapeSplitPane(
-                  breakpoint: 640,
-                  leadingFraction: 0.30,
-                  minLeadingWidth: 224,
-                  maxLeadingWidth: 364,
-                  gap: 18,
-                  leadingPadding: EdgeInsets.fromLTRB(
-                    AppSpace.pageHorizontal,
-                    topInset + 10,
-                    0,
-                    20 + bottomInset,
-                  ),
-                  leading: _SongListSidebar(
-                    songList: widget.songList,
-                    songs: _songs,
-                  ),
-                  trailing: _buildSongList(
+              : _buildSongList(
+                  context,
+                  favoriteSongs,
+                  padding: koyzeAppBarContentPadding(
                     context,
-                    favoriteSongs,
-                    padding: EdgeInsets.fromLTRB(
-                      0,
-                      topInset + 10,
-                      AppSpace.pageHorizontal,
-                      20 + bottomInset,
-                    ),
-                  ),
-                  compact: _buildSongList(
-                    context,
-                    favoriteSongs,
-                    padding: koyzeAppBarContentPadding(
-                      context,
-                      extra: 12,
-                      bottom: 16 + bottomInset,
-                    ),
+                    extra: 12,
+                    bottom: 16 + bottomInset,
                   ),
                 ),
         ),
@@ -188,112 +158,6 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
               ),
             );
           },
-        );
-      },
-    );
-  }
-}
-
-class _SongListSidebar extends StatelessWidget {
-  const _SongListSidebar({required this.songList, required this.songs});
-
-  final MusicItem songList;
-  final List<MusicItem> songs;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = AppColors.isDark(context);
-    final cover = (songList.artwork?.isNotEmpty ?? false)
-        ? songList.artwork
-        : songs
-              .map((s) => s.artwork)
-              .firstWhere((u) => u != null && u.isNotEmpty, orElse: () => null);
-    final creator = songList.singer.trim();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final available = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : 260.0;
-        final heightBudget = MediaQuery.sizeOf(context).height * 0.36;
-        final widthBudget = available - 32;
-        final rawCover = widthBudget < heightBudget
-            ? widthBudget
-            : heightBudget;
-        final coverSize = rawCover.clamp(96.0, 260.0).toDouble();
-        return GlassSurface(
-          style: AppGlassStyle.regular,
-          backdrop: false,
-          solidBehind: true,
-          borderRadius: BorderRadius.circular(20),
-          padding: const EdgeInsets.all(16),
-          border: Border.fromBorderSide(
-            AppGlass.hairline(context, emphasized: false),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: isDark ? 0.30 : 0.11,
-                        ),
-                        blurRadius: 18,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: cover == null || cover.isEmpty
-                        ? ArtworkPlaceholder(extent: coverSize)
-                        : ArtworkImage(
-                            cover,
-                            width: coverSize,
-                            height: coverSize,
-                            cacheWidth: 420,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                ArtworkPlaceholder(extent: coverSize),
-                          ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                songList.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.pageTitle(
-                  AppColors.onScaffold(context),
-                ).copyWith(fontSize: 18, height: 1.24),
-              ),
-              if (creator.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  creator,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.secondaryText(context),
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 4),
-              Text(
-                S.of(context).songCount(songs.length),
-                style: AppText.caption(
-                  AppColors.mutedText(context),
-                ).copyWith(fontFeatures: AppText.tabular),
-              ),
-            ],
-          ),
         );
       },
     );

@@ -189,7 +189,7 @@ void main() {
     );
   });
 
-  testWidgets('/subsonic/collection scrolls its summary and landscape grid', (
+  testWidgets('/subsonic/collection shows the grid just below the app bar', (
     tester,
   ) async {
     await _pump(
@@ -205,9 +205,7 @@ void main() {
       size: _landscape,
     );
     final barBottom = _expectFullHeightViewport(tester, _landscape.height);
-    final summary = find.byIcon(Icons.album_outlined);
-    final summaryY = tester.getCenter(summary).dy;
-    expect(summaryY, barBottom + 8 + 36);
+    expect(find.text('Collection subtitle'), findsNothing);
 
     final firstRow = _row('Track 0');
     // 断言卡片本身的位置，而不是卡片内部 ListTile 的位置：内容在卡片内
@@ -220,13 +218,12 @@ void main() {
       of: find.text('Track 1'),
       matching: find.byType(KoyzeSongTile),
     );
-    expect(tester.getRect(firstCard).top, barBottom + 8 + 72 + 12);
+    expect(tester.getRect(firstCard).top, barBottom + 8);
     expect(tester.getRect(firstCard).top, tester.getRect(secondCard).top);
     expect(
       tester.getRect(secondCard).left,
       greaterThan(tester.getRect(firstCard).left),
     );
     await _expectScrollsUnderAppBar(tester, firstRow, barBottom);
-    expect(tester.getCenter(summary).dy, lessThan(barBottom));
   });
 }

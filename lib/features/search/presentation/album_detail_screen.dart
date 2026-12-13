@@ -3,13 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/artwork_image.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/koyze_song_tile.dart';
-import '../../../core/widgets/landscape_split_pane.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../l10n/app_strings.dart';
@@ -76,104 +74,70 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
       ),
       body: ShellContentFrame(
         maxWidth: 1180,
-        child: Builder(
-          builder: (context) {
-            final topInset = koyzeAppBarExtent(context);
-            final compactScroll = CustomScrollView(
-              semanticChildCount: tracks.valueOrNull?.songs.length,
-              slivers: [
-                SliverToBoxAdapter(child: SizedBox(height: topInset)),
-                ...tracks.when<List<Widget>>(
-                  loading: () => const [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(0, 12, 0, 16),
-                        child: KoyzeSongListSkeleton(showIndex: true),
-                      ),
-                    ),
-                  ],
-                  error: (error, _) => [
+        child: CustomScrollView(
+          semanticChildCount: tracks.valueOrNull?.songs.length,
+          slivers: [
+            SliverToBoxAdapter(
+              child: SizedBox(height: koyzeAppBarExtent(context)),
+            ),
+            ...tracks.when<List<Widget>>(
+              loading: () => const [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(0, 12, 0, 16),
+                    child: KoyzeSongListSkeleton(showIndex: true),
+                  ),
+                ),
+              ],
+              error: (error, _) => [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: EmptyWidget(
+                    icon: Icons.error_outline_rounded,
+                    iconColor: AppColors.error,
+                    message: S.of(context).loadFailed,
+                    subtitle: '$error',
+                    actionText: S.of(context).retry,
+                    onAction: () => ref.invalidate(albumTracksProvider(_query)),
+                  ),
+                ),
+              ],
+              data: (list) {
+                if (list.songs.isEmpty) {
+                  return [
                     SliverFillRemaining(
                       hasScrollBody: false,
-                      child: EmptyWidget(
-                        icon: Icons.error_outline_rounded,
-                        iconColor: AppColors.error,
-                        message: S.of(context).loadFailed,
-                        subtitle: '$error',
-                        actionText: S.of(context).retry,
-                        onAction: () =>
-                            ref.invalidate(albumTracksProvider(_query)),
-                      ),
-                    ),
-                  ],
-                  data: (list) {
-                    if (list.songs.isEmpty) {
-                      return [
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Text(
-                                S.of(context).albumTracksEmpty,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: AppColors.mutedText(context),
-                                ),
-                              ),
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            S.of(context).albumTracksEmpty,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AppColors.mutedText(context),
                             ),
                           ),
                         ),
-                      ];
-                    }
-                    return [
-                      SliverToBoxAdapter(child: _AlbumSummary(list: list)),
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          AppSpace.pageHorizontal,
-                          4,
-                          AppSpace.pageHorizontal,
-                          16 + bottomInset,
-                        ),
-                        sliver: SliverToBoxAdapter(
-                          child: _buildTrackCard(context, list, favoriteSongs),
-                        ),
                       ),
-                    ];
-                  },
-                ),
-              ],
-            );
-
-            final dataList = tracks.valueOrNull;
-            if (dataList == null || dataList.songs.isEmpty) {
-              return compactScroll;
-            }
-            return LandscapeSplitPane(
-              breakpoint: 620,
-              leadingFraction: 0.30,
-              minLeadingWidth: 228,
-              maxLeadingWidth: 372,
-              gap: 18,
-              leadingPadding: EdgeInsets.fromLTRB(
-                AppSpace.pageHorizontal,
-                topInset + 10,
-                0,
-                20 + bottomInset,
-              ),
-              leading: _AlbumSidebarCard(list: dataList),
-              trailing: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  0,
-                  topInset + 10,
-                  AppSpace.pageHorizontal,
-                  20 + bottomInset,
-                ),
-                child: _buildTrackCard(context, dataList, favoriteSongs),
-              ),
-              compact: compactScroll,
-            );
-          },
+                    ),
+                  ];
+                }
+                return [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpace.pageHorizontal,
+                      8,
+                      AppSpace.pageHorizontal,
+                      16 + bottomInset,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: _buildTrackCard(context, list, favoriteSongs),
+                    ),
+                  ),
+                ];
+              },
+            ),
+          ],
         ),
       ),
     );
@@ -261,237 +225,6 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
           startIndex: playableIndex < 0 ? 0 : playableIndex,
           manualPlayName: selected.name,
         );
-  }
-}
-
-class _AlbumSidebarCard extends StatelessWidget {
-  const _AlbumSidebarCard({required this.list});
-
-  final AlbumTrackList list;
-
-  Widget _coverFallback(BuildContext context, double extent) => Container(
-    width: extent,
-    height: extent,
-    color: AppColors.cardAlt(context),
-    child: Icon(
-      Icons.album_rounded,
-      color: AppColors.secondaryText(context),
-      size: (extent * 0.34).clamp(32.0, 56.0),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = AppColors.isDark(context);
-    final artwork = list.songs
-        .map((song) => song.artwork)
-        .firstWhere((url) => url != null && url.isNotEmpty, orElse: () => null);
-    final year = list.year;
-    final meta = [
-      if (year != null) '$year',
-      S.of(context).songCount(list.songs.length),
-    ].join(' · ');
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final available = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : 260.0;
-        final heightBudget = MediaQuery.sizeOf(context).height * 0.36;
-        final widthBudget = available - 32;
-        final rawCover = widthBudget < heightBudget
-            ? widthBudget
-            : heightBudget;
-        final coverSize = rawCover.clamp(96.0, 260.0).toDouble();
-        return GlassSurface(
-          style: AppGlassStyle.regular,
-          backdrop: false,
-          solidBehind: true,
-          borderRadius: BorderRadius.circular(20),
-          padding: const EdgeInsets.all(16),
-          border: Border.fromBorderSide(
-            AppGlass.hairline(context, emphasized: false),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: isDark ? 0.32 : 0.11,
-                        ),
-                        blurRadius: 18,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: artwork == null
-                        ? _coverFallback(context, coverSize)
-                        : ArtworkImage(
-                            artwork,
-                            width: coverSize,
-                            height: coverSize,
-                            cacheWidth: 420,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                _coverFallback(context, coverSize),
-                          ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                list.albumName.isEmpty
-                    ? S.of(context).unknownAlbum
-                    : list.albumName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: AppColors.onScaffold(context),
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  height: 1.24,
-                ),
-              ),
-              if (list.artistName.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  list.artistName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.secondaryText(context),
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 4),
-              Text(
-                meta,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: AppColors.mutedText(context),
-                  fontSize: 12,
-                  height: 1.35,
-                  fontFeatures: AppText.tabular,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _AlbumSummary extends StatelessWidget {
-  const _AlbumSummary({required this.list});
-
-  final AlbumTrackList list;
-
-  Widget _coverFallback(BuildContext context) => Container(
-    width: 88,
-    height: 88,
-    color: AppColors.cardAlt(context),
-    child: Icon(
-      Icons.album_rounded,
-      color: AppColors.secondaryText(context),
-      size: 32,
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final artwork = list.songs
-        .map((song) => song.artwork)
-        .firstWhere((url) => url != null && url.isNotEmpty, orElse: () => null);
-    final year = list.year;
-    final meta = [
-      if (year != null) '$year',
-      S.of(context).songCount(list.songs.length),
-    ].join(' · ');
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(AppSpace.cardRadius),
-        padding: const EdgeInsets.all(14),
-        solidBehind: true,
-        border: Border.fromBorderSide(
-          AppGlass.hairline(context, emphasized: false),
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: artwork == null
-                  ? _coverFallback(context)
-                  : ArtworkImage(
-                      artwork,
-                      width: 88,
-                      height: 88,
-                      cacheWidth: 264,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _coverFallback(context),
-                    ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    list.albumName.isEmpty
-                        ? S.of(context).unknownAlbum
-                        : list.albumName,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.onScaffold(context),
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      height: 1.25,
-                    ),
-                  ),
-                  if (list.artistName.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      list.artistName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppColors.secondaryText(context),
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 4),
-                  Text(
-                    meta,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.mutedText(context),
-                      fontSize: 12,
-                      height: 1.35,
-                      fontFeatures: AppText.tabular,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 

@@ -447,7 +447,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('横屏专辑详情启用左右分栏', (tester) async {
+  testWidgets('横屏专辑详情直接展示曲目，不预留封面栏', (tester) async {
     tester.view.physicalSize = const Size(844, 390);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -489,13 +489,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(LandscapeSplitPane), findsOneWidget);
-    final albumCover = find.byIcon(Icons.album_rounded);
+    expect(find.byType(LandscapeSplitPane), findsNothing);
     final albumTrack = find.text('Album Track 0');
-    expect(
-      tester.getTopLeft(albumTrack).dx,
-      greaterThan(tester.getTopRight(albumCover).dx),
-    );
+    expect(tester.getTopLeft(albumTrack).dx, lessThan(180));
     expect(tester.takeException(), isNull);
   });
 

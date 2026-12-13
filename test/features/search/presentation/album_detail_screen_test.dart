@@ -40,7 +40,9 @@ Future<void> _pump(WidgetTester tester, AlbumTrackList tracks) async {
 }
 
 void main() {
-  testWidgets('the summary scrolls with the tracks', (tester) async {
+  testWidgets('tracks start below the app bar and scroll behind it', (
+    tester,
+  ) async {
     await _pump(
       tester,
       AlbumTrackList(
@@ -64,11 +66,10 @@ void main() {
     expect(barBottom, _statusBarHeight + 60);
     expect(tester.getRect(find.byType(Viewport)), Offset.zero & _size);
 
-    final cover = find.byIcon(Icons.album_rounded);
+    expect(find.text('Summary artist'), findsNothing);
     final track = find.text('Track 0');
-    expect(tester.getCenter(cover).dy, barBottom + 12 + 14 + 44);
     final initialTrackY = tester.getCenter(track).dy;
-    expect(initialTrackY, greaterThan(tester.getRect(cover).bottom));
+    expect(initialTrackY, inInclusiveRange(barBottom, barBottom + 60));
 
     tester
         .state<ScrollableState>(find.byType(Scrollable))

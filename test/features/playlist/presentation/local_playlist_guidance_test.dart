@@ -7,7 +7,6 @@ import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/features/playlist/data/playlist_repository.dart';
 import 'package:koyze/features/playlist/domain/playlist.dart';
 import 'package:koyze/features/playlist/presentation/playlist_detail_screen.dart';
-import 'package:koyze/features/playlist/presentation/playlist_hero_header.dart';
 import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/features/player/domain/player_service.dart';
@@ -103,12 +102,11 @@ void main() {
       songsWithMissingArtwork(10, 10),
       dismissed: true,
     );
-    expect(find.byType(PlaylistHeroHeader), findsNothing);
     expect(find.text('Song 0').hitTestable(), findsOneWidget);
     expect(tester.getTopLeft(find.text('Song 0')).dy, lessThan(130));
     tester.view.physicalSize = const Size(1150, 720);
     await tester.pumpAndSettle();
-    expect(find.byType(PlaylistHeroSidebar), findsNothing);
+    expect(tester.getTopLeft(find.text('Song 0')).dx, lessThan(180));
     expect(find.text('Song 0').hitTestable(), findsOneWidget);
     expect(find.text('Shuffle'), findsNothing);
     await tester.tap(find.byIcon(Icons.more_vert_rounded));

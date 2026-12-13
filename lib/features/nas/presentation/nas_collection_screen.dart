@@ -5,7 +5,6 @@ import 'package:koyze/l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
-import '../../../core/widgets/artwork_image.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../download/presentation/download_provider.dart';
@@ -25,7 +24,6 @@ class NasCollectionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final on = AppColors.onScaffold(context);
-    final muted = AppColors.mutedText(context);
     final songs = collection.songs;
 
     return Scaffold(
@@ -44,103 +42,10 @@ class NasCollectionScreen extends ConsumerWidget {
       body: NasLibraryScrollView(
         semanticChildCount: songs.length,
         slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: GlassSurface(
-                style: AppGlassStyle.regular,
-                backdrop: false,
-                solidBehind: true,
-                borderRadius: BorderRadius.circular(AppSpace.cardRadius),
-                border: Border.fromBorderSide(
-                  AppGlass.hairline(context, emphasized: false),
-                ),
-                child: SizedBox(
-                  height: 72,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 54,
-                          height: 54,
-                          foregroundDecoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AppColors.hairline(context),
-                              width: 0.6,
-                            ),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: collection.artwork == null
-                                ? ColoredBox(
-                                    color: AppGlass.fill(
-                                      context,
-                                      style: AppGlassStyle.regular,
-                                    ),
-                                    child: Icon(
-                                      Icons.album_outlined,
-                                      color: muted,
-                                      size: 26,
-                                    ),
-                                  )
-                                : ArtworkImage(
-                                    collection.artwork!,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Icon(
-                                      Icons.album_outlined,
-                                      color: muted,
-                                      size: 26,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                collection.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: on,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                [
-                                  if (collection.subtitle.trim().isNotEmpty)
-                                    collection.subtitle,
-                                  S.of(context).songCountValue(songs.length),
-                                ].join(' · '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: muted,
-                                  fontSize: 12.5,
-                                  fontFeatures: AppText.tabular,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
           NasSongSliver(
             padding: EdgeInsets.fromLTRB(
               AppSpace.pageHorizontal,
-              0,
+              8,
               AppSpace.pageHorizontal,
               32 + MediaQuery.paddingOf(context).bottom,
             ),
