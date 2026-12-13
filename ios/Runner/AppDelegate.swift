@@ -537,15 +537,16 @@ private final class SecurityScopedDirectoryAccess: NSObject, UIDocumentPickerDel
       return
     }
     pendingResult = result
-    // 必须用 iOS 14 起的 `forOpeningContentTypes`。旧的
-    // `UIDocumentPickerViewController(documentTypes:in:)` 虽然还能编译，
-    // 但在 iOS 26 上选文件夹时会把目标目录整项置灰——「导出下载」那条路
-    // 用的是新 API，同一个系统里能正常选，正好是这个差异的证据。
-    //
+    // 用 iOS 14 起的 `forOpeningContentTypes`。旧的
+    // `UIDocumentPickerViewController(documentTypes:in:)` 在 iOS 14 就废弃了，
     // 项目最低部署版本是 iOS 15（`Podfile` 与 Runner 的
-    // IPHONEOS_DEPLOYMENT_TARGET 都是 15.0），不需要为 iOS 13 留旧分支。
-    // 2026-08 的 a31dd549 曾为了兼容 iOS 13 换回旧 API，结果在 iOS 26
-    // 上退化成「文件夹选不了」。
+    // IPHONEOS_DEPLOYMENT_TARGET 都是 15.0），没有理由再留旧分支。
+    // 2026-08 的 a31dd549 曾为了兼容 iOS 13 换回旧 API，这里改回现代 API。
+    //
+    // 注意：文件夹在列表里被置灰**不是**初始化器的问题。同一个 IPA 用
+    // Sideloadly 签能选、用全能签签就灰，说明是签名身份 / 描述文件带来的
+    // 授权差异（通配描述文件、改过的 Bundle ID、注入的 dylib 都会让系统
+    // 拒绝把目录级 security scope 交给 App）。应用代码无法覆盖这个判定。
     let picker = UIDocumentPickerViewController(
       forOpeningContentTypes: [.folder],
       asCopy: false
