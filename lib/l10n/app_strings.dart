@@ -551,6 +551,13 @@ class S {
   String get rescan => _l10n.rescan;
   String get rescanEntryTitle => _l10n.rescanEntryTitle;
   String get rescanEntrySubtitle => _l10n.rescanEntrySubtitle;
+  String get localScrapeSubtitle => _l10n.localScrapeSubtitle;
+  String get localMusicSources => _l10n.localMusicSources;
+  String showAllMusicSources(int count) => _l10n.showAllMusicSources(count);
+  String get collapseMusicSources => _l10n.collapseMusicSources;
+  String get localFileActions => _l10n.localFileActions;
+  String get writeTagsAction => _l10n.writeTagsAction;
+  String get openLocalPlaylist => _l10n.openLocalPlaylist;
   String get noLocalSongs => _l10n.noLocalSongs;
   String get localLibraryTitle => _l10n.localLibraryTitle;
   String get folderPickerHint => _l10n.folderPickerHint;

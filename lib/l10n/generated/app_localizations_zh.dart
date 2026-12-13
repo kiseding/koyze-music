@@ -1165,7 +1165,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rescanEntryTitle => '刷新并刮削';
 
   @override
-  String get rescanEntrySubtitle => '更新本地音乐曲库';
+  String get rescanEntrySubtitle => '重新扫描音乐来源，再匹配封面和歌词';
+
+  @override
+  String get localScrapeSubtitle => '只匹配已入库的歌曲，跳过扫描';
+
+  @override
+  String get localMusicSources => '音乐来源';
+
+  @override
+  String showAllMusicSources(int count) {
+    return '查看全部 $count 个来源';
+  }
+
+  @override
+  String get collapseMusicSources => '收起来源';
+
+  @override
+  String get localFileActions => '文件操作';
+
+  @override
+  String get writeTagsAction => '写入';
+
+  @override
+  String get openLocalPlaylist => '查看本地歌单';
 
   @override
   String get noLocalSongs => '还没有本地歌曲\n添加文件夹或等待下载完成后自动扫描';
@@ -2026,7 +2049,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String localSongCount(int count) {
-    return '已收录 $count 首本地歌曲\n前往「我的歌单 > 本地音乐」播放';
+    return '已收录 $count 首';
   }
 
   @override

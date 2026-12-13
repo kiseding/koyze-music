@@ -206,14 +206,22 @@ void main() {
     bool missing = false,
     bool preloaded = false,
     bool failPlatformInit = false,
+    Size screenSize = const Size(360, 844),
+    TextScaler textScaler = TextScaler.noScaling,
+    Locale locale = const Locale('zh'),
+    List<String> extraDirectories = const [],
     Directory? documents,
     Future<LocalMusicLibrary> Function()? loadLibrary,
   }) async {
-    tester.view.physicalSize = const Size(360, 844);
+    tester.view.physicalSize = screenSize;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
-      'local_music_dirs_v1': <String>[if (missing) '/missing', '/music'],
+      'local_music_dirs_v1': <String>[
+        if (missing) '/missing',
+        '/music',
+        ...extraDirectories,
+      ],
     });
     final storage = StorageService.forTesting(
       await SharedPreferences.getInstance(),
@@ -258,11 +266,15 @@ void main() {
             downloadTasksProvider.overrideWithValue(const []),
           ],
         ],
-        child: const MaterialApp(
-          locale: Locale('zh'),
+        child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+            child: child!,
+          ),
+          locale: locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: LocalMusicScreen(),
+          home: const LocalMusicScreen(),
         ),
       ),
     );
@@ -305,6 +317,10 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.tap(find.byTooltip('关闭'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已匹配 1 / 1 首'), findsNothing);
+    expect(find.text('已收录 1 首 · 已配置 2 个目录'), findsOneWidget);
   });
 
   testWidgets('直接刮削不重扫，搜索失败和零匹配有独立反馈，重试支持仅 id 平台', (tester) async {
@@ -445,6 +461,116 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('多来源时首屏可导入和刮削，展开后能单独移除同名目录再收起', (tester) async {
+    const saf =
+        'content://com.android.externalstorage.documents/tree/primary%3AMusic%2FLive';
+    const live = r'D:\Albums\Live';
+    final fixture = await pumpMatcher(
+      tester,
+      ios: true,
+      preloaded: true,
+      screenSize: const Size(360, 568),
+      extraDirectories: const ['/albums', saf, live],
+    );
+    for (final label in ['本地音乐库', '导入音频文件', '添加文件夹', '刷新并刮削', '刮削封面和歌词']) {
+      expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
+    }
+    expect(find.text('Live'), findsNothing);
+    Future<void> tapRow(Finder target) async {
+      await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tapRow(find.text('查看全部 4 个来源'));
+    expect(find.text('Live'), findsNWidgets(2));
+    expect(find.byTooltip(saf), findsOneWidget);
+    final remove = find.descendant(
+      of: find.byKey(const ValueKey(live)),
+      matching: find.byIcon(Icons.close),
+    );
+    await tapRow(remove);
+    expect(fixture.library.directories, contains(saf));
+    expect(fixture.library.directories, isNot(contains(live)));
+    await tapRow(find.text('收起来源'));
+    expect(find.text('Live'), findsNothing);
+    expect(find.text('查看全部 3 个来源'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('窄屏两倍字号下英文导入和文件操作可读、可滚动到达', (tester) async {
+    await pumpMatcher(
+      tester,
+      ios: true,
+      preloaded: true,
+      screenSize: const Size(320, 568),
+      textScaler: const TextScaler.linear(2),
+      locale: const Locale('en'),
+    );
+    final importFiles = find.text('Import audio files');
+    final folder = find.text('Add folder');
+    expect(
+      tester.getBottomLeft(importFiles).dy,
+      lessThan(tester.getTopLeft(folder).dy),
+    );
+    for (final label in ['Match artwork and lyrics', 'Export', 'Write']) {
+      final target = find.text(label);
+      await tester.scrollUntilVisible(target, 130);
+      await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+      await tester.pumpAndSettle();
+      expect(target.hitTestable(), findsOneWidget, reason: label);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('宽屏并排展示来源和文件操作，点击歌数打开本地歌单', (tester) async {
+    tester.view.physicalSize = const Size(1180, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final library = LocalMusicLibrary(
+      storage: StorageService.forTesting(await SharedPreferences.getInstance()),
+      scanner: _TestScanner(),
+    );
+    await library.init();
+    await library.addDirectory('/music');
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const LocalMusicScreen()),
+        GoRoute(
+          path: '/playlist/detail/:playlistId',
+          builder: (_, state) => Scaffold(
+            body: Text('playlist-${state.pathParameters['playlistId']}'),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localMusicLibraryProvider.overrideWith((ref) async => library),
+        ],
+        child: MaterialApp.router(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final sources = tester.getRect(find.text('Music sources'));
+    final files = tester.getRect(find.text('File actions'));
+    expect(files.top, sources.top);
+    expect(files.left, greaterThan(sources.right));
+    expect(find.text('Import audio files'), findsNothing);
+    await tester.tap(find.text('1 song · 1 folder'));
+    await tester.pumpAndSettle();
+    expect(find.text('playlist-local'), findsOneWidget);
+  });
+
   Future<void> pumpScreen(
     WidgetTester tester, {
     double height = 844,
@@ -526,11 +652,9 @@ void main() {
       findsNothing,
     );
     expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
-    for (final description in ['更新本地音乐曲库', '已配置 2 个目录']) {
-      final text = tester.widget<Text>(find.text(description));
-      expect(text.maxLines, 1);
-      expect(text.overflow, TextOverflow.ellipsis);
-    }
+    expect(find.text('已收录 0 首 · 已配置 2 个目录'), findsOneWidget);
+    expect(find.text('重新扫描音乐来源，再匹配封面和歌词'), findsOneWidget);
+    expect(find.text('刮削封面和歌词'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.tap(rescanLabel);
@@ -542,8 +666,8 @@ void main() {
       of: rescanLabel,
       matching: find.byType(GlassSurface),
     );
-    final inkWell = find.descendant(
-      of: rescanCard,
+    final inkWell = find.ancestor(
+      of: rescanLabel,
       matching: find.byType(InkWell),
     );
     expect(tester.widget<InkWell>(inkWell).onTap, isNull);
@@ -661,28 +785,28 @@ void main() {
     }
   });
 
-  testWidgets('目录长在「本地音乐库」卡片里，且同一路径不重复出现', (tester) async {
+  testWidgets('音乐来源列出文件夹名和路径，下载目录不重复且不可移除', (tester) async {
     await pumpScreen(tester);
 
     // 下载目录已经在 _directories 里，来源行不能再渲染一遍。
     expect(find.text(downloads), findsOneWidget);
     expect(find.text(musicDir), findsOneWidget);
 
-    final libraryCard = find
+    final sourcesCard = find
         .ancestor(of: find.text(downloads), matching: find.byType(GlassSurface))
         .first;
 
-    // 同一条祖先链里既有「本地音乐库」标题，说明目录确实在卡片内部，
-    // 而不是卡片外一行平级的设置项。
+    expect(find.text('0 songs · 2 folders'), findsOneWidget);
     expect(
-      find.descendant(of: libraryCard, matching: find.text('On this device')),
+      find.descendant(of: sourcesCard, matching: find.text('Music')),
       findsOneWidget,
-      reason: '目录必须收在库卡片里，否则用户会读成两个互不相干的设置',
     );
+    expect(find.byTooltip(musicDir), findsOneWidget);
+    expect(find.byTooltip('Remove · Music'), findsOneWidget);
 
     // 手动添加的目录可以移除；下载目录由下载功能托管，不给移除按钮。
     expect(
-      find.descendant(of: libraryCard, matching: find.byIcon(Icons.close)),
+      find.descendant(of: sourcesCard, matching: find.byIcon(Icons.close)),
       findsOneWidget,
     );
   });

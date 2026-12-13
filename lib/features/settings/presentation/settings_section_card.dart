@@ -35,11 +35,7 @@ BorderRadius settingsRowBorderRadiusOf(BuildContext context) {
 
 /// 统一的设置行前缀图标徽章（30×30 柔和底色圆角框），让长列表具备清晰的视觉锚点。
 class SettingsRowIconBadge extends StatelessWidget {
-  const SettingsRowIconBadge({
-    super.key,
-    required this.icon,
-    this.tone,
-  });
+  const SettingsRowIconBadge({super.key, required this.icon, this.tone});
 
   final IconData icon;
   final Color? tone;
@@ -78,19 +74,13 @@ const double kSettingsRowMinHeight = 64;
 ///
 /// 开关行和导航行各有一处渲染，抽出来是为了两边不漂移：字号、字重、行高
 /// 改一处就够，也不会出现同一页里两种标题观感。
-TextStyle settingsRowTitleStyle(Color color) => TextStyle(
-  fontSize: 14.5,
-  fontWeight: FontWeight.w500,
-  color: color,
-);
+TextStyle settingsRowTitleStyle(Color color) =>
+    TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: color);
 
 /// 设置行副标题的样式。约束同 [_buildSwitchTile] / `_SettingsNavTile`：
 /// 最多两行，超出省略，行高 1.3。
-TextStyle settingsRowSubtitleStyle(Color color) => TextStyle(
-  fontSize: 11.5,
-  height: 1.3,
-  color: color,
-);
+TextStyle settingsRowSubtitleStyle(Color color) =>
+    TextStyle(fontSize: 11.5, height: 1.3, color: color);
 
 /// A titled glass block of settings rows.
 ///
@@ -207,38 +197,46 @@ class _SectionHeader extends StatelessWidget {
         (horizontalPadding - 4).clamp(0.0, 20.0),
         10,
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 3,
-            height: barHeight,
-            decoration: BoxDecoration(
-              color: accent,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 9),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.2,
-              color: AppColors.onScaffold(context).withValues(alpha: 0.92),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Container(
-              height: 1,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            Container(
+              width: 3,
+              height: barHeight,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [line, line.withValues(alpha: 0)],
+                color: accent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(width: 9),
+            // 短标题给渐变线留出剩余宽度，长标题只扣除竖条和两侧间隔后换行。
+            ConstrainedBox(
+              constraints: constraints
+                  .deflate(const EdgeInsets.symmetric(horizontal: 12))
+                  .loosen(),
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                  color: AppColors.onScaffold(context).withValues(alpha: 0.92),
                 ),
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Container(
+                height: 1,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [line, line.withValues(alpha: 0)],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -2357,8 +2357,50 @@ abstract class AppLocalizations {
   /// No description provided for @rescanEntrySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Refresh your local music library'**
+  /// **'Rescan sources, then match artwork and lyrics'**
   String get rescanEntrySubtitle;
+
+  /// No description provided for @localScrapeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Match songs already in your library without rescanning'**
+  String get localScrapeSubtitle;
+
+  /// No description provided for @localMusicSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Music sources'**
+  String get localMusicSources;
+
+  /// No description provided for @showAllMusicSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {count} sources'**
+  String showAllMusicSources(int count);
+
+  /// No description provided for @collapseMusicSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer sources'**
+  String get collapseMusicSources;
+
+  /// No description provided for @localFileActions.
+  ///
+  /// In en, this message translates to:
+  /// **'File actions'**
+  String get localFileActions;
+
+  /// No description provided for @writeTagsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get writeTagsAction;
+
+  /// No description provided for @openLocalPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'View local playlist'**
+  String get openLocalPlaylist;
 
   /// No description provided for @noLocalSongs.
   ///
@@ -3875,13 +3917,13 @@ abstract class AppLocalizations {
   /// No description provided for @localSongCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} local songs\nPlay them from Playlists > Local music'**
+  /// **'{count, plural, =1{1 song} other{{count} songs}}'**
   String localSongCount(int count);
 
   /// No description provided for @mediaStoreHint.
   ///
   /// In en, this message translates to:
-  /// **'{count} folders configured'**
+  /// **'{count, plural, =1{1 folder} other{{count} folders}}'**
   String mediaStoreHint(int count);
 
   /// No description provided for @downloadFolder.

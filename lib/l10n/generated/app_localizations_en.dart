@@ -1201,7 +1201,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rescanEntryTitle => 'Refresh and match';
 
   @override
-  String get rescanEntrySubtitle => 'Refresh your local music library';
+  String get rescanEntrySubtitle =>
+      'Rescan sources, then match artwork and lyrics';
+
+  @override
+  String get localScrapeSubtitle =>
+      'Match songs already in your library without rescanning';
+
+  @override
+  String get localMusicSources => 'Music sources';
+
+  @override
+  String showAllMusicSources(int count) {
+    return 'Show all $count sources';
+  }
+
+  @override
+  String get collapseMusicSources => 'Show fewer sources';
+
+  @override
+  String get localFileActions => 'File actions';
+
+  @override
+  String get writeTagsAction => 'Write';
+
+  @override
+  String get openLocalPlaylist => 'View local playlist';
 
   @override
   String get noLocalSongs =>
@@ -2083,12 +2108,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String localSongCount(int count) {
-    return '$count local songs\nPlay them from Playlists > Local music';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs',
+      one: '1 song',
+    );
+    return '$_temp0';
   }
 
   @override
   String mediaStoreHint(int count) {
-    return '$count folders configured';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count folders',
+      one: '1 folder',
+    );
+    return '$_temp0';
   }
 
   @override

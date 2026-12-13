@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'package:koyze/l10n/app_strings.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,8 +23,12 @@ import 'package:koyze/features/local_music/domain/local_music_debug_log.dart';
 import 'package:koyze/features/local_music/domain/security_scoped_directory.dart';
 import 'package:koyze/features/local_music/presentation/local_file_manager_provider.dart';
 import 'package:koyze/features/local_music/presentation/local_music_provider.dart';
+import 'package:koyze/features/local_music/presentation/local_music_settings_row.dart';
 import 'package:koyze/features/local_music/presentation/scan_rules_sheet.dart';
 import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
+import 'package:koyze/features/settings/presentation/settings_section_card.dart';
+import 'package:koyze/l10n/app_strings.dart';
+import 'package:koyze/router/app_routes.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
@@ -50,6 +52,8 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
   int _total = 0;
   String _status = '';
   String? _lastResult;
+  AppNotificationType _resultType = AppNotificationType.info;
+  bool _showAllSources = false;
 
   bool get _busy => _scanning || _scraping || _tagWriting;
 
@@ -59,663 +63,472 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
   /// 的话，用户会看到「点了删除却还留在那里」。失败时再把这行放回来。
   final Set<String> _pendingDirectoryRemovals = <String>{};
 
-  /// 文件管理入口卡片的锚点，用来记录转场起点（见 `_buildFileManagerEntry`）。
+  /// 文件管理入口的转场起点。
   final GlobalKey _fileManagerAnchorKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
-    final library = ref.watch(localMusicLibraryProvider).asData?.value;
+    final s = S.of(context);
+    final fs = ref.watch(localFileSystemProvider);
+    final state = ref.watch(localMusicLibraryProvider);
+    final library = state.asData?.value;
     // 删除目录改的是同一个 library 实例，FutureProvider 不会自己失效。
     // 监听变更版本，落库完成后重新读一遍目录、歌数和下载目录。
     ref.watch(localMusicRevisionProvider);
-    final libraryDirs = library?.directories ?? const <String>[];
-    final dirs = _pendingDirectoryRemovals.isEmpty
-        ? libraryDirs
-        : libraryDirs
-              .where((dir) => !_pendingDirectoryRemovals.contains(dir))
-              .toList(growable: false);
-    final downloadDir = library?.downloadDirectory;
-    final mediaStoreEnabled = library?.androidMediaStoreEnabled ?? false;
+    // 下载目录和仍在库里的导入目录优先显示。计数和列表共用去重结果。
+    final paths = library?.directories ?? const <String>[];
+    final imported = library?.importedFilesDirectory;
+    final dirs = <String>{
+      ?library?.downloadDirectory,
+      if (imported != null && paths.contains(imported)) imported,
+      ...paths,
+    }..removeAll(_pendingDirectoryRemovals);
     final songCount = library?.fileCount ?? 0;
+    final summary = [
+      if (state.hasError)
+        s.loadFailed
+      else if (library == null)
+        s.loading
+      else ...[
+        s.localSongCount(songCount),
+        if (dirs.isNotEmpty) s.mediaStoreHint(dirs.length),
+      ],
+    ].join(' · ');
 
-    return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: KoyzePageAppBar(title: S.of(context).localMusicSettings),
-        extendBodyBehindAppBar: true,
-        // 卡片会越加越多（目录、导出、写标签、文件管理），固定 Column 在小屏
-        // 上必然溢出。整页可滚，歌数提示跟在卡片后面。
-        body: ShellContentFrame(
-          child: ListView(
-            padding: koyzeAppBarContentPadding(
+    return Scaffold(
+      appBar: KoyzePageAppBar(title: s.localMusicSettings),
+      extendBodyBehindAppBar: true,
+      body: ShellContentFrame(
+        child: ListView(
+          padding: koyzeAppBarContentPadding(
+            context,
+            horizontal: AppSpace.pageHorizontal,
+            bottom: MediaQuery.paddingOf(context).bottom + 24,
+          ),
+          children: [
+            _buildLibraryCard(
               context,
-              extra: 0,
-              horizontal: 0,
-              bottom: MediaQuery.paddingOf(context).bottom,
+              summary: summary,
+              hasSongs: songCount > 0,
+              canImport: fs is AppleFileSystem,
             ),
-            children: [
-              _buildRescanEntry(context, hasSongs: songCount > 0),
-              _buildScanRulesEntry(context),
-              _buildHeader(
-                context,
-                dirs,
-                downloadDir,
-                mediaStoreEnabled,
-                library?.importedFilesDirectory,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
-                child: Center(
-                  child: Text(
-                    songCount == 0
-                        ? S.of(context).noLocalSongs
-                        : S.of(context).localSongCount(songCount),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.mutedText(context),
-                      fontSize: 13.5,
-                      fontFeatures: AppText.tabular,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRescanEntry(BuildContext context, {required bool hasSongs}) {
-    final accent = AppColors.accentOf(context);
-    final busy = _busy;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: GlassSurface(
-        style: AppGlassStyle.regular,
-        solidBehind: true,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.fromBorderSide(
-          AppGlass.hairline(context, emphasized: false),
-        ),
-        padding: EdgeInsets.zero,
-        child: Material(
-          color: Colors.transparent,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: busy ? null : () => _rescan(),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(Icons.refresh_rounded, color: accent),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              S.of(context).rescanEntryTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: AppColors.onScaffold(context),
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              busy
-                                  ? _status
-                                  : _lastResult ??
-                                        S.of(context).rescanEntrySubtitle,
-                              maxLines: busy || _lastResult != null ? null : 1,
-                              overflow: busy || _lastResult != null
-                                  ? TextOverflow.visible
-                                  : TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: AppColors.mutedText(context),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (busy)
-                        SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: AppLoadingIndicator(
-                            strokeWidth: 2,
-                            color: accent,
-                          ),
-                        )
-                      else
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: AppColors.mutedText(context),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              if (busy)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: LinearProgressIndicator(
-                    value: _total > 0 ? _scanned / _total : null,
-                    minHeight: 4,
-                    borderRadius: BorderRadius.circular(4),
-                    backgroundColor: AppColors.fill2(context),
-                  ),
-                ),
-              if (hasSongs) ...[
-                Divider(
-                  height: 1,
-                  thickness: 0.6,
-                  color: AppColors.hairline(context),
-                ),
-                TextButton.icon(
-                  onPressed: busy ? null : () => _rescan(scrapeOnly: true),
-                  icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                  label: Text(S.of(context).scrapeArtworkLyrics),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 「扫描规则」：扫描时过滤时长/体积/重复曲目。从设置页搬进来——它和上面
-  /// 的「重新扫描」是同一件事的两面（一个定规则、一个动手扫），也都属于
-  /// 「本地音乐设置」这个入口。
-  Widget _buildScanRulesEntry(BuildContext context) {
-    final accent = AppColors.accentOf(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, AppSpace.cardGap, 16, 0),
-      child: GlassSurface(
-        style: AppGlassStyle.regular,
-        solidBehind: true,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.fromBorderSide(
-          AppGlass.hairline(context, emphasized: false),
-        ),
-        padding: EdgeInsets.zero,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () => showScanRulesSheet(context, ref),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(Icons.tune_rounded, color: accent),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          S.of(context).scanRules,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.onScaffold(context),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          S.of(context).scanRulesSubtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.mutedText(context),
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.mutedText(context),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(
-    BuildContext context,
-    List<String> directories,
-    String? downloadDirectory,
-    bool mediaStoreEnabled,
-    String? importedFilesDirectory,
-  ) {
-    final accent = AppColors.accentOf(context);
-    final fileSystem = ref.watch(localFileSystemProvider);
-    final hasSources =
-        mediaStoreEnabled ||
-        directories.isNotEmpty ||
-        downloadDirectory != null;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, AppSpace.cardGap, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 目录就是「本地音乐库」的内容，必须长在卡片肚子里。之前它们是卡片
-          // 外面平级的几行 + 独立小卡，读起来像「库」和「目录」两个互不相干
-          // 的设置项，用户得自己猜两者的关系。
-          GlassSurface(
-            style: AppGlassStyle.regular,
-            solidBehind: true,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.fromBorderSide(
-              AppGlass.hairline(context, emphasized: false),
-            ),
-            // 分隔线要通栏，内边距交给每一段自己给。
-            padding: EdgeInsets.zero,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(Icons.library_music_rounded, color: accent),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              S.of(context).localLibraryTitle,
-                              style: TextStyle(
-                                color: AppColors.onScaffold(context),
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              hasSources
-                                  ? S
-                                        .of(context)
-                                        .mediaStoreHint(directories.length)
-                                  : S.of(context).folderPickerHint,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: AppColors.mutedText(context),
-                                fontSize: 12,
-                                fontFeatures: AppText.tabular,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      FilledButton.icon(
-                        onPressed: _busy ? null : () => _pickDirectory(),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: accent,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          minimumSize: const Size(0, 42),
-                        ),
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: Text(S.of(context).add),
-                      ),
-                    ],
-                  ),
-                ),
-                if (fileSystem is AppleFileSystem)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: OutlinedButton.icon(
-                      onPressed: _busy ? null : _importAudioFiles,
-                      icon: const Icon(Icons.audio_file_outlined, size: 18),
-                      label: Text(S.of(context).importAudioFiles),
-                    ),
-                  ),
-                if (hasSources) ...[
-                  Divider(
-                    height: 1,
-                    thickness: 0.6,
-                    color: AppColors.hairline(context),
-                  ),
-                  if (mediaStoreEnabled)
-                    _buildSourceRow(
-                      context,
-                      icon: Icons.album_rounded,
-                      title: S.of(context).androidMediaStore,
-                    ),
-                  if (downloadDirectory != null)
-                    _buildSourceRow(
-                      context,
-                      icon: Icons.download_rounded,
-                      title: S.of(context).downloadFolder,
-                      subtitle: downloadDirectory,
-                      // 下载目录是唯一能点的来源行：它由下载功能托管，改它的
-                      // 地方在下载目录那一页（当前路径、默认位置、导出都摆
-                      // 在那儿）。这里直接跳过去，而不是再弹一个弹窗。
-                      onTap: () => context.push('/download-folder'),
-                    ),
-                  // 下载目录已经单独成行，这里跳过它，否则同一个路径出现两次。
-                  for (final dir in directories.where(
-                    (dir) => dir != downloadDirectory,
-                  ))
-                    _buildSourceRow(
-                      context,
-                      icon: Icons.folder_rounded,
-                      title: dir == importedFilesDirectory
-                          ? S.of(context).importedFiles
-                          : dir,
-                      onRemove: () => _removeDirectory(dir),
-                    ),
-                  const SizedBox(height: 8),
-                ],
-              ],
-            ),
-          ),
-          // 导出处理的是「已经下好的歌」，跟本地音乐库是同一批文件的两端，
-          // 所以紧跟在库卡下面。桌面端不会走到这里——那边下载直接落公共目录，
-          // 没有「导出」这一步。
-          if (fileSystem.supportsPublicDownloadsExport)
-            const ExportDownloadsCard(),
-          if (hasSources)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.cardGap),
-              child: GlassSurface(
-                style: AppGlassStyle.regular,
-                solidBehind: true,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.fromBorderSide(
-                  AppGlass.hairline(context, emphasized: false),
-                ),
-                padding: const EdgeInsets.all(16),
-                child: Row(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                // 宽屏并排放来源和文件操作，收窄窗口时保留导出行的状态。
+                final width = constraints.maxWidth;
+                final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                final twoColumns = fs.isSupported && width >= 660 * scale;
+                final columnWidth = twoColumns
+                    ? (width - AppSpace.cardGap) / 2
+                    : width;
+                return Wrap(
+                  spacing: AppSpace.cardGap,
                   children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(Icons.edit_note_rounded, color: accent),
+                    SizedBox(
+                      width: columnWidth,
+                      child: _buildSources(context, library, dirs),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            S.of(context).writeTags,
-                            style: TextStyle(
-                              color: AppColors.onScaffold(context),
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            S.of(context).writeTagsHint,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppColors.mutedText(context),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
+                    if (fs.isSupported)
+                      SizedBox(
+                        width: columnWidth,
+                        child: _buildFileActions(
+                          context,
+                          fs,
+                          hasSongs: songCount > 0,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    FilledButton(
-                      onPressed: _busy ? null : () => _writeScrapedTags(),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: accent,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        minimumSize: const Size(0, 42),
-                      ),
-                      child: Text(S.of(context).start),
-                    ),
                   ],
-                ),
-              ),
+                );
+              },
             ),
-          _buildFileManagerEntry(context),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  /// 「本地音乐库」卡片里的一行来源。
-  ///
-  /// 一律排在同一张卡内、用通栏分隔线隔开：它们描述的是「这个库由哪些目录
-  /// 组成」，不是一个平级的独立设置项。
-  ///
-  /// [onTap] 只有下载目录那一行给：它由下载功能托管，能改它的地方在下载目录
-  /// 页面。给了 [onTap] 才会变成可点的行，并在右侧补一个箭头——没有箭头的
-  /// 可点区域用户是不会去点的。
-  Widget _buildSourceRow(
+  Widget _buildLibraryCard(
     BuildContext context, {
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    VoidCallback? onRemove,
-    VoidCallback? onTap,
+    required String summary,
+    required bool hasSongs,
+    required bool canImport,
   }) {
-    final accentText = AppColors.accentTextOf(context);
-    final row = Padding(
-      // 右侧留白跟着有没有尾部控件走，否则路径文字会和卡片边缘贴太紧。
-      padding: EdgeInsets.fromLTRB(
-        16,
-        8,
-        onRemove != null ? 4 : (onTap != null ? 12 : 16),
-        8,
-      ),
+    final s = S.of(context);
+    final accent = AppColors.accentOf(context);
+    final heading = InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: hasSongs
+          ? () => context.push(AppRoutes.playlistDetailUri('local'))
+          : null,
       child: Row(
         children: [
-          Icon(icon, size: 17, color: accentText),
-          const SizedBox(width: 10),
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              Icons.library_music_rounded,
+              color: AppColors.accentTextOf(context),
+            ),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.onScaffold(context),
-                    fontSize: 13,
-                  ),
+                  s.localLibraryTitle,
+                  style: AppText.cardTitle(
+                    AppColors.onScaffold(context),
+                  ).copyWith(fontSize: 17),
                 ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.mutedText(context),
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
+                const SizedBox(height: 4),
+                Text(
+                  summary,
+                  style: AppText.caption(
+                    AppColors.secondaryText(context),
+                  ).copyWith(fontFeatures: AppText.tabular),
+                ),
               ],
             ),
           ),
-          if (onRemove != null)
-            FxIconButton(
-              tooltip: S.of(context).remove,
-              icon: Icon(
-                Icons.close,
-                size: 16,
-                color: AppColors.mutedText(context),
-              ),
-              onPressed: _busy ? null : onRemove,
-            ),
-          if (onTap != null)
+          if (hasSongs)
             Icon(
               Icons.chevron_right_rounded,
-              size: 18,
               color: AppColors.mutedText(context),
+              semanticLabel: s.openLocalPlaylist,
             ),
         ],
       ),
     );
-    if (onTap == null) return row;
-    // 用行自己的矩形做转场原点：路由那边是 expandablePage，拿不到源矩形就
-    // 退化成上滑淡入，和设置页打开子页面的手感不一致。
-    return Builder(
-      builder: (rowContext) => RepaintBoundary(
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () {
-              unawaited(captureCardExpandOrigin(rowContext).catchError((_) {}));
-              onTap();
-            },
-            child: row,
+    return GlassSurface(
+      solidBehind: true,
+      backdrop: false,
+      borderRadius: kSettingsCardRadius,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final actions = _buildImportActions(context, canImport);
+                final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                final width = (canImport ? 340.0 : 168.0) * scale;
+                if (constraints.maxWidth >= width + 300 * scale) {
+                  return Row(
+                    children: [
+                      Expanded(child: heading),
+                      const SizedBox(width: 16),
+                      SizedBox(width: width, child: actions),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [heading, const SizedBox(height: 12), actions],
+                );
+              },
+            ),
           ),
-        ),
+          if (_busy || _lastResult != null) _buildFeedback(context),
+          Divider(height: 1, color: AppColors.hairline(context)),
+          LocalMusicSettingsRow(
+            icon: Icons.refresh_rounded,
+            title: s.rescanEntryTitle,
+            subtitle: s.rescanEntrySubtitle,
+            enabled: !_busy,
+            onTap: _rescan,
+            borderRadius: BorderRadius.zero,
+          ),
+          if (hasSongs) ...[
+            Divider(
+              height: 1,
+              indent: 58,
+              endIndent: 16,
+              color: AppColors.hairline(context),
+            ),
+            LocalMusicSettingsRow(
+              icon: Icons.auto_awesome_rounded,
+              title: s.scrapeArtworkLyrics,
+              subtitle: s.localScrapeSubtitle,
+              enabled: !_busy,
+              onTap: () => _rescan(scrapeOnly: true),
+              borderRadius: BorderRadius.zero,
+            ),
+          ],
+        ],
       ),
     );
   }
 
-  /// 「文件管理」入口。
-  ///
-  /// 单独拎出来放在页面末尾，因为它的目的和上面几块不一样：上面是「让曲库
-  /// 看见文件」，它是「把文件搬到曲库看不见的地方」。移动端应用私有目录在系统
-  /// 文件管理器里摸不到，用户要拿歌出来只能靠这里。
-  ///
-  /// 浏览器里没有可写的文件系统，所以 Web 上整块不出现——摆一个点了就说
-  /// 「不支持」的入口比没有更糟。
-  Widget _buildFileManagerEntry(BuildContext context) {
-    if (kIsWeb) return const SizedBox.shrink();
-    final accent = AppColors.accentOf(context);
+  Widget _buildImportActions(BuildContext context, bool canImport) {
+    final s = S.of(context);
+    const padding = EdgeInsets.symmetric(horizontal: 10, vertical: 10);
+    const size = Size(0, 44);
+    const textStyle = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600);
+    final primary = FilledButton.icon(
+      onPressed: _busy
+          ? null
+          : canImport
+          ? _importAudioFiles
+          : _pickDirectory,
+      style: FilledButton.styleFrom(
+        padding: padding,
+        minimumSize: size,
+        textStyle: textStyle,
+      ),
+      icon: Icon(
+        canImport
+            ? Icons.audio_file_outlined
+            : Icons.create_new_folder_outlined,
+        size: 18,
+      ),
+      label: Text(
+        canImport ? s.importAudioFiles : s.addLocalMusicFolder,
+        textAlign: TextAlign.center,
+      ),
+    );
+    if (!canImport) return primary;
+    final folder = OutlinedButton.icon(
+      onPressed: _busy ? null : _pickDirectory,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.accentTextOf(context),
+        padding: padding,
+        minimumSize: size,
+        textStyle: textStyle,
+      ),
+      icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+      label: Text(s.addLocalMusicFolder, textAlign: TextAlign.center),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 两个图标、内边距、间隔占约 100，余下的空间随字号分配给标签。
+        if (constraints.maxWidth <
+            100 + MediaQuery.textScalerOf(context).scale(13.5) * 14) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [primary, const SizedBox(height: 6), folder],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(flex: 6, child: primary),
+            const SizedBox(width: 10),
+            Expanded(flex: 5, child: folder),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildFeedback(BuildContext context) {
+    final (icon, color) = switch (_resultType) {
+      AppNotificationType.info => (
+        Icons.info_outline_rounded,
+        AppColors.accentTextOf(context),
+      ),
+      AppNotificationType.success => (
+        Icons.check_circle_outline_rounded,
+        AppColors.success,
+      ),
+      AppNotificationType.warning => (
+        Icons.warning_amber_rounded,
+        AppColors.warning,
+      ),
+      AppNotificationType.error => (
+        Icons.error_outline_rounded,
+        AppColors.error,
+      ),
+    };
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.cardGap),
-      // 和其它设置页同一套转场：先记住这张卡片在屏幕上的矩形，路由据此
-      // 做「卡片长成整页 / 收回卡片」的 morph。少了这一步，expandablePage
-      // 拿不到源矩形，就退化成上滑淡入——这就是这一页打开/关闭和设置页
-      // 手感不一致的原因。
-      child: CardExpandSourceVisibility(
-        sourceKey: _fileManagerAnchorKey,
-        child: RepaintBoundary(
-          key: _fileManagerAnchorKey,
-          child: GlassSurface(
-            style: AppGlassStyle.regular,
-            solidBehind: true,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.fromBorderSide(
-              AppGlass.hairline(context, emphasized: false),
-            ),
-            padding: EdgeInsets.zero,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () {
-                  final anchor = _fileManagerAnchorKey.currentContext;
-                  if (anchor != null) {
-                    unawaited(
-                      captureCardExpandOrigin(anchor).catchError((_) {}),
-                    );
-                  }
-                  unawaited(context.push('/local-file-manager'));
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(Icons.folder_copy_rounded, color: accent),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              S.of(context).fileManagerEntry,
-                              style: TextStyle(
-                                color: AppColors.onScaffold(context),
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              S.of(context).fileManagerEntrySubtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: AppColors.mutedText(context),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        color: AppColors.mutedText(context),
-                      ),
-                    ],
-                  ),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              if (_busy)
+                const SizedBox.square(
+                  dimension: 16,
+                  child: AppLoadingIndicator(strokeWidth: 2),
+                )
+              else
+                Icon(icon, size: 18, color: color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _busy ? _status : _lastResult!,
+                  style: AppText.caption(
+                    AppColors.secondaryText(context),
+                  ).copyWith(fontFeatures: AppText.tabular),
                 ),
+              ),
+              if (!_busy)
+                FxIconButton(
+                  tooltip: S.of(context).close,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  onPressed: () => setState(() => _lastResult = null),
+                ),
+            ],
+          ),
+          if (_busy) ...[
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+              value: _total > 0 ? _scanned / _total : null,
+              borderRadius: BorderRadius.circular(4),
+              backgroundColor: AppColors.fill2(context),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSources(
+    BuildContext context,
+    LocalMusicLibrary? library,
+    Set<String> dirs,
+  ) {
+    const previewCount = 2;
+    final s = S.of(context);
+    final download = library?.downloadDirectory;
+    final imported = library?.importedFilesDirectory;
+    final mediaStore = library?.androidMediaStoreEnabled ?? false;
+    final sourceCount = dirs.length + (mediaStore ? 1 : 0);
+    final visible = _showAllSources ? sourceCount : previewCount;
+    return SettingsSectionCard(
+      title: s.localMusicSources,
+      horizontalMargin: 0,
+      children: [
+        LocalMusicSettingsRow(
+          icon: Icons.tune_rounded,
+          title: s.scanRules,
+          subtitle: s.scanRulesSubtitle,
+          onTap: () => showScanRulesSheet(context, ref),
+        ),
+        if (mediaStore)
+          LocalMusicSettingsRow(
+            icon: Icons.album_rounded,
+            title: s.androidMediaStore,
+          ),
+        for (final path in dirs.take(visible - (mediaStore ? 1 : 0)))
+          if (path == download)
+            Builder(
+              builder: (rowContext) => RepaintBoundary(
+                child: LocalMusicSettingsRow(
+                  icon: Icons.download_rounded,
+                  title: s.downloadFolder,
+                  subtitle: path,
+                  isPath: true,
+                  onTap: () {
+                    unawaited(
+                      captureCardExpandOrigin(rowContext).catchError((_) {}),
+                    );
+                    context.push(AppRoutes.downloadFolder);
+                  },
+                ),
+              ),
+            )
+          else
+            _buildFolder(context, path, imported: path == imported),
+        if (sourceCount > previewCount)
+          SizedBox(
+            width: double.infinity,
+            child: TextButton.icon(
+              onPressed: () =>
+                  setState(() => _showAllSources = !_showAllSources),
+              icon: Icon(
+                _showAllSources
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+              ),
+              label: Text(
+                _showAllSources
+                    ? s.collapseMusicSources
+                    : s.showAllMusicSources(sourceCount),
               ),
             ),
           ),
-        ),
+      ],
+    );
+  }
+
+  Widget _buildFolder(
+    BuildContext context,
+    String path, {
+    required bool imported,
+  }) {
+    final s = S.of(context);
+    final title = imported ? s.importedFiles : _folderName(path);
+    return LocalMusicSettingsRow(
+      key: ValueKey(path),
+      icon: imported ? Icons.audio_file_outlined : Icons.folder_rounded,
+      title: title,
+      subtitle: imported || title == path ? null : path,
+      isPath: true,
+      trailing: FxIconButton(
+        tooltip: '${s.remove} · $title',
+        icon: Icon(Icons.close, size: 18, color: AppColors.mutedText(context)),
+        onPressed: _busy ? null : () => _removeDirectory(path),
       ),
+    );
+  }
+
+  // Android SAF 把卷名和路径编码在同一段，例如 primary%3AMusic%2FLive。
+  static String _folderName(String path) {
+    var displayPath = path;
+    if (path.startsWith('content://')) {
+      final document = Uri.tryParse(path)?.pathSegments.lastOrNull;
+      if (document != null) displayPath = document.split(':').last;
+    }
+    return displayPath
+            .split(RegExp(r'[/\\]'))
+            .where((part) => part.isNotEmpty)
+            .lastOrNull ??
+        path;
+  }
+
+  Widget _buildFileActions(
+    BuildContext context,
+    LocalFileSystem fs, {
+    required bool hasSongs,
+  }) {
+    final s = S.of(context);
+    return SettingsSectionCard(
+      title: s.localFileActions,
+      horizontalMargin: 0,
+      children: [
+        CardExpandSourceVisibility(
+          sourceKey: _fileManagerAnchorKey,
+          child: RepaintBoundary(
+            key: _fileManagerAnchorKey,
+            child: LocalMusicSettingsRow(
+              icon: Icons.folder_copy_rounded,
+              title: s.fileManagerEntry,
+              subtitle: s.fileManagerEntrySubtitle,
+              onTap: () {
+                final anchor = _fileManagerAnchorKey.currentContext;
+                if (anchor != null) {
+                  unawaited(captureCardExpandOrigin(anchor).catchError((_) {}));
+                }
+                unawaited(context.push(AppRoutes.localFileManager));
+              },
+            ),
+          ),
+        ),
+        if (fs.supportsPublicDownloadsExport) const ExportDownloadsCard(),
+        if (hasSongs)
+          LocalFileActionRow(
+            icon: Icons.edit_note_rounded,
+            title: s.writeTags,
+            subtitle: _tagWriting ? _status : s.writeTagsHint,
+            label: s.writeTagsAction,
+            onPressed: _busy ? null : _writeScrapedTags,
+          ),
+      ],
     );
   }
 
@@ -741,6 +554,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
       _scanning = false;
       _scraping = false;
       _lastResult = message;
+      _resultType = type;
     });
     showAppNotification(message, type: type);
   }
