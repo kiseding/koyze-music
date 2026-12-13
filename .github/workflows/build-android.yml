@@ -76,11 +76,10 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
-      - name: Analyze Dart and Flutter sources
-        run: flutter analyze --no-fatal-infos
-
-      - name: Run deterministic Flutter tests
-        run: flutter test --exclude-tags live
+      # 这里不再跑 analyze / test：Quality gate 已经在每次 push 到 main、
+      # 打 v* tag 和 PR 时跑 `flutter analyze --fatal-infos` 加分片测试，
+      # 比这里的 `--no-fatal-infos` 更严。Android 构建只负责出 APK，
+      # 重复跑一遍既拖时间又容易让两边结论打架。
 
       - name: Configure Android release signing
         env:

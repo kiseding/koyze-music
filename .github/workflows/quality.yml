@@ -4,6 +4,10 @@ name: Quality gate
 # 意味着 PR 在合并前没有任何自动检查——review 只能靠人眼。
 # 这个 workflow 补上合并前的门禁：分析 + 分片测试 + Workers 校验。
 #
+# 也监听 `v*` tag：发版构建（build-android.yml 等）自己不跑测试了，
+# 测试门禁只留在这一个 workflow 里。只挂在 main 上的话，从 release 分支
+# 或修复提交直接打 tag 就绕过了全部门禁。
+#
 # 为什么测试要留在 CI（本机 `flutter test` 明明也能跑）：
 #   - 本机是 Flutter 3.47.5，CI 锁的是 3.44.9。5.0.5 发版时就踩过：同一份代码
 #     在本机能跑、用仓库锁文件在新 SDK 上构建出来的包却启动即崩。本机绿灯证明
@@ -17,6 +21,8 @@ on:
   push:
     branches:
       - main
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
