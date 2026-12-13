@@ -174,14 +174,11 @@ void main() {
   test('iOS folder picker uses the iOS 14+ initializer', () {
     final appDelegate = File('ios/Runner/AppDelegate.swift').readAsStringSync();
 
-    // iOS 26 上旧的 `documentTypes:in:` 初始化器会把文件夹整项置灰，用户在
-    // 「本地音乐 → 添加」里根本选不了目录；「导出已下载的歌」用的现代 API
-    // 却能选——同一个系统里行为不同，说明问题出在初始化器。
-    //
-    // a31dd549 曾为了兼容 iOS 13 换回旧 API，而最低部署版本已经是 15.0，
-    // 这段兼容只剩副作用。断言写成源文本匹配，防止再被改回去。
+    // 最低部署版本是 iOS 15。目录原地打开，音频文件使用可多选的副本模式。
     expect(appDelegate, contains('forOpeningContentTypes: [.folder]'));
     expect(appDelegate, isNot(contains('documentTypes: ["public.folder"]')));
+    expect(appDelegate, contains('forOpeningContentTypes: audioTypes, asCopy: true'));
+    expect(appDelegate, contains('picker.allowsMultipleSelection = true'));
   });
 
   test('iOS CI publishes only the Apple ID sideload IPA', () {

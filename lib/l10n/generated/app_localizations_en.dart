@@ -1459,6 +1459,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scrapeArtworkLyrics => 'Match artwork and lyrics';
 
   @override
+  String get scrapeNoPlatforms =>
+      'No music platform available. Import one in Settings → Platform APIs first.';
+
+  @override
+  String get importAudioFiles => 'Import audio files';
+
+  @override
+  String get importedFiles => 'Imported files';
+
+  @override
+  String copyingAudioFiles(int done, int total) {
+    return 'Copying audio files $done / $total';
+  }
+
+  @override
+  String get importAudioFailed => 'Could not import audio files';
+
+  @override
+  String scanSourcesFailed(int count) {
+    return 'Could not scan $count sources';
+  }
+
+  @override
+  String localMatchResult(int matched, int total, int artwork, int lyrics) {
+    return 'Matched $matched / $total · Artwork $artwork · Lyrics $lyrics';
+  }
+
+  @override
+  String localMatchErrors(int count) {
+    return 'Matching failed for $count songs. Try again later.';
+  }
+
+  @override
   String get goConnect => 'Connect';
 
   @override

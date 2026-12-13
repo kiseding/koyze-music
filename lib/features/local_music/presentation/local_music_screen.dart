@@ -15,8 +15,10 @@ import 'package:koyze/core/theme/app_tokens.dart';
 import 'package:koyze/core/widgets/artwork_disk_cache.dart';
 import 'package:koyze/core/widgets/app_notification.dart';
 import 'package:koyze/features/download/presentation/export_downloads_card.dart';
+import 'package:koyze/features/local_music/domain/local_file_system.dart';
 import 'package:koyze/features/local_music/domain/local_music_library.dart';
 import 'package:koyze/features/local_music/domain/local_music_scanner.dart';
+import 'package:koyze/features/local_music/domain/local_music_scraper.dart';
 import 'package:koyze/features/local_music/domain/local_metadata_writer.dart';
 import 'package:koyze/features/local_music/domain/android_directory_access.dart';
 import 'package:koyze/features/local_music/domain/local_music_debug_log.dart';
@@ -47,6 +49,9 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
   int _scanned = 0;
   int _total = 0;
   String _status = '';
+  String? _lastResult;
+
+  bool get _busy => _scanning || _scraping || _tagWriting;
 
   /// 已经点了移除、但还在等落库的目录。
   ///
@@ -59,20 +64,19 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final libraryAsync = ref.watch(localMusicLibraryProvider);
+    final library = ref.watch(localMusicLibraryProvider).asData?.value;
     // 删除目录改的是同一个 library 实例，FutureProvider 不会自己失效。
     // 监听变更版本，落库完成后重新读一遍目录、歌数和下载目录。
     ref.watch(localMusicRevisionProvider);
-    final libraryDirs = libraryAsync.value?.directories ?? const <String>[];
+    final libraryDirs = library?.directories ?? const <String>[];
     final dirs = _pendingDirectoryRemovals.isEmpty
         ? libraryDirs
         : libraryDirs
               .where((dir) => !_pendingDirectoryRemovals.contains(dir))
               .toList(growable: false);
-    final downloadDir = libraryAsync.value?.downloadDirectory;
-    final mediaStoreEnabled =
-        libraryAsync.value?.androidMediaStoreEnabled ?? false;
-    final songCount = libraryAsync.value?.fileCount ?? 0;
+    final downloadDir = library?.downloadDirectory;
+    final mediaStoreEnabled = library?.androidMediaStoreEnabled ?? false;
+    final songCount = library?.fileCount ?? 0;
 
     return Container(
       color: Theme.of(context).scaffoldBackgroundColor,
@@ -91,10 +95,15 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
               bottom: MediaQuery.paddingOf(context).bottom,
             ),
             children: [
-              _buildRescanEntry(context),
+              _buildRescanEntry(context, hasSongs: songCount > 0),
               _buildScanRulesEntry(context),
-              _buildHeader(context, dirs, downloadDir, mediaStoreEnabled),
-              if (_scanning || _scraping || _tagWriting) _buildProgress(context),
+              _buildHeader(
+                context,
+                dirs,
+                downloadDir,
+                mediaStoreEnabled,
+                library?.importedFilesDirectory,
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
                 child: Center(
@@ -118,9 +127,9 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
     );
   }
 
-  Widget _buildRescanEntry(BuildContext context) {
+  Widget _buildRescanEntry(BuildContext context, {required bool hasSongs}) {
     final accent = AppColors.accentOf(context);
-    final busy = _scanning || _scraping || _tagWriting;
+    final busy = _busy;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: GlassSurface(
@@ -133,69 +142,99 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
         padding: EdgeInsets.zero,
         child: Material(
           color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: busy ? null : () => _rescan(),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(Icons.refresh_rounded, color: accent),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          S.of(context).rescanEntryTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.onScaffold(context),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: busy ? null : () => _rescan(),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          busy
-                              ? S.of(context).rescanning
-                              : S.of(context).rescanEntrySubtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.mutedText(context),
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (busy)
-                    SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: AppLoadingIndicator(
-                        strokeWidth: 2,
-                        color: accent,
+                        child: Icon(Icons.refresh_rounded, color: accent),
                       ),
-                    )
-                  else
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.mutedText(context),
-                    ),
-                ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              S.of(context).rescanEntryTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.onScaffold(context),
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              busy
+                                  ? _status
+                                  : _lastResult ??
+                                        S.of(context).rescanEntrySubtitle,
+                              maxLines: busy || _lastResult != null ? null : 1,
+                              overflow: busy || _lastResult != null
+                                  ? TextOverflow.visible
+                                  : TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.mutedText(context),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (busy)
+                        SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: AppLoadingIndicator(
+                            strokeWidth: 2,
+                            color: accent,
+                          ),
+                        )
+                      else
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.mutedText(context),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+              if (busy)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: LinearProgressIndicator(
+                    value: _total > 0 ? _scanned / _total : null,
+                    minHeight: 4,
+                    borderRadius: BorderRadius.circular(4),
+                    backgroundColor: AppColors.fill2(context),
+                  ),
+                ),
+              if (hasSongs) ...[
+                Divider(
+                  height: 1,
+                  thickness: 0.6,
+                  color: AppColors.hairline(context),
+                ),
+                TextButton.icon(
+                  onPressed: busy ? null : () => _rescan(scrapeOnly: true),
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                  label: Text(S.of(context).scrapeArtworkLyrics),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -281,8 +320,10 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
     List<String> directories,
     String? downloadDirectory,
     bool mediaStoreEnabled,
+    String? importedFilesDirectory,
   ) {
     final accent = AppColors.accentOf(context);
+    final fileSystem = ref.watch(localFileSystemProvider);
     final hasSources =
         mediaStoreEnabled ||
         directories.isNotEmpty ||
@@ -353,9 +394,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
                       ),
                       const SizedBox(width: 12),
                       FilledButton.icon(
-                        onPressed: _scanning || _scraping || _tagWriting
-                            ? null
-                            : () => _pickDirectory(),
+                        onPressed: _busy ? null : () => _pickDirectory(),
                         style: FilledButton.styleFrom(
                           backgroundColor: accent,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -367,6 +406,15 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
                     ],
                   ),
                 ),
+                if (fileSystem is AppleFileSystem)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: OutlinedButton.icon(
+                      onPressed: _busy ? null : _importAudioFiles,
+                      icon: const Icon(Icons.audio_file_outlined, size: 18),
+                      label: Text(S.of(context).importAudioFiles),
+                    ),
+                  ),
                 if (hasSources) ...[
                   Divider(
                     height: 1,
@@ -397,7 +445,9 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
                     _buildSourceRow(
                       context,
                       icon: Icons.folder_rounded,
-                      title: dir,
+                      title: dir == importedFilesDirectory
+                          ? S.of(context).importedFiles
+                          : dir,
                       onRemove: () => _removeDirectory(dir),
                     ),
                   const SizedBox(height: 8),
@@ -408,7 +458,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
           // 导出处理的是「已经下好的歌」，跟本地音乐库是同一批文件的两端，
           // 所以紧跟在库卡下面。桌面端不会走到这里——那边下载直接落公共目录，
           // 没有「导出」这一步。
-          if (ref.watch(localFileSystemProvider).supportsPublicDownloadsExport)
+          if (fileSystem.supportsPublicDownloadsExport)
             const ExportDownloadsCard(),
           if (hasSources)
             Padding(
@@ -460,9 +510,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
                     ),
                     const SizedBox(width: 12),
                     FilledButton(
-                      onPressed: _scanning || _scraping || _tagWriting
-                          ? null
-                          : () => _writeScrapedTags(),
+                      onPressed: _busy ? null : () => _writeScrapedTags(),
                       style: FilledButton.styleFrom(
                         backgroundColor: accent,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -545,9 +593,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
                 size: 16,
                 color: AppColors.mutedText(context),
               ),
-              onPressed: _scanning || _scraping || _tagWriting
-                  ? null
-                  : onRemove,
+              onPressed: _busy ? null : onRemove,
             ),
           if (onTap != null)
             Icon(
@@ -567,9 +613,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
           color: Colors.transparent,
           child: InkWell(
             onTap: () {
-              unawaited(
-                captureCardExpandOrigin(rowContext).catchError((_) {}),
-              );
+              unawaited(captureCardExpandOrigin(rowContext).catchError((_) {}));
               onTap();
             },
             child: row,
@@ -675,41 +719,101 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
     );
   }
 
-  Widget _buildProgress(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: GlassSurface(
-        style: AppGlassStyle.regular,
-        solidBehind: true,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.fromBorderSide(AppGlass.hairline(context)),
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: _total > 0 ? _scanned / _total : null,
-                minHeight: 5,
-                backgroundColor: AppColors.fill2(context),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _status,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: AppColors.secondaryText(context),
-                fontSize: 12,
-                fontFeatures: AppText.tabular,
-              ),
-            ),
-          ],
+  void _progress(
+    String status, {
+    int done = 0,
+    int total = 0,
+    bool scraping = false,
+  }) {
+    if (!mounted) return;
+    setState(() {
+      _scanning = !scraping;
+      _scraping = scraping;
+      _status = status;
+      _scanned = done;
+      _total = total;
+    });
+  }
+
+  void _finishUpdate(String message, AppNotificationType type) {
+    if (!mounted) return;
+    setState(() {
+      _scanning = false;
+      _scraping = false;
+      _lastResult = message;
+    });
+    showAppNotification(message, type: type);
+  }
+
+  Future<void> _importAudioFiles() async {
+    if (_busy) return;
+    final s = S.of(context);
+    _progress(s.importAudioFiles);
+    try {
+      final paths = await SecurityScopedDirectory.selectAudioFiles(
+        kLocalAudioExtensions,
+      );
+      if (paths == null || paths.isEmpty || !mounted) return;
+      final library = await ref.read(localMusicLibraryProvider.future);
+      await library.init();
+      if (!mounted) return;
+      final playlistService = ref.read(playlistServiceProvider);
+      final revision = ref.read(localMusicRevisionProvider.notifier);
+      _progress(s.copyingAudioFiles(0, paths.length), total: paths.length);
+      final imported = await library.importAudioFiles(
+        paths,
+        onCopyProgress: (done, total) => _progress(
+          s.copyingAudioFiles(done, total),
+          done: done,
+          total: total,
         ),
-      ),
-    );
+        onProgress: (done, total) =>
+            _progress(s.readingMetadata(done, total), done: done, total: total),
+      );
+      final summary = s.importM3uResult(
+        imported.length,
+        paths.length - imported.length,
+      );
+      if (imported.isEmpty) {
+        _finishUpdate(summary, AppNotificationType.warning);
+        return;
+      }
+      // 先同步可播放的本地歌曲，在线匹配仅处理这次新入库的文件。
+      _progress(s.syncing);
+      try {
+        await playlistService.replaceLocalSongs(library.songs);
+      } catch (error) {
+        _finishUpdate(
+          '$summary\n${s.syncFailed(error)}',
+          AppNotificationType.error,
+        );
+        return;
+      } finally {
+        revision.state++;
+      }
+      if (mounted) {
+        await _scrapeAndSync(library, summary: summary, onlyPaths: imported);
+      }
+    } catch (error, stackTrace) {
+      LocalMusicDebugLog.error(
+        'ui.import_audio.error',
+        error,
+        stackTrace: stackTrace,
+      );
+      _finishUpdate(
+        _scraping ? s.scrapeFailed(error) : '${s.importAudioFailed}: $error',
+        AppNotificationType.error,
+      );
+    } finally {
+      if (mounted && _busy) _resetProgress();
+    }
+  }
+
+  void _resetProgress() {
+    setState(() {
+      _scanning = false;
+      _scraping = false;
+    });
   }
 
   Future<void> _pickDirectory() async {
@@ -900,12 +1004,6 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
 
   Future<void> _finishAndroidScan(LocalMusicLibrary library) async {
     if (!mounted) return;
-    setState(() {
-      _scanning = false;
-      _scraping = true;
-      _scanned = 0;
-      _status = S.of(context).matchingOnline;
-    });
     await _scrapeAndSync(library);
   }
 
@@ -941,41 +1039,26 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
   }
 
   Future<void> _scan(String directoryPath) async {
-    final library = await ref.read(localMusicLibraryProvider.future);
-    if (!mounted) return;
-    setState(() {
-      _scanning = true;
-      _scanned = 0;
-      _total = 0;
-      _status = S.of(context).scanningPath(directoryPath);
-    });
+    final s = S.of(context);
+    _progress(s.scanningPath(directoryPath));
     LocalMusicDebugLog.info(
       'ui.scan.start',
       'directory=${LocalMusicDebugLog.quote(directoryPath)}',
     );
     try {
+      final library = await ref.read(localMusicLibraryProvider.future);
+      await library.init();
+      if (!mounted) return;
       await library.addDirectory(
         directoryPath,
-        onProgress: (scanned, total) {
-          if (!mounted) return;
-          setState(() {
-            _scanned = scanned;
-            _total = total;
-            _status = S.of(context).readingMetadata(_scanned, _total);
-          });
-        },
+        onProgress: (done, total) =>
+            _progress(s.readingMetadata(done, total), done: done, total: total),
       );
       LocalMusicDebugLog.info(
         'ui.scan.metadata.finish',
         'directory=${LocalMusicDebugLog.quote(directoryPath)} files=${library.fileCount}',
       );
       if (!mounted) return;
-      setState(() {
-        _scanning = false;
-        _scraping = true;
-        _scanned = 0;
-        _status = S.of(context).matchingOnline;
-      });
       await _scrapeAndSync(library);
     } catch (error, stackTrace) {
       LocalMusicDebugLog.error(
@@ -983,101 +1066,110 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
         'directory=${LocalMusicDebugLog.quote(directoryPath)} error=$error',
         stackTrace: stackTrace,
       );
-      if (mounted) {
-        setState(() {
-          _scanning = false;
-          _scraping = false;
-        });
-        _showError(S.of(context).scanFailed, error);
-      }
+      _finishUpdate(
+        _scraping ? s.scrapeFailed(error) : '${s.scanFailed}: $error',
+        AppNotificationType.error,
+      );
     }
   }
 
-  Future<void> _rescan() async {
-    final library = await ref.read(localMusicLibraryProvider.future);
-    if (!mounted) return;
-    if (!library.hasConfiguredSources) {
-      if (Platform.isAndroid) {
-        await _scanAndroidPreferred();
-        return;
-      }
-      if (mounted) {
-        _showError(S.of(context).noLocalSources, StateError('empty'));
-      }
-      return;
-    }
-    setState(() {
-      _scanning = true;
-      _status = S.of(context).rescanning;
-    });
-    LocalMusicDebugLog.info(
-      'ui.rescan.start',
-      'directories=${library.directories.length} mediaStore=${library.androidMediaStoreEnabled} files=${library.fileCount}',
+  Future<void> _rescan({bool scrapeOnly = false}) async {
+    if (_busy) return;
+    final s = S.of(context);
+    _progress(
+      scrapeOnly ? s.matchingOnline : s.rescanning,
+      scraping: scrapeOnly,
     );
     try {
-      await library.rescanAll(
-        onProgress: (scanned, total) {
-          if (!mounted) return;
-          setState(() {
-            _scanned = scanned;
-            _total = total;
-            _status = S.of(context).readingMetadata(_scanned, _total);
-          });
-        },
-      );
-      LocalMusicDebugLog.info(
-        'ui.rescan.metadata.finish',
-        'files=${library.fileCount}',
-      );
+      final library = await ref.read(localMusicLibraryProvider.future);
+      await library.init();
       if (!mounted) return;
-      setState(() {
-        _scanning = false;
-        _scraping = true;
-        _scanned = 0;
-        _status = S.of(context).matchingOnline;
-      });
-      await _scrapeAndSync(library);
+      LocalMusicDebugLog.info(
+        'ui.rescan.start',
+        'scrapeOnly=$scrapeOnly directories=${library.directories.length} files=${library.fileCount}',
+      );
+      var failedSources = 0;
+      if (!scrapeOnly && library.hasConfiguredSources) {
+        await library.rescanAll(
+          onProgress: (done, total) => _progress(
+            s.readingMetadata(done, total),
+            done: done,
+            total: total,
+          ),
+          onSourceError: (_, _) => failedSources++,
+        );
+      } else if (library.fileCount == 0) {
+        if (!scrapeOnly && Platform.isAndroid) {
+          await _scanAndroidPreferred();
+        } else {
+          _finishUpdate(s.noLocalSources, AppNotificationType.info);
+        }
+        return;
+      }
+      if (!mounted) return;
+      await _scrapeAndSync(library, failedSources: failedSources);
     } catch (error, stackTrace) {
       LocalMusicDebugLog.error(
         'ui.rescan.error',
         'error=$error',
         stackTrace: stackTrace,
       );
-      if (mounted) {
-        setState(() {
-          _scanning = false;
-          _scraping = false;
-        });
-        _showError(S.of(context).rescanFailed, error);
-      }
+      _finishUpdate(
+        _scraping ? s.scrapeFailed(error) : '${s.rescanFailed}: $error',
+        AppNotificationType.error,
+      );
+    } finally {
+      if (mounted && _busy) _resetProgress();
     }
   }
 
-  Future<void> _scrapeAndSync(LocalMusicLibrary library) async {
-    final scraper = ref.read(localMusicScraperProvider);
+  Future<void> _scrapeAndSync(
+    LocalMusicLibrary library, {
+    int failedSources = 0,
+    String? summary,
+    Set<String>? onlyPaths,
+  }) async {
+    final s = S.of(context);
     final playlistService = ref.read(playlistServiceProvider);
     final revision = ref.read(localMusicRevisionProvider.notifier);
     final songs = library.songs;
+    if (onlyPaths != null) {
+      songs.retainWhere((song) => onlyPaths.contains(song.meta?['filePath']));
+    }
+    final files = library.files;
+    final results = <String>[
+      ?summary,
+      if (failedSources > 0) s.scanSourcesFailed(failedSources),
+    ];
+    _progress(
+      s.scrapingCount(0, songs.length),
+      total: songs.length,
+      scraping: true,
+    );
+    late final LocalMusicScraper scraper;
     LocalMusicDebugLog.info(
       'ui.scrape_sync.start',
       'songs=${songs.length} files=${library.fileCount}',
     );
     var matched = 0;
     var unmatched = 0;
+    var failed = 0;
+    var lyrics = 0;
     var artworkEmbedded = 0;
     var artworkCached = 0;
     var artworkMissing = 0;
     Future<void> scrapeOne(int index) async {
       final song = songs[index];
       final path = song.meta?['filePath']?.toString();
-      if (path == null) {
+      if (path == null || path.isEmpty) {
+        failed++;
         LocalMusicDebugLog.warning(
           'ui.scrape.skip_missing_path',
           'index=${index + 1}/${songs.length} name=${LocalMusicDebugLog.quote(song.name)} singer=${LocalMusicDebugLog.quote(song.singer)}',
         );
         return;
       }
-      final entry = library.files[path];
+      final entry = files[path];
       if (entry == null) {
         LocalMusicDebugLog.warning(
           'ui.scrape.index_entry_missing',
@@ -1091,10 +1183,10 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
         extension: entry?['extension']?.toString() ?? '',
         size: entry?['size'] ?? 0,
         modifiedAt: DateTime.now(),
-        title: entry?['title']?.toString() ?? song.name,
-        artist: entry?['artist']?.toString() ?? song.singer,
-        album: entry?['album']?.toString() ?? '',
-        duration: Duration(seconds: entry?['duration'] ?? 0),
+        title: song.name,
+        artist: song.singer,
+        album: song.album,
+        duration: song.duration,
         bitrate: bitrate is int ? bitrate : null,
         hasEmbeddedTags: entry?['hasEmbeddedTags'] == true,
         hasEmbeddedArtwork: entry?['hasEmbeddedArtwork'] == true,
@@ -1109,8 +1201,13 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
       );
       final identity = await scraper.scrapeTrack(track);
       if (identity != null) {
-        matched++;
         final identityJson = identity.toJson();
+        final previous = library.scrapedIdentity(path);
+        if (identity.lyrics?.trim().isNotEmpty != true &&
+            previous?['platform'] == identity.platform &&
+            previous?['songmid'] == identity.songmid) {
+          identityJson['lyrics'] = previous?['lyrics'];
+        }
         LocalMusicDebugLog.info(
           'ui.scrape.identity.raw',
           'path=${LocalMusicDebugLog.quote(path)} ${LocalMusicDebugLog.identity(identityJson)}',
@@ -1159,9 +1256,9 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
                 'ui.scrape.artwork.cache_try',
                 'path=${LocalMusicDebugLog.quote(path)} url=${LocalMusicDebugLog.quote(candidate)}',
               );
-              final localFile = await ArtworkDiskCache.instance.ensureLocalFile(
-                candidate,
-              );
+              final localFile = await ArtworkDiskCache.instance
+                  .ensureLocalFile(candidate)
+                  .timeout(const Duration(seconds: 10));
               if (localFile != null && await localFile.exists()) {
                 artworkCached++;
                 identityJson['artwork'] = localFile.path;
@@ -1203,6 +1300,10 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
           'path=${LocalMusicDebugLog.quote(path)} ${LocalMusicDebugLog.identity(identityJson)}',
         );
         await library.applyScrapedIdentity(path, identityJson);
+        matched++;
+        if (identityJson['lyrics']?.toString().trim().isNotEmpty == true) {
+          lyrics++;
+        }
       } else {
         unmatched++;
         LocalMusicDebugLog.warning(
@@ -1210,48 +1311,106 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
           'path=${LocalMusicDebugLog.quote(path)} ${LocalMusicDebugLog.track(track)}',
         );
       }
-      if (mounted) {
-        setState(() {
-          _scanned++;
-          _total = songs.length;
-          _status = S.of(context).scrapingCount(_scanned, _total);
-        });
-      }
     }
 
     var nextIndex = 0;
+    var completed = 0;
     Future<void> worker() async {
       while (true) {
         final index = nextIndex++;
         if (index >= songs.length) return;
-        await scrapeOne(index);
+        try {
+          await scrapeOne(index);
+        } catch (error, stackTrace) {
+          failed++;
+          LocalMusicDebugLog.error(
+            'ui.scrape.track_failed',
+            'index=$index error=$error',
+            stackTrace: stackTrace,
+          );
+        } finally {
+          completed++;
+          _progress(
+            s.scrapingCount(completed, songs.length),
+            done: completed,
+            total: songs.length,
+            scraping: true,
+          );
+        }
       }
     }
 
-    await Future.wait([worker(), worker(), worker(), worker(), worker()]);
+    var type = AppNotificationType.info;
+    if (songs.isEmpty) {
+      results.add(s.noLocalSongs);
+    } else {
+      // 平台初始化也可能失败。已经扫描到的本地歌曲仍要写入歌单。
+      try {
+        scraper = ref.read(localMusicScraperProvider);
+        if (scraper.hasPlatforms) {
+          await Future.wait([worker(), worker(), worker(), worker(), worker()]);
+        } else {
+          results.add(s.scrapeNoPlatforms);
+          type = AppNotificationType.warning;
+        }
+      } catch (error, stackTrace) {
+        LocalMusicDebugLog.error(
+          'ui.scrape.error',
+          error,
+          stackTrace: stackTrace,
+        );
+        results.add(s.scrapeFailed(error));
+        type = AppNotificationType.error;
+      }
+    }
+    if (matched > 0) {
+      results.add(
+        s.localMatchResult(
+          matched,
+          songs.length,
+          artworkEmbedded + artworkCached,
+          lyrics,
+        ),
+      );
+      type = AppNotificationType.success;
+    } else if (unmatched > 0 && failed == 0) {
+      results.add(s.noOnlineMatch);
+    }
+    if (failed > 0) {
+      results.add(s.localMatchErrors(failed));
+      type = failed == songs.length
+          ? AppNotificationType.error
+          : AppNotificationType.warning;
+    }
 
+    _progress(s.syncing, scraping: true);
     final syncedSongs = library.songs;
     LocalMusicDebugLog.info(
       'ui.playlist_sync.start',
       'songs=${syncedSongs.length} matched=$matched unmatched=$unmatched artworkEmbedded=$artworkEmbedded artworkCached=$artworkCached artworkMissing=$artworkMissing',
     );
-    await playlistService.replaceLocalSongs(syncedSongs);
+    try {
+      await playlistService.replaceLocalSongs(syncedSongs);
+    } catch (error, stackTrace) {
+      LocalMusicDebugLog.error(
+        'ui.playlist_sync.error',
+        error,
+        stackTrace: stackTrace,
+      );
+      results.add(s.syncFailed(error));
+      _finishUpdate(results.join('\n'), AppNotificationType.error);
+      return;
+    } finally {
+      revision.state++;
+    }
     LocalMusicDebugLog.info(
       'ui.playlist_sync.finish',
       'songs=${syncedSongs.length}',
     );
-    if (mounted) {
-      setState(() {
-        _scraping = false;
-      });
-      revision.state++;
-      showAppNotification(
-        S.of(context).localUpdated(songs.length),
-        type: AppNotificationType.info,
-      );
-    } else {
-      revision.state++;
+    if (failedSources > 0 && type != AppNotificationType.error) {
+      type = AppNotificationType.warning;
     }
+    _finishUpdate(results.join('\n'), type);
   }
 
   Future<void> _writeScrapedTags() async {
@@ -1371,7 +1530,11 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
       await Permission.storage.request();
       await Permission.manageExternalStorage.request();
     } catch (error) {
-      AppLog.instance.record('local_music', 'broad storage permission unavailable, SAF may still work: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'local_music',
+        'broad storage permission unavailable, SAF may still work: $error',
+        level: AppLogLevel.warning,
+      );
       // SAF tree grants may still allow writing even when broad storage
       // permissions are unavailable on newer Android versions.
     }

@@ -1417,6 +1417,38 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrapeArtworkLyrics => '刮削封面和歌词';
 
   @override
+  String get scrapeNoPlatforms => '还没有可用的音乐平台，先在「设置 → 平台接口」里导入一个';
+
+  @override
+  String get importAudioFiles => '导入音频文件';
+
+  @override
+  String get importedFiles => '导入的文件';
+
+  @override
+  String copyingAudioFiles(int done, int total) {
+    return '正在复制音频文件 $done / $total';
+  }
+
+  @override
+  String get importAudioFailed => '音频文件导入失败';
+
+  @override
+  String scanSourcesFailed(int count) {
+    return '有 $count 个来源扫描失败';
+  }
+
+  @override
+  String localMatchResult(int matched, int total, int artwork, int lyrics) {
+    return '已匹配 $matched / $total 首 · 封面 $artwork 首 · 歌词 $lyrics 首';
+  }
+
+  @override
+  String localMatchErrors(int count) {
+    return '有 $count 首刮削失败，请稍后重试';
+  }
+
+  @override
   String get goConnect => '去连接';
 
   @override

@@ -23,6 +23,7 @@ class LocalMusicLibrary {
     required StorageService storage,
     LocalMusicScanner? scanner,
     MusicScrapeStore? scrapeStore,
+    this._documentsDirectory = getApplicationDocumentsDirectory,
     // ignore: prefer_initializing_formals
   }) : _storage = storage,
        _scanner = scanner ?? LocalMusicScanner(),
@@ -34,6 +35,7 @@ class LocalMusicLibrary {
   static const _androidMediaStoreEnabledKey =
       'local_music_android_mediastore_enabled_v1';
   static const _scanRulesKey = 'local_scan_rules_v1';
+  static const _importsDirKey = 'local_music_imports_dir_v1';
 
   /// 当前生效的扫描规则。
   LocalScanRules get scanRules => _scanRules;
@@ -49,9 +51,12 @@ class LocalMusicLibrary {
   final StorageService _storage;
   final LocalMusicScanner _scanner;
   final MusicScrapeStore _scrapeStore;
+  final Future<Directory> Function() _documentsDirectory;
 
   /// 内嵌封面缓存目录（懒加载）。
   Future<Directory>? _artworkDir;
+
+  String? _importsDirectoryPath;
 
   /// path → 已解析元数据（刮削前）。
   final Map<String, Map<String, dynamic>> _files = {};
@@ -63,9 +68,16 @@ class LocalMusicLibrary {
   String? _downloadDirectory;
 
   bool _initialized = false;
+  Future<void>? _initializing;
 
   List<String> get directories => List.unmodifiable(_directories);
   String? get downloadDirectory => _downloadDirectory;
+
+  /// 「导入音频文件」的存放目录（App 沙盒内）；null 表示尚未导入。
+  ///
+  /// UI 用它把这一行从普通目录行里挑出来，显示成「导入的文件」而不是一串
+  /// 沙盒绝对路径。
+  String? get importedFilesDirectory => _importsDirectoryPath;
   bool get androidMediaStoreEnabled =>
       _storage.getBool(_androidMediaStoreEnabledKey) == true;
   bool get hasConfiguredSources =>
@@ -141,8 +153,12 @@ class LocalMusicLibrary {
     }
   }
 
-  Future<void> init() async {
-    if (_initialized) return;
+  Future<void> init() {
+    if (_initialized) return Future.value();
+    return _initializing ??= _init().whenComplete(() => _initializing = null);
+  }
+
+  Future<void> _init() async {
     LocalMusicDebugLog.info('library.init.start', 'loading local music index');
     _directories = _storage.getStringList(_dirsKey);
     _downloadDirectory = _storage.getString(_downloadDirKey);
@@ -152,7 +168,9 @@ class LocalMusicLibrary {
         : LocalScanRules.fromJson(rawRules);
     _scanner.rules = _scanRules;
     _loadIndex();
+    _importsDirectoryPath = _storage.getString(_importsDirKey);
     await _scrapeStore.init();
+    await _restoreImportsDirectory();
     LocalMusicDebugLog.info(
       'library.init.loaded',
       'directories=${_directories.length} downloadDir=${LocalMusicDebugLog.quote(_downloadDirectory)} mediaStore=$androidMediaStoreEnabled files=${_files.length} scraped=${_scrapeStore.length}',
@@ -164,6 +182,57 @@ class LocalMusicLibrary {
       'library.init.finish',
       'files=${_files.length} scraped=${_scrapeStore.length}',
     );
+  }
+
+  /// iOS 更新后沙盒根路径可能变化。清理失效文件前先迁移已导入的索引和刮削结果。
+  Future<void> _restoreImportsDirectory() async {
+    final old = _importsDirectoryPath;
+    if (old == null || !_directories.contains(old)) return;
+    final imports = await _importsDirectory();
+    final current = imports.path;
+    if (current == old || !await imports.exists()) return;
+    _directories = [for (final dir in _directories) dir == old ? current : dir];
+    // 音频在 Documents/imports，内嵌封面和刮削的封面也可能指向旧沙盒。
+    final oldDocuments = Directory(old).parent;
+    final roots = {
+      normalizeLocalMusicPath(oldDocuments.path): imports.parent.path,
+      if (Platform.isIOS)
+        '${oldDocuments.parent.path}/Library':
+            '${imports.parent.parent.path}/Library',
+    };
+    void relocateArtwork(Map<String, dynamic> entry) {
+      final artwork = entry['artwork'];
+      if (artwork is! String || artwork.isEmpty) return;
+      final path = normalizeLocalMusicPath(artwork);
+      for (final root in roots.entries) {
+        if (path.startsWith('${root.key}/')) {
+          entry['artwork'] = root.value + path.substring(root.key.length);
+          break;
+        }
+      }
+    }
+
+    final moved = <String, Map<String, dynamic>>{};
+    final prefix = '$old${Platform.pathSeparator}';
+    for (final path
+        in _files.keys.where((p) => p.startsWith(prefix)).toList()) {
+      final newPath = current + path.substring(old.length);
+      final entry = _files.remove(path)!..['path'] = newPath;
+      relocateArtwork(entry);
+      _files[newPath] = entry;
+      final identity = _scrapeStore.identityOf(path);
+      if (identity != null) {
+        _scrapeStore.discard(path);
+        final updated = Map<String, dynamic>.from(identity);
+        relocateArtwork(updated);
+        moved[newPath] = updated;
+      }
+    }
+    await _scrapeStore.saveAll(moved);
+    _importsDirectoryPath = current;
+    await _persistIndex();
+    await _persistDirectories();
+    await _storage.setString(_importsDirKey, current);
   }
 
   /// 设置下载目录为自动扫描目录（覆盖旧值并触发一次重扫）。
@@ -498,18 +567,15 @@ class LocalMusicLibrary {
     final discoveredPaths = <String>{};
     var skippedUnchanged = 0;
     var invalidatedChanged = 0;
+    final indexedPaths = {
+      for (final path in _files.keys) normalizeLocalMusicPath(path): path,
+    };
     final tracks = await _scanner.scanDirectory(
       directoryPath,
       onDiscoveredPath: discoveredPaths.add,
       shouldSkip: (path) async {
         final normalizedPath = normalizeLocalMusicPath(path);
-        String? indexedPath;
-        for (final knownPath in _files.keys) {
-          if (normalizeLocalMusicPath(knownPath) == normalizedPath) {
-            indexedPath = knownPath;
-            break;
-          }
-        }
+        final indexedPath = indexedPaths[normalizedPath];
         final entry = indexedPath == null ? null : _files[indexedPath];
         if (entry == null) return false;
         // Scrape identities may be keyed with either separator; normalize so a
@@ -556,13 +622,7 @@ class LocalMusicLibrary {
       onProgress: onProgress,
     );
     for (final track in tracks) {
-      final indexedPath = _files.keys.cast<String?>().firstWhere(
-        (knownPath) =>
-            knownPath != null &&
-            normalizeLocalMusicPath(knownPath) ==
-                normalizeLocalMusicPath(track.path),
-        orElse: () => null,
-      );
+      final indexedPath = indexedPaths[normalizeLocalMusicPath(track.path)];
       // Keep the persisted key when the scanner only changes path separators.
       // Otherwise the old entry remains addressable and the rescan creates a
       // second logical entry for the same file.
@@ -609,7 +669,8 @@ class LocalMusicLibrary {
     // content URI) while this prefix used `Platform.pathSeparator`. On Windows
     // that mismatch made `startsWith` false for every entry, so deleted files
     // were never pruned from the library index. Normalize both sides.
-    final prefix = normalizeLocalMusicPath(directoryPath);
+    final directory = normalizeLocalMusicPath(directoryPath);
+    final prefix = directory.endsWith('/') ? directory : '$directory/';
     final normalizedDiscovered = discoveredPaths
         .map(normalizeLocalMusicPath)
         .toSet();
@@ -638,6 +699,91 @@ class LocalMusicLibrary {
     return tracks.length;
   }
 
+  /// 把用户挑中的音频文件复制进沙盒的 `imports/`，再按普通目录入库。
+  ///
+  /// 返回通过扫描规则的新文件路径，便于导入后只刮削这一批。单个文件失败时继续导入。
+  Future<Set<String>> importAudioFiles(
+    List<String> sourcePaths, {
+    void Function(int copied, int total)? onCopyProgress,
+    void Function(int scanned, int total)? onProgress,
+  }) async {
+    if (sourcePaths.isEmpty) return const {};
+    final directory = await _importsDirectory();
+    await directory.create(recursive: true);
+    final copied = <String>{};
+    for (var i = 0; i < sourcePaths.length; i++) {
+      final source = sourcePaths[i];
+      try {
+        if (source.isEmpty) continue;
+        final file = File(source);
+        final name = file.uri.pathSegments.last;
+        if (!kLocalAudioExtensions.contains(_extensionOf(name)) ||
+            !await file.exists() ||
+            await file.length() == 0) {
+          continue;
+        }
+        final destination = await _reserveFile(directory, name);
+        try {
+          await file.copy(destination.path);
+          copied.add(normalizeLocalMusicPath(destination.path));
+        } catch (_) {
+          if (await destination.exists()) await destination.delete();
+          rethrow;
+        }
+      } catch (error, stackTrace) {
+        LocalMusicDebugLog.warning(
+          'library.import_audio.copy_failed',
+          'source=${LocalMusicDebugLog.quote(source)} error=$error',
+          stackTrace: stackTrace,
+        );
+      } finally {
+        onCopyProgress?.call(i + 1, sourcePaths.length);
+      }
+    }
+    LocalMusicDebugLog.info(
+      'library.import_audio.copy',
+      'requested=${sourcePaths.length} copied=${copied.length} dir=${LocalMusicDebugLog.quote(directory.path)}',
+    );
+    if (copied.isEmpty) return const {};
+    _importsDirectoryPath = directory.path;
+    await _storage.setString(_importsDirKey, directory.path);
+    await addDirectory(directory.path, onProgress: onProgress);
+    // addDirectory 返回的是「本次解析到的文件总数」，含目录里的旧文件；
+    // 界面上要说「导入了 N 首」，只能是这批新文件里真的入库的那些。
+    final imported = {
+      for (final path in _files.keys)
+        if (copied.contains(normalizeLocalMusicPath(path))) path,
+    };
+    LocalMusicDebugLog.info(
+      'library.import_audio.finish',
+      'copied=${copied.length} indexed=${imported.length} files=${_files.length}',
+    );
+    return imported;
+  }
+
+  Future<Directory> _importsDirectory() async {
+    final documents = await _documentsDirectory();
+    return Directory('${documents.path}${Platform.pathSeparator}imports');
+  }
+
+  /// 目标位置已有同名文件时追加 ` (2)`、` (3)`……不覆盖用户已经导入的那份。
+  Future<File> _reserveFile(Directory directory, String name) async {
+    final dot = name.lastIndexOf('.');
+    final stem = name.substring(0, dot);
+    final extension = name.substring(dot);
+    for (var i = 1; ; i++) {
+      final suffix = i == 1 ? '' : ' ($i)';
+      final candidate = File(
+        '${directory.path}${Platform.pathSeparator}$stem$suffix$extension',
+      );
+      try {
+        return await candidate.create(exclusive: true);
+      } on PathExistsException {
+        continue;
+      }
+    }
+  }
+
   Future<String> _persistEmbeddedArtwork(
     String trackPath,
     Uint8List bytes,
@@ -661,7 +807,7 @@ class LocalMusicLibrary {
   }
 
   Future<Directory> _createArtworkDir() async {
-    final documents = await getApplicationDocumentsDirectory();
+    final documents = await _documentsDirectory();
     final dir = Directory('${documents.path}/local_artwork');
     await dir.create(recursive: true);
     return dir;
@@ -676,31 +822,44 @@ class LocalMusicLibrary {
     );
   }
 
-  /// 重新扫描全部目录（用于显式刷新），含下载目录。
+  /// 重新扫描全部目录，含下载目录。提供 [onSourceError] 时逐个报告失效来源，
+  /// 继续处理其他来源，且保留失效来源的已有索引。
   Future<int> rescanAll({
     void Function(int scanned, int total)? onProgress,
+    void Function(String source, Object error)? onSourceError,
   }) async {
     LocalMusicDebugLog.info(
       'library.rescan_all.start',
       'directories=${_directories.length} downloadDir=${LocalMusicDebugLog.quote(_downloadDirectory)} mediaStore=$androidMediaStoreEnabled',
     );
     var added = 0;
-    if (androidMediaStoreEnabled) {
-      added += await rescanAndroidMediaStore(onProgress: onProgress);
-    }
-    final downloadDir = _downloadDirectory;
-    if (downloadDir != null && !_directories.contains(downloadDir)) {
-      added += await addDirectory(downloadDir, onProgress: onProgress);
-    }
-    for (final directoryPath in List.of(_directories)) {
-      if (_isAndroidSafDirectory(directoryPath)) {
-        added += await addAndroidSafDirectory(
-          directoryPath,
-          onProgress: onProgress,
+    Future<void> scan(String source, Future<int> Function() run) async {
+      try {
+        added += await run();
+      } catch (error, stackTrace) {
+        if (onSourceError == null) rethrow;
+        LocalMusicDebugLog.warning(
+          'library.rescan_source.failed',
+          'source=${LocalMusicDebugLog.quote(source)} error=$error',
+          stackTrace: stackTrace,
         );
-      } else {
-        added += await addDirectory(directoryPath, onProgress: onProgress);
+        onSourceError(source, error);
       }
+    }
+
+    if (androidMediaStoreEnabled) {
+      await scan(
+        'MediaStore',
+        () => rescanAndroidMediaStore(onProgress: onProgress),
+      );
+    }
+    for (final path in {..._directories, ?_downloadDirectory}) {
+      await scan(
+        path,
+        () => _isAndroidSafDirectory(path)
+            ? addAndroidSafDirectory(path, onProgress: onProgress)
+            : addDirectory(path, onProgress: onProgress),
+      );
     }
     LocalMusicDebugLog.info(
       'library.rescan_all.finish',
@@ -756,6 +915,18 @@ class LocalMusicLibrary {
     }
     final stat = await file.stat();
     final fileName = file.uri.pathSegments.last;
+    // 启动、下载队列变更都会重放已完成的任务。下载元数据只是回退，
+    // 同一文件已有刮削结果时保留它，避免把已缓存的封面和歌词覆盖掉。
+    final current = _files[path];
+    final previous = _scrapeStore.identityOf(path);
+    if (current != null &&
+        current['size'] == stat.size &&
+        DateTime.tryParse(current['modifiedAt']?.toString() ?? '') ==
+            stat.modified &&
+        previous != null &&
+        !previous.containsKey('source')) {
+      return;
+    }
     final dot = fileName.lastIndexOf('.');
     final extension = dot > 0 ? fileName.substring(dot + 1).toLowerCase() : '';
     _files[path] = {
@@ -794,10 +965,11 @@ class LocalMusicLibrary {
     _directories = _directories
         .where((dir) => dir != directoryPath)
         .toList(growable: false);
-    final prefix = directoryPath.endsWith('/')
-        ? directoryPath
-        : '$directoryPath/';
-    _files.removeWhere((path, _) => path.startsWith(prefix));
+    final directory = normalizeLocalMusicPath(directoryPath);
+    final prefix = directory.endsWith('/') ? directory : '$directory/';
+    _files.removeWhere(
+      (path, _) => normalizeLocalMusicPath(path).startsWith(prefix),
+    );
     _scrapeStore.discardWhere((path) => path.startsWith(prefix));
     await Future.wait([
       _persistDirectories(),

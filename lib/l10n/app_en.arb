@@ -497,6 +497,34 @@
   "connectionSettings": "Connection",
   "scraping": "Matching",
   "scrapeArtworkLyrics": "Match artwork and lyrics",
+  "scrapeNoPlatforms": "No music platform available. Import one in Settings → Platform APIs first.",
+  "importAudioFiles": "Import audio files",
+  "importedFiles": "Imported files",
+  "copyingAudioFiles": "Copying audio files {done} / {total}",
+  "@copyingAudioFiles": {
+    "placeholders": {
+      "done": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "importAudioFailed": "Could not import audio files",
+  "scanSourcesFailed": "Could not scan {count} sources",
+  "@scanSourcesFailed": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "localMatchResult": "Matched {matched} / {total} · Artwork {artwork} · Lyrics {lyrics}",
+  "@localMatchResult": {
+    "placeholders": {
+      "matched": {"type": "int"},
+      "total": {"type": "int"},
+      "artwork": {"type": "int"},
+      "lyrics": {"type": "int"}
+    }
+  },
+  "localMatchErrors": "Matching failed for {count} songs. Try again later.",
+  "@localMatchErrors": {
+    "placeholders": {"count": {"type": "int"}}
+  },
   "goConnect": "Connect",
   "noOnlineMatch": "No online artwork or lyrics matched",
   "welcome": "Welcome to Koyze",

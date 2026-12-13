@@ -7,6 +7,7 @@ import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/features/local_music/domain/local_music_library.dart';
 import 'package:koyze/features/local_music/domain/local_music_scanner.dart';
 import 'package:koyze/features/local_music/domain/local_music_scraper.dart';
+import 'package:koyze/features/local_music/domain/local_scan_rules.dart';
 import 'package:koyze/features/local_music/domain/local_metadata_writer.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 
@@ -25,6 +26,172 @@ void main() {
   });
 
   group('LocalMusicLibrary', () {
+    test('导入保留同名文件和特殊字符，重启及沙盒路径变更后仍能找到歌曲', () async {
+      final storage = StorageService.forTesting(
+        await SharedPreferences.getInstance(),
+      );
+      var documents = Directory('${tempDir.path}/Documents');
+      LocalMusicLibrary createLibrary() => LocalMusicLibrary(
+        storage: storage,
+        documentsDirectory: () async => documents,
+      );
+      const name = '歌 #1%20.MP3';
+      final source = File('${tempDir.path}/$name');
+      final library = createLibrary();
+      await library.init();
+      expect(library.importedFilesDirectory, isNull);
+      expect(await documents.exists(), isFalse);
+      await source.writeAsBytes([1, 2, 3]);
+      final initial = await library.importAudioFiles([source.path]);
+      expect(initial, hasLength(1));
+      await source.writeAsBytes([4, 5, 6]);
+      final progress = <int>[];
+      final imported = await library.importAudioFiles([
+        source.path,
+        '',
+        '${tempDir.path}/missing.mp3',
+        source.path,
+      ], onCopyProgress: (done, total) => progress.add(done));
+      expect(imported, hasLength(2));
+      expect(imported.intersection(initial), isEmpty);
+      expect(progress, [1, 2, 3, 4]);
+      expect(library.fileCount, 3);
+      final dir = library.importedFilesDirectory!;
+      expect(library.directories, [dir]);
+      expect(await File('$dir/$name').readAsBytes(), [1, 2, 3]);
+      for (final n in [2, 3]) {
+        expect(await File('$dir/歌 #1%20 ($n).MP3').readAsBytes(), [4, 5, 6]);
+      }
+      await source.delete();
+      final restored = createLibrary();
+      await restored.init();
+      expect(restored.importedFilesDirectory, dir);
+      await restored.rescanAll();
+      expect(restored.fileCount, 3);
+      final cover = File('${documents.path}/local_artwork/cover.jpg');
+      await cover.create(recursive: true);
+      await restored.applyScrapedIdentity(restored.files.keys.first, {
+        'name': '匹配到的歌名',
+        'lyrics': '[00:01]歌词',
+        'artwork': cover.path,
+      });
+      documents = await documents.rename('${tempDir.path}/moved');
+      final moved = createLibrary();
+      await moved.init();
+      expect(moved.directories, [moved.importedFilesDirectory]);
+      expect(moved.directories.single, isNot(dir));
+      expect(moved.fileCount, 3);
+      expect(
+        moved.songs.map((song) => song.meta?['localLyrics']),
+        contains('[00:01]歌词'),
+      );
+      for (final path in moved.files.keys) {
+        expect(await File(path).exists(), isTrue);
+      }
+      final reloaded = createLibrary();
+      await reloaded.init();
+      final song = reloaded.songs.singleWhere((s) => s.name == '匹配到的歌名');
+      expect(song.meta?['localLyrics'], '[00:01]歌词');
+      expect(
+        await File(
+          reloaded.scrapedIdentity(song.meta!['filePath'])!['artwork'],
+        ).exists(),
+        isTrue,
+      );
+    });
+
+    test('导入跳过不支持和空文件，过滤掉的音频不计入新增数量', () async {
+      final storage = StorageService.forTesting(
+        await SharedPreferences.getInstance(),
+      );
+      final library = LocalMusicLibrary(
+        storage: storage,
+        documentsDirectory: () async => tempDir,
+      );
+      await library.init();
+      final text = await File(
+        '${tempDir.path}/hello.txt',
+      ).writeAsString('test');
+      final empty = await File('${tempDir.path}/empty.wav').create();
+      expect(await library.importAudioFiles([text.path, empty.path]), isEmpty);
+      expect(library.directories, isEmpty);
+      await library.setScanRules(const LocalScanRules(minSizeBytes: 128));
+      final small = await File(
+        '${tempDir.path}/small.mp3',
+      ).writeAsBytes([1, 2]);
+      expect(await library.importAudioFiles([small.path]), isEmpty);
+      expect(library.songs, isEmpty);
+    });
+
+    test('失效来源不阻止后续目录扫描，也不会误清理同前缀的目录', () async {
+      final storage = StorageService.forTesting(
+        await SharedPreferences.getInstance(),
+      );
+      final dir = await Directory('${tempDir.path}/Music').create();
+      final missing = '${dir.path}2';
+      await Directory(missing).create();
+      final previous = await File('$missing/previous.mp3').writeAsBytes([1]);
+      final song = await File('${dir.path}/track.mp3').writeAsBytes([2]);
+      await storage.setStringList('local_music_dirs_v1', [missing, dir.path]);
+      await storage.setJsonList('local_music_index_v1', [
+        {'path': previous.path},
+      ]);
+      final library = LocalMusicLibrary(storage: storage);
+      await library.init();
+      await Directory(missing).delete(recursive: true);
+      final errors = <String>[];
+      await library.rescanAll(onSourceError: (path, _) => errors.add(path));
+      expect(errors, [missing]);
+      expect(
+        library.files.keys.map(normalizeLocalMusicPath),
+        unorderedEquals([
+          normalizeLocalMusicPath(previous.path),
+          normalizeLocalMusicPath(song.path),
+        ]),
+      );
+    });
+
+    test('启动时重新关联下载任务保留同一文件的刮削结果', () async {
+      final storage = StorageService.forTesting(
+        await SharedPreferences.getInstance(),
+      );
+      final file = await File(
+        '${tempDir.path}/晴天-abc12345-1.mp3',
+      ).writeAsBytes([1, 2, 3]);
+      Future<void> replay(LocalMusicLibrary library) =>
+          library.upsertDownloadedSong(
+            path: file.path,
+            title: '晴天',
+            artist: '周杰伦',
+            album: '',
+            source: 'download',
+            platform: 'test',
+            songmid: '123',
+            artwork: 'https://example.com/thumb.jpg',
+          );
+      final library = LocalMusicLibrary(storage: storage);
+      await library.init();
+      await replay(library);
+      await library.applyScrapedIdentity(file.path, {
+        'name': '晴天',
+        'singer': '周杰伦',
+        'album': '叶惠美',
+        'platform': 'test',
+        'songmid': '123',
+        'lyrics': '[00:01]歌词',
+        'artwork': '${tempDir.path}/cover.jpg',
+      });
+      final restored = LocalMusicLibrary(storage: storage);
+      await restored.init();
+      await replay(restored);
+      expect(restored.songs.single.album, '叶惠美');
+      expect(restored.songs.single.meta?['localLyrics'], '[00:01]歌词');
+      expect(restored.songs.single.artwork, endsWith('cover.jpg'));
+      await file.writeAsBytes([4, 5]);
+      await replay(restored);
+      expect(restored.songs.single.meta?['localLyrics'], isNull);
+    });
+
     test('prunes missing files on init', () async {
       final storage = StorageService.forTesting(
         await SharedPreferences.getInstance(),
@@ -410,6 +577,39 @@ void main() {
       expect(LocalMusicScraper.filenameQueries('晴天 [320k].mp3'), const [
         LocalFilenameQuery(title: '晴天'),
       ]);
+      expect(
+        LocalMusicScraper.filenameQueries('A.B. - Song-abc12345-1.mp3').first,
+        const LocalFilenameQuery(title: 'Song', artist: 'A.B.'),
+      );
+    });
+
+    test('下载任务提供的歌手不会被纯歌名文件的同名候选绕过', () {
+      final track = LocalTrack(
+        path: '/music/晴天-abc12345-1.mp3',
+        fileName: '晴天-abc12345-1.mp3',
+        extension: 'mp3',
+        size: 1,
+        modifiedAt: DateTime(2026),
+        title: '晴天',
+        artist: '周杰伦',
+        album: '',
+        duration: const Duration(seconds: 269),
+        hasEmbeddedTags: false,
+      );
+      final queries = LocalMusicScraper.queriesForTrack(track);
+      expect(queries, const [LocalFilenameQuery(title: '晴天', artist: '周杰伦')]);
+      expect(
+        LocalMusicScraper.bestMatchForQueries(track, queries, [
+          MusicItem(
+            id: 'other',
+            name: '晴天',
+            singer: '其他歌手',
+            source: 'test',
+            duration: track.duration,
+          ),
+        ]),
+        isNull,
+      );
     });
 
     test('scrape queries ignore generic Android MediaStore tags', () {
@@ -738,7 +938,7 @@ void main() {
       expect(wrongDuration, isNull);
     });
 
-    test('skips results without songmid or hash', () {
+    test('accepts id-only platforms but rejects a missing online identity', () {
       final track = LocalTrack(
         path: '/tmp/a.mp3',
         fileName: 'a.mp3',
@@ -762,7 +962,13 @@ void main() {
         ),
       ]);
 
-      expect(identity, isNull);
+      expect(identity?.songmid, '1');
+      expect(
+        LocalMusicScraper.bestMatch(track, [
+          MusicItem(id: '', name: 'Song', singer: 'Artist', source: 'tx'),
+        ]),
+        isNull,
+      );
     });
   });
 

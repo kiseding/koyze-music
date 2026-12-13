@@ -316,7 +316,10 @@ class LocalMusicScanner {
     );
   }
 
-  Future<List<FileSystemEntity>> _walk(Directory directory) async {
+  Future<List<FileSystemEntity>> _walk(
+    Directory directory, {
+    bool isRoot = false,
+  }) async {
     final results = <FileSystemEntity>[];
     try {
       await for (final entity in directory.list(followLinks: false)) {
@@ -342,7 +345,8 @@ class LocalMusicScanner {
         'directory=${LocalMusicDebugLog.quote(directory.path)} error=$error',
         stackTrace: stackTrace,
       );
-      // 目录不可读或已被删除：跳过该分支，保留已收集的文件。
+      // 根目录读取失败不能当作空目录，否则刷新会清掉已有索引。
+      if (isRoot) rethrow;
     }
     return results;
   }
@@ -369,7 +373,7 @@ class LocalMusicScanner {
       );
       throw StateError('目录不存在: $directoryPath');
     }
-    final files = await _walk(directory);
+    final files = await _walk(directory, isRoot: true);
     LocalMusicDebugLog.info(
       'scan.discovered',
       'directory=${LocalMusicDebugLog.quote(directoryPath)} files=${files.length}',

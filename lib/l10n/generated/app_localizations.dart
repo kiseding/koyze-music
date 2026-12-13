@@ -2846,6 +2846,54 @@ abstract class AppLocalizations {
   /// **'Match artwork and lyrics'**
   String get scrapeArtworkLyrics;
 
+  /// No description provided for @scrapeNoPlatforms.
+  ///
+  /// In en, this message translates to:
+  /// **'No music platform available. Import one in Settings → Platform APIs first.'**
+  String get scrapeNoPlatforms;
+
+  /// No description provided for @importAudioFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Import audio files'**
+  String get importAudioFiles;
+
+  /// No description provided for @importedFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported files'**
+  String get importedFiles;
+
+  /// No description provided for @copyingAudioFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Copying audio files {done} / {total}'**
+  String copyingAudioFiles(int done, int total);
+
+  /// No description provided for @importAudioFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not import audio files'**
+  String get importAudioFailed;
+
+  /// No description provided for @scanSourcesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not scan {count} sources'**
+  String scanSourcesFailed(int count);
+
+  /// No description provided for @localMatchResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Matched {matched} / {total} · Artwork {artwork} · Lyrics {lyrics}'**
+  String localMatchResult(int matched, int total, int artwork, int lyrics);
+
+  /// No description provided for @localMatchErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching failed for {count} songs. Try again later.'**
+  String localMatchErrors(int count);
+
   /// No description provided for @goConnect.
   ///
   /// In en, this message translates to:

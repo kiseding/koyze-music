@@ -79,7 +79,7 @@ final class LocalFilenameQuery {
 
 /// 本地歌曲在线匹配（刮削）：
 /// 1. 用「歌手 + 歌名」在音乐源搜索
-/// 2. 精确匹配标题（忽略大小写）并校验时长容差（±2s 或未知时长）
+/// 2. 匹配标题、歌手并校验录音时长
 /// 3. 回填在线身份（songmid/hash/artwork/lyricsUrl）
 class LocalMusicScraper {
   LocalMusicScraper(this._musicSourceService);
@@ -90,11 +90,14 @@ class LocalMusicScraper {
 
   final MusicSourceService _musicSourceService;
 
+  bool get hasPlatforms => _musicSourceService.fallbackPlatforms.isNotEmpty;
+
   Future<ScrapeIdentity?> scrapeTrack(LocalTrack track) async {
     return _scrape(
       queries: queriesForTrack(track),
       matchTrack: track,
       logLabel: LocalMusicDebugLog.track(track),
+      reportErrors: true,
     );
   }
 
@@ -131,6 +134,7 @@ class LocalMusicScraper {
     required List<LocalFilenameQuery> queries,
     required LocalTrack matchTrack,
     required String logLabel,
+    bool reportErrors = false,
   }) async {
     LocalMusicDebugLog.info(
       'scrape.track.start',
@@ -141,73 +145,73 @@ class LocalMusicScraper {
       return null;
     }
     try {
-      final platformResults = await Future.wait(
-        _musicSourceService.fallbackPlatforms.map((platform) async {
-          final results = <MusicItem>[];
-          for (final query in queries) {
-            final keyword = [
-              query.artist,
-              query.title,
-            ].where((value) => value.trim().isNotEmpty).join(' ');
-            if (keyword.isEmpty) continue;
+      final platforms = _musicSourceService.fallbackPlatforms;
+      var successfulSearches = 0;
+      Object? lastSearchError;
+      final matches = await Future.wait(
+        platforms.map((platform) async {
+          // 有的平台只能按歌名搜。降级搜索仍用原查询的歌手和时长评分。
+          final keywords = {
+            for (final query in queries)
+              '${query.artist} ${query.title}'.trim(),
+            // 文件名也可能是「歌名 - 歌手」，两个方向都要能按歌名搜。
+            for (final query in queries) query.title,
+          };
+          for (final keyword in keywords) {
             LocalMusicDebugLog.info(
               'scrape.search.start',
               'platform=$platform keyword=${LocalMusicDebugLog.quote(keyword)}',
             );
+            final List<MusicItem> found;
             try {
-              final found = await _musicSourceService.platformManager
-                  .search(platform, keyword, page: 1, limit: 10)
+              found = await _musicSourceService.platformManager
+                  .search(platform, keyword, page: 1, limit: 20)
                   .timeout(const Duration(seconds: 10));
-              results.addAll(found);
+              successfulSearches++;
               LocalMusicDebugLog.info(
                 'scrape.search.result',
                 'platform=$platform keyword=${LocalMusicDebugLog.quote(keyword)} count=${found.length} sample=${_songsSummary(found)}',
               );
             } catch (error, stackTrace) {
+              lastSearchError = error;
               LocalMusicDebugLog.warning(
                 'scrape.search.error',
                 'platform=$platform keyword=${LocalMusicDebugLog.quote(keyword)} error=$error',
                 stackTrace: stackTrace,
               );
+              // 同一平台已报错时不为每个文件名变体重复等待超时。
+              break;
             }
+            final diagnostics = LocalMusicDebugLog.enabled ? <String>[] : null;
+            final match = _bestSongForQueries(
+              matchTrack,
+              queries,
+              found,
+              onDebug: diagnostics == null
+                  ? null
+                  : (line) {
+                      if (diagnostics.length < 24) diagnostics.add(line);
+                    },
+            );
+            if (match != null) {
+              LocalMusicDebugLog.info(
+                'scrape.match.hit',
+                'platform=$platform ${_songSummary(match)}',
+              );
+              return match;
+            }
+            LocalMusicDebugLog.info(
+              'scrape.match.none',
+              "platform=$platform results=${found.length} diagnostics=${diagnostics?.join(' || ') ?? '-'}",
+            );
           }
-          LocalMusicDebugLog.info(
-            'scrape.platform.finish',
-            'platform=$platform results=${results.length}',
-          );
-          return results;
+          return null;
         }),
       );
-      final matches = <ScrapeIdentity>[];
-      for (var index = 0; index < platformResults.length; index++) {
-        final platform = _musicSourceService.fallbackPlatforms[index];
-        final results = platformResults[index];
-        final diagnostics = LocalMusicDebugLog.enabled ? <String>[] : null;
-        final platformMatch = bestMatchForQueries(
-          matchTrack,
-          queries,
-          results,
-          onDebug: diagnostics == null
-              ? null
-              : (line) {
-                  if (diagnostics.length < 24) diagnostics.add(line);
-                },
-        );
-        if (platformMatch == null) {
-          LocalMusicDebugLog.info(
-            'scrape.match.none',
-            "platform=$platform results=${results.length} diagnostics=${diagnostics?.join(' || ') ?? '-'}",
-          );
-        } else {
-          LocalMusicDebugLog.info(
-            'scrape.match.hit',
-            "platform=$platform ${LocalMusicDebugLog.identity(platformMatch.toJson())} diagnostics=${diagnostics?.join(' || ') ?? '-'}",
-          );
-          matches.add(platformMatch);
-        }
-      }
-      final match = matches.isEmpty ? null : matches.first;
-      if (match == null) {
+      final searchError = lastSearchError;
+      if (successfulSearches == 0 && searchError != null) throw searchError;
+      final matchedSong = matches.nonNulls.firstOrNull;
+      if (matchedSong == null) {
         LocalMusicDebugLog.warning('scrape.track.no_match', logLabel);
         return null;
       }
@@ -215,26 +219,18 @@ class LocalMusicScraper {
       // 搜索结果中的封面可能是缩略图。平台配置里声明了 `artwork` 接口的，
       // 再问一次高清地址；没声明的就保留搜索结果里的那张。
       final manager = _musicSourceService.platformManager;
-      final matchedSong = platformResults
-          .expand((results) => results)
-          .cast<MusicItem?>()
-          .firstWhere(
-            (song) =>
-                song != null &&
-                song.platform == match.platform &&
-                (song.songmid == match.songmid || song.hash == match.hash),
-            orElse: () => null,
-          );
-      var enriched = match;
-      if (matchedSong != null &&
-          manager.supportsArtwork(matchedSong.platform)) {
+      // 直接复用得分最高的原始歌曲。多个候选可能都没有 hash，且 id 和
+      // songmid 不一定相同，歌词接口还可能依赖原始时长和元数据。
+      var enriched = _identityFor(matchedSong);
+      if (manager.supportsArtwork(matchedSong.platform)) {
         LocalMusicDebugLog.info(
           'scrape.artwork.api.start',
           'platform=${matchedSong.platform} song=${_songSummary(matchedSong)}',
         );
         try {
-          final highResolution = await _musicSourceService.platformManager
-              .getArtwork(matchedSong.platform, matchedSong);
+          final highResolution = await manager
+              .getArtwork(matchedSong.platform, matchedSong)
+              .timeout(const Duration(seconds: 10));
           LocalMusicDebugLog.info(
             'scrape.artwork.api.result',
             'platform=${matchedSong.platform} artwork=${LocalMusicDebugLog.present(highResolution)}',
@@ -252,9 +248,7 @@ class LocalMusicScraper {
       } else {
         LocalMusicDebugLog.info(
           'scrape.artwork.api.skip',
-          matchedSong == null
-              ? 'matchedSongMissing platform=${match.platform}'
-              : 'unsupported platform=${matchedSong.platform}',
+          'unsupported platform=${matchedSong.platform}',
         );
       }
       enriched = enriched.copyWith(
@@ -267,18 +261,7 @@ class LocalMusicScraper {
         LocalMusicDebugLog.identity(enriched.toJson()),
       );
       try {
-        final lyrics = await _musicSourceService.getLyric(
-          MusicItem(
-            id: enriched.songmid,
-            name: enriched.name,
-            singer: enriched.singer,
-            album: enriched.album,
-            source: enriched.platform,
-            platform: enriched.platform,
-            songmid: enriched.songmid,
-            hash: enriched.hash,
-          ),
-        );
+        final lyrics = await _musicSourceService.getLyric(matchedSong);
         LocalMusicDebugLog.info(
           'scrape.lyric.result',
           'platform=${enriched.platform} songmid=${LocalMusicDebugLog.quote(enriched.songmid)} lyrics=${LocalMusicDebugLog.present(lyrics)}',
@@ -298,6 +281,7 @@ class LocalMusicScraper {
         '$logLabel error=$error',
         stackTrace: stackTrace,
       );
+      if (reportErrors) rethrow;
       return null;
     }
   }
@@ -310,22 +294,27 @@ class LocalMusicScraper {
     final artist = track.artist.trim();
     final hasReliableArtist = !_isGenericArtist(artist);
     final hasReliableTitle = title.isNotEmpty && !_isGenericTitle(title);
-    final titleLooksCompound = _splitFilenameParts(title).length >= 2;
+    final titleLooksCompound =
+        _splitFilenameParts(_cleanStem(title)).length >= 2;
 
     final queries = <LocalFilenameQuery>[];
-    if (track.hasEmbeddedTags && hasReliableTitle && hasReliableArtist) {
+    // 下载任务和上次匹配也能提供完整的歌名与歌手，即使原文件没有标签。
+    if (hasReliableTitle && hasReliableArtist) {
       queries.add(LocalFilenameQuery(title: title, artist: artist));
     }
-    queries.addAll(filenameQueries);
+    // 歌手已知时，纯歌名文件不能让同名、同时长的其他歌手绕过校验。
+    for (final query in filenameQueries) {
+      queries.add(
+        hasReliableArtist && query.artist.isEmpty
+            ? LocalFilenameQuery(title: query.title, artist: artist)
+            : query,
+      );
+    }
     if (track.hasEmbeddedTags &&
         hasReliableTitle &&
-        (hasReliableArtist || !titleLooksCompound)) {
-      queries.add(
-        LocalFilenameQuery(
-          title: title,
-          artist: hasReliableArtist ? artist : '',
-        ),
-      );
+        !hasReliableArtist &&
+        !titleLooksCompound) {
+      queries.add(LocalFilenameQuery(title: title));
     }
     return _dedupeQueries(queries);
   }
@@ -339,6 +328,16 @@ class LocalMusicScraper {
   }
 
   static ScrapeIdentity? bestMatchForQueries(
+    LocalTrack track,
+    List<LocalFilenameQuery> queries,
+    List<MusicItem> results, {
+    void Function(String message)? onDebug,
+  }) {
+    final song = _bestSongForQueries(track, queries, results, onDebug: onDebug);
+    return song == null ? null : _identityFor(song);
+  }
+
+  static MusicItem? _bestSongForQueries(
     LocalTrack track,
     List<LocalFilenameQuery> queries,
     List<MusicItem> results, {
@@ -406,8 +405,7 @@ class LocalMusicScraper {
           onDebug?.call('reject.low_filename_score score=$score $summary');
           continue;
         }
-        final songmid = song.songmid ?? song.hash;
-        if (songmid == null || songmid.isEmpty) {
+        if (_onlineId(song).isEmpty) {
           onDebug?.call('reject.missing_identity $summary');
           continue;
         }
@@ -417,10 +415,21 @@ class LocalMusicScraper {
     }
     if (candidates.isEmpty) return null;
     candidates.sort((a, b) => b.score.compareTo(a.score));
-    final song = candidates.first.song;
+    return candidates.first.song;
+  }
+
+  // 导入的平台只要求提供 id、songmid、hash 之一，与搜索页保持一致。
+  static String _onlineId(MusicItem song) {
+    for (final value in [song.songmid, song.hash, song.id]) {
+      if (value != null && value.trim().isNotEmpty) return value.trim();
+    }
+    return '';
+  }
+
+  static ScrapeIdentity _identityFor(MusicItem song) {
     return ScrapeIdentity(
       platform: song.platform,
-      songmid: song.songmid ?? song.hash!,
+      songmid: _onlineId(song),
       hash: song.hash,
       name: song.name,
       singer: song.singer,
@@ -522,7 +531,7 @@ class LocalMusicScraper {
   /// - `01 - 歌名 - 歌手` / `01. 歌手 - 歌名`
   /// - 无可靠分隔符时退化为纯歌名，不强猜歌手。
   static List<LocalFilenameQuery> filenameQueries(String fileName) {
-    final stem = _cleanFilename(fileName);
+    final stem = _cleanStem(titleFromFileName(fileName));
     if (stem.isEmpty) return const [];
     final parts = _splitFilenameParts(stem);
     final queries = <LocalFilenameQuery>[];
@@ -548,9 +557,8 @@ class LocalMusicScraper {
     return _dedupeQueries(queries);
   }
 
-  static String _cleanFilename(String fileName) {
-    final dot = fileName.lastIndexOf('.');
-    var stem = (dot > 0 ? fileName.substring(0, dot) : fileName).trim();
+  static String _cleanStem(String value) {
+    var stem = value.trim();
     stem = stem.replaceFirst(RegExp(r'^\s*\d{1,3}\s*[-._、]\s*'), '');
     stem = stem.replaceAll(RegExp(r'\s*\[(?:[^\]]+)\]\s*$'), '');
     stem = stem.replaceAll(RegExp(r'\s*\((?:[^\)]+)\)\s*$'), '');
@@ -565,10 +573,9 @@ class LocalMusicScraper {
     return stem.trim();
   }
 
-  static List<String> _splitFilenameParts(String value) {
-    final cleaned = _cleanFilename(value);
-    if (cleaned.isEmpty) return const [];
-    final parts = cleaned
+  static List<String> _splitFilenameParts(String stem) {
+    if (stem.isEmpty) return const [];
+    final parts = stem
         .split(RegExp(r'\s*(?:-|–|—|－|~|～|_|＿|\||｜)\s*'))
         .map((part) => part.trim())
         .where((part) => part.isNotEmpty)

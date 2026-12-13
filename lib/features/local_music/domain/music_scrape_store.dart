@@ -70,14 +70,21 @@ class MusicScrapeStore {
     return trimmed.replaceAll(r'\', '/');
   }
 
-  Future<void> save(String key, Map<String, dynamic> identity) async {
+  Future<void> save(String key, Map<String, dynamic> identity) =>
+      saveAll({key: identity});
+
+  /// 整个目录迁移时一次性写回，避免每移动一首歌就重新序列化全部歌词。
+  Future<void> saveAll(Map<String, Map<String, dynamic>> identities) async {
     await init();
-    final canonicalKey = _canonicalKey(key);
-    if (canonicalKey.isEmpty) return;
-    _identities[canonicalKey] = Map<String, dynamic>.from(identity)
-      ..remove('key')
-      ..remove('path');
-    await _persist();
+    for (final entry in identities.entries) {
+      final canonicalKey = _canonicalKey(entry.key);
+      if (canonicalKey.isEmpty) continue;
+      _identities[canonicalKey] = Map<String, dynamic>.from(entry.value)
+        ..remove('key')
+        ..remove('path');
+      _dirty = true;
+    }
+    if (_dirty) await _persist();
   }
 
   void discard(String key) {

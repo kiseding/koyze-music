@@ -653,6 +653,16 @@ class S {
   String get connectionSettings => _l10n.connectionSettings;
   String get scraping => _l10n.scraping;
   String get scrapeArtworkLyrics => _l10n.scrapeArtworkLyrics;
+  String get scrapeNoPlatforms => _l10n.scrapeNoPlatforms;
+  String get importAudioFiles => _l10n.importAudioFiles;
+  String get importedFiles => _l10n.importedFiles;
+  String copyingAudioFiles(int done, int total) =>
+      _l10n.copyingAudioFiles(done, total);
+  String get importAudioFailed => _l10n.importAudioFailed;
+  String scanSourcesFailed(int count) => _l10n.scanSourcesFailed(count);
+  String localMatchResult(int matched, int total, int artwork, int lyrics) =>
+      _l10n.localMatchResult(matched, total, artwork, lyrics);
+  String localMatchErrors(int count) => _l10n.localMatchErrors(count);
   String get goConnect => _l10n.goConnect;
   String get noOnlineMatch => _l10n.noOnlineMatch;
   String get welcome => _l10n.welcome;

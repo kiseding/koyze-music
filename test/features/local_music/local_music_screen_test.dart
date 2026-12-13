@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -8,11 +9,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/music_source/platform/music_platform.dart';
+import 'package:koyze/core/music_source/platform/platform_manager.dart';
+import 'package:koyze/core/network/music_source_service.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/core/theme/app_tokens.dart';
 import 'package:koyze/core/theme/glass_config.dart';
 import 'package:koyze/core/widgets/gradient_bar_backgrounds.dart';
 import 'package:koyze/core/widgets/liquid_glass_filter.dart';
+import 'package:koyze/features/custom_source/domain/custom_source_service.dart';
 import 'package:koyze/features/download/domain/download_task.dart';
 import 'package:koyze/features/download/presentation/download_provider.dart';
 import 'package:koyze/features/local_music/domain/local_file_system.dart';
@@ -25,6 +30,7 @@ import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/features/playlist/data/playlist_repository.dart';
 import 'package:koyze/features/playlist/domain/playlist_service.dart';
 import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
+import 'package:koyze/features/search/presentation/search_provider.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -42,6 +48,109 @@ class _BlockingScanner extends LocalMusicScanner {
     if (!scanStarted.isCompleted) scanStarted.complete();
     await finishScan.future;
     return const [];
+  }
+}
+
+class _TestPlatform extends MusicPlatform {
+  @override
+  String get id => 'test';
+  @override
+  String get name => 'Test';
+  @override
+  bool get supportsArtwork => true;
+
+  final keywords = <String>[];
+  MusicItem? artworkRequest;
+  MusicItem? lyricRequest;
+  Completer<void>? waitForSearch;
+  bool shouldFail = false;
+  bool noResults = false;
+  bool idOnly = false;
+
+  @override
+  Future<List<MusicItem>> search(
+    String keyword, {
+    int page = 1,
+    int limit = 20,
+  }) async {
+    keywords.add(keyword);
+    await waitForSearch?.future;
+    if (shouldFail) throw StateError('offline');
+    if (noResults || keyword != '晴天') return [];
+    return [
+      MusicItem(
+        id: 'other',
+        songmid: 'other-mid',
+        name: '晴天',
+        singer: '其他歌手',
+        source: id,
+      ),
+      MusicItem(
+        id: '123',
+        songmid: idOnly ? null : 'online-mid',
+        name: '晴天',
+        singer: '周杰伦',
+        source: id,
+        album: '叶惠美',
+        duration: const Duration(seconds: 269),
+      ),
+    ];
+  }
+
+  @override
+  Future<String?> getArtwork(MusicItem music) async {
+    artworkRequest = music;
+    return null;
+  }
+
+  @override
+  Future<String?> getLyric(MusicItem music) async {
+    lyricRequest = music;
+    return '[00:01.00]测试歌词';
+  }
+
+  @override
+  MusicItem parseItem(Map<String, dynamic> raw, String source) =>
+      throw UnimplementedError();
+}
+
+class _TestScanner extends LocalMusicScanner {
+  final scanned = <String>[];
+
+  @override
+  Future<List<LocalTrack>> scanDirectory(
+    String directoryPath, {
+    Future<bool> Function(String path)? shouldSkip,
+    void Function(String path)? onDiscoveredPath,
+    void Function(int scanned, int total)? onProgress,
+  }) async {
+    scanned.add(directoryPath);
+    if (directoryPath == '/missing') throw StateError('missing source');
+    if (directoryPath != '/music') {
+      return super.scanDirectory(
+        directoryPath,
+        shouldSkip: shouldSkip,
+        onDiscoveredPath: onDiscoveredPath,
+        onProgress: onProgress,
+      );
+    }
+    const path = '/music/song.mp3';
+    onDiscoveredPath?.call(path);
+    onProgress?.call(1, 1);
+    return [
+      LocalTrack(
+        path: path,
+        fileName: '周杰伦 - 晴天.mp3',
+        extension: 'mp3',
+        size: 100,
+        modifiedAt: DateTime(2026),
+        title: '周杰伦 - 晴天',
+        artist: '未知歌手',
+        album: '',
+        hasEmbeddedTags: false,
+        duration: const Duration(seconds: 269),
+      ),
+    ];
   }
 }
 
@@ -82,6 +191,259 @@ void main() {
   const musicDir = '/storage/Music';
 
   const frameKey = ValueKey('local-music-frame');
+
+  Future<
+    ({
+      LocalMusicLibrary library,
+      PlaylistService playlists,
+      _TestScanner scanner,
+    })
+  >
+  pumpMatcher(
+    WidgetTester tester, {
+    _TestPlatform? platform,
+    bool ios = false,
+    bool missing = false,
+    bool preloaded = false,
+    bool failPlatformInit = false,
+    Directory? documents,
+    Future<LocalMusicLibrary> Function()? loadLibrary,
+  }) async {
+    tester.view.physicalSize = const Size(360, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({
+      'local_music_dirs_v1': <String>[if (missing) '/missing', '/music'],
+    });
+    final storage = StorageService.forTesting(
+      await SharedPreferences.getInstance(),
+    );
+    final scanner = _TestScanner();
+    final library = LocalMusicLibrary(
+      storage: storage,
+      scanner: scanner,
+      documentsDirectory: () async => documents!,
+    );
+    await library.init();
+    if (preloaded) {
+      await library.addDirectory('/music');
+      scanner.scanned.clear();
+    }
+    final playlists = PlaylistService(repository: _EmptyPlaylistRepository());
+    await playlists.init();
+    final service = MusicSourceService(
+      CustomSourceService(),
+      platformManager: PlatformManager(platforms: [?platform]),
+    );
+    addTearDown(service.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localMusicLibraryProvider.overrideWith(
+            (ref) async => loadLibrary == null ? library : await loadLibrary(),
+          ),
+          playlistServiceProvider.overrideWith((ref) {
+            ref.onDispose(() => unawaited(playlists.dispose()));
+            return playlists;
+          }),
+          musicSourceServiceProvider.overrideWithValue(service),
+          if (failPlatformInit)
+            localMusicScraperProvider.overrideWith(
+              (ref) => throw StateError('platform init failed'),
+            ),
+          if (ios) ...[
+            localFileSystemProvider.overrideWithValue(
+              const AppleFileSystem(channel: MethodChannel('test')),
+            ),
+            downloadTasksProvider.overrideWithValue(const []),
+          ],
+        ],
+        child: const MaterialApp(
+          locale: Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: LocalMusicScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return (library: library, playlists: playlists, scanner: scanner);
+  }
+
+  testWidgets('刷新并刮削跳过失效来源，按歌名回退搜索，回填正确候选和歌词到本地歌单', (tester) async {
+    final platform = _TestPlatform()..waitForSearch = Completer<void>();
+    final fixture = await pumpMatcher(
+      tester,
+      platform: platform,
+      missing: true,
+    );
+    await tester.tap(find.text('刷新并刮削'));
+    await tester.pump();
+    expect(fixture.scanner.scanned, ['/missing', '/music']);
+    expect(platform.keywords.first, '周杰伦 晴天');
+    expect(find.text('正在刮削 0 / 1'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    platform.waitForSearch!.complete();
+    await tester.pumpAndSettle();
+    expect(platform.keywords, contains('晴天'));
+    expect(platform.artworkRequest?.id, '123');
+    expect(platform.lyricRequest?.id, '123');
+    expect(platform.lyricRequest?.duration.inSeconds, 269);
+    expect(
+      fixture.library.scrapedIdentity('/music/song.mp3')?['songmid'],
+      'online-mid',
+    );
+    final song = fixture.playlists.local!.songs.single;
+    expect(song.name, '晴天');
+    expect(song.album, '叶惠美');
+    expect(song.source, 'local');
+    expect(song.meta?['filePath'], '/music/song.mp3');
+    expect(song.meta?['localLyrics'], contains('测试歌词'));
+    expect(find.textContaining('有 1 个来源扫描失败'), findsOneWidget);
+    expect(
+      find.textContaining('已匹配 1 / 1 首 · 封面 0 首 · 歌词 1 首'),
+      findsOneWidget,
+    );
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('直接刮削不重扫，搜索失败和零匹配有独立反馈，重试支持仅 id 平台', (tester) async {
+    final platform = _TestPlatform()..shouldFail = true;
+    final fixture = await pumpMatcher(
+      tester,
+      platform: platform,
+      preloaded: true,
+    );
+    final button = find.text('刮削封面和歌词');
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('有 1 首刮削失败'), findsOneWidget);
+    expect(fixture.playlists.local!.songs, hasLength(1));
+    platform
+      ..shouldFail = false
+      ..noResults = true;
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('没有匹配到在线封面或歌词'), findsOneWidget);
+    platform
+      ..noResults = false
+      ..idOnly = true;
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(fixture.scanner.scanned, isEmpty);
+    expect(fixture.playlists.local!.songs.single.songmid, '123');
+    expect(find.textContaining('已匹配 1 / 1 首'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('没有平台时提示且照常同步本地歌单', (tester) async {
+    final fixture = await pumpMatcher(tester);
+    await tester.tap(find.text('刷新并刮削'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('还没有可用的音乐平台'), findsOneWidget);
+    expect(fixture.playlists.local!.songs.single.name, '周杰伦 - 晴天');
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('平台初始化报错也能同步扫描到的本地歌曲并恢复按钮', (tester) async {
+    final fixture = await pumpMatcher(tester, failPlatformInit: true);
+    await tester.tap(find.text('刷新并刮削'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('刮削失败'), findsOneWidget);
+    expect(fixture.playlists.local!.songs.single.name, '周杰伦 - 晴天');
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('曲库尚未加载时立刻显示重扫进度，加载异常恢复按钮', (tester) async {
+    final load = Completer<LocalMusicLibrary>();
+    await pumpMatcher(tester, loadLibrary: () => load.future);
+    await tester.tap(find.text('刷新并刮削'));
+    await tester.pump();
+    expect(find.text('正在重新扫描本地音乐来源…'), findsOneWidget);
+    load.completeError(StateError('failed to load'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('重新扫描失败'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    final entry = find.ancestor(
+      of: find.text('刷新并刮削'),
+      matching: find.byType(InkWell),
+    );
+    expect(tester.widget<InkWell>(entry).onTap, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('iOS 导入入口使用扫描器支持的格式，取消选择后可继续操作', (tester) async {
+    const channel = MethodChannel('koyze/security_scoped_directory');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    MethodCall? request;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      request = call;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final fixture = await pumpMatcher(tester, ios: true);
+    final label = find.text('导入音频文件');
+    await tester.tap(label);
+    await tester.pumpAndSettle();
+    expect(request?.method, 'selectAudioFiles');
+    expect(request?.arguments, unorderedEquals(kLocalAudioExtensions));
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(fixture.scanner.scanned, isEmpty);
+    expect(fixture.playlists.local!.songs, isEmpty);
+    expect(label, findsOneWidget);
+  });
+
+  testWidgets('iOS 多选先同步副本，只刮削本次新增歌曲，显示跳过数', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('koyze-import-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final source = File('${dir.path}/周杰伦 - 晴天.mp3')
+      ..writeAsBytesSync([1, 2, 3]);
+    const channel = MethodChannel('koyze/security_scoped_directory');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => [source.path, '${dir.path}/missing.wav'],
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final platform = _TestPlatform()..waitForSearch = Completer<void>();
+    final fixture = await pumpMatcher(
+      tester,
+      ios: true,
+      platform: platform,
+      documents: dir,
+      preloaded: true,
+    );
+    await tester.tap(find.text('导入音频文件'));
+    // 复制和元数据 isolate 需要真实 I/O，网络请求则由测试主动放行。
+    final clock = Stopwatch()..start();
+    while (platform.keywords.isEmpty &&
+        clock.elapsed < const Duration(seconds: 8)) {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+    }
+    await tester.pump();
+    expect(platform.keywords, ['周杰伦 晴天']);
+    expect(find.text('正在刮削 0 / 1'), findsOneWidget);
+    expect(fixture.playlists.local!.songs, hasLength(2));
+    final copied = fixture.playlists.local!.songs.last;
+    expect(copied.url, File('${dir.path}/imports/周杰伦 - 晴天.mp3').uri.toString());
+    source.deleteSync();
+    expect(File.fromUri(Uri.parse(copied.url!)).readAsBytesSync(), [1, 2, 3]);
+    platform.waitForSearch!.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('导入 1 首，跳过 1 首'), findsOneWidget);
+    expect(find.textContaining('已匹配 1 / 1 首'), findsOneWidget);
+    expect(find.text('导入的文件'), findsOneWidget);
+    expect(fixture.playlists.local!.songs.first.meta?['localLyrics'], isNull);
+    expect(
+      fixture.playlists.local!.songs.last.meta?['localLyrics'],
+      contains('测试歌词'),
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   Future<void> pumpScreen(
     WidgetTester tester, {
@@ -172,8 +534,8 @@ void main() {
     expect(tester.takeException(), isNull);
 
     await tester.tap(rescanLabel);
-    await tester.runAsync(() => scanner.scanStarted.future);
     await tester.pump();
+    expect(scanner.scanStarted.isCompleted, isTrue);
     await tester.pump();
 
     final rescanCard = find.ancestor(
