@@ -537,12 +537,18 @@ private final class SecurityScopedDirectoryAccess: NSObject, UIDocumentPickerDel
       return
     }
     pendingResult = result
-    // Use the pre-iOS-14 initializer because the app still supports older
-    // deployment targets. The public.folder UTI provides the same directory
-    // security-scoped URL behavior on supported iOS versions.
+    // 必须用 iOS 14 起的 `forOpeningContentTypes`。旧的
+    // `UIDocumentPickerViewController(documentTypes:in:)` 虽然还能编译，
+    // 但在 iOS 26 上选文件夹时会把目标目录整项置灰——「导出下载」那条路
+    // 用的是新 API，同一个系统里能正常选，正好是这个差异的证据。
+    //
+    // 项目最低部署版本是 iOS 15（`Podfile` 与 Runner 的
+    // IPHONEOS_DEPLOYMENT_TARGET 都是 15.0），不需要为 iOS 13 留旧分支。
+    // 2026-08 的 a31dd549 曾为了兼容 iOS 13 换回旧 API，结果在 iOS 26
+    // 上退化成「文件夹选不了」。
     let picker = UIDocumentPickerViewController(
-      documentTypes: ["public.folder"],
-      in: .open
+      forOpeningContentTypes: [.folder],
+      asCopy: false
     )
     picker.delegate = self
     picker.allowsMultipleSelection = false

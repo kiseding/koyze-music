@@ -2,6 +2,17 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.1] - 2026-12-13
+
+### 修复 🐛
+
+- **iOS 26 上「本地音乐 → 添加」选不了文件夹：目标目录整项置灰。** 2026-08 为了兼容 iOS 13，目录选择器被换成了 iOS 14 就废弃的 `UIDocumentPickerViewController(documentTypes:in:)`（提交 `a31dd549`）。这个旧初始化器在 iOS 26 上不再放行文件夹选择，而「设置 → 下载位置 → 导出已下载的歌」用的仍是现代 API，于是同一个 App 里只有本地曲库那条路坏掉。项目最低部署版本已经是 iOS 15，改回 `forOpeningContentTypes: [.folder]` 即可；`test/build_configuration_test.dart` 里加了断言，防止再被改回旧 API。
+
+### 说明 📌
+
+- 已经授权过的目录不需要重新选：security-scoped 书签仍在，升级后照常恢复。只有重装 App 或更换签名证书后书签才会失效。
+- iOS 的文件夹选择器只放行声明了文件夹支持的存储。iCloud Drive 和本地存储一定能选；第三方网盘/音乐 App 的目录能否被选，取决于那个 App 自己的 File Provider 是否暴露 `public.folder`，宿主 App 无法绕过。
+
 ## [0.1.0] - 2026-12-13
 
 ### 说明
