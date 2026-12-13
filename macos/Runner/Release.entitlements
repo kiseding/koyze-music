@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<!-- 默认下载目录是 ~/Downloads/Koyze。沙盒应用写「下载」文件夹必须显式
+	     声明这一项，否则创建目录就会失败，下载全部报错。 -->
+	<key>com.apple.security.files.downloads.read-write</key>
+	<true/>
+	<!-- 语音输入（43bafd4a）整个移除后不再录音，audio-input 沙盒声明
+	     一并撤下：App Review 会按声明追问用途，保留即需回答麦克风。 -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+</dict>
+</plist>

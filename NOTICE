@@ -1,0 +1,106 @@
+Koyze
+Copyright 2024-2026 Koyze Contributors
+
+This product includes software derived from LX-Music-Flutter-Mobile
+(https://github.com/yingjunda/LX-Music-Flutter-Mobile), Copyright the
+LX-Music-Flutter-Mobile authors.
+
+The upstream project did not declare an open-source license at the time this
+notice was written. As a result, the upstream-derived portions of this
+repository remain the property of their original authors and are NOT covered by
+the Apache License 2.0 that applies to Koyze's own additions. No additional
+rights to the upstream-derived code are granted here beyond what the upstream
+authors themselves permit.
+
+Files currently understood to contain upstream-derived code include, but are
+not limited to:
+
+  lib/app.dart
+  lib/main.dart
+  lib/router/app_router.dart
+  lib/core/audio/audio_handler.dart
+  lib/core/network/music_source_service.dart
+  lib/core/storage/storage_service.dart
+  lib/core/music_source/platform/*.dart
+  lib/core/theme/*.dart
+  lib/core/widgets/{empty_widget,error_boundary,loading_widget}.dart
+  lib/features/custom_source/domain/*.dart
+  lib/features/download/**/*.dart
+  lib/features/lyric/**/*.dart
+  lib/features/player/domain/{music_item,player_service}.dart
+  lib/features/player/presentation/**/*.dart
+  lib/features/playlist/**/*.dart
+  lib/features/search/**/*.dart
+  lib/features/settings/presentation/*.dart
+
+This list is a good-faith effort, not a legal determination. If you are a
+rights holder and believe a file is mis-attributed, please open an issue.
+
+---
+
+Third-party components vendored under third_party/ are covered by their own
+licenses; see the LICENSE files in each vendored package directory:
+
+  third_party/audio_service_ohos
+  third_party/connectivity_plus
+  third_party/connectivity_plus_platform_interface
+  third_party/file_picker
+  third_party/flutter_js
+  third_party/flutter_secure_storage
+  third_party/just_audio
+  third_party/live_activities
+  third_party/ohos-libmpv
+  third_party/path_provider
+  third_party/path_provider_ohos
+  third_party/shared_preferences
+  third_party/shared_preferences_ohos
+
+---
+
+Prebuilt native libraries (third_party/ohos-libmpv)
+
+  - libmpv.so: mpv v0.41.0-dev-g6edeee00a-dirty with statically linked
+    FFmpeg (snapshot 7dddf74), cross-built for OpenHarmony arm64-v8a and
+    x86_64. Built with -Dgpl=false, so the mpv portion is distributed
+    under LGPL-2.1-or-later and the FFmpeg portion under LGPL-3.0-or-later.
+    Build scripts: https://github.com/mpv-ohos/libmpv-ohos-build (MIT,
+    scripts only). Full license texts and Corresponding Source instructions:
+    third_party/ohos-libmpv/LICENSE and third_party/ohos-libmpv/README.md.
+  - libc++_shared.so: OpenHarmony SDK C++ runtime library (LLVM libc++),
+    Apache License 2.0 with LLVM Exceptions.
+
+On HarmonyOS the pub.dev package mpv_audio_kit (BSD-3-Clause) loads the
+libmpv described above.
+
+---
+
+Liquid glass background filter (shaders/liquid_glass.frag,
+lib/core/widgets/liquid_glass_filter.dart)
+
+The optical model is ported from iyinchao/liquid-glass-studio
+(https://github.com/iyinchao/liquid-glass-studio), fragment-main.glsl final
+composite step, MIT License, Copyright (c) 2024 Charles Yin.
+
+The sRGB <-> LCH conversion functions are from Rachmanin0xFF/GLSL-Color-Functions
+(https://github.com/Rachmanin0xFF/GLSL-Color-Functions), MIT License,
+Copyright (c) 2022 Adam Lastowka.
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

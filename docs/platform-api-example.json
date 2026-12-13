@@ -1,0 +1,664 @@
+{
+  "format": "koyze-platform-api/1",
+  "configUrl": "https://cfg.example/koyze/platforms.json",
+  "platforms": [
+    {
+      "platform": "starfall",
+      "name": "星落音乐",
+      "shortName": "星落",
+      "baseUrl": "https://api.starfall.example",
+      "userAgent": "StarfallExample/1.0",
+      "referer": "https://www.starfall.example/",
+      "iconUrl": "https://cdn.starfall.example/icon.png",
+      "configUrl": "https://cfg.starfall.example/platform.json",
+      "headers": {
+        "Accept": "application/json"
+      },
+      "notes": [
+        "虚构示例平台。域名使用保留的 .example，不指向任何真实服务。",
+        "演示 GET + 查询串、多级数组路径、artworkTemplate、静态榜单、歌单分页与 nameCall。",
+        "顶层 configUrl 是平台包的更新地址；这里的 configUrl 覆盖它，演示单平台单独指向自己的托管文件。"
+      ],
+      "calls": [
+        {
+          "id": "search",
+          "label": "搜索",
+          "description": "按关键词搜索歌曲，响应按分组返回。",
+          "method": "GET",
+          "url": "/v1/search",
+          "headers": {
+            "X-Locale": "zh-CN"
+          },
+          "query": {
+            "q": "{keyword}",
+            "page": "{page}",
+            "limit": "{limit}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 10,
+          "response": {
+            "listPath": "data.groups[].items",
+            "fields": {
+              "id": "id",
+              "name": "title || name",
+              "singer": "artists[].name",
+              "album": "albumTitle",
+              "albumId": "albumId",
+              "duration": "duration",
+              "artwork": "coverId",
+              "songmid": "songId"
+            },
+            "durationUnit": "seconds",
+            "artworkTemplate": "https://cdn.starfall.example/cover/w300/{artwork}.jpg",
+            "notes": [
+              "listPath 里的 groups[].items 会把多个分组摊平成一份歌曲列表。",
+              "coverId 只是裸 id，靠 artworkTemplate 拼成完整封面地址。"
+            ]
+          }
+        },
+        {
+          "id": "album",
+          "label": "专辑曲目",
+          "description": "按 albumId 取整张专辑的曲目。",
+          "method": "GET",
+          "url": "/v1/album",
+          "query": {
+            "id": "{albumId}",
+            "limit": "{limit}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 10,
+          "response": {
+            "listPath": "data.songs",
+            "fields": {
+              "id": "id",
+              "name": "title || name",
+              "singer": "artists[].name",
+              "album": "albumTitle",
+              "albumId": "albumId",
+              "duration": "duration",
+              "artwork": "coverId",
+              "songmid": "songId"
+            },
+            "durationUnit": "seconds",
+            "artworkTemplate": "https://cdn.starfall.example/cover/w300/{artwork}.jpg",
+            "failure": {
+              "code": "code",
+              "codes": [
+                "10"
+              ]
+            },
+            "notes": [
+              "业务失败时仍是 HTTP 200，code=10 表示专辑不存在或无权限。"
+            ]
+          }
+        },
+        {
+          "id": "songDetail",
+          "label": "歌曲详情",
+          "description": "按歌曲 id 取详情，同时用于补齐封面。",
+          "method": "GET",
+          "url": "/v1/song",
+          "query": {
+            "id": "{songId}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 10,
+          "response": {
+            "listPath": "data",
+            "fields": {
+              "id": "id",
+              "name": "title || name",
+              "singer": "artists[].name",
+              "album": "albumTitle",
+              "albumId": "albumId",
+              "duration": "duration",
+              "artwork": "coverId",
+              "songmid": "songId"
+            },
+            "durationUnit": "seconds",
+            "artworkTemplate": "https://cdn.starfall.example/cover/w300/{artwork}.jpg"
+          }
+        },
+        {
+          "id": "lyric",
+          "label": "歌词",
+          "description": "接口返回 Base64 编码的 UTF-8 LRC 文本。",
+          "method": "GET",
+          "url": "/v1/lyric",
+          "query": {
+            "id": "{songId}"
+          },
+          "responseType": "text",
+          "decode": "base64",
+          "timeoutSeconds": 10,
+          "notes": [
+            "接口级 decode 作用在整段文本响应上；Base64 解出来就是普通 LRC。"
+          ]
+        },
+        {
+          "id": "songListSearch",
+          "label": "歌单搜索",
+          "description": "按关键词搜索公开歌单。",
+          "method": "GET",
+          "url": "/v1/playlist/search",
+          "query": {
+            "q": "{keyword}",
+            "page": "{page}",
+            "limit": "{limit}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 10,
+          "response": {
+            "listPath": "data.items",
+            "fields": {
+              "id": "id",
+              "name": "title",
+              "singer": "owner",
+              "artwork": "coverId"
+            },
+            "durationUnit": "seconds",
+            "artworkTemplate": "https://cdn.starfall.example/cover/w300/{artwork}.jpg"
+          }
+        },
+        {
+          "id": "songListDetail",
+          "label": "歌单详情（搜索）",
+          "description": "从歌单搜索结果进入时按 songListId 取曲目。",
+          "method": "GET",
+          "url": "/v1/playlist/songs",
+          "query": {
+            "id": "{songListId}",
+            "page": "{page}",
+            "limit": "{limit}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 10,
+          "response": {
+            "listPath": "data.songs",
+            "fields": {
+              "id": "id",
+              "name": "title || name",
+              "singer": "artists[].name",
+              "album": "albumTitle",
+              "albumId": "albumId",
+              "duration": "duration",
+              "artwork": "coverId",
+              "songmid": "songId"
+            },
+            "durationUnit": "seconds",
+            "artworkTemplate": "https://cdn.starfall.example/cover/w300/{artwork}.jpg"
+          }
+        },
+        {
+          "id": "playlistDetail",
+          "label": "歌单详情",
+          "description": "分享链接导入歌单时按页取曲目。",
+          "method": "GET",
+          "url": "/v1/playlist",
+          "query": {
+            "id": "{playlistId}",
+            "page": "{page}",
+            "limit": "{limit}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 10,
+          "response": {
+            "listPath": "data.songs",
+            "fields": {
+              "id": "id",
+              "name": "title || name",
+              "singer": "artists[].name",
+              "album": "albumTitle",
+              "albumId": "albumId",
+              "duration": "duration",
+              "artwork": "coverId",
+              "songmid": "songId"
+            },
+            "durationUnit": "seconds",
+            "artworkTemplate": "https://cdn.starfall.example/cover/w300/{artwork}.jpg"
+          }
+        },
+        {
+          "id": "playlistInfo",
+          "label": "歌单元信息",
+          "description": "单独取歌单名，供 playlist.nameCall 使用。",
+          "method": "GET",
+          "url": "/v1/playlist/info",
+          "query": {
+            "id": "{playlistId}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 10,
+          "response": {
+            "listPath": "data",
+            "fields": {
+              "id": "id",
+              "name": "name"
+            },
+            "durationUnit": "seconds"
+          }
+        },
+        {
+          "id": "rankSongs",
+          "label": "榜单歌曲",
+          "description": "按 leaderboards 里声明的榜单 id 取歌曲。",
+          "method": "GET",
+          "url": "/v1/chart",
+          "query": {
+            "id": "{rankId}",
+            "limit": "{limit}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 12,
+          "response": {
+            "listPath": "data.items",
+            "fields": {
+              "id": "id",
+              "name": "title || name",
+              "singer": "artists[].name",
+              "album": "albumTitle",
+              "albumId": "albumId",
+              "duration": "duration",
+              "artwork": "coverId",
+              "songmid": "songId"
+            },
+            "durationUnit": "seconds",
+            "artworkTemplate": "https://cdn.starfall.example/cover/w300/{artwork}.jpg"
+          }
+        }
+      ],
+      "leaderboards": [
+        {
+          "id": "rising",
+          "name": "新星上升榜",
+          "coverUrl": "https://cdn.starfall.example/chart/rising.jpg"
+        },
+        {
+          "id": "weekly",
+          "name": "本周热播榜",
+          "coverUrl": "https://cdn.starfall.example/chart/weekly.jpg"
+        },
+        {
+          "id": "editor",
+          "name": "编辑精选榜"
+        }
+      ],
+      "playlist": {
+        "links": [
+          {
+            "hosts": [
+              "starfall.example"
+            ],
+            "idPatterns": [
+              "playlist/(\\d+)",
+              "s/(\\d+)"
+            ]
+          }
+        ],
+        "detail": "playlistDetail",
+        "nameCall": "playlistInfo",
+        "name": "data.name",
+        "paging": {
+          "pageParam": "page",
+          "sizeParam": "limit",
+          "pageSize": 50,
+          "startPage": 1,
+          "maxPages": 20
+        }
+      },
+      "artwork": {
+        "hosts": [
+          "cdn.starfall.example"
+        ],
+        "upgrades": [
+          {
+            "pattern": "/w\\d+/",
+            "replace": "/w1200/"
+          }
+        ],
+        "fallbacks": [
+          {
+            "pattern": "/w1200/",
+            "replace": "/w480/"
+          }
+        ]
+      }
+    },
+    {
+      "platform": "bluewhale",
+      "name": "蓝鲸电台",
+      "shortName": "蓝鲸",
+      "baseUrl": "https://open.bluewhale.example",
+      "userAgent": "BlueWhaleExample/1.0",
+      "referer": "https://www.bluewhale.example/",
+      "iconUrl": "https://img.bluewhale.example/icon.png",
+      "headers": {
+        "Accept": "application/json",
+        "X-Client": "koyze-example"
+      },
+      "notes": [
+        "第二个虚构示例平台。域名同样使用保留的 .example。",
+        "演示 POST JSON + HMAC 签名、两步调用与请求头传值、动态榜单、歌单 trackIds 批量取详情、短链跳转。",
+        "本平台没有自己的 configUrl，继承平台包顶层声明的更新地址。",
+        "签名密钥只是演示值，真实平台不要把密钥公开写进配置。"
+      ],
+      "calls": [
+        {
+          "id": "search",
+          "label": "搜索",
+          "description": "POST JSON 搜索，响应可能是业务失败码。",
+          "method": "POST",
+          "url": "/api/v2/search",
+          "bodyEncoding": "json",
+          "body": {
+            "keyword": "{keyword}",
+            "page": "{page}",
+            "size": "{limit}"
+          },
+          "sign": {
+            "algorithm": "hmac-sha256",
+            "template": "{keyword}:{page}:{limit}:{now}",
+            "field": "X-Sign",
+            "target": "header",
+            "encoding": "hex",
+            "key": "demo-only-not-a-real-secret"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 12,
+          "response": {
+            "listPath": "payload.groups[].tracks",
+            "fields": {
+              "id": "trackId",
+              "name": "trackName || name",
+              "singer": "artists[].name",
+              "album": "album.title",
+              "albumId": "album.id",
+              "duration": "durationMs",
+              "artwork": "album.cover",
+              "hash": "fileHash",
+              "songmid": "trackId"
+            },
+            "durationUnit": "milliseconds",
+            "failure": {
+              "code": "error.code",
+              "codes": [
+                "E_DENIED",
+                "E_RATE_LIMITED"
+              ]
+            },
+            "notes": [
+              "listPath 穿过 groups[] 再取 tracks，多级数组会被摊平。",
+              "失败码只是演示，真实接口应替换成它自己的业务码。"
+            ]
+          }
+        },
+        {
+          "id": "songDetail",
+          "label": "歌曲详情",
+          "description": "先取 ticket，再在请求头里带 ticket 换详情，演示两步调用与 extract。",
+          "method": "GET",
+          "url": "/api/v2/track/lookup",
+          "query": {
+            "id": "{songId|digits}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 10,
+          "extract": {
+            "ticket": "payload.tickets[0].value"
+          },
+          "then": {
+            "method": "GET",
+            "url": "/api/v2/track",
+            "headers": {
+              "X-Ticket": "{ticket}"
+            },
+            "responseType": "json",
+            "timeoutSeconds": 10,
+            "response": {
+              "listPath": "payload.track",
+              "fields": {
+                "id": "trackId",
+                "name": "trackName || name",
+                "singer": "artists[].name",
+                "album": "album.title",
+                "albumId": "album.id",
+                "duration": "durationMs",
+                "artwork": "album.cover",
+                "hash": "fileHash",
+                "songmid": "trackId"
+              },
+              "durationUnit": "milliseconds"
+            }
+          }
+        },
+        {
+          "id": "lyric",
+          "label": "歌词",
+          "description": "JSON 响应里的主歌词与翻译各自是 Base64；歌曲 id 只取数字部分。",
+          "method": "GET",
+          "url": "/api/v2/lyric",
+          "query": {
+            "id": "{songId|digits}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 10,
+          "response": {
+            "fields": {
+              "lyric": "payload.lrc",
+              "translation": "payload.translation"
+            },
+            "decode": {
+              "lyric": "base64",
+              "translation": "base64"
+            },
+            "durationUnit": "seconds",
+            "notes": [
+              "字段级 decode 只影响 lyric 与 translation，其余字段照常读取。"
+            ]
+          }
+        },
+        {
+          "id": "rankCategories",
+          "label": "榜单目录",
+          "description": "动态榜单目录；没有配置静态 leaderboards 时才会调用。",
+          "method": "GET",
+          "url": "/api/v2/charts",
+          "responseType": "json",
+          "timeoutSeconds": 10,
+          "response": {
+            "listPath": "payload.groups[].charts",
+            "fields": {
+              "id": "chartId",
+              "name": "chartName",
+              "artwork": "cover"
+            },
+            "durationUnit": "seconds",
+            "notes": [
+              "榜单 id 是 JSON 数字，所以取歌曲时用 {rankId|int}。"
+            ]
+          }
+        },
+        {
+          "id": "rankSongs",
+          "label": "榜单歌曲",
+          "description": "榜单接口在另一个域名，地址里直接带榜单 id。",
+          "method": "GET",
+          "url": "https://charts.bluewhale.example/v2/chart/{rankId|int}",
+          "query": {
+            "offset": "{offset}",
+            "limit": "{limit}"
+          },
+          "headers": {
+            "Accept": "application/json"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 12,
+          "response": {
+            "listPath": "payload.tracks",
+            "fields": {
+              "id": "trackId",
+              "name": "trackName || name",
+              "singer": "artists[].name",
+              "album": "album.title",
+              "albumId": "album.id",
+              "duration": "durationMs",
+              "artwork": "album.cover",
+              "hash": "fileHash",
+              "songmid": "trackId"
+            },
+            "durationUnit": "milliseconds"
+          }
+        },
+        {
+          "id": "album",
+          "label": "专辑曲目",
+          "description": "按专辑 id 取曲目；这里演示只声明错误码路径、不列 codes 的失败判定。",
+          "method": "GET",
+          "url": "/api/v2/album/{albumId}",
+          "query": {
+            "offset": "{offset}",
+            "limit": "{limit}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 12,
+          "response": {
+            "listPath": "payload.album.tracks",
+            "fields": {
+              "id": "trackId",
+              "name": "trackName || name",
+              "singer": "artists[].name",
+              "album": "album.title",
+              "albumId": "album.id",
+              "duration": "durationMs",
+              "artwork": "album.cover",
+              "hash": "fileHash",
+              "songmid": "trackId"
+            },
+            "durationUnit": "milliseconds",
+            "failure": {
+              "code": "error.code"
+            },
+            "notes": [
+              "没有 codes 时，只要 error.code 有值就视为失败。"
+            ]
+          }
+        },
+        {
+          "id": "playlistDetail",
+          "label": "歌单详情",
+          "description": "只取歌单名和完整 trackIds，曲目交给 playlistTracks 批量补。",
+          "method": "POST",
+          "url": "/api/v2/playlist",
+          "bodyEncoding": "form",
+          "body": {
+            "id": "{playlistId}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 12,
+          "response": {
+            "listPath": "payload.trackIds",
+            "fields": {
+              "id": "id"
+            },
+            "durationUnit": "seconds",
+            "notes": [
+              "tracks 只回前若干首，完整顺序必须读 trackIds。"
+            ]
+          }
+        },
+        {
+          "id": "playlistTracks",
+          "label": "歌单曲目详情",
+          "description": "用一批 trackId 换歌曲详情。",
+          "method": "POST",
+          "url": "/api/v2/tracks",
+          "bodyEncoding": "form",
+          "body": {
+            "c": "{c}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 15,
+          "response": {
+            "listPath": "payload.tracks",
+            "fields": {
+              "id": "trackId",
+              "name": "trackName || name",
+              "singer": "artists[].name",
+              "album": "album.title",
+              "albumId": "album.id",
+              "duration": "durationMs",
+              "artwork": "album.cover",
+              "hash": "fileHash",
+              "songmid": "trackId"
+            },
+            "durationUnit": "milliseconds",
+            "notes": [
+              "c 是 [{\"id\":123,\"v\":0}] 形式的 JSON 字符串，单批上限 100 首。"
+            ]
+          }
+        }
+      ],
+      "playlist": {
+        "links": [
+          {
+            "hosts": [
+              "bluewhale.example"
+            ],
+            "idPatterns": [
+              "playlist/(\\d+)",
+              "list/(\\d+)"
+            ]
+          },
+          {
+            "hosts": [
+              "bw.example"
+            ],
+            "idPatterns": [
+              "[?&]id=(\\d+)",
+              "(\\d{6,12})"
+            ],
+            "followRedirect": true
+          },
+          {
+            "hosts": [],
+            "idPatterns": [
+              "^\\s*(\\d{6,12})\\s*$"
+            ]
+          }
+        ],
+        "detail": "playlistDetail",
+        "name": "payload.name",
+        "trackIds": "payload.trackIds[].id",
+        "batch": {
+          "call": "playlistTracks",
+          "size": 100,
+          "concurrency": 3,
+          "idsParam": "c",
+          "encode": "json",
+          "itemTemplate": {
+            "id": "{id}",
+            "v": 0
+          }
+        }
+      },
+      "artwork": {
+        "hosts": [
+          "img.bluewhale.example"
+        ],
+        "upgrades": [
+          {
+            "pattern": "/cover/(\\d+)/thumb/",
+            "replace": "/cover/$1/large/"
+          }
+        ],
+        "fallbacks": [
+          {
+            "pattern": "/cover/(\\d+)/large/",
+            "replace": "/cover/$1/thumb/"
+          }
+        ]
+      }
+    }
+  ]
+}

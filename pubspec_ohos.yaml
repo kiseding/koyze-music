@@ -1,0 +1,166 @@
+# HarmonyOS 专用依赖清单（本地改造版）：在原有音频移植基础上，
+# 补齐 shared_preferences / path_provider / connectivity_plus 的鸿蒙实现，
+# 并将 flutter_secure_storage、file_picker 替换为社区 ohos 移植包，
+# flutter_js 使用仓库内 QuickJS FFI 移植（同时提供 arm64 与 x86_64 原生库）。
+name: koyze
+description: Koyze - 一个免费的音乐查找助手
+publish_to: 'none'
+version: 0.1.0+1
+
+homepage: https://github.com/kiseding/koyze-music
+repository: https://github.com/kiseding/koyze-music
+issue_tracker: https://github.com/kiseding/koyze-music/issues
+
+license: Apache-2.0
+
+environment:
+  sdk: '>=3.12.0 <4.0.0'
+  flutter: '>=3.44.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # 状态管理
+  flutter_riverpod: ^2.6.1
+
+  # 路由
+  go_router: ^14.8.1
+
+  # 音频播放
+  just_audio: ^0.9.42
+  # 鸿蒙原生播放器（固定 vendored 源码，便于修复 AVPlayer 缓冲与时序问题）
+  just_audio_ohos:
+    path: third_party/just_audio/ohos
+  just_audio_windows: ^0.2.2
+  audio_service: ^0.18.17
+  audio_session: ^0.1.25
+  rxdart: ^0.28.0
+  # mpv 播放引擎。鸿蒙上就是它替代 AVPlayer，因此必须打进 HAP。
+  mpv_audio_kit: ^0.4.9
+  # 鸿蒙引导层要自己 dlopen("libc.so") 调 setlocale(LC_NUMERIC, "C")，
+  # 否则 libmpv 的 mpv_create() 会直接 abort。
+  ffi: ^2.1.3
+
+  # 网络
+  dio: ^5.7.0
+  connectivity_plus: ^6.1.0
+  # WebDAV PROPFIND 响应解析
+  xml: ^6.5.0
+
+  # 存储
+  path_provider: ^2.1.4
+  shared_preferences: ^2.2.3
+  shared_preferences_platform_interface: ^2.4.2
+  # flutter_secure_storage 鸿蒙移植见 dependency_overrides（官方名指向 vendor）
+  flutter_secure_storage: ^9.2.4
+
+  # JS 引擎（实现位于 dependency_overrides 的仓库内 OHOS QuickJS 移植）
+  flutter_js: ^0.8.2
+
+  # 工具
+  crypto: ^3.0.3
+  uuid: ^4.4.0
+  # file_picker 鸿蒙移植见 dependency_overrides（官方名指向 vendor）
+  file_picker: ^11.0.3
+  encrypt: ^5.0.3
+  pointycastle: ^3.9.1
+  charset: ^2.0.1
+  # 与 pubspec.yaml 保持一致：qrc 逐字歌词解码要用纯 Dart zlib。
+  archive: ^4.7.1
+  # iOS home widget and live activity
+  home_widget: ^0.6.0
+  flutter_app_group_directory: ^1.1.0
+  live_activities:
+    path: third_party/live_activities
+  audio_metadata_reader: ^1.7.1
+  permission_handler: ^12.0.3
+  animations: ^2.2.0
+  pinyin: ^3.3.0
+
+  # 与主 pubspec 同步：l10n 生成代码直接依赖 intl，鸿蒙构建同样要编译它。
+  intl: any
+
+  # 语音输入：pub 上没有 ohos 实现，HAP 构建会跳过这个插件；界面按
+  # platformSupportsVoiceInput() 判定，鸿蒙不显示麦克风，也不会走到调用。
+  # 但不能从这份清单里删掉——lib/ 无条件 import 它，缺了就是编译失败。
+  record: ^7.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
+
+dependency_overrides:
+  # just_audio_ohos 声明 rxdart >=0.26.0 <0.28.0，与 app 的 ^0.28.0 冲突；
+  # 它的 Dart 代码只用于接口定义，实际走原生插件，放宽版本不影响运行。
+  rxdart: ^0.28.0
+  # 使用仓库内固定版本，便于修复并验证 HarmonyOS AVPlayer 行为。
+  just_audio:
+    path: third_party/just_audio
+  audio_service:
+    path: third_party/audio_service_ohos
+  audio_session:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_audio_session.git
+      ref: br_v0.1.21_ohos
+
+  # ===== 官方插件鸿蒙移植（vendor 到 third_party，保持官方包名）=====
+  flutter_secure_storage:
+    path: third_party/flutter_secure_storage
+  file_picker:
+    path: third_party/file_picker
+  shared_preferences:
+    path: third_party/shared_preferences
+  shared_preferences_ohos:
+    path: third_party/shared_preferences_ohos
+  path_provider:
+    path: third_party/path_provider
+  path_provider_ohos:
+    path: third_party/path_provider_ohos
+  connectivity_plus:
+    path: third_party/connectivity_plus
+  connectivity_plus_platform_interface:
+    path: third_party/connectivity_plus_platform_interface
+
+  # flutter_js：QuickJS FFI 的鸿蒙移植（vendor，保持官方包名）
+  flutter_js:
+    path: third_party/flutter_js
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  macos:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
+  windows:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
+    icon_size: 256
+
+flutter:
+  uses-material-design: true
+  # 液态玻璃的背景滤镜着色器，与 pubspec.yaml 同源。鸿蒙侧如果编译不出这个
+  # 着色器，运行时 LiquidGlassShader.available 会是 false，玻璃自动退回普通
+  # 毛玻璃，不会崩——但资源声明必须和主清单一致，否则这条退回路径就成了
+  # 唯一路径，鸿蒙用户永远看不到液态玻璃。
+  shaders:
+    - shaders/liquid_glass.frag
+  # Required by `flutter gen-l10n`; without it the generated AppLocalizations
+  # class is not wired into the build.
+  #
+  # 必须与 pubspec.yaml 的同名开关保持一致：本文件会被 workflow 整个复制成
+  # pubspec.yaml 再执行 pub get / build hap，漏掉这一行时 gen_localizations
+  # 目标会直接抛 "Attempted to generate localizations code without having the
+  # flutter: generate flag turned on."，鸿蒙构建必挂。由
+  # test/build_configuration_test.dart 的「flutter: 段一致」用例兜底。
+  generate: true
+  config:
+    # Nested WorkBuddy/CodeBuddy sandboxes cannot resolve Swift packages
+    # (`sandbox-exec: sandbox_apply: Operation not permitted`). Force the
+    # existing CocoaPods path on iOS/macOS instead.
+    enable-swift-package-manager: false
