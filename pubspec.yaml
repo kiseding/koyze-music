@@ -1,7 +1,7 @@
 name: koyze
 description: Koyze - 一个免费的音乐查找助手
 publish_to: 'none'
-version: 0.1.1+5
+version: 0.1.2+6
 
 homepage: https://github.com/kiseding/koyze-music
 repository: https://github.com/kiseding/koyze-music
@@ -75,6 +75,7 @@ dependencies:
   permission_handler: ^12.0.3
   animations: ^2.2.0
   pinyin: ^3.3.0
+  flutter_octicons: ^1.88.0
 
   # lib/l10n/generated/ 的生成代码直接 import package:intl，须为直接依赖。
   intl: any

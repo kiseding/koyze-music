@@ -24,22 +24,22 @@ Koyze 使用 Flutter 构建，把在线音乐平台的**元数据**（搜索、�
 
 ## 界面预览
 
-下图为早期版本在 HarmonyOS 7.0 x86_64 模拟器上的首页实拍（浅色主题），未做裁剪或合成，仅用于展示信息架构。当前 `v0.1.1` 已重做搜索、榜单、平台接口与播放器，实际界面以安装版本为准。
+下图为早期版本在 HarmonyOS 7.0 x86_64 模拟器上的首页实拍（浅色主题），未做裁剪或合成，仅用于展示信息架构。当前 `v0.1.2` 已重做搜索、榜单、平台接口与播放器，实际界面以安装版本为准。
 
 <p align="center"><img src="docs/screenshots/01-home.png" width="176" alt="首页"></p>
 
 ## 下载
 
-前往 [Releases](https://github.com/kiseding/koyze-music/releases) 获取当前版本 `v0.1.1` 的构建产物：
+前往 [Releases](https://github.com/kiseding/koyze-music/releases) 获取当前版本 `v0.1.2` 的构建产物：
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | `Koyze-0.1.1-arm64-v8a.apk`<br>`Koyze-0.1.1-armeabi-v7a.apk`<br>`Koyze-0.1.1-x86_64.apk` | 按 ABI 拆分，已签名；按设备架构选择 |
+| Android | `Koyze-0.1.2-arm64-v8a.apk`<br>`Koyze-0.1.2-armeabi-v7a.apk`<br>`Koyze-0.1.2-x86_64.apk` | 按 ABI 拆分，已签名；从旧版升级请下载对应架构的完整 APK，`.kzd` 差分包不能直接安装 |
 | Windows | `Koyze-Windows-x64.zip` | 免安装压缩包，解压后运行 `Koyze.exe` |
 | macOS | `Koyze-macOS.zip` | 未签名 `Koyze.app`，首次打开需在“隐私与安全性”中放行 |
 | Linux | `Koyze-Linux-x64.tar.gz` | 便携包，解压后运行 `koyze` |
 | iOS | `Koyze-Apple-ID-Sideload.ipa` | 未签名，需自行用 Apple ID 侧载；不含小组件与 Live Activity 扩展 |
-| HarmonyOS | `Koyze-0.1.1-ohos-arm64.hap`<br>`Koyze-0.1.1-ohos-x64.hap` | 已用发布证书签名，可直接 `hdc install`；真机用 arm64，x86_64 模拟器用 x64 |
+| HarmonyOS | `Koyze-0.1.2-ohos-arm64.hap`<br>`Koyze-0.1.2-ohos-x64.hap` | 已用发布证书签名，可直接 `hdc install`；真机用 arm64，x86_64 模拟器用 x64 |
 | Web | 源码自带 `webapp/` | 见下方 [Web](#web) 构建章节，自行编译托管 |
 | 校验 | `SHA256SUMS.txt`<br>`SHA256SUMS.<平台>.txt` | 全部产物的 SHA-256；另附按平台拆分的校验文件（android / ios / macos / windows / linux / harmonyos） |
 

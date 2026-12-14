@@ -262,3 +262,21 @@ jobs:
           gh release delete-asset "$TAG" SHA256SUMS.txt --yes 2>/dev/null || true
           gh release upload "$TAG" SHA256SUMS.txt
           echo "已发布 $TAG/SHA256SUMS.txt"
+
+      - name: Fill empty release notes from the tagged changelog
+        if: steps.resolve.outputs.skip != 'true' && github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
+          body="$(gh release view "$TAG" --json body --jq '.body // ""')"
+          [[ -z "$body" ]] || exit 0
+          awk -v heading="[${TAG#v}]" '
+            /^## / { if (found) exit; found = ($2 == heading); next }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            gh release edit "$TAG" --title "Koyze $TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          fi

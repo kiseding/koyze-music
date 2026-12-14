@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
+import 'package:flutter_octicons/flutter_octicons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:file_picker/file_picker.dart';
@@ -1221,11 +1222,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: () => showUpdateSheet(context),
           ),
           SettingsEntry(
-            title: s.githubProject,
-            subtitle: projectUrl,
-            icon: Icons.code_rounded,
+            title: 'kiseding/koyze',
+            icon: OctIcons.mark_github_16,
             iconTone: toneAbout,
-            keywords: const ['GitHub', '项目', '开源', '源码', 'repository'],
+            keywords: [
+              s.githubProject,
+              projectUrl,
+              'GitHub',
+              '项目',
+              '开源',
+              '源码',
+              'repository',
+            ],
             onTap: () => openProject(context),
           ),
           SettingsEntry(
