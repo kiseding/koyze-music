@@ -35,6 +35,9 @@ class CustomSourcesNotifier extends BuildlessNotifier<List<CustomSource>> {
   @override
   List<CustomSource> build() {
     _service = _serviceOverride ?? ref.watch(customSourceServiceProvider);
+    ref.listen(customSourceRevisionProvider, (_, next) {
+      if (next.hasValue) publish(_service.sources);
+    });
     _loadSources();
     return super.build();
   }

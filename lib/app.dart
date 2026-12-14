@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'features/updates/presentation/startup_updates.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -171,8 +172,12 @@ class LxMusicApp extends ConsumerWidget {
                       child: PlayerMessageListener(
                         child: AndroidFloatingPlayerHost(
                           child: ForceLandscapeBinding(
-                            child: StartupCloudLoginPrompt(
-                              child: child ?? const SizedBox.shrink(),
+                            child: StartupUpdates(
+                              navigatorKey: rootNavigatorKey,
+                              builder: (ready) => StartupCloudLoginPrompt(
+                                onReady: ready,
+                                child: child ?? const SizedBox.shrink(),
+                              ),
                             ),
                           ),
                         ),

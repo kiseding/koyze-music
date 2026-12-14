@@ -386,6 +386,114 @@ void main() {
     },
   );
 
+  test('超大链接音源保留原脚本，新设备可持久化待下载链接', () async {
+    final h = await _FirstLoginHarness.create(
+      localFavorites: const [],
+      status: const {},
+      snapshot: const {},
+    );
+    final storage = StorageService.forTesting(
+      await SharedPreferences.getInstance(),
+    );
+    final service = CustomSourceService(storage: storage);
+    addTearDown(service.dispose);
+    h.phase1.attachSources(service);
+    const link = 'https://example.org/large.js';
+    final script = '/* @name Large */\n//${'a' * (1700 * 1024)}';
+    await service.importLxMusicScriptWithResult(script, sourceUrl: link);
+    await h.phase1.recordSource(service.sources.single);
+    await h.phase1.sync();
+    final event = h.api.pushedEvents.single;
+    expect(event['payload']['source']['script'], isEmpty);
+    expect(await h.outbox.load(), isEmpty);
+    await h.phase1.applyPulledEvents([event]);
+    expect(service.sources.single.script, script);
+    await service.replaceAllSources([]);
+    await h.phase1.applyPulledEvents([event]);
+    final restored = CustomSourceService(storage: storage);
+    addTearDown(restored.dispose);
+    await restored.init();
+    expect(restored.sources.single.sourceUrl, link);
+    expect(restored.sources.single.needsDownload, isTrue);
+    expect(await restored.toggleSource(restored.sources.single.id), isFalse);
+    await restored.applySourceScript(restored.sources.single, script);
+    expect(restored.sources.single.needsDownload, isFalse);
+    expect(restored.sources.single.isEnabled, isFalse);
+  });
+
+  test('首次同步保留本机链接音源，补传一次并在新设备上恢复链接', () async {
+    final h = await _FirstLoginHarness.create(
+      localFavorites: const [],
+      status: const {'hasCloudData': true, 'favoriteCount': 0},
+      snapshot: _favoriteSnapshot(const [], cursor: 1),
+    );
+    final service = CustomSourceService(
+      storage: StorageService.forTesting(await SharedPreferences.getInstance()),
+    );
+    await service.init();
+    addTearDown(service.dispose);
+    h.phase1.attachSources(service);
+    const link = 'https://example.org/music.js';
+    await service.importLxMusicScriptWithResult(
+      '/* @name Test */\nvar i=1;',
+      sourceUrl: link,
+    );
+    expect(service.sources.single.isEnabled, isTrue);
+    await h.phase1.sync();
+    await h.phase1.sync();
+    expect(service.sources.single.sourceUrl, link);
+    expect(service.sources.single.isEnabled, isTrue);
+    final event = h.api.pushedEvents.single;
+    expect(event['eventType'], 'custom_source.upsert');
+    expect(event['payload']['source']['sourceUrl'], link);
+    expect(event['payload']['source']['isEnabled'], isFalse);
+    await service.replaceAllSources([]);
+    await h.phase1.applyPulledEvents([event]);
+    expect(service.sources.single.sourceUrl, link);
+    expect(service.sources.single.isEnabled, isFalse);
+  });
+
+  test('增量上传收藏和取消收藏后，同步页保留各项总数', () async {
+    final h = await _FirstLoginHarness.create(
+      localFavorites: [_song('a', 'A'), _song('b', 'B')],
+      status: const {'hasCloudData': false, 'favoriteCount': 0},
+      snapshot: const {},
+    );
+    await h.playlists.createPlaylist(name: '旅行');
+    final notifier = CloudSyncNotifier(phase1: h.phase1, loggedIn: () => true);
+    addTearDown(notifier.dispose);
+    h.phase1.onLocalEventRecorded = notifier.localEventRecorded;
+    h.phase1.onProgress = notifier.onProgress;
+    await notifier.sync();
+    final totals = notifier.value.report!.counts;
+    expect(totals['收藏歌曲'], 2);
+    expect(totals['普通歌单'], 1);
+    h.api.pushedEvents.clear();
+
+    final song = _song('c', 'C');
+    await h.playlists.addSongToPlaylist('favorites', song);
+    await h.phase1.enqueue(
+      eventType: 'favorite.add',
+      entityId: song.identityKey,
+      payload: {'playlistId': 'favorites', 'song': song.toJson()},
+    );
+    await notifier.sync();
+    expect(notifier.value.report?.counts, {...totals, '收藏歌曲': 3});
+    expect(h.api.pushedEvents.single['eventType'], 'favorite.add');
+
+    await h.playlists.removeSongFromPlaylist('favorites', song.identityKey);
+    await h.phase1.enqueue(
+      eventType: 'favorite.remove',
+      entityId: song.identityKey,
+      payload: {'playlistId': 'favorites', 'songId': song.identityKey},
+    );
+    await notifier.sync();
+    expect(notifier.value.report?.counts, totals);
+    expect(h.api.pushedEvents.last['eventType'], 'favorite.remove');
+    expect(h.api.pushedEvents, hasLength(2));
+    expect(h.api.snapshotCalls, 0);
+  });
+
   test(
     'starring one song after login uploads only that favorite event',
     () async {

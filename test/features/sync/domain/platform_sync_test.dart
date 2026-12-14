@@ -69,28 +69,31 @@ void main() {
   /// 已初始化」，否则整轮返回 false。这里把它们都挂上，只把平台换成我们要
   /// 测的对象——这正是真实运行时的装配形态。
   SyncPhase1Service newService({ImportedPlatformStore? platforms}) {
-    final service = SyncPhase1Service(
-      api: CloudApiClient(dio: Dio(), preferences: () async => prefs),
-      identity: SyncIdentityStore(preferences: () async => prefs),
-      cursor: SyncCursorStore(preferences: () async => prefs),
-      outbox: SyncOutboxRepository(preferences: () async => prefs),
-    )
-      ..attachPlaylists(
-        PlaylistService(
-          repository: _FakePlaylistRepository(),
-          syncRecorder:
-              ({
-                required String eventType,
-                required String entityId,
-                Map<String, dynamic>? payload,
-              }) async {},
-        ),
-      )
-      ..attachRatings(RatingStore(preferences: () async => prefs))
-      ..attachSources(
-        CustomSourceService(storageLoader: () async => StorageService.instance),
-      )
-      ..attachSettingApplier((key, value) async {});
+    final service =
+        SyncPhase1Service(
+            api: CloudApiClient(dio: Dio(), preferences: () async => prefs),
+            identity: SyncIdentityStore(preferences: () async => prefs),
+            cursor: SyncCursorStore(preferences: () async => prefs),
+            outbox: SyncOutboxRepository(preferences: () async => prefs),
+          )
+          ..attachPlaylists(
+            PlaylistService(
+              repository: _FakePlaylistRepository(),
+              syncRecorder:
+                  ({
+                    required String eventType,
+                    required String entityId,
+                    Map<String, dynamic>? payload,
+                  }) async {},
+            ),
+          )
+          ..attachRatings(RatingStore(preferences: () async => prefs))
+          ..attachSources(
+            CustomSourceService(
+              storageLoader: () async => StorageService.instance,
+            ),
+          )
+          ..attachSettingApplier((key, value) async {});
     if (platforms != null) service.attachPlatforms(platforms);
     return service;
   }
@@ -121,6 +124,27 @@ void main() {
     expect(api['platform'], 'migu');
     expect(api['calls'] as List, hasLength(1));
     expect(event.payload['importedAt'], '2026-05-01T00:00:00.000Z');
+  });
+
+  test('链接平台同步后可在另一台设备继续使用原地址更新', () async {
+    final store = newStore();
+    final service = newService(platforms: store);
+    final recorded = <SyncEvent>[];
+    service.onLocalEventRecorded = recorded.add;
+    const url = 'https://example.com/bundle.json';
+    await service.recordPlatform(
+      ImportedPlatform(
+        api: _api('migu'),
+        importedAt: DateTime.utc(2026),
+        source: 'link',
+        url: url,
+      ),
+    );
+    await service.applyPulledEvents([recorded.single.toJson()]);
+    final entry = ImportedPlatformRegistry.get('migu')!;
+    expect(entry.url, url);
+    expect(entry.origin, 'example.com');
+    expect(entry.source, 'link');
   });
 
   test('下行事件把平台落进本地注册表与存储', () async {
@@ -180,7 +204,9 @@ void main() {
         'eventType': 'platform_api.upsert',
         'entityId': 'broken',
         // 缺 platform 字段，parsePlatformApiMap 会拒绝。
-        'payload': {'api': <String, dynamic>{'name': '坏配置'}},
+        'payload': {
+          'api': <String, dynamic>{'name': '坏配置'},
+        },
         'createdAt': DateTime.utc(2026, 5, 1).millisecondsSinceEpoch,
       },
       {
@@ -201,10 +227,7 @@ void main() {
     await store.applyRemoteSnapshot([remote('migu'), remote('kuwo2')]);
     final service = newService(platforms: store);
 
-    expect(service.platforms.map((item) => item.id).toSet(), {
-      'migu',
-      'kuwo2',
-    });
+    expect(service.platforms.map((item) => item.id).toSet(), {'migu', 'kuwo2'});
   });
 
   test('未挂接 store 时下行事件安全跳过', () async {

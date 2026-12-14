@@ -14,6 +14,9 @@ class CustomSource {
   final DateTime updatedAt;
   final bool isEnabled;
 
+  /// 链接音源超过单条同步预算时，新设备先保存链接，确认下载后再启用。
+  bool get needsDownload => script.isEmpty && sourceUrl?.isNotEmpty == true;
+
   const CustomSource({
     required this.id,
     required this.name,

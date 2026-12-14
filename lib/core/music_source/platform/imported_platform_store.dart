@@ -351,7 +351,9 @@ class ImportedPlatformStore {
     for (final item in b) {
       final local = byId[item.id];
       if (local == null) return false;
-      if (!_samePlatformApi(local.api, item.api)) return false;
+      if (local.url != item.url || !_samePlatformApi(local.api, item.api)) {
+        return false;
+      }
     }
     return true;
   }

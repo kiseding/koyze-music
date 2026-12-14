@@ -3451,6 +3451,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get checkUpdates => '检查更新';
 
   @override
+  String get githubProject => 'GitHub 项目地址';
+
+  @override
+  String get openRelease => '在 GitHub 查看发行版';
+
+  @override
+  String get deltaUpdate => '增量更新';
+
+  @override
+  String get sourceUpdates => '音源和平台源更新';
+
+  @override
+  String get scriptChanged => '脚本内容有变更';
+
+  @override
+  String get sourcePendingDownload => '已同步链接，点「更新」下载脚本';
+
+  @override
+  String get configChanged => '配置变更项';
+
+  @override
+  String get installRetry => '未能打开安装器，请检查安装权限后重试。';
+
+  @override
+  String get updateDownloadFailed => '下载或校验失败，请重试。';
+
+  @override
   String checkUpdatesSubtitle(Object v) {
     return '当前版本 $v';
   }

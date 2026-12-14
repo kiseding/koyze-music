@@ -61,6 +61,16 @@ export default class LocalFileSystemBridge implements MethodCallHandler {
     const method: string = call.method;
     try {
       switch (method) {
+        case 'openProject': {
+          const url: string = this.strArg(call, 'url');
+          if (!url.startsWith('https://github.com/kiseding/koyze-music')) {
+            result.success(false);
+            break;
+          }
+          await this.context.startAbility({ action: 'ohos.want.action.viewData', uri: url });
+          result.success(true);
+          break;
+        }
         case 'listDirectory': {
           const path: string = this.strArg(call, 'path');
           result.success(await this.listDirectory(path));

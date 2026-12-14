@@ -188,6 +188,15 @@ class S {
   String get termsPreamble => _l10n.termsPreamble;
   String get termsFooter => _l10n.termsFooter;
   String get checkUpdates => _l10n.checkUpdates;
+  String get githubProject => _l10n.githubProject;
+  String get openRelease => _l10n.openRelease;
+  String get deltaUpdate => _l10n.deltaUpdate;
+  String get sourceUpdates => _l10n.sourceUpdates;
+  String get scriptChanged => _l10n.scriptChanged;
+  String get sourcePendingDownload => _l10n.sourcePendingDownload;
+  String get configChanged => _l10n.configChanged;
+  String get installRetry => _l10n.installRetry;
+  String get updateDownloadFailed => _l10n.updateDownloadFailed;
   String checkUpdatesSubtitle(String v) => _l10n.checkUpdatesSubtitle(v);
   String updateAvailable(String v) => _l10n.updateAvailable(v);
   String get updateLatest => _l10n.updateLatest;

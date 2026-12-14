@@ -12,9 +12,10 @@ const startupCloudLoginPromptSeenKey = 'startup_cloud_login_prompt_seen';
 /// 首次启动门控：未登录且从未跳过时，第一屏显示全屏登录页；
 /// 登录成功或点击跳过后进入主界面。
 class StartupCloudLoginPrompt extends ConsumerStatefulWidget {
-  const StartupCloudLoginPrompt({super.key, required this.child});
+  const StartupCloudLoginPrompt({super.key, required this.child, this.onReady});
 
   final Widget child;
+  final VoidCallback? onReady;
 
   @override
   ConsumerState<StartupCloudLoginPrompt> createState() =>
@@ -50,6 +51,7 @@ class _StartupCloudLoginPromptState
     }
     if (!mounted) return;
     setState(() => _showLogin = !seen && !session.loggedIn);
+    if (_showLogin == false) widget.onReady?.call();
   }
 
   Future<void> _finish({required bool completed}) async {
@@ -59,6 +61,7 @@ class _StartupCloudLoginPromptState
     }
     if (!mounted) return;
     setState(() => _showLogin = false);
+    widget.onReady?.call();
   }
 
   @override
@@ -124,7 +127,10 @@ class _StartupCloudLoginPageState
       if (ok) {
         await widget.onDone();
       } else {
-        setState(() => _error = ref.read(cloudSessionProvider).error ?? S.of(context).loginFailed);
+        setState(
+          () => _error =
+              ref.read(cloudSessionProvider).error ?? S.of(context).loginFailed,
+        );
       }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -204,7 +210,10 @@ class _StartupCloudLoginPageState
                           editableTextState: state,
                         ),
                     style: TextStyle(color: AppColors.onScaffold(context)),
-                    decoration: _decoration(S.of(context).username, S.of(context).syncUsernameHint),
+                    decoration: _decoration(
+                      S.of(context).username,
+                      S.of(context).syncUsernameHint,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -221,7 +230,10 @@ class _StartupCloudLoginPageState
                           editableTextState: state,
                         ),
                     style: TextStyle(color: AppColors.onScaffold(context)),
-                    decoration: _decoration(S.of(context).password, S.of(context).syncPasswordHint),
+                    decoration: _decoration(
+                      S.of(context).password,
+                      S.of(context).syncPasswordHint,
+                    ),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 10),
@@ -241,7 +253,11 @@ class _StartupCloudLoginPageState
                       _register ? Icons.person_add_alt_1 : Icons.login,
                     ),
                     label: Text(
-                      _busy ? S.of(context).pleaseWait : (_register ? S.of(context).registerAndSync : S.of(context).loginAndSync),
+                      _busy
+                          ? S.of(context).pleaseWait
+                          : (_register
+                                ? S.of(context).registerAndSync
+                                : S.of(context).loginAndSync),
                     ),
                     style: FilledButton.styleFrom(
                       backgroundColor: accent,
@@ -256,7 +272,11 @@ class _StartupCloudLoginPageState
                     onPressed: _busy
                         ? null
                         : () => setState(() => _register = !_register),
-                    child: Text(_register ? S.of(context).backToLogin : S.of(context).needAccount),
+                    child: Text(
+                      _register
+                          ? S.of(context).backToLogin
+                          : S.of(context).needAccount,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   TextButton.icon(

@@ -150,7 +150,7 @@ final class CloudSyncNotifier extends BuildlessNotifier<CloudSyncState> {
   int _sessionGeneration = 0;
   bool _sourcesReady = false;
   Map<String, CustomSource> _knownSources = const {};
-  /// 上一次已知的导入平台：id → 配置指纹。指纹只含 [PlatformApi] 内容，
+  /// 上一次已知的导入平台：id → 配置和更新地址的指纹，
   /// 不含导入时间/来源——同一份配置两次导入时间不同，不该被当成一次改动。
   Map<String, String> _knownPlatforms = const {};
   DateTime? _lastRemoteCheck;
@@ -268,7 +268,7 @@ final class CloudSyncNotifier extends BuildlessNotifier<CloudSyncState> {
   static Map<String, String> _platformSignature(
     List<ImportedPlatform> platforms,
   ) => {
-    for (final item in platforms) item.id: jsonEncode(item.api.toJson()),
+    for (final item in platforms) item.id: jsonEncode([item.url, item.api.toJson()]),
   };
 
   void sessionChanged(bool loggedIn, {bool loaded = true}) {

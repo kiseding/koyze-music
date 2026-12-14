@@ -80,6 +80,15 @@ class MainActivity : AudioServiceActivity() {
                             result.success(writeFileBytes(path, bytes))
                         }
                     }
+                    "updateDevice" -> result.success(mapOf(
+                        "abi" to Build.SUPPORTED_ABIS.firstOrNull { it in listOf("arm64-v8a", "armeabi-v7a", "x86_64") },
+                        "basePath" to applicationInfo.sourceDir
+                    ))
+                    "openProject" -> {
+                        val url = call.argument<String>("url").orEmpty()
+                        result.success(url.startsWith("https://github.com/kiseding/koyze-music") &&
+                            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.isSuccess)
+                    }
                     // 应用内更新：把下载好的 APK 交给系统安装器。
                     // 返回 false 表示"没能直接安装"（文件缺失 / 未授予安装未知来源权限），
                     // 前者调用方提示失败，后者系统已经跳去授权页。

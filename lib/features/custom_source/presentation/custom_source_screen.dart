@@ -215,7 +215,9 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                if (_initializingSources.contains(source.id))
+                if (source.needsDownload)
+                  const Icon(Icons.cloud_download_outlined)
+                else if (_initializingSources.contains(source.id))
                   const SizedBox(
                     width: 59,
                     height: 32,
@@ -270,7 +272,10 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
               ),
             ],
             const SizedBox(height: 12),
-            SourceCheckStrip(source: source),
+            if (source.needsDownload)
+              Text(S.of(context).sourcePendingDownload)
+            else
+              SourceCheckStrip(source: source),
             const SizedBox(height: 10),
             Divider(
               height: 1,

@@ -3562,6 +3562,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkUpdates => 'Check for updates';
 
   @override
+  String get githubProject => 'GitHub project';
+
+  @override
+  String get openRelease => 'View release on GitHub';
+
+  @override
+  String get deltaUpdate => 'Incremental update';
+
+  @override
+  String get sourceUpdates => 'Source and platform updates';
+
+  @override
+  String get scriptChanged => 'Script content changed';
+
+  @override
+  String get sourcePendingDownload =>
+      'Link synced. Tap Update to download the script.';
+
+  @override
+  String get configChanged => 'Changed fields';
+
+  @override
+  String get installRetry =>
+      'Unable to open the installer. Check installation permissions and retry.';
+
+  @override
+  String get updateDownloadFailed =>
+      'Download or verification failed. Please retry.';
+
+  @override
   String checkUpdatesSubtitle(Object v) {
     return 'Current version $v';
   }

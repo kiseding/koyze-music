@@ -6380,6 +6380,60 @@ abstract class AppLocalizations {
   /// **'Check for updates'**
   String get checkUpdates;
 
+  /// No description provided for @githubProject.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub project'**
+  String get githubProject;
+
+  /// No description provided for @openRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'View release on GitHub'**
+  String get openRelease;
+
+  /// No description provided for @deltaUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Incremental update'**
+  String get deltaUpdate;
+
+  /// No description provided for @sourceUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Source and platform updates'**
+  String get sourceUpdates;
+
+  /// No description provided for @scriptChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Script content changed'**
+  String get scriptChanged;
+
+  /// No description provided for @sourcePendingDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Link synced. Tap Update to download the script.'**
+  String get sourcePendingDownload;
+
+  /// No description provided for @configChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed fields'**
+  String get configChanged;
+
+  /// No description provided for @installRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to open the installer. Check installation permissions and retry.'**
+  String get installRetry;
+
+  /// No description provided for @updateDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download or verification failed. Please retry.'**
+  String get updateDownloadFailed;
+
   /// No description provided for @checkUpdatesSubtitle.
   ///
   /// In en, this message translates to:

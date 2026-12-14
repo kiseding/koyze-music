@@ -1,11 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { validSyncEventPayload } from '../src/routes/user/sync-events';
+import { appendSyncEvents, readEventArray } from '../src/db/sync-events';
+import type { Env } from '../src/lib/response';
 
 // 平台事件的 payload 校验：一条坏配置被放行就会写进 KV，再被所有设备拉走。
 // 所以这里既测「好配置能过」，也测「缺 platform / 不是对象的都过不去」。
 
 describe('platform api event payloads', () => {
   const api = { platform: 'migu', name: '咪咕', calls: [] };
+
+  it('preserves the original update address when compacting platform events', async () => {
+    const state = new Map<string, string>();
+    const env = {
+      DB: { prepare: () => ({ bind: () => ({
+        run: async () => ({ meta: { changes: 1, last_row_id: 1 } }),
+        first: async () => ({ cursor: 1 }),
+      }) }) },
+      CACHE: {
+        put: async (key: string, value: string) => state.set(key, value),
+        get: async (key: string) => state.get(key),
+      },
+    } as unknown as Env;
+    const payload = { api, source: 'link', url: 'https://example.org/bundle.json', origin: 'example.org' };
+    await appendSyncEvents(env, 7, [{
+      eventId: 'link_1', deviceId: 'dev', localUserId: 'local', eventType: 'platform_api.upsert',
+      entityId: 'migu', payload, createdAt: 1,
+    }]);
+    expect(await readEventArray(env, 'sync:platforms:7')).toEqual([expect.objectContaining(payload)]);
+  });
 
   it('accepts an upsert carrying a platform object with an id', () => {
     expect(validSyncEventPayload('platform_api.upsert', { api })).toBe(true);

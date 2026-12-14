@@ -135,11 +135,12 @@ class CustomSourceService {
         var source = CustomSource.fromJson(Map<String, dynamic>.from(record));
         if (source.id.trim().isEmpty ||
             source.name.trim().isEmpty ||
-            source.script.trim().isEmpty) {
+            (source.script.trim().isEmpty && !source.needsDownload)) {
           throw const FormatException('required source field is empty');
         }
         if (source.isEnabled &&
-            script_safety.hasUnsafeSynchronousLoop(source.script)) {
+            (source.needsDownload ||
+                script_safety.hasUnsafeSynchronousLoop(source.script))) {
           source = source.copyWith(isEnabled: false);
           sanitized = true;
         }
@@ -162,12 +163,20 @@ class CustomSourceService {
     try {
       await _storage!.setString(_quarantineKey, json.encode(quarantine));
     } catch (error) {
-      AppLog.instance.record('source.quarantine', 'persisting quarantine list failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'source.quarantine',
+        'persisting quarantine list failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     try {
       await _saveSources(sources);
     } catch (error) {
-      AppLog.instance.record('source.quarantine', 'saving sources after quarantine failed: $error', level: AppLogLevel.error);
+      AppLog.instance.record(
+        'source.quarantine',
+        'saving sources after quarantine failed: $error',
+        level: AppLogLevel.error,
+      );
     }
   }
 
@@ -263,7 +272,17 @@ class CustomSourceService {
       for (final s in sources)
         if (seenIds.add(s.id)) s,
     ];
-    await _mutate<void>((current) => _SourceMutation(merged, null));
+    final scripts = {for (final source in merged) source.id: source.script};
+    await _mutate<void>(
+      (current) => _SourceMutation(
+        merged,
+        null,
+        invalidateEngines: {
+          for (final old in current)
+            if (scripts[old.id] != old.script) old.id,
+        },
+      ),
+    );
   }
 
   Future<void> addSource(CustomSource source) async {
@@ -301,6 +320,7 @@ class CustomSourceService {
     final int index = _sources.indexWhere((source) => source.id == id);
     final CustomSource? target = index >= 0 ? _sources[index] : null;
     if (target == null) return true;
+    if (target.needsDownload) return false;
     final bool willEnable = !target.isEnabled;
     // 只按「静态可证的同步死循环」拦，判据和历史原因见
     // source_script_safety.dart 顶部。别在这里补混淆器指纹 / 增长循环之类的
@@ -334,7 +354,11 @@ class CustomSourceService {
         final loaded = await engine.loadSource(target);
         if (loaded) return true;
       } catch (error) {
-        AppLog.instance.record('custom_source', 'initialization step failed, rolled back below: $error', level: AppLogLevel.warning);
+        AppLog.instance.record(
+          'custom_source',
+          'initialization step failed, rolled back below: $error',
+          level: AppLogLevel.warning,
+        );
         // Failed initialization is rolled back below.
       }
       await _mutate<void>((current) {
@@ -648,36 +672,53 @@ class CustomSourceService {
   Future<bool> updateSourceFromUrl(String id) async {
     final int index = _sources.indexWhere((source) => source.id == id);
     if (index < 0) return false;
-    final url = _sources[index].sourceUrl;
-    if (url == null || url.trim().isEmpty) return false;
+    final original = _sources[index];
+    final script = await fetchSourceScript(original);
+    if (script == null) return false;
+    try {
+      await applySourceScript(original, script);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 检查阶段只下载、校验，不执行脚本，也不改写本地音源。
+  Future<String?> fetchSourceScript(CustomSource original) async {
+    final url = original.sourceUrl;
+    if (url == null || url.trim().isEmpty) return null;
     final cancel = SourceRequestCancellation();
     try {
       final script = await _downloadScript(url, cancel);
-      if (script == null || !validateScript(script)) return false;
-      final header = parseSourceScriptHeader(script);
-      if (header == null) return false;
-      final now = _clock();
-      // 不过 _dedupeSources：同名不同 id 的云端源必须保留（见
-      // replaceAllSources），按 name|author 去重会把刚更新的源顶掉。
-      await _mutate<void>((current) {
-        final position = current.indexWhere((source) => source.id == id);
-        if (position < 0) return _SourceMutation(current, null);
-        final old = current[position];
-        current[position] = old.copyWith(
-          name: header['name'] ?? old.name,
-          description: header['description'] ?? '',
-          version: header['version'] ?? old.version,
-          author: header['author'] ?? old.author,
-          script: script,
-          updatedAt: now,
-        );
-        return _SourceMutation(current, null, invalidateEngines: {id});
-      });
-      return true;
+      return script != null && validateScript(script) ? script : null;
     } catch (_) {
       if (!cancel.isCancelled) cancel.cancel('update failed');
-      return false;
+      return null;
     }
+  }
+
+  Future<void> applySourceScript(CustomSource original, String script) async {
+    if (!validateScript(script)) throw const FormatException('Invalid script');
+    final header = parseSourceScriptHeader(script)!;
+    final id = original.id;
+    // 不过 _dedupeSources：同名不同 id 的云端源必须保留（见
+    // replaceAllSources），按 name|author 去重会把刚更新的源顶掉。
+    await _mutate<void>((current) {
+      final position = current.indexWhere(
+        (source) => source.sameSyncDefinition(original),
+      );
+      if (position < 0) throw StateError('音源已更新或删除');
+      final old = current[position];
+      current[position] = old.copyWith(
+        name: header['name'] ?? old.name,
+        description: header['description'] ?? '',
+        version: header['version'] ?? old.version,
+        author: header['author'] ?? old.author,
+        script: script,
+        updatedAt: _clock(),
+      );
+      return _SourceMutation(current, null, invalidateEngines: {id});
+    });
   }
 
   String exportSource(String id) {

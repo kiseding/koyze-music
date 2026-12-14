@@ -82,6 +82,18 @@ final class SyncIdentityStore {
         true;
   }
 
+  Future<bool> hasLinkBaseline(String scope) async =>
+      (await _preferences()).getBool('sync_link_baseline_v1_$scope') == true;
+
+  Future<void> markLinkBaseline(String scope) async {
+    if (!await (await _preferences()).setBool(
+      'sync_link_baseline_v1_$scope',
+      true,
+    )) {
+      throw StateError('Unable to persist link baseline');
+    }
+  }
+
   Future<void> markFavoriteBaseline(String accountId) async {
     final ok = await (await _preferences()).setBool(
       '$_favoriteBaselinePrefix$accountId',

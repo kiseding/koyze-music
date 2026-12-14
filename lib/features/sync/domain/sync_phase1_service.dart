@@ -33,26 +33,27 @@ final class SyncReport {
   static Future<SyncReport> fromCurrentState({
     required String deviceId,
     required PlaylistService playlists,
-    required RatingStore ratings,
-    required CustomSourceService sources,
+    required RatingStore? ratings,
+    required CustomSourceService? sources,
     required DateTime completedAt,
     List<ImportedPlatform> platforms = const [],
   }) async {
-    final allPlaylists = await playlists.getAllPlaylists();
-    final favorite = await playlists.getAllSongs('favorites');
+    // 分页歌单的元数据已包含总数，增量上传后不必加载所有歌曲。
+    final allPlaylists = playlists.playlists;
+    final favoriteCount = playlists.favorites?.songCount ?? 0;
     return SyncReport(
       deviceId: deviceId,
       completedAt: completedAt,
       counts: {
-        '收藏歌曲': favorite.length,
+        '收藏歌曲': favoriteCount,
         '普通歌单': allPlaylists
             .where(
               (item) => !{'favorites', 'recent', 'local'}.contains(item.id),
             )
             .length,
-        '评分': (await ratings.load()).length,
+        if (ratings != null) '评分': (await ratings.load()).length,
         '设置': kSyncableSettingKeys.length,
-        '自定义音源': sources.sources.length,
+        if (sources != null) '自定义音源': sources.sources.length,
         if (platforms.isNotEmpty) '导入平台': platforms.length,
       },
     );
@@ -202,12 +203,19 @@ final class SyncPhase1Service {
     await enqueue(
       eventType: 'platform_api.upsert',
       entityId: platform.id,
-      payload: {
-        'importedAt': platform.importedAt.toUtc().toIso8601String(),
-        'api': platform.api.toJson(),
-      },
+      payload: _platformPayload(platform),
     );
   }
+
+  // 只同步更新所需的链接和主机名，不上传本地文件名。
+  Map<String, dynamic> _platformPayload(ImportedPlatform platform) => {
+    'importedAt': platform.importedAt.toUtc().toIso8601String(),
+    'api': platform.api.toJson(),
+    'source': platform.source,
+    if (platform.url.isNotEmpty) 'url': platform.url,
+    if (platform.source == 'link')
+      'origin': Uri.tryParse(platform.url)?.host ?? '',
+  };
 
   Future<void> recordPlatformRemoval(String id) async {
     await enqueue(eventType: 'platform_api.remove', entityId: id);
@@ -219,6 +227,9 @@ final class SyncPhase1Service {
     if (!api.isLoggedIn) return null;
     final account = await identity.load();
     final uploaded = await push();
+    // 同步页显示当前总数。仅未接入曲库的独立上传调用返回事件统计。
+    final playlists = _playlists;
+    if (playlists != null) return _currentReport(account, playlists);
     return SyncReport.fromEvents(
       deviceId: account.deviceId,
       uploaded: uploaded,
@@ -226,6 +237,18 @@ final class SyncPhase1Service {
       completedAt: DateTime.now().toUtc(),
     );
   }
+
+  Future<SyncReport> _currentReport(
+    SyncAccount account,
+    PlaylistService playlists,
+  ) => SyncReport.fromCurrentState(
+    deviceId: account.deviceId,
+    playlists: playlists,
+    ratings: _ratings,
+    sources: _sources,
+    platforms: platforms,
+    completedAt: DateTime.now().toUtc(),
+  );
 
   Future<List<SyncEvent>> push() async {
     final account = await identity.load();
@@ -347,7 +370,28 @@ final class SyncPhase1Service {
     const maximumBytes = 1536 * 1024;
     const maximumEvents = 180;
     var batch = <SyncEvent>[];
-    for (final event in events) {
+    for (var event in events) {
+      // 在发送时转换，也覆盖升级前已经排队的超大链接音源。保留原事件 ID，
+      // 使确认和重试依然针对原始 outbox 条目。
+      if (event.eventType == 'custom_source.upsert' &&
+          _encodedEventBytes(deviceId, [event]) > maximumBytes) {
+        final source = event.payload['source'];
+        if (source is Map &&
+            source['sourceUrl'] is String &&
+            (source['sourceUrl'] as String).isNotEmpty) {
+          event = SyncEvent.fromJson({
+            ...event.toJson(),
+            'payload': {
+              'source': {
+                ...source,
+                'script': '',
+                'description': '',
+                'isEnabled': false,
+              },
+            },
+          });
+        }
+      }
       final candidate = [...batch, event];
       final bytes = _encodedEventBytes(deviceId, candidate);
       if (bytes <= maximumBytes && candidate.length <= maximumEvents) {
@@ -480,6 +524,7 @@ final class SyncPhase1Service {
         await cursor.clear(scope: accountScope);
       }
       final status = await api.fetchSyncAccountStatus();
+      await _sources?.init();
       final cloudFavoriteCount =
           (status['favoriteCount'] as num?)?.toInt() ?? 0;
       final cloudHasFavorites = cloudFavoriteCount > 0;
@@ -499,6 +544,8 @@ final class SyncPhase1Service {
         // the full favorite.add/remove history makes the list grow then shrink.
         onProgress?.call('下载云端数据');
         await _bootstrapFromSnapshot(
+          mergeLinks: !accountSwitched,
+          account: account,
           preserveLocalFavoritesIfCloudEmpty: !cloudHasFavorites,
           requireFavorites: cloudHasFavorites,
           cursorScope: accountScope,
@@ -506,6 +553,11 @@ final class SyncPhase1Service {
         if (useCloudFavorites) {
           await outbox.removeProcessed(superseded);
         }
+      } else if (firstSync && !accountSwitched) {
+        await _queueLinks(account, sources, platforms);
+      }
+      if (firstSync && accountScope != null) {
+        await identity.markLinkBaseline(accountScope);
       }
       // 首次合并已完成，待上传事件已持久化。必须在发出第一批前记录，
       // 否则重试时会把刚上传的部分收藏当成完整的云端快照。
@@ -521,23 +573,71 @@ final class SyncPhase1Service {
       await push();
       onProgress?.call('应用其他设备变更');
       await _pullAll(cursorScope: accountScope);
+      // 升级前已登录的设备先拉取删除和修改，再补传一次现有链接。
+      if (accountScope != null &&
+          !await identity.hasLinkBaseline(accountScope)) {
+        if (await _queueLinks(account, sources, platforms)) await push();
+        await identity.markLinkBaseline(accountScope);
+      }
       await identity.markSynced(account);
       if (!firstSync && accountScope != null) {
         await identity.markLastSyncedAccount(accountScope);
       }
       await identity.markFirstLoginUsed();
-      return await SyncReport.fromCurrentState(
-        deviceId: account.deviceId,
-        playlists: _playlists!,
-        ratings: _ratings!,
-        sources: _sources!,
-        platforms: platforms,
-        completedAt: DateTime.now().toUtc(),
-      );
+      return await _currentReport(account, _playlists!);
     } catch (_) {
       await identity.setState(account, SyncAccountState.syncError);
       rethrow;
     }
+  }
+
+  Future<bool> _queueLinks(
+    SyncAccount account,
+    Iterable<CustomSource> scripts,
+    Iterable<ImportedPlatform> entries,
+  ) async {
+    final pending = await outbox.load();
+    final events = <SyncEvent>[];
+    void add(String resource, String id, Map<String, dynamic> payload) {
+      if (pending.any(
+        (e) =>
+            (e.accountId == null || e.accountId == account.accountId) &&
+            e.entityId == id &&
+            e.eventType.startsWith('$resource.'),
+      )) {
+        return;
+      }
+      final key = sha256.convert(
+        utf8.encode('${account.accountId}|${account.deviceId}|$resource|$id'),
+      );
+      events.add(
+        SyncEvent(
+          eventId: 'evt_link_$key',
+          localUserId: account.localUserId,
+          deviceId: account.deviceId,
+          accountId: account.accountId,
+          eventType: '$resource.upsert',
+          entityId: id,
+          payload: payload,
+          createdAt: DateTime.now().toUtc(),
+        ),
+      );
+    }
+
+    for (final item in scripts) {
+      if (item.sourceUrl?.isNotEmpty == true) {
+        add('custom_source', item.id, {
+          'source': item.copyWith(isEnabled: false).toJson(),
+        });
+      }
+    }
+    for (final item in entries) {
+      if (item.url.isNotEmpty) {
+        add('platform_api', item.id, _platformPayload(item));
+      }
+    }
+    await outbox.appendAll(events);
+    return events.isNotEmpty;
   }
 
   Future<void> _ensureFavoriteBaseline(SyncAccount account) async {
@@ -602,6 +702,8 @@ final class SyncPhase1Service {
   }
 
   Future<void> _bootstrapFromSnapshot({
+    bool mergeLinks = false,
+    SyncAccount? account,
     bool preserveLocalFavoritesIfCloudEmpty = false,
     bool requireFavorites = false,
     String? cursorScope,
@@ -616,12 +718,56 @@ final class SyncPhase1Service {
     if (snapshotCursor is! int || snapshotCursor < 0) {
       throw const FormatException('云端快照缺少有效同步进度');
     }
+    final merged = Map<String, dynamic>.of(snapshot);
+    if (mergeLinks && account != null) {
+      final remoteSources = (snapshot['sources'] as List?) ?? const [];
+      final remotePlatforms = (snapshot['platforms'] as List?) ?? const [];
+      final localScripts = sources
+          .where(
+            (s) =>
+                s.sourceUrl?.isNotEmpty == true &&
+                !remoteSources.whereType<Map>().any(
+                  (r) => r['id'] == s.id || r['sourceUrl'] == s.sourceUrl,
+                ),
+          )
+          .toList();
+      final localPlatforms = platforms
+          .where(
+            (p) =>
+                p.url.isNotEmpty &&
+                !remotePlatforms.whereType<Map>().any(
+                  (r) => r['api'] is Map && r['api']['platform'] == p.id,
+                ),
+          )
+          .toList();
+      await _queueLinks(account, localScripts, localPlatforms);
+      if (snapshot['sources'] is List && localScripts.isNotEmpty) {
+        merged['sources'] = [
+          ...remoteSources,
+          for (final s in localScripts) s.toJson(),
+        ];
+      }
+      if (snapshot['platforms'] is List && localPlatforms.isNotEmpty) {
+        merged['platforms'] = [
+          ...remotePlatforms,
+          for (final p in localPlatforms) p.toJson(),
+        ];
+      }
+    }
     await _applySnapshot(
-      snapshot,
+      merged,
       requireFavorites: requireFavorites,
       preserveLocalFavoritesIfCloudEmpty: preserveLocalFavoritesIfCloudEmpty,
     );
     await cursor.write(snapshotCursor, scope: scope);
+  }
+
+  CustomSource _mergeSource(CustomSource remote, CustomSource? local) {
+    if (local == null) return remote.copyWith(isEnabled: false);
+    if (remote.needsDownload) {
+      return local.copyWith(sourceUrl: remote.sourceUrl);
+    }
+    return remote.copyWith(isEnabled: local.isEnabled);
   }
 
   Future<void> _applySnapshot(
@@ -713,11 +859,7 @@ final class SyncPhase1Service {
                 final remote = CustomSource.fromJson(
                   Map<String, dynamic>.from(raw),
                 );
-                final local = existingById[remote.id];
-                if (local != null) {
-                  return remote.copyWith(isEnabled: local.isEnabled);
-                }
-                return remote.copyWith(isEnabled: false);
+                return _mergeSource(remote, existingById[remote.id]);
               }(),
         ]);
       }
@@ -994,7 +1136,7 @@ final class SyncPhase1Service {
           final merged = [
             for (final existing in _sources!.sources)
               if (existing.id == source.id)
-                source.copyWith(isEnabled: existing.isEnabled)
+                _mergeSource(source, existing)
               else
                 existing,
             if (!_sources!.sources.any((item) => item.id == source.id))
@@ -1009,17 +1151,8 @@ final class SyncPhase1Service {
         await _sources!.deleteSource(entityId);
       case 'platform_api.upsert':
         if (_platforms == null) return;
-        final raw = data['api'];
-        if (raw is Map) {
-          final parsed = ImportedPlatform.fromJson({
-            'api': raw,
-            'importedAt':
-                data['importedAt']?.toString() ??
-                DateTime.fromMillisecondsSinceEpoch(0).toIso8601String(),
-            'source': data['source']?.toString() ?? 'file',
-          });
-          if (parsed != null) await _platforms!.upsertRemote(parsed);
-        }
+        final parsed = ImportedPlatform.fromJson(data);
+        if (parsed != null) await _platforms!.upsertRemote(parsed);
       case 'platform_api.remove':
         if (_platforms == null) return;
         await _platforms!.removeRemote(entityId);

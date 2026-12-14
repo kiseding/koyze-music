@@ -158,6 +158,25 @@ jobs:
       # 生成逻辑抽在 .github/scripts/write_platform_checksums.sh，
       # 因为 7 个 workflow 都要用同一份规则（文件名排序、只写 basename、
       # 排除文本文件），复制 7 遍迟早会漂移。
+      - name: Generate verified deltas from previous stable APKs
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          previous="$(gh release list --limit 50 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -Vr | awk -v tag="$GITHUB_REF_NAME" '$0 != tag && !found {print; found=1}')" || exit 0
+          [[ -n "$previous" && "$(printf '%s\n' "$previous" "$GITHUB_REF_NAME" | sort -V | head -1)" == "$previous" ]] || exit 0
+          mkdir -p build/previous
+          gh release download "$previous" --pattern 'Koyze-*.apk' --dir build/previous || exit 0
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            old="build/previous/Koyze-${previous#v}-$abi.apk"
+            new="build/android-release/Koyze-$version-$abi.apk"
+            if [[ -f "$old" && -f "$new" ]]; then
+              dart run tool/build_apk_delta.dart "$old" "$new" "${new%.apk}-from-${previous#v}.kzd" || echo "::warning::No delta for $abi"
+            fi
+          done
+
       - name: Generate per-platform checksums
         shell: bash
         run: bash .github/scripts/write_platform_checksums.sh build/android-release android

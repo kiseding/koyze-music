@@ -162,6 +162,11 @@ import UniformTypeIdentifiers
         self?.directoryAccess.activeDirectoryURLs ?? []
       }
       switch call.method {
+      case "openProject":
+        guard let raw = args["url"] as? String,
+              raw.hasPrefix("https://github.com/kiseding/koyze-music"),
+              let url = URL(string: raw) else { result(false); return }
+        UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
       case "listDirectory":
         guard let path else {
           result(FlutterError(code: "invalid_args", message: "Missing path", details: nil))

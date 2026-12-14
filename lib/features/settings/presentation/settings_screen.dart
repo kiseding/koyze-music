@@ -36,6 +36,7 @@ import '../../player/domain/player_backdrop.dart';
 import '../../player/presentation/player_backdrop_sheet.dart';
 import '../../player/presentation/widgets/spectrum_style_sheet.dart';
 import '../../updates/presentation/update_sheet.dart';
+import '../../updates/domain/update_service.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../equalizer/presentation/equalizer_provider.dart';
 import '../../download/presentation/download_provider.dart';
@@ -1211,24 +1212,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ],
         entries: [
-          if (Platform.isAndroid)
-            SettingsEntry(
-              title: s.checkUpdates,
-              // 版本号已经由上面那张「版本」行给出，这里再写一遍只是重复。
-              subtitle: '',
-              icon: Icons.system_update_rounded,
-              iconTone: toneAbout,
-              keywords: const [
-                '更新',
-                'update',
-                '升级',
-                'upgrade',
-                '版本',
-                'version',
-                '新版本',
-              ],
-              onTap: () => showUpdateSheet(context),
-            ),
+          SettingsEntry(
+            title: s.checkUpdates,
+            subtitle: '',
+            icon: Icons.system_update_rounded,
+            iconTone: toneAbout,
+            keywords: const ['更新', 'update', '升级', 'upgrade', '版本', 'version', '新版本'],
+            onTap: () => showUpdateSheet(context),
+          ),
+          SettingsEntry(
+            title: s.githubProject,
+            subtitle: projectUrl,
+            icon: Icons.code_rounded,
+            iconTone: toneAbout,
+            keywords: const ['GitHub', '项目', '开源', '源码', 'repository'],
+            onTap: () => openProject(context),
+          ),
           SettingsEntry(
             title: s.diagnostics,
             subtitle: s.diagnosticsSubtitle,
