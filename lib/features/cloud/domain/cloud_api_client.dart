@@ -9,7 +9,7 @@ import '../../../core/storage/secure_token_store.dart';
 import '../../../core/network/outbound_url.dart';
 import '../../../core/logging/app_log.dart';
 
-/// 对接 workers/ 子项目（lx-music-api）的客户端。
+/// 对接 Cloudflare Workers 和自建同步服务。
 enum CloudVerification { valid, unauthorized, unavailable, noSession }
 
 final class CloudSessionSafetyError implements Exception {
@@ -151,7 +151,7 @@ class CloudApiClient {
     String? configurationError;
     if (savedBaseUrl != null && savedBaseUrl.isNotEmpty) {
       try {
-        baseUrl = validateHttpsServiceUrl(savedBaseUrl);
+        baseUrl = validateSyncServiceUrl(savedBaseUrl);
       } on ArgumentError catch (error) {
         configurationError = error.message?.toString();
       }
@@ -220,7 +220,7 @@ class CloudApiClient {
   }
 
   Future<void> setBaseUrl(String url) async {
-    final validated = validateHttpsServiceUrl(url);
+    final validated = validateSyncServiceUrl(url);
     final previousBaseUrl = _baseUrl;
     final previousConfigurationError = _configurationError;
     final previousOrigin = previousBaseUrl == null

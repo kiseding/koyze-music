@@ -295,6 +295,7 @@ class S {
   String get dataAndSync => _l10n.dataAndSync;
   String get backup => _l10n.backup;
   String get backupSubtitle => _l10n.backupSubtitle;
+  String get backupFileRequired => _l10n.backupFileRequired;
   String get restore => _l10n.restore;
   String get restoreSubtitle => _l10n.restoreSubtitle;
   String get clearCache => _l10n.clearCache;
@@ -685,6 +686,8 @@ class S {
   String get welcome => _l10n.welcome;
   String get welcomeBody => _l10n.welcomeBody;
   String get serverAddress => _l10n.serverAddress;
+  String get syncManualScheme => _l10n.syncManualScheme;
+  String get syncHttpHint => _l10n.syncHttpHint;
   String get syncUsernameHint => _l10n.syncUsernameHint;
   String get syncPasswordHint => _l10n.syncPasswordHint;
   String get registerAndSync => _l10n.registerAndSync;

@@ -19,6 +19,13 @@ void main() {
     ),
   );
 
+  test('accepts old and new backup names but rejects platform JSON content', () {
+    expect(isBackupFileName('koyze_backup_1.koyze'), isTrue);
+    expect(isBackupFileName('legacy.JSON'), isTrue);
+    expect(isBackupFileName('backup.koyze.txt'), isFalse);
+    expect(() => decodeBackup('{"platform":"demo"}'), throwsFormatException);
+  });
+
   test(
     'decodes legacy version 1 backup playlist list through strict codec',
     () {

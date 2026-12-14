@@ -273,7 +273,26 @@ Future<CloudApiClient> loadedClient({
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('setBaseUrl rejects HTTP instead of silently rewriting it', () async {
+  test('local HTTP sync preserves port and path across restarts', () async {
+    SharedPreferences.setMockInitialValues({});
+    final client = CloudApiClient(secureStore: FakeSecureTokenStore());
+    await client.setBaseUrl('http://192.168.1.10:8787/sync/');
+    final restored = CloudApiClient(secureStore: FakeSecureTokenStore());
+    await restored.load();
+    expect(restored.baseUrl, 'http://192.168.1.10:8787/sync');
+    for (final invalid in [
+      'http://192.168.1.10.example.org',
+      'http://127.0.0.1:0',
+      'http://example.org@192.168.1.10',
+      'http://localhost:8787/?query=1',
+      'ftp://localhost',
+    ]) {
+      await expectLater(restored.setBaseUrl(invalid), throwsArgumentError);
+      expect(restored.baseUrl, 'http://192.168.1.10:8787/sync');
+    }
+  });
+
+  test('setBaseUrl rejects public HTTP instead of silently rewriting it', () async {
     SharedPreferences.setMockInitialValues({});
     final client = CloudApiClient();
 

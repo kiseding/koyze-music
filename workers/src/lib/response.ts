@@ -23,6 +23,8 @@ export interface Env {
   /** Bootstrap admin (wrangler secret / GitHub Actions). */
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD?: string;
+  /** Self-hosted servers can opt out of public registration. */
+  ALLOW_REGISTRATION?: boolean;
   /** Optional legacy gate; unset = disabled. */
   PLAYER_PASSWORD?: string;
   /** Optional Netease import via TinyAPI when set. */

@@ -625,8 +625,17 @@ void main() {
     expect(find.text('音乐甲'), findsOneWidget);
   });
 
-  testWidgets('滚动时胶囊吸顶，位置不变', (tester) async {
-    await pumpLeaderboard(tester);
+  testWidgets('平台栏在顶部使用页面底色，滚动时保持吸顶并启用磨砂，回顶后停止采样', (tester) async {
+    await pumpLeaderboard(
+      tester,
+      staticPlatforms: [
+        _StaticLeaderboardPlatform('tx', '音乐甲', [
+          for (var i = 0; i < 20; i++)
+            LeaderboardCategory(id: 'tx:$i', name: '测试榜 $i', platform: 'tx'),
+        ]),
+        ..._defaultStaticPlatforms().skip(1),
+      ],
+    );
 
     final pill = find.byKey(const ValueKey('platform-tab-tx'));
     final header = find.byType(SliverPersistentHeader);
@@ -638,6 +647,16 @@ void main() {
       of: header,
       matching: find.byType(GradientAppBarBackground),
     );
+    final filters = find.descendant(
+      of: strip,
+      matching: find.byType(BackdropFilter),
+    );
+    expect(filters, findsNothing, reason: '首屏不应采样下方正在加载的榜单卡片');
+    await tester.tap(find.text('音乐乙'));
+    await tester.pumpAndSettle();
+    expect(filters, findsNothing);
+    await tester.tap(find.text('音乐甲'));
+    await tester.pumpAndSettle();
     // 整行背景与 Tab 栏底缘齐平（不再上叠 6 点，避免顶栏折射亮线横切在
     // 胶囊条上方）；行内上下留白同为 8，药丸不贴栏也不留缝。
     final stripRect = tester.getRect(strip);
@@ -646,9 +665,12 @@ void main() {
     expect(pillRect.top - tabBottom, closeTo(8, 0.01));
     expect(stripRect.bottom - pillRect.bottom, closeTo(8, 0.01));
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+    final position = Scrollable.of(context).position;
+    position.jumpTo(80);
     await tester.pumpAndSettle();
 
+    expect(position.pixels, 80);
+    expect(filters, findsOneWidget, reason: '卡片经过平台栏下方时仍需磨砂');
     expect(pill, findsOneWidget, reason: '胶囊被滚走了');
     final pinnedStrip = tester.getRect(strip);
     final pinnedPill = tester.getRect(pill);
@@ -667,6 +689,10 @@ void main() {
       closeTo(8, 0.01),
       reason: '吸顶后药丸仍应在行内居中',
     );
+    position.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(filters, findsNothing);
+    expect(tester.getRect(pill), pillRect);
   });
 
   testWidgets('胶囊条使用 tab 栏同款玻璃背景，未选中胶囊透明但保留边缘', (tester) async {

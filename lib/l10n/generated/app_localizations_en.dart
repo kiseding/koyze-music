@@ -388,14 +388,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupSubtitle =>
-      'Export playlists, ratings, platforms and settings';
+      'Export playlists, ratings, platforms and settings to a .koyze file';
 
   @override
   String get restore => 'Restore';
 
   @override
   String get restoreSubtitle =>
-      'Overwrite playlists, ratings and settings from a backup';
+      'Overwrite matching data from a .koyze or legacy .json backup';
+
+  @override
+  String get backupFileRequired =>
+      'Select a .koyze or legacy .json backup file';
 
   @override
   String get clearCache => 'Clear cache';
@@ -1544,6 +1548,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverAddress => 'Server address';
 
   @override
+  String get syncManualScheme => 'None';
+
+  @override
+  String get syncHttpHint =>
+      'HTTP is unencrypted. Use only on a trusted local network.';
+
+  @override
   String get syncUsernameHint => 'Account name';
 
   @override
@@ -1581,10 +1592,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncAccount => 'Sync account';
 
   @override
-  String get workersServer => 'Workers server';
+  String get workersServer => 'Sync server';
 
   @override
-  String get workersUnset => 'Not set (for example https://xxx.workers.dev)';
+  String get workersUnset => 'Tap to enter a domain or local address';
 
   @override
   String get notLoggedIn => 'Not signed in';
@@ -1597,7 +1608,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncExplainer =>
-      'Search and playback stay on this device. The cloud keeps your account, playlists, settings, and sources.';
+      'Sync your account, playlists, settings, and sources with Cloudflare Workers or a self-hosted server. Search and playback stay on this device.';
 
   @override
   String get syncScopeTitle => 'What syncs';
@@ -1644,7 +1655,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get userAdminHint => 'Create, delete, or reset passwords';
 
   @override
-  String get workersAddress => 'Workers address';
+  String get workersAddress => 'Sync server address';
 
   @override
   String get serverReachable => 'Server is reachable';
@@ -1654,7 +1665,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Saved, but the health check failed. Try again after deploy.';
 
   @override
-  String get httpsRequired => 'The server address must use HTTPS';
+  String get httpsRequired =>
+      'Enter a valid HTTPS address. HTTP also works on local networks.';
 
   @override
   String get enterServerFirst => 'Enter the server address first';

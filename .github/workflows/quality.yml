@@ -134,6 +134,18 @@ jobs:
       - name: Validate (test + typecheck + structure)
         run: npm run validate
 
+      - name: Test self-hosted sync server
+        run: npm run test:server
+
+      - name: Smoke test sync container
+        run: |
+          set -euo pipefail
+          export ADMIN_USERNAME=ci_admin
+          export ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          trap 'docker compose down --volumes' EXIT
+          docker compose up --build --wait --wait-timeout 90
+          curl -fsS http://127.0.0.1:8787/api/health | jq -e '.status == "ok"'
+
   docs:
     name: Docs consistency
     runs-on: ubuntu-latest

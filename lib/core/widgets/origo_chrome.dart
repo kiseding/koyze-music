@@ -244,6 +244,7 @@ class GradientFrost extends StatelessWidget {
     this.shareBackdrop = true,
     this.keepGlassDuringRouteTransition = false,
     this.liquidBottomEdge = true,
+    this.solidBehind = false,
   });
 
   final Widget child;
@@ -269,6 +270,9 @@ class GradientFrost extends StatelessWidget {
 
   /// 为通栏启用整面折射，玻璃只在底边收边。
   final bool liquidBottomEdge;
+
+  /// 用页面底色承接染色层，避免模糊采样到控件边界外的内容。
+  final bool solidBehind;
 
   @override
   Widget build(BuildContext context) {
@@ -324,6 +328,7 @@ class GradientFrost extends StatelessWidget {
       ),
     );
     final frosted =
+        !solidBehind &&
         !reduce &&
         (GlassEffectConfig.userBlurEnabled ||
             (liquidBottomEdge && GlassEffectConfig.liquidGlass));
@@ -344,7 +349,13 @@ class GradientFrost extends StatelessWidget {
     );
     return Stack(
       children: [
-        if (frosted)
+        if (solidBehind)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
+            ),
+          )
+        else if (frosted)
           Positioned.fill(
             child: IgnorePointer(
               child: keepGlassDuringRouteTransition

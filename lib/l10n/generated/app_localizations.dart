@@ -791,7 +791,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Export playlists, ratings, platforms and settings'**
+  /// **'Export playlists, ratings, platforms and settings to a .koyze file'**
   String get backupSubtitle;
 
   /// No description provided for @restore.
@@ -803,8 +803,14 @@ abstract class AppLocalizations {
   /// No description provided for @restoreSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Overwrite playlists, ratings and settings from a backup'**
+  /// **'Overwrite matching data from a .koyze or legacy .json backup'**
   String get restoreSubtitle;
+
+  /// No description provided for @backupFileRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a .koyze or legacy .json backup file'**
+  String get backupFileRequired;
 
   /// No description provided for @clearCache.
   ///
@@ -2972,6 +2978,18 @@ abstract class AppLocalizations {
   /// **'Server address'**
   String get serverAddress;
 
+  /// No description provided for @syncManualScheme.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get syncManualScheme;
+
+  /// No description provided for @syncHttpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP is unencrypted. Use only on a trusted local network.'**
+  String get syncHttpHint;
+
   /// No description provided for @syncUsernameHint.
   ///
   /// In en, this message translates to:
@@ -3047,13 +3065,13 @@ abstract class AppLocalizations {
   /// No description provided for @workersServer.
   ///
   /// In en, this message translates to:
-  /// **'Workers server'**
+  /// **'Sync server'**
   String get workersServer;
 
   /// No description provided for @workersUnset.
   ///
   /// In en, this message translates to:
-  /// **'Not set (for example https://xxx.workers.dev)'**
+  /// **'Tap to enter a domain or local address'**
   String get workersUnset;
 
   /// No description provided for @notLoggedIn.
@@ -3077,7 +3095,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncExplainer.
   ///
   /// In en, this message translates to:
-  /// **'Search and playback stay on this device. The cloud keeps your account, playlists, settings, and sources.'**
+  /// **'Sync your account, playlists, settings, and sources with Cloudflare Workers or a self-hosted server. Search and playback stay on this device.'**
   String get syncExplainer;
 
   /// No description provided for @syncScopeTitle.
@@ -3161,7 +3179,7 @@ abstract class AppLocalizations {
   /// No description provided for @workersAddress.
   ///
   /// In en, this message translates to:
-  /// **'Workers address'**
+  /// **'Sync server address'**
   String get workersAddress;
 
   /// No description provided for @serverReachable.
@@ -3179,7 +3197,7 @@ abstract class AppLocalizations {
   /// No description provided for @httpsRequired.
   ///
   /// In en, this message translates to:
-  /// **'The server address must use HTTPS'**
+  /// **'Enter a valid HTTPS address. HTTP also works on local networks.'**
   String get httpsRequired;
 
   /// No description provided for @enterServerFirst.

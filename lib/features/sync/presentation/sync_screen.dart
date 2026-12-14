@@ -11,13 +11,13 @@ import '../../cloud/presentation/cloud_provider.dart';
 import '../../cloud/domain/cloud_api_client.dart';
 import '../../settings/presentation/settings_section_card.dart';
 import 'cloud_sync_provider.dart';
-import '../../../core/widgets/auto_text_input.dart';
+import 'sync_server_field.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/loading_widget.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
 
-/// 同步页：对接 workers 云端（账号 + 歌单），不再强制首次启动登录。
+/// 同步页：管理同步服务和登录状态。
 class SyncScreen extends ConsumerStatefulWidget {
   const SyncScreen({super.key});
 
@@ -673,57 +673,40 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   }
 
   Future<void> _editServerUrl() async {
-    final ctrl = TextEditingController(
-      text: ref.read(cloudSessionProvider).baseUrl ?? '',
+    var address = ref.read(cloudSessionProvider).baseUrl ?? '';
+    final url = await showKoyzeDialog<String>(
+      context: context,
+      builder: (ctx) {
+        return KoyzeDialog(
+          backgroundColor: AppColors.dialogBg(context),
+          title: Text(
+            S.of(context).workersAddress,
+            style: TextStyle(color: AppColors.onScaffold(context)),
+          ),
+          content: SingleChildScrollView(
+            child: SyncServerField(
+              initialAddress: address,
+              onChanged: (value) => address = value,
+              decoration: InputDecoration(
+                hintStyle: TextStyle(color: AppColors.mutedText(context)),
+              ),
+              onSubmitted: () => Navigator.pop(ctx, address),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(S.of(context).cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, address),
+              child: Text(S.of(context).save),
+            ),
+          ],
+        );
+      },
     );
-    final urlFocus = FocusNode();
-    final url =
-        await showKoyzeDialog<String>(
-          context: context,
-          builder: (ctx) {
-            return KoyzeDialog(
-              backgroundColor: AppColors.dialogBg(context),
-              title: Text(
-                S.of(context).workersAddress,
-                style: TextStyle(color: AppColors.onScaffold(context)),
-              ),
-              content: SingleChildScrollView(
-                child: TextField(
-                  controller: ctrl,
-                  focusNode: urlFocus,
-                  keyboardType: desktopSafeKeyboardType(TextInputType.url),
-                  textInputAction: TextInputAction.done,
-                  autocorrect: false,
-                  enableInteractiveSelection: true,
-                  contextMenuBuilder: (context, state) =>
-                      AdaptiveTextSelectionToolbar.editableText(
-                        editableTextState: state,
-                      ),
-                  style: TextStyle(color: AppColors.onScaffold(context)),
-                  decoration: InputDecoration(
-                    hintText: 'https://lx-music-api.xxx.workers.dev',
-                    hintStyle: TextStyle(color: AppColors.mutedText(context)),
-                  ),
-                  onSubmitted: (_) => Navigator.pop(ctx, ctrl.text.trim()),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(S.of(context).cancel),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-                  child: Text(S.of(context).save),
-                ),
-              ],
-            );
-          },
-        ).whenComplete(() {
-          ctrl.dispose();
-          urlFocus.dispose();
-        });
-    if (url != null) {
+    if (url != null && mounted) {
       try {
         await ref.read(cloudSessionProvider.notifier).setBaseUrl(url);
         final alive = await _api.ping();
@@ -734,10 +717,10 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               : S.of(context).savedHealthFailed;
           _messageIsError = !alive;
         });
-      } on ArgumentError catch (error) {
+      } on ArgumentError {
         if (!mounted) return;
         setState(() {
-          _message = error.message?.toString() ?? S.of(context).httpsRequired;
+          _message = S.of(context).httpsRequired;
           _messageIsError = true;
         });
       }

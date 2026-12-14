@@ -15,6 +15,13 @@ import '../../playlist/domain/playlist_service.dart';
 import '../../sync/domain/syncable_settings.dart';
 import '../presentation/settings_provider.dart';
 
+const backupExtension = 'koyze';
+const backupImportExtensions = [backupExtension, 'json'];
+
+bool isBackupFileName(String name) => backupImportExtensions.any(
+  (extension) => name.toLowerCase().endsWith('.$extension'),
+);
+
 const backupKeys = {
   'version',
   'timestamp',

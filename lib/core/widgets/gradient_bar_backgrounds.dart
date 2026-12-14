@@ -96,6 +96,7 @@ class GradientAppBarBackground extends StatelessWidget {
     this.keepGlassDuringRouteTransition = true,
     this.liquidBottomEdge = true,
     this.shareBackdrop = false,
+    this.solidBehind = false,
   });
 
   /// 独立页面、根 Tab 栏与迷你控制栏用同一模糊基线。
@@ -125,12 +126,16 @@ class GradientAppBarBackground extends StatelessWidget {
   /// backdrop captured from the outgoing page.
   final bool shareBackdrop;
 
+  /// 背后只有页面底色时保留染色，跳过实时模糊。
+  final bool solidBehind;
+
   @override
   Widget build(BuildContext context) {
     final frost = GradientFrost(
       sigma: blur ?? (liquidBottomEdge ? defaultBlur : _secondaryBlur),
       base: background,
       shareBackdrop: shareBackdrop,
+      solidBehind: solidBehind,
       keepGlassDuringRouteTransition: keepGlassDuringRouteTransition,
       liquidBottomEdge: liquidBottomEdge,
       child: child ?? const SizedBox.expand(),

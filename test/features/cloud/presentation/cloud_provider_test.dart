@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/cloud/domain/cloud_api_client.dart';
 import 'package:koyze/features/cloud/presentation/cloud_provider.dart';
@@ -127,6 +128,26 @@ final class ControlledCloudApiClient extends CloudApiClient {
 }
 
 void main() {
+  test('shows the registration policy returned by a private server', () async {
+    final api = ControlledCloudApiClient();
+    final notifier = CloudSessionNotifier(api: api, autoRefresh: false);
+    final registration = notifier.register('listener', 'password');
+    final options = RequestOptions(path: '/api/user/register');
+    api.registerCompleter.completeError(
+      DioException.badResponse(
+        statusCode: 403,
+        requestOptions: options,
+        response: Response(
+          requestOptions: options,
+          statusCode: 403,
+          data: {'error': '请联系管理员创建账号'},
+        ),
+      ),
+    );
+    expect(await registration, isFalse);
+    expect(notifier.value.error, '请联系管理员创建账号');
+  });
+
   test('late refresh cannot overwrite a newer login', () async {
     final api = ControlledCloudApiClient(initiallyLoggedIn: true);
     final notifier = CloudSessionNotifier(api: api, autoRefresh: false);

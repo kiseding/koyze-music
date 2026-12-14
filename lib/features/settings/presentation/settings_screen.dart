@@ -1644,12 +1644,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final jsonStr = const JsonEncoder.withIndent('  ').convert(backup);
       final bytes = Uint8List.fromList(utf8.encode(jsonStr));
       final fileName =
-          'koyze_backup_${DateTime.now().millisecondsSinceEpoch}.json';
+          'koyze_backup_${DateTime.now().millisecondsSinceEpoch}.$backupExtension';
       final savedPath = await FilePicker.saveFile(
         dialogTitle: exportTitle,
         fileName: fileName,
-        type: FileType.custom,
-        allowedExtensions: const ['json'],
+        type: saveFileNeedsBytes ? FileType.any : FileType.custom,
+        allowedExtensions: saveFileNeedsBytes ? null : const [backupExtension],
         // 鸿蒙与 Android / iOS 同一条原生保存通道：不传字节会直接抛
         // `ArgumentError`。原先只判 Android/iOS，鸿蒙上导出必失败。
         bytes: saveFileNeedsBytes ? bytes : null,
@@ -1679,13 +1679,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _restoreData(BuildContext context, WidgetRef ref) async {
     try {
+      // Android/iOS 按 MIME/UTI 筛选，未知扩展名可能被隐藏。选完再检查文件名和内容。
+      final filterByName = Platform.isAndroid || Platform.isIOS;
       final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['json'],
+        type: filterByName ? FileType.any : FileType.custom,
+        allowedExtensions: filterByName ? null : backupImportExtensions,
       );
       if (result == null || result.files.isEmpty) return;
 
-      final file = File(result.files.first.path!);
+      final selected = result.files.first;
+      if (!isBackupFileName(selected.name) || selected.path == null) {
+        if (context.mounted) {
+          showAppNotification(
+            S.of(context).backupFileRequired,
+            type: AppNotificationType.error,
+          );
+        }
+        return;
+      }
+      final file = File(selected.path!);
       final bytes = await readFileBytesBounded(
         file,
         maximumBytes: BackupLimits.maximumFileBytes,

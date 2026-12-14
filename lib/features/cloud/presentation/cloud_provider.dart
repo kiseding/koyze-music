@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/state/buildless_notifier.dart';
@@ -167,13 +168,24 @@ class CloudSessionNotifier extends BuildlessNotifier<CloudSessionState> {
     publish(_sessionState());
   }
 
+  String _authError(Object error) {
+    if (error is DioException) {
+      final data = error.response?.data;
+      final message = data is Map ? data['error'] : null;
+      if (message is String && message.isNotEmpty && message.length <= 256) {
+        return message;
+      }
+    }
+    return error.toString();
+  }
+
   Future<bool> login(String username, String password) async {
     final generation = ++_generation;
     try {
       await _api.login(username, password);
     } catch (error) {
       if (_current(generation) || error is CloudSessionSafetyError) {
-        publish(value.copyWith(checking: false, error: error.toString()));
+        publish(value.copyWith(checking: false, error: _authError(error)));
       }
       return false;
     }
@@ -188,7 +200,7 @@ class CloudSessionNotifier extends BuildlessNotifier<CloudSessionState> {
       await _api.register(username, password);
     } catch (error) {
       if (_current(generation) || error is CloudSessionSafetyError) {
-        publish(value.copyWith(checking: false, error: error.toString()));
+        publish(value.copyWith(checking: false, error: _authError(error)));
       }
       return false;
     }

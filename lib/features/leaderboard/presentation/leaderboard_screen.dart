@@ -2069,6 +2069,9 @@ class _PlatformTabsHeader extends SliverPersistentHeaderDelegate {
             children: [
               GradientAppBarBackground(
                 background: koyzeAppBarBackground(context),
+                // 首屏下方的封面也在模糊采样范围内。只在列表滚入栏下后采样，
+                // 回顶时恢复页面底色，避免封面加载或切换平台时串色。
+                solidBehind: shrinkOffset <= 0,
                 liquidBottomEdge: false,
                 child: const SizedBox.expand(),
               ),

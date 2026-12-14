@@ -368,13 +368,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backup => '备份数据';
 
   @override
-  String get backupSubtitle => '导出歌单、评分、平台与设置等数据到文件';
+  String get backupSubtitle => '将歌单、评分、平台与设置等导出为 .koyze 文件';
 
   @override
   String get restore => '恢复数据';
 
   @override
-  String get restoreSubtitle => '用备份覆盖对应的歌单、评分与设置';
+  String get restoreSubtitle => '从 .koyze 或旧版 .json 备份恢复并覆盖对应数据';
+
+  @override
+  String get backupFileRequired => '请选择 .koyze 或旧版 .json 备份文件';
 
   @override
   String get clearCache => '清除缓存';
@@ -1492,6 +1495,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverAddress => '服务器地址';
 
   @override
+  String get syncManualScheme => '无前缀';
+
+  @override
+  String get syncHttpHint => 'HTTP 不加密，仅限可信局域网使用';
+
+  @override
   String get syncUsernameHint => '同步账号用户名';
 
   @override
@@ -1528,10 +1537,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncAccount => '同步账号';
 
   @override
-  String get workersServer => 'Workers 服务器';
+  String get workersServer => '同步服务器';
 
   @override
-  String get workersUnset => '未配置（例如 https://xxx.workers.dev）';
+  String get workersUnset => '未配置，点击填写域名或局域网地址';
 
   @override
   String get notLoggedIn => '未登录';
@@ -1544,7 +1553,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get syncExplainer =>
-      '说明：在此配置并登录 workers 后端。搜歌/播放仍在本机完成，云端负责账号、歌单、设置与音源。';
+      '支持 Cloudflare Workers 和自建同步服务器。账号、歌单、设置与音源由服务器同步，搜索和播放在本机完成。';
 
   @override
   String get syncScopeTitle => '同步范围';
@@ -1588,7 +1597,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get userAdminHint => '创建 / 删除 / 重置密码';
 
   @override
-  String get workersAddress => 'Workers 地址';
+  String get workersAddress => '同步服务器地址';
 
   @override
   String get serverReachable => '服务器可达';
@@ -1597,7 +1606,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get savedHealthFailed => '保存成功，但健康检查失败（部署后重试）';
 
   @override
-  String get httpsRequired => '服务器地址必须使用 HTTPS';
+  String get httpsRequired => '请输入有效的 HTTPS 地址，局域网也可使用 HTTP';
 
   @override
   String get enterServerFirst => '请先填写服务器地址';

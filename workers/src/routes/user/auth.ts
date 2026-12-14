@@ -149,6 +149,9 @@ export async function handleUserLogin(request: Request, env: Env): Promise<Respo
 }
 
 export async function handleUserRegister(request: Request, env: Env): Promise<Response> {
+  if (env.ALLOW_REGISTRATION === false) {
+    return jsonResponse({ error: '服务器已关闭公开注册，请联系管理员创建账号' }, 403);
+  }
   const parsed = await readJsonRequest(request);
   if (parsed instanceof Response) return parsed;
   const body = parsed.body as { username?: unknown; password?: unknown };

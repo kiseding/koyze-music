@@ -1,0 +1,9 @@
+*
+!package.json
+!package-lock.json
+!server/
+!server/*.mjs
+!src/
+!src/**
+!migrations/
+!migrations/*.sql

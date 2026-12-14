@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/auto_text_input.dart';
 import '../../cloud/presentation/cloud_provider.dart';
+import 'sync_server_field.dart';
 
 const startupCloudLoginPromptSeenKey = 'startup_cloud_login_prompt_seen';
 
@@ -85,10 +85,9 @@ class _StartupCloudLoginPage extends ConsumerStatefulWidget {
 
 class _StartupCloudLoginPageState
     extends ConsumerState<_StartupCloudLoginPage> {
-  final _serverCtrl = TextEditingController();
+  late String _server = ref.read(cloudSessionProvider).baseUrl ?? '';
   final _userCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
-  final _serverFocus = FocusNode();
   final _userFocus = FocusNode();
   final _passFocus = FocusNode();
   bool _register = false;
@@ -97,17 +96,15 @@ class _StartupCloudLoginPageState
 
   @override
   void dispose() {
-    _serverCtrl.dispose();
     _userCtrl.dispose();
     _passCtrl.dispose();
-    _serverFocus.dispose();
     _userFocus.dispose();
     _passFocus.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    final server = _serverCtrl.text.trim();
+    final server = _server;
     final username = _userCtrl.text.trim();
     if (server.isEmpty || username.isEmpty || _passCtrl.text.isEmpty) {
       setState(() => _error = S.of(context).fillServerLogin);
@@ -132,6 +129,8 @@ class _StartupCloudLoginPageState
               ref.read(cloudSessionProvider).error ?? S.of(context).loginFailed,
         );
       }
+    } on ArgumentError {
+      if (mounted) setState(() => _error = S.of(context).httpsRequired);
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -180,23 +179,12 @@ class _StartupCloudLoginPageState
                     ),
                   ),
                   const SizedBox(height: 30),
-                  TextField(
-                    controller: _serverCtrl,
-                    focusNode: _serverFocus,
-                    keyboardType: desktopSafeKeyboardType(TextInputType.url),
+                  SyncServerField(
+                    initialAddress: _server,
+                    onChanged: (value) => _server = value,
                     textInputAction: TextInputAction.next,
-                    autocorrect: false,
-                    onSubmitted: (_) => _userFocus.requestFocus(),
-                    enableInteractiveSelection: true,
-                    contextMenuBuilder: (context, state) =>
-                        AdaptiveTextSelectionToolbar.editableText(
-                          editableTextState: state,
-                        ),
-                    style: TextStyle(color: AppColors.onScaffold(context)),
-                    decoration: _decoration(
-                      S.of(context).serverAddress,
-                      'https://your-worker.example',
-                    ),
+                    onSubmitted: _userFocus.requestFocus,
+                    decoration: _decoration(S.of(context).serverAddress, ''),
                   ),
                   const SizedBox(height: 12),
                   TextField(
