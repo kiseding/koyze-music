@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 // - 文件变短了：把下面的预算同步调小，棘轮只往下走。
 // - 确实要加代码：先拆出一个职责单一、可单测的协作者（每个先例都是
 //   模板），在 PR 里说明拆了什么，再更新预算。
-const kAudioHandlerMaxLines = 4605;
+const kAudioHandlerMaxLines = 4588;
 
 void main() {
   test('audio_handler.dart 不超过行数预算（ADR 0007 棘轮）', () {
