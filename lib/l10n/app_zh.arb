@@ -1166,6 +1166,7 @@
   "updateDownloadInstall": "下载并安装",
   "updateDownloading": "正在下载 {p}%",
   "updateNotes": "更新内容",
+  "updateNotesUnavailable": "暂时无法获取更新说明。",
   "updateInstallHint": "下载完成后会拉起系统安装器。",
   "updateNoAsset": "这一版没有附带安装包",
   "flowingBackdrop": "流光背景",

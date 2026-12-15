@@ -3612,6 +3612,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateNotes => '更新内容';
 
   @override
+  String get updateNotesUnavailable => '暂时无法获取更新说明。';
+
+  @override
   String get updateInstallHint => '下载完成后会拉起系统安装器。';
 
   @override

@@ -6686,6 +6686,12 @@ abstract class AppLocalizations {
   /// **'What changed'**
   String get updateNotes;
 
+  /// No description provided for @updateNotesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Release notes are temporarily unavailable.'**
+  String get updateNotesUnavailable;
+
   /// No description provided for @updateInstallHint.
   ///
   /// In en, this message translates to:

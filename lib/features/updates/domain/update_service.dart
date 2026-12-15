@@ -15,8 +15,9 @@ import 'apk_delta.dart';
 
 const projectUrl = 'https://github.com/kiseding/koyze-music';
 typedef ApkDelta = ({String url, int size, String basePath});
+typedef _ReleaseTarget = ({String tag, String version, bool isCurrent});
 
-/// 一个可用的更新。
+/// 正式版的更新说明，只有比当前版本新的发行版才可下载安装。
 class AppUpdate {
   const AppUpdate({
     required this.version,
@@ -25,6 +26,7 @@ class AppUpdate {
     required this.downloadUrl,
     required this.sizeBytes,
     required this.publishedAt,
+    this.isCurrent = false,
     this.assetName,
     this.checksumsUrl,
     this.digest,
@@ -37,6 +39,7 @@ class AppUpdate {
   final String? downloadUrl;
   final int sizeBytes;
   final DateTime? publishedAt;
+  final bool isCurrent;
   final String? assetName;
   final String? checksumsUrl;
   final String? digest;
@@ -83,22 +86,26 @@ class UpdateService {
     'koyze/android_file_access',
   );
 
-  /// 只有成功检查且没有新版本时返回 null。
-  Future<AppUpdate?> check() async {
+  /// 启动检查只返回新版本。手动检查还可查看已安装版本的发行说明。
+  Future<AppUpdate?> check({bool includeCurrent = false}) async {
     Map<String, dynamic>? device;
     if (Platform.isAndroid) {
       device = await _channel.invokeMapMethod<String, dynamic>('updateDevice');
     }
     final abi = device?['abi'] as String?;
-    final map = await _latestRelease(abi);
+    final map = await _latestRelease(abi, includeCurrent: includeCurrent);
     return parseRelease(
       map,
+      includeCurrent: includeCurrent,
       abi: abi,
       basePath: device?['basePath'] as String?,
     );
   }
 
-  Future<Map> _latestRelease(String? abi) async {
+  Future<Map> _latestRelease(
+    String? abi, {
+    required bool includeCurrent,
+  }) async {
     try {
       final response = await _dio.get<dynamic>(
         'https://api.github.com/repos/$owner/$repo/releases/latest',
@@ -106,19 +113,26 @@ class UpdateService {
       final body = response.data;
       final release = body is String ? jsonDecode(body) : body;
       if (release is! Map) throw const FormatException('Invalid release');
+      final target = _target(release, includeCurrent: includeCurrent);
+      if (target != null && _notes(release, target.tag).isEmpty) {
+        return {...release, 'body': await _taggedNotes(target)};
+      }
       return release;
     } on DioException catch (error) {
       if (error.response?.statusCode != 403 &&
           error.response?.statusCode != 429) {
         rethrow;
       }
-      return _publicRelease(abi);
+      return _publicRelease(abi, includeCurrent: includeCurrent);
     }
   }
 
   // 共享网络可能耗尽 GitHub API 的匿名额度。以 latest 的跳转为准，
   // 不能直接用订阅里的第一条，它也可能是预发布版。
-  Future<Map<String, dynamic>> _publicRelease(String? abi) async {
+  Future<Map<String, dynamic>> _publicRelease(
+    String? abi, {
+    required bool includeCurrent,
+  }) async {
     final root = 'https://github.com/$owner/$repo/releases';
     final response = await _dio.head<void>(
       '$root/latest',
@@ -134,34 +148,28 @@ class UpdateService {
         !RegExp(r'^v\d+\.\d+\.\d+$').hasMatch(tag)) {
       throw const FormatException('Invalid release redirect');
     }
-    final version = tag.substring(1);
     final release = <String, dynamic>{'tag_name': tag};
-    if (compareVersions(version, currentVersion) <= 0) return release;
-    final feed = await _dio.get<String>(
-      '$root.atom',
-      options: Options(
-        responseType: ResponseType.plain,
-        headers: {'Accept': 'application/atom+xml'},
-      ),
-    );
-    final entry = XmlDocument.parse(feed.data!)
-        .findAllElements('entry')
-        .where(
-          (element) =>
-              element.getElement('link')?.getAttribute('href') == location,
-        )
-        .firstOrNull;
-    final html = entry?.getElement('content')?.innerText ?? '';
-    release['body'] = html
-        .replaceAll(RegExp(r'<table\b.*?</table>', dotAll: true), '')
-        .replaceAll(RegExp(r'<li\b[^>]*>'), '• ')
-        .replaceAll(RegExp(r'<[^>]+>'), '')
-        .replaceAll('&amp;', '&')
-        .replaceAll('&lt;', '<')
-        .replaceAll('&gt;', '>')
-        .replaceAll(RegExp(r'\n{3,}'), '\n\n')
-        .trim();
-    if (abi == null) return release;
+    final target = _target(release, includeCurrent: includeCurrent);
+    if (target == null) return release;
+    try {
+      final feed = await _dio.get<String>(
+        '$root.atom',
+        options: Options(
+          responseType: ResponseType.plain,
+          headers: {'Accept': 'application/atom+xml'},
+        ),
+      );
+      release['body'] = _feedNotes(feed.data ?? '', location);
+    } on DioException {
+      // 订阅不可用时仍可读该 tag 的变更日志。
+    } on XmlException {
+      // 订阅格式错误不影响安装包检查。
+    }
+    if (_notes(release, tag).isEmpty) {
+      release['body'] = await _taggedNotes(target, rateLimited: true);
+    }
+    if (abi == null || target.isCurrent) return release;
+    final version = target.version;
     final prefix = 'Koyze-$version-$abi';
     final download = '$root/download/$tag';
     final assets = <Map<String, dynamic>>[];
@@ -192,14 +200,91 @@ class UpdateService {
     return release..['assets'] = assets;
   }
 
-  AppUpdate? parseRelease(Map map, {String? abi, String? basePath}) {
+  static String _feedNotes(String source, String location) {
+    final entry = XmlDocument.parse(source)
+        .findAllElements('entry')
+        .where(
+          (element) =>
+              element.getElement('link')?.getAttribute('href') == location,
+        )
+        .firstOrNull;
+    final html = entry?.getElement('content')?.innerText ?? '';
+    return html
+        .replaceAll(RegExp(r'<table\b.*?</table>', dotAll: true), '')
+        .replaceAll(RegExp(r'<h[1-6]\b[^>]*>'), '\n### ')
+        .replaceAll(RegExp(r'<li\b[^>]*>'), '\n- ')
+        .replaceAll(RegExp(r'</(?:p|h[1-6]|li)>|<br\s*/?>'), '\n')
+        .replaceAll(RegExp(r'<[^>]+>'), '')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+        .trim();
+  }
+
+  static String _notes(Map map, String tag) {
+    final body = map['body']?.toString().trim() ?? '';
+    if (body == tag || body == 'Koyze $tag' || body == '版本升级') return '';
+    return body;
+  }
+
+  // 首个平台上传时 Release 可能只有标题。按 tag 取日志，不能把 main 上
+  // 尚未发布的内容或更早版本的条目显示在当前更新里。
+  Future<String> _taggedNotes(
+    _ReleaseTarget target, {
+    bool rateLimited = false,
+  }) async {
+    final (:tag, :version, isCurrent: _) = target;
+    try {
+      final response = await _dio.get<String>(
+        rateLimited
+            ? 'https://raw.githubusercontent.com/$owner/$repo/$tag/CHANGELOG.md'
+            : 'https://api.github.com/repos/$owner/$repo/contents/CHANGELOG.md?ref=$tag',
+        options: Options(
+          responseType: ResponseType.plain,
+          headers: {
+            'Accept': rateLimited
+                ? 'text/plain'
+                : 'application/vnd.github.raw+json',
+          },
+          receiveTimeout: const Duration(seconds: 5),
+        ),
+      );
+      final lines = const LineSplitter().convert(response.data ?? '');
+      final heading = RegExp('^## +\\[${RegExp.escape(version)}\\](?: |\$)');
+      final start = lines.indexWhere(heading.hasMatch);
+      if (start < 0) return '';
+      return lines
+          .skip(start + 1)
+          .takeWhile((line) => !line.startsWith('## '))
+          .join('\n')
+          .trim();
+    } on DioException {
+      return '';
+    }
+  }
+
+  _ReleaseTarget? _target(Map map, {required bool includeCurrent}) {
     if (map['draft'] == true || map['prerelease'] == true) return null;
     final tag = map['tag_name']?.toString() ?? '';
     final version = _normalize(tag);
     if (version.isEmpty || !RegExp(r'^[vV]?\d+\.\d+\.\d+$').hasMatch(tag)) {
       throw const FormatException('Invalid release tag');
     }
-    if (compareVersions(version, currentVersion) <= 0) return null;
+    final order = compareVersions(version, currentVersion);
+    if (order < 0 || (order == 0 && !includeCurrent)) return null;
+    return (tag: tag, version: version, isCurrent: order == 0);
+  }
+
+  AppUpdate? parseRelease(
+    Map map, {
+    String? abi,
+    String? basePath,
+    bool includeCurrent = false,
+  }) {
+    final target = _target(map, includeCurrent: includeCurrent);
+    if (target == null) return null;
+    final (:tag, :version, :isCurrent) = target;
 
     String? apkUrl;
     String? assetName;
@@ -209,7 +294,7 @@ class UpdateService {
     final prefix = 'Koyze-$version-$abi';
     var size = 0;
     final assets = map['assets'];
-    if (assets is List) {
+    if (!isCurrent && assets is List) {
       for (final asset in assets.whereType<Map>()) {
         final rawName = asset['name']?.toString() ?? '';
         final name = rawName.toLowerCase();
@@ -244,7 +329,8 @@ class UpdateService {
     return AppUpdate(
       version: version,
       tag: tag,
-      notes: map['body']?.toString() ?? '',
+      notes: _notes(map, tag),
+      isCurrent: isCurrent,
       downloadUrl: digest != null || checksumsUrl != null ? apkUrl : null,
       sizeBytes: size,
       publishedAt: DateTime.tryParse(map['published_at']?.toString() ?? ''),

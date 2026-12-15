@@ -135,21 +135,10 @@ EDITS = [
                 "import 'package:koyze/core/web/web_source_import.dart';\n",
             ),
             (
-                "          final duration = await _player\n"
-                "              .setAudioSource(\n"
-                "                desiredSource.source!,\n"
-                "                initialPosition: desiredSource.position,\n"
-                "              )\n"
-                "              .timeout(_sourceLoadTimeout);\n"
+                # 只替换时长判断，不依赖 setAudioSource 的进度字段。
                 "          if (duration != null && duration < minimumResolvedAudioDuration) {\n"
                 "            throw ResolvedAudioTooShortException(duration);\n"
                 "          }\n",
-                "          final duration = await _player\n"
-                "              .setAudioSource(\n"
-                "                desiredSource.source!,\n"
-                "                initialPosition: desiredSource.position,\n"
-                "              )\n"
-                "              .timeout(_sourceLoadTimeout);\n"
                 "          // Web: just_audio_web 的 setAudioSource 会在 <audio> 元数据\n"
                 "          // 就绪前返回，拿到的是按已缓冲字节估出来的假时长（同一首\n"
                 "          // 歌每次都得到相同的偏小值），于是每首都被下面这道\n"

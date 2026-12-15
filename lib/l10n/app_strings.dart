@@ -244,6 +244,7 @@ class S {
   String get updateDownloadInstall => _l10n.updateDownloadInstall;
   String updateDownloading(int p) => _l10n.updateDownloading(p);
   String get updateNotes => _l10n.updateNotes;
+  String get updateNotesUnavailable => _l10n.updateNotesUnavailable;
   String get updateInstallHint => _l10n.updateInstallHint;
   String get updateNoAsset => _l10n.updateNoAsset;
   String get flowingBackdrop => _l10n.flowingBackdrop;

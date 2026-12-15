@@ -1968,6 +1968,7 @@
   "updateDownloadInstall": "Download and install",
   "updateDownloading": "Downloading {p}%",
   "updateNotes": "What changed",
+  "updateNotesUnavailable": "Release notes are temporarily unavailable.",
   "updateInstallHint": "The system installer opens when the download finishes.",
   "updateNoAsset": "This release has no APK attached",
   "flowingBackdrop": "Drifting background",

@@ -109,6 +109,28 @@ jobs:
             echo "wait=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # 第一个平台上传后，旧客户端就能发现此版本。先填说明，再等其他平台。
+      - name: Publish new or prepended release notes from the tagged changelog
+        if: steps.resolve.outputs.skip != 'true' && github.event_name == 'workflow_run'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
+          body="$(gh release view "$TAG" --json body --jq '.body // ""')"
+          awk -v heading="[${TAG#v}]" '
+            /^## / { if (found) exit; found = ($2 == heading); next }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          # 重发时允许在原说明前追加修复记录，保留发布页上手动编辑过的内容。
+          notes="$(cat "$RUNNER_TEMP/notes.md")"
+          [[ "$notes" != "$body" && "$notes" == *"$body" ]] || exit 0
+          if grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            gh release edit "$TAG" --title "Koyze $TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+
       # 7 个 workflow 谁最后完成都能触发这里，但那一刻未必所有平台都已经
       # 上传完（workflow_run 的 completed 只代表触发的那个跑完了）。所以
       # 这里用轮询等待：盯着 Release 的资产列表，直到每个平台的
@@ -265,23 +287,3 @@ jobs:
           gh release delete-asset "$TAG" SHA256SUMS.txt --yes 2>/dev/null || true
           gh release upload "$TAG" SHA256SUMS.txt
           echo "已发布 $TAG/SHA256SUMS.txt"
-
-      - name: Publish new or prepended release notes from the tagged changelog
-        if: steps.resolve.outputs.skip != 'true' && github.event_name == 'workflow_run'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.resolve.outputs.tag }}
-        run: |
-          set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
-          body="$(gh release view "$TAG" --json body --jq '.body // ""')"
-          awk -v heading="[${TAG#v}]" '
-            /^## / { if (found) exit; found = ($2 == heading); next }
-            found { print }
-          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          # 重发时允许在原说明前追加修复记录，保留发布页上手动编辑过的内容。
-          notes="$(cat "$RUNNER_TEMP/notes.md")"
-          [[ "$notes" != "$body" && "$notes" == *"$body" ]] || exit 0
-          if grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
-            gh release edit "$TAG" --title "Koyze $TAG" --notes-file "$RUNNER_TEMP/notes.md"
-          fi

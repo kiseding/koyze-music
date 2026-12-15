@@ -9,6 +9,137 @@ import 'package:koyze/features/updates/domain/update_service.dart';
 import '../../../tool/build_apk_delta.dart' as generator;
 
 void main() {
+  test('发布说明为空或只是占位文案时，只补读对应标签的变更日志', () async {
+    for (final body in [null, '   ', '版本升级', 'Koyze v1.2.3']) {
+      final dio = Dio();
+      final calls = <Uri>[];
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            calls.add(options.uri);
+            if (options.path.endsWith('/releases/latest')) {
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  data: {'tag_name': 'v1.2.3', 'body': body},
+                ),
+              );
+              return;
+            }
+            handler.resolve(
+              Response<String>(
+                requestOptions: options,
+                data:
+                    '''# 更新记录
+## [1.2.30] - 未发布
+- 不应显示
+## [1.2.3] - 2026-12-16
+
+### 播放与歌词
+- 修复进度回跳
+
+### 下载与同步
+- 支持内嵌歌词
+
+## [1.2.2]
+- 旧版说明
+'''
+                        .replaceAll('\n', '\r\n'),
+              ),
+            );
+          },
+        ),
+      );
+      final update = await UpdateService(
+        dio: dio,
+        currentVersion: '1.2.2',
+      ).check();
+      expect(calls, hasLength(2));
+      expect(
+        calls.last.path,
+        '/repos/kiseding/koyze-music/contents/CHANGELOG.md',
+      );
+      expect(calls.last.queryParameters['ref'], 'v1.2.3');
+      expect(update?.notes, '### 播放与歌词\n- 修复进度回跳\n\n### 下载与同步\n- 支持内嵌歌词');
+    }
+  });
+
+  test('补读更新说明失败时保留版本，启动检查不为同版本请求日志', () async {
+    final dio = Dio();
+    var fallbacks = 0;
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.path.endsWith('/releases/latest')) {
+            handler.resolve(
+              Response(requestOptions: options, data: {'tag_name': 'v1.2.3'}),
+            );
+          } else {
+            fallbacks++;
+            handler.reject(DioException(requestOptions: options));
+          }
+        },
+      ),
+    );
+    expect(
+      await UpdateService(dio: dio, currentVersion: '1.2.3').check(),
+      isNull,
+    );
+    expect(fallbacks, 0);
+    final update = await UpdateService(
+      dio: dio,
+      currentVersion: '1.2.2',
+    ).check();
+    expect(fallbacks, 1);
+    expect(update?.tag, 'v1.2.3');
+    expect(update?.notes, isEmpty);
+  });
+
+  test('受限时手动检查同版本仍保留订阅中相邻标题和列表的分隔', () async {
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.uri.host == 'api.github.com') {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                response: Response(requestOptions: options, statusCode: 429),
+              ),
+            );
+          } else if (options.method == 'HEAD') {
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 302,
+                headers: Headers.fromMap({
+                  'location': ['$projectUrl/releases/tag/v1.2.3'],
+                }),
+              ),
+            );
+          } else {
+            handler.resolve(
+              Response<String>(
+                requestOptions: options,
+                data:
+                    '''
+<feed><entry><link href="$projectUrl/releases/tag/v1.2.3"/>
+<content type="html"><![CDATA[<h3>播放与歌词</h3><ul><li>逐字歌词</li><li>迷你播放器</li></ul>]]></content>
+</entry></feed>''',
+              ),
+            );
+          }
+        },
+      ),
+    );
+    final current = await UpdateService(
+      dio: dio,
+      currentVersion: '1.2.3',
+    ).check(includeCurrent: true);
+    expect(current?.isCurrent, isTrue);
+    expect(current?.notes, '### 播放与歌词\n\n- 逐字歌词\n\n- 迷你播放器');
+  });
+
   test('GitHub API 限流时按正式版跳转匹配订阅说明，跳过置顶预发布版', () async {
     final dio = Dio();
     dio.interceptors.add(

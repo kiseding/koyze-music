@@ -3738,6 +3738,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateNotes => 'What changed';
 
   @override
+  String get updateNotesUnavailable =>
+      'Release notes are temporarily unavailable.';
+
+  @override
   String get updateInstallHint =>
       'The system installer opens when the download finishes.';
 

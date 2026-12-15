@@ -12,6 +12,7 @@ import '../../../core/widgets/koyze_modal.dart';
 import '../../../l10n/app_strings.dart';
 import '../domain/source_updates.dart';
 import '../domain/update_service.dart';
+import 'release_notes.dart';
 
 final updateServiceProvider = Provider<UpdateService>((ref) => UpdateService());
 
@@ -94,7 +95,9 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
       _failed = false;
     });
     try {
-      _update = await ref.read(updateServiceProvider).check();
+      _update = await ref
+          .read(updateServiceProvider)
+          .check(includeCurrent: true);
     } catch (_) {
       _failed = true;
     } finally {
@@ -141,8 +144,13 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
     final bytes = update?.delta?.size ?? update?.sizeBytes ?? 0;
     return KoyzeDialog(
       scrollable: true,
+      maxWidth: 500,
       title: Text(
-        update == null ? s.checkUpdates : s.updateAvailable(update.tag),
+        update == null
+            ? s.checkUpdates
+            : update.isCurrent
+            ? s.updateLatest
+            : s.updateAvailable(update.tag),
       ),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -160,11 +168,19 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
-            Text(
-              update.notes.trim().isEmpty
-                  ? '$kAppVersionLabel → ${update.tag}'
-                  : update.notes.trim(),
-            ),
+            if (update.notes.trim().isNotEmpty)
+              ReleaseNotes(update.notes)
+            else ...[
+              Text(s.updateNotesUnavailable),
+              if (update.hasAsset)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: () => openProject(context, tag: update.tag),
+                    child: Text(s.openRelease),
+                  ),
+                ),
+            ],
             if (update.hasAsset) ...[
               const SizedBox(height: 14),
               Text(
