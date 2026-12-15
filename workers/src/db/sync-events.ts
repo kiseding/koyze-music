@@ -15,12 +15,20 @@ export async function appendSyncEvents(
   userId: number,
   events: IncomingSyncEvent[],
 ): Promise<{ acceptedEventIds: string[]; cursor: number }> {
-  if (events.length > 1 && events.every((event) => event.eventType === 'favorite.add')) {
-    return appendFavoriteBatch(env, userId, events);
-  }
   const acceptedEventIds: string[] = [];
   const device = events[0];
-  for (const event of events) {
+  for (let index = 0; index < events.length;) {
+    const event = events[index];
+    if (event.eventType === 'favorite.add') {
+      // Keep the order around removals and other event types in mixed requests.
+      const start = index;
+      while (events[index]?.eventType === 'favorite.add') index++;
+      const favorites = events.slice(start, index);
+      await appendFavoriteBatch(env, userId, favorites);
+      acceptedEventIds.push(...favorites.map(item => item.eventId));
+      continue;
+    }
+    index++;
     const result = await env.DB.prepare(
       `INSERT OR IGNORE INTO sync_events
        (user_id, event_id, device_id, local_user_id, event_type, entity_id,
@@ -69,71 +77,51 @@ async function appendFavoriteBatch(
   env: Env,
   userId: number,
   events: IncomingSyncEvent[],
-): Promise<{ acceptedEventIds: string[]; cursor: number }> {
-  await env.DB.prepare(
-    `INSERT OR IGNORE INTO playlists (id, user_id, name, position)
-     VALUES ('love', ?, '我喜欢', 0)`,
-  ).bind(userId).run();
-  const acceptedEventIds: string[] = [];
-  const eventSequences = new Map<string, number>();
+): Promise<void> {
+  // One transaction for both projections. Check event IDs before inserting the
+  // log: retrying a lost response must never resurrect a later removal.
+  const unique = new Map<string, IncomingSyncEvent>();
   for (const event of events) {
-    const result = await env.DB.prepare(
-      `INSERT OR IGNORE INTO sync_events
-       (user_id, event_id, device_id, local_user_id, event_type, entity_id,
-        payload, client_created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(
-      userId, event.eventId, event.deviceId, event.localUserId,
-      event.eventType, event.entityId, JSON.stringify(event.payload), event.createdAt,
-    ).run();
-    if ((result.meta?.changes ?? 0) === 1) {
-      eventSequences.set(event.eventId, Number(result.meta.last_row_id));
-      acceptedEventIds.push(event.eventId);
-    } else {
-      const existing = await env.DB.prepare(
-        'SELECT event_id FROM sync_events WHERE user_id = ? AND event_id = ?',
-      ).bind(userId, event.eventId).first<{ event_id: string }>();
-      if (existing) acceptedEventIds.push(event.eventId);
-    }
+    if (!unique.has(event.eventId)) unique.set(event.eventId, event);
   }
-  if (eventSequences.size > 0) {
-    const fresh = events.filter((event) => eventSequences.has(event.eventId));
-    try {
-      const songStatements = fresh.map((event) => {
-        const song = event.payload.song as Record<string, unknown>;
-        const sequence = eventSequences.get(event.eventId)!;
-        return env.DB.prepare(
-          `INSERT OR IGNORE INTO playlist_songs
-           (playlist_id, user_id, name, singer, source, songmid, album_name, img,
-            interval, hash, metadata, position, playlist_item_id)
-           VALUES ('love', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).bind(
-          userId, String(song.name ?? '').slice(0, 256), String(song.singer ?? '').slice(0, 256),
-          String(song.source ?? '').slice(0, 32), String(song.songmid ?? song.id ?? '').slice(0, 256),
-          String(song.album ?? song.albumName ?? '').slice(0, 256), String(song.artwork ?? song.img ?? '').slice(0, 512),
-          String(song.duration ?? 0), String(song.hash ?? '').slice(0, 256), JSON.stringify(song.meta ?? {}),
-          sequence, event.entityId,
-        );
-      });
-      for (let index = 0; index < songStatements.length; index += 100) {
-        await env.DB.batch(songStatements.slice(index, index + 100));
-      }
-    } catch (error) {
-      for (const event of fresh) {
-        await env.DB.prepare('DELETE FROM sync_events WHERE user_id = ? AND event_id = ?')
-          .bind(userId, event.eventId).run();
-      }
-      throw error;
-    }
-  }
-  if (events[0]) {
-    await env.DB.prepare(
-      `INSERT INTO sync_devices (user_id, device_id, local_user_id, last_seen_at)
-       VALUES (?, ?, ?, datetime('now'))
-       ON CONFLICT(user_id, device_id) DO UPDATE SET last_seen_at = datetime('now')`,
-    ).bind(userId, events[0].deviceId, events[0].localUserId).run();
-  }
-  return { acceptedEventIds, cursor: await currentSyncCursor(env, userId) };
+  // json_each keeps the query and parameter counts constant even at 200 songs.
+  const rows = [...unique.values()];
+  const data = JSON.stringify(rows);
+  const fresh = `NOT EXISTS (SELECT 1 FROM sync_events e
+    WHERE e.user_id = ? AND e.event_id = item.value ->> '$.eventId')`;
+  await env.DB.batch([
+    env.DB.prepare(`INSERT OR IGNORE INTO playlists (id, user_id, name, position)
+      VALUES ('love', ?, '我喜欢', 0)`).bind(userId),
+    env.DB.prepare(`INSERT OR IGNORE INTO playlist_songs
+      (playlist_id, user_id, name, singer, source, songmid, album_name, img,
+       interval, hash, metadata, position, playlist_item_id)
+      SELECT 'love', ?,
+        substr(coalesce(item.value ->> '$.payload.song.name', ''), 1, 256),
+        substr(coalesce(item.value ->> '$.payload.song.singer', ''), 1, 256),
+        substr(coalesce(item.value ->> '$.payload.song.source', ''), 1, 32),
+        substr(coalesce(nullif(item.value ->> '$.payload.song.songmid', ''),
+          item.value ->> '$.payload.song.id', item.value ->> '$.entityId'), 1, 256),
+        substr(coalesce(item.value ->> '$.payload.song.album', item.value ->> '$.payload.song.albumName', ''), 1, 256),
+        substr(coalesce(item.value ->> '$.payload.song.artwork', item.value ->> '$.payload.song.img', ''), 1, 512),
+        coalesce(item.value ->> '$.payload.song.duration', 0),
+        substr(coalesce(item.value ->> '$.payload.song.hash', ''), 1, 256),
+        coalesce(nullif(item.value -> '$.payload.song.meta', 'null'), '{}'),
+        (SELECT coalesce(max(position) + 1, 0) FROM playlist_songs
+          WHERE playlist_id = 'love' AND user_id = ?) + item.key,
+        item.value ->> '$.entityId'
+      FROM json_each(?) item WHERE ${fresh} ORDER BY item.key`)
+      .bind(userId, userId, data, userId),
+    env.DB.prepare(`DELETE FROM sync_tombstones
+      WHERE user_id = ? AND entity_type = 'favorite' AND entity_id IN (
+        SELECT item.value ->> '$.entityId' FROM json_each(?) item WHERE ${fresh})`)
+      .bind(userId, JSON.stringify(rows.map(({ eventId, entityId }) => ({ eventId, entityId }))), userId),
+    env.DB.prepare(`INSERT INTO sync_events
+      (user_id, event_id, device_id, local_user_id, event_type, entity_id, payload, client_created_at)
+      SELECT ?, item.value ->> '$.eventId', item.value ->> '$.deviceId', item.value ->> '$.localUserId',
+        'favorite.add', item.value ->> '$.entityId', item.value -> '$.payload', item.value ->> '$.createdAt'
+      FROM json_each(?) item WHERE ${fresh} ORDER BY item.key`)
+      .bind(userId, data, userId),
+  ]);
 }
 
 async function applySyncEvent(
@@ -142,59 +130,17 @@ async function applySyncEvent(
   event: IncomingSyncEvent,
   sequence: number,
 ): Promise<void> {
-  if (event.eventType === 'favorite.add') {
-    const song = event.payload.song;
-    if (!song || typeof song !== 'object' || Array.isArray(song)) return;
-    const s = song as Record<string, unknown>;
-    const songmid = String(s.songmid ?? s.id ?? '').slice(0, 256);
-    const source = String(s.source ?? '').slice(0, 32);
-    const tombstone = await env.DB.prepare(
-      `SELECT server_sequence FROM sync_tombstones
-       WHERE user_id = ? AND entity_type = ? AND entity_id = ?`,
-    ).bind(userId, 'favorite', event.entityId).first<{ server_sequence: number }>();
-    if (tombstone && Number(tombstone.server_sequence) >= sequence) return;
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO playlists (id, user_id, name, position)
-       VALUES ('love', ?, '我喜欢', 0)`,
-    ).bind(userId).run();
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO playlist_songs
-       (playlist_id, user_id, name, singer, source, songmid, album_name, img,
-         interval, hash, metadata, position, playlist_item_id)
-       VALUES ('love', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-          COALESCE((SELECT MAX(position) + 1 FROM playlist_songs WHERE playlist_id = 'love' AND user_id = ?), 0), ?)`,
-    ).bind(
-       userId,
-       String(s.name ?? '').slice(0, 256),
-      String(s.singer ?? '').slice(0, 256),
-      source,
-      songmid,
-      String(s.album ?? s.albumName ?? '').slice(0, 256),
-      String(s.artwork ?? s.img ?? '').slice(0, 512),
-      String(s.duration ?? 0),
-      String(s.hash ?? '').slice(0, 256),
-       JSON.stringify(s.meta ?? {}),
-       userId,
-       event.entityId,
-    ).run();
-    if (!tombstone || Number(tombstone.server_sequence) < sequence) {
-      await env.DB.prepare(
-        'DELETE FROM sync_tombstones WHERE user_id = ? AND entity_type = ? AND entity_id = ?',
-      ).bind(userId, 'favorite', event.entityId).run();
-    }
-    return;
-  }
   if (event.eventType === 'favorite.remove') {
     const song = event.payload.song;
     const songmid = song && typeof song === 'object'
-      ? String((song as Record<string, unknown>).songmid ?? (song as Record<string, unknown>).id ?? '')
+      ? String((song as Record<string, unknown>).songmid || (song as Record<string, unknown>).id || event.entityId)
       : String(event.payload.songmid ?? event.entityId);
     const source = song && typeof song === 'object'
       ? String((song as Record<string, unknown>).source ?? '')
       : String(event.payload.source ?? '');
     await env.DB.prepare(
       "DELETE FROM playlist_songs WHERE playlist_id = 'love' AND user_id = ? AND songmid = ? AND source = ?",
-    ).bind(userId, songmid, source ?? '').run();
+    ).bind(userId, songmid.slice(0, 256), source.slice(0, 32)).run();
     await writeTombstone(env, userId, 'favorite', event.entityId, sequence);
     return;
   }

@@ -50,6 +50,42 @@ async function start(directory, allowRegistration = false) {
   throw new Error('Server exited before listening');
 }
 
+test('first upload preserves 3,601 favorites across retries, restart and a one-song tail', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'koyze-favorites-'));
+  let instance = await start(directory);
+  t.after(async () => {
+    await instance.stop();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const { token } = await instance.request('user/login', { body: admin });
+  const events = Array.from({ length: 3601 }, (_, i) => ({
+    eventType: 'favorite.add', eventId: `add-${i}`, entityId: `test:kw:${i}`,
+    localUserId: 'local', createdAt: Date.now(),
+    payload: { song: { id: `${i}`, songmid: i % 2 ? '' : null, source: 'test', name: `歌曲 ${i}`, meta: { i } } },
+  }));
+  const push = batch => instance.request('sync/push', { token, body: { deviceId: 'phone', events: batch } });
+  for (let i = 0; i < events.length; i += 180) {
+    const batch = events.slice(i, i + 180);
+    const result = await push(batch);
+    assert.deepEqual(result.acceptedEventIds, batch.map(event => event.eventId));
+    if (i === 900) {
+      await instance.stop();
+      instance = await start(directory);
+      assert.deepEqual(await push(batch), result);
+    }
+  }
+  const status = await instance.request('sync/account-status', { token });
+  assert.equal(status.favoriteCount, events.length);
+  assert.equal(status.eventCount, events.length);
+  const { playlists } = await instance.request('sync/snapshot', { token });
+  const songs = playlists.find(list => list.id === 'love').songs;
+  assert.deepEqual(songs.map(song => song.id), events.map(event => event.payload.song.id));
+  assert.deepEqual(songs.map(song => song.meta.i), events.map((_, i) => i));
+  const removed = { ...events[1], eventId: 'remove-1', eventType: 'favorite.remove' };
+  await push([removed, ...events.slice(0, 180)]);
+  assert.equal((await instance.request('sync/account-status', { token })).favoriteCount, events.length - 1);
+});
+
 test('self-hosted API persists accounts, event cursor and snapshots over a restart', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'koyze-sync-'));
   let instance;

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -706,6 +707,137 @@ void main() {
     expect(await restarted.outbox.load(), isEmpty);
   });
 
+  test('首次上传 3601 首：第六批断网，重启只补传未确认的收藏，保留顺序与统计', () async {
+    final songs = List.generate(
+      3601,
+      (i) => _song('id$i', '歌曲$i').copyWith(songmid: 'mid$i'),
+    );
+    final h = await _FirstLoginHarness.create(
+      localFavorites: songs,
+      status: const {'hasCloudData': false, 'favoriteCount': 0},
+      snapshot: const {},
+    );
+    await h.phase1.enqueue(
+      eventType: 'favorite.add',
+      entityId: songs.last.identityKey,
+      payload: {'song': songs.last.toJson()},
+    );
+    await h.phase1.enqueue(eventType: 'favorite.remove', entityId: 'old');
+    h.api.failBatch = 6;
+    await expectLater(h.phase1.sync(), throwsA(isA<SocketException>()));
+    final sent = h.api.pushedEvents;
+    expect(sent, hasLength(900));
+    final restarted = await _FirstLoginHarness.create(
+      localFavorites: songs,
+      status: {'hasCloudData': true, 'favoriteCount': sent.length},
+      snapshot: _favoriteSnapshot(
+        songs.take(sent.length).toList(),
+        cursor: sent.length,
+      ),
+    );
+    final pending = await restarted.outbox.load();
+    expect(
+      pending.map((e) => e.entityId),
+      songs.skip(sent.length).map((s) => s.identityKey),
+    );
+    restarted.api.echo = sent;
+    final report = await restarted.phase1.sync();
+    expect(restarted.api.snapshotCalls, 0);
+    expect(restarted.api.batchSizes.last, 1);
+    expect(restarted.api.batchSizes, everyElement(lessThanOrEqualTo(180)));
+    expect(
+      restarted.api.pushedEvents.map((e) => e['eventId']),
+      pending.map((e) => e.eventId),
+    );
+    final all = [...sent, ...restarted.api.pushedEvents];
+    expect(all.map((e) => e['entityId']), songs.map((s) => s.identityKey));
+    expect(all.map((e) => e['eventId']).toSet(), hasLength(songs.length));
+    expect(await restarted.outbox.load(), isEmpty);
+    expect(report!.counts['收藏歌曲'], songs.length);
+    expect(await restarted.playlists.getAllSongs('favorites'), songs);
+    expect(await restarted.phase1.cursor.read(scope: 'acct_1'), songs.length);
+  });
+
+  test('增量触发首次上传时合并本机列表，准备期间的新收藏跟在基线之后', () async {
+    final first = _song('first', '歌曲一');
+    final second = _song('second', '歌曲二');
+    final extra = _song('extra', '新收藏');
+    final h = await _FirstLoginHarness.create(
+      localFavorites: [first, second],
+      status: const {'hasCloudData': false, 'favoriteCount': 0},
+      snapshot: const {},
+    );
+    await h.phase1.enqueue(
+      eventType: 'favorite.add',
+      entityId: second.identityKey,
+      payload: {'song': second.toJson()},
+    );
+    await h.phase1.recordSetting('audio_quality', 'high');
+    Future<void> addFavorite() async {
+      await h.playlists.addSongToPlaylist('favorites', extra);
+      await h.phase1.enqueue(
+        eventType: 'favorite.add',
+        entityId: extra.identityKey,
+        payload: {'song': extra.toJson()},
+      );
+    }
+
+    Future<void>? edit;
+    h.phase1.onProgress = (message) {
+      if (message.startsWith('准备上传收藏')) edit ??= addFavorite();
+    };
+    final report = await h.phase1.pushLocalEventsOnly();
+    await edit;
+    expect(h.api.pushedEvents.map((e) => e['entityId']), [
+      first.identityKey,
+      second.identityKey,
+      'audio_quality',
+      extra.identityKey,
+    ]);
+    expect(report!.counts['收藏歌曲'], 3);
+    expect(await h.outbox.load(), isEmpty);
+  });
+
+  test('已确认前缀后追加新事件，乱序确认和重启都不会丢失未确认条目', () async {
+    final h = await _FirstLoginHarness.create(
+      localFavorites: [],
+      status: const {},
+      snapshot: const {},
+    );
+    for (final id in ['a', 'b', 'c', 'd']) {
+      await h.phase1.enqueue(eventType: 'favorite.add', entityId: id);
+    }
+    final events = await h.outbox.load();
+    await h.outbox.removeProcessed([events.first.eventId]);
+    await h.phase1.enqueue(eventType: 'favorite.add', entityId: 'new');
+    await h.outbox.removeProcessed([events[2].eventId]);
+    final restarted = SyncOutboxRepository();
+    expect((await restarted.load()).map((e) => e.entityId), ['b', 'd', 'new']);
+  });
+
+  test('首次收藏按实际 UTF-8 字节分批，长标识不会阻塞整批', () async {
+    final songs = List.generate(
+      4,
+      (i) =>
+          _song('${'歌' * 40}$i', '歌曲$i').copyWith(meta: {'text': '文' * 190000}),
+    );
+    final h = await _FirstLoginHarness.create(
+      localFavorites: songs,
+      status: const {'favoriteCount': 0},
+      snapshot: const {},
+    );
+    await h.phase1.sync();
+    expect(h.api.batchSizes, [2, 2]);
+    expect(h.api.batchBytes, everyElement(lessThanOrEqualTo(1536 * 1024)));
+    final keys = h.api.pushedEvents.map((e) => e['entityId'] as String).toSet();
+    expect(keys, hasLength(4));
+    expect(keys.every((key) => key.length <= 256), isTrue);
+    expect(
+      h.api.pushedEvents.map((e) => e['payload']['song']['id']),
+      songs.map((s) => s.id),
+    );
+  });
+
   test('部分确认只移除本批已确认的事件，重试仅发送剩余事件', () async {
     final h = await _FirstLoginHarness.create(
       localFavorites: [],
@@ -1173,6 +1305,10 @@ final class _FirstLoginCloudApi extends CloudApiClient {
   int snapshotCalls = 0;
   bool failDownload = false;
   bool confirmFirstOnly = false;
+  int? failBatch;
+  final batchSizes = <int>[];
+  final batchBytes = <int>[];
+  List<Map<String, dynamic>>? echo;
   List<String>? confirmed;
   Map<String, dynamic>? page;
 
@@ -1190,6 +1326,11 @@ final class _FirstLoginCloudApi extends CloudApiClient {
     required String deviceId,
     required List<Map<String, dynamic>> events,
   }) async {
+    batchSizes.add(events.length);
+    if (batchSizes.length == failBatch) throw const SocketException('offline');
+    batchBytes.add(
+      utf8.encode(jsonEncode({'deviceId': deviceId, 'events': events})).length,
+    );
     pushedEvents.addAll(events.map(Map<String, dynamic>.from));
     return {
       'acceptedEventIds':
@@ -1213,6 +1354,12 @@ final class _FirstLoginCloudApi extends CloudApiClient {
 
   @override
   Future<Map<String, dynamic>> pullSyncEvents({required int cursor}) async {
+    if (echo != null) {
+      final all = [...echo!, ...pushedEvents];
+      final events = all.skip(cursor).take(200).toList();
+      final next = cursor + events.length;
+      return {'events': events, 'cursor': next, 'hasMore': next < all.length};
+    }
     return page ?? {'events': const [], 'hasMore': false, 'cursor': cursor};
   }
 }

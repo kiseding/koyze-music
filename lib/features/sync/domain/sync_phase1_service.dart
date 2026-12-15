@@ -148,6 +148,7 @@ final class SyncPhase1Service {
       _platforms == null ? const [] : ImportedPlatformRegistry.platforms;
 
   final Uuid _uuid = const Uuid();
+  static const _batchLimit = 180;
 
   Future<SyncAccount> account() => identity.load();
 
@@ -226,6 +227,12 @@ final class SyncPhase1Service {
   Future<SyncReport?> pushLocalEventsOnly() async {
     if (!api.isLoggedIn) return null;
     final account = await identity.load();
+    // A local change can trigger upload before the first sync (or its retry).
+    // Don't seed an empty cloud with just that change and then import it as
+    // the complete collection on the next sync.
+    if (_playlists != null && account.state != SyncAccountState.synced) {
+      return sync();
+    }
     final uploaded = await push();
     // 同步页显示当前总数。仅未接入曲库的独立上传调用返回事件统计。
     final playlists = _playlists;
@@ -272,11 +279,11 @@ final class SyncPhase1Service {
     if (eligible.isEmpty) return const [];
     final uploaded = <SyncEvent>[];
     final oversized = <String>{};
-    final batches = _byteBoundedEventBatches(
+    final batches = await _byteBoundedEventBatches(
       deviceId: account.deviceId,
       events: eligible,
       oversized: oversized,
-    ).toList(growable: false);
+    );
     final skipped = eligible
         .where((event) => oversized.contains(event.eventId))
         .toList(growable: false);
@@ -356,11 +363,11 @@ final class SyncPhase1Service {
     return uploaded;
   }
 
-  Iterable<List<SyncEvent>> _byteBoundedEventBatches({
+  Future<List<List<SyncEvent>>> _byteBoundedEventBatches({
     required String deviceId,
     required List<SyncEvent> events,
     Set<String>? oversized,
-  }) sync* {
+  }) async {
     // 单条事件会落进 D1 的 sync_events.payload，而 D1 单行上限是 2 MB，
     // 所以单条预算不能超过它。这里取 1.5 MiB，留出 JSON wrapper 和编码差异
     // 的余量；服务端对应放宽到 2 MiB。
@@ -368,13 +375,32 @@ final class SyncPhase1Service {
     // 音源脚本可以到 2 MiB（custom_source_service 的导入上限），远超原来的
     // 220 KiB——那个数字是给收藏/歌单这类小事件定的，套到整份脚本上必然失败。
     const maximumBytes = 1536 * 1024;
-    const maximumEvents = 180;
+    final envelope = utf8
+        .encode(jsonEncode({'deviceId': deviceId, 'events': []}))
+        .length;
+    final batches = <List<SyncEvent>>[];
     var batch = <SyncEvent>[];
+    var bytes = envelope;
+    var processed = 0;
     for (var event in events) {
+      if (++processed % _batchLimit == 0) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      // URI-encoded identities can exceed the API's 256-character field limit.
+      // Keep the original song and event ID; use the same short key on removal.
+      if (event.entityId.length > 256 &&
+          event.eventType.startsWith('favorite.') &&
+          event.payload['song'] is Map) {
+        event = SyncEvent.fromJson({
+          ...event.toJson(),
+          'entityId': 'fav_${sha256.convert(utf8.encode(event.entityId))}',
+        });
+      }
+      var size = utf8.encode(event.encode()).length;
       // 在发送时转换，也覆盖升级前已经排队的超大链接音源。保留原事件 ID，
       // 使确认和重试依然针对原始 outbox 条目。
       if (event.eventType == 'custom_source.upsert' &&
-          _encodedEventBytes(deviceId, [event]) > maximumBytes) {
+          envelope + size > maximumBytes) {
         final source = event.payload['source'];
         if (source is Map &&
             source['sourceUrl'] is String &&
@@ -390,37 +416,27 @@ final class SyncPhase1Service {
               },
             },
           });
+          size = utf8.encode(event.encode()).length;
         }
       }
-      final candidate = [...batch, event];
-      final bytes = _encodedEventBytes(deviceId, candidate);
-      if (bytes <= maximumBytes && candidate.length <= maximumEvents) {
-        batch = candidate;
-        continue;
-      }
-      if (batch.isEmpty) {
+      if (envelope + size > maximumBytes) {
         // 单条就超限：隔离它，别连累队列里的其它事件。
         oversized?.add(event.eventId);
         continue;
       }
-      yield batch;
-      batch = [event];
-      if (_encodedEventBytes(deviceId, batch) > maximumBytes) {
-        oversized?.add(event.eventId);
+      // Each extra element adds one comma. Never re-encode the existing batch.
+      if (batch.length == _batchLimit ||
+          (batch.isNotEmpty && bytes + 1 + size > maximumBytes)) {
+        batches.add(batch);
         batch = [];
+        bytes = envelope;
       }
+      bytes += size + (batch.isEmpty ? 0 : 1);
+      batch.add(event);
     }
-    if (batch.isNotEmpty) yield batch;
+    if (batch.isNotEmpty) batches.add(batch);
+    return batches;
   }
-
-  int _encodedEventBytes(String deviceId, List<SyncEvent> events) => utf8
-      .encode(
-        jsonEncode({
-          'deviceId': deviceId,
-          'events': [for (final item in events) item.toJson()],
-        }),
-      )
-      .length;
 
   /// 从服务端的拒绝响应里解析出「哪一条事件不合法」。
   ///
@@ -538,7 +554,12 @@ final class SyncPhase1Service {
       // favorite baseline (first login, empty cloud). Never re-queue every
       // favorite just because localCount > cloudCount — starring one song
       // would otherwise upload the entire list and stall the device.
-      if (!useCloudFavorites) await _ensureFavoriteBaseline(account);
+      if (!useCloudFavorites) {
+        await _ensureFavoriteBaseline(
+          account,
+          compactHistory: firstSync && status['favoriteCount'] == 0,
+        );
+      }
       if (firstSync && (status['hasCloudData'] == true || cloudHasFavorites)) {
         // New devices should land on the compacted cloud state first. Replaying
         // the full favorite.add/remove history makes the list grow then shrink.
@@ -596,6 +617,7 @@ final class SyncPhase1Service {
     Iterable<CustomSource> scripts,
     Iterable<ImportedPlatform> entries,
   ) async {
+    if (scripts.isEmpty && entries.isEmpty) return false;
     final pending = await outbox.load();
     final events = <SyncEvent>[];
     void add(String resource, String id, Map<String, dynamic> payload) {
@@ -640,16 +662,30 @@ final class SyncPhase1Service {
     return events.isNotEmpty;
   }
 
-  Future<void> _ensureFavoriteBaseline(SyncAccount account) async {
+  Future<void> _ensureFavoriteBaseline(
+    SyncAccount account, {
+    required bool compactHistory,
+  }) async {
     final accountId = account.accountId;
     final service = _playlists;
     if (accountId == null || service == null) return;
     if (await identity.hasFavoriteBaseline(accountId)) return;
+    await service.init();
+    // An empty cloud needs the current list in playlist order, not the entire
+    // anonymous add/remove history followed by a second copy of that list.
+    final superseded = compactHistory
+        ? (await _pendingFavoriteUploads(account)).toSet()
+        : const <String>{};
     final favorites = await service.getAllSongs('favorites');
     final baseline = <SyncEvent>[];
     for (final song in favorites) {
+      if (baseline.length % _batchLimit == 0) {
+        onProgress?.call('准备上传收藏：${baseline.length}/${favorites.length} 首');
+        await Future<void>.delayed(Duration.zero);
+      }
+      final key = song.identityKey;
       final digest = sha256
-          .convert(utf8.encode('$accountId|${song.identityKey}'))
+          .convert(utf8.encode('$accountId|$key'))
           .toString()
           .substring(0, 32);
       baseline.add(
@@ -659,13 +695,17 @@ final class SyncPhase1Service {
           deviceId: account.deviceId,
           accountId: accountId,
           eventType: 'favorite.add',
-          entityId: song.identityKey,
+          entityId: key,
           payload: {'playlistId': 'favorites', 'song': song.toJson()},
           createdAt: DateTime.now().toUtc(),
         ),
       );
     }
-    await outbox.appendAll(baseline);
+    if (compactHistory) {
+      await outbox.prependBaseline(baseline, superseded: superseded);
+    } else {
+      await outbox.appendAll(baseline);
+    }
     await identity.markFavoriteBaseline(accountId);
   }
 
@@ -978,21 +1018,35 @@ final class SyncPhase1Service {
     PlaylistService service,
     List<dynamic> raw,
   ) async {
-    final favorite = service.favorites;
-    if (favorite == null) return;
+    if (service.favorites == null ||
+        !raw.any(
+          (item) =>
+              item is Map &&
+              (item['eventType'] == 'favorite.add' ||
+                  item['eventType'] == 'favorite.remove'),
+        )) {
+      return;
+    }
     final songs = [...await service.getAllSongs('favorites')];
+    // Most events after the first upload are echoes of songs already present.
+    final keys = songs.map((song) => song.identityKey).toSet();
+    var changed = false;
     for (final item in raw) {
       if (item is! Map) continue;
       final event = Map<String, dynamic>.from(item);
       final type = event['eventType']?.toString();
       if (type == 'favorite.add') {
+        if (keys.contains(event['entityId'])) continue;
         final payload = event['payload'];
         final data = payload is Map
             ? Map<String, dynamic>.from(payload)
             : const <String, dynamic>{};
         final song = _song(data['song']);
         if (song != null &&
+            !keys.contains(song.identityKey) &&
             !songs.any((item) => item.isSameCatalogTrack(song))) {
+          changed = true;
+          keys.add(song.identityKey);
           songs.insert(
             0,
             song.copyWith(
@@ -1008,13 +1062,19 @@ final class SyncPhase1Service {
             : const <String, dynamic>{};
         final removed = _song(data['song']);
         final entityId = event['entityId']?.toString() ?? '';
-        songs.removeWhere(
-          (song) => removed != null
+        songs.removeWhere((song) {
+          final matches = removed != null
               ? song.isSameCatalogTrack(removed)
-              : song.matchesCollectionId(entityId),
-        );
+              : song.matchesCollectionId(entityId);
+          if (matches) {
+            changed = true;
+            keys.remove(song.identityKey);
+          }
+          return matches;
+        });
       }
     }
+    if (!changed) return;
     await service.replaceAll([
       for (final playlist in await service.getAllPlaylists())
         playlist.id == 'favorites'
