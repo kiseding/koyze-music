@@ -1,32 +1,74 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:koyze/features/ai/domain/ai_chat.dart';
 import 'package:koyze/features/ai/domain/ai_config.dart';
 import 'package:koyze/features/ai/presentation/ai_assistant_screen.dart';
 import 'package:koyze/features/ai/presentation/ai_provider.dart';
+import 'package:koyze/features/ai/presentation/ai_schedules_screen.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('标题和模型名居中', (tester) async {
-    await tester.pumpWidget(_app());
+  testWidgets('窄屏下标题和状态贴着返回键，从右侧中间按钮打开定时任务', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const Scaffold()),
+        GoRoute(
+          path: '/ai-assistant',
+          builder: (_, _) => const AiAssistantScreen(),
+        ),
+        GoRoute(
+          path: '/ai-schedules',
+          builder: (_, _) => const AiSchedulesScreen(),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: _container(),
+        child: MaterialApp.router(
+          locale: const Locale('en'),
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final chat = router.push<void>('/ai-assistant');
     await tester.pumpAndSettle();
 
-    final appBar = tester.widget<AppBar>(find.byType(AppBar));
-    expect(appBar.centerTitle, isTrue);
-    // 标题列在 AppBar 的 title 位置，且自身也是居中的。
-    final column = tester.widget<Column>(
+    final back = tester.getRect(find.byType(BackButton));
+    final title = tester.getRect(find.text('AI assistant'));
+    final status = tester.getRect(
       find.descendant(
         of: find.byType(AppBar),
-        matching: find.byType(Column),
-      ).first,
+        matching: find.text('Configure the AI endpoint first'),
+      ),
     );
-    expect(column.crossAxisAlignment, CrossAxisAlignment.center);
+    expect(title.left - back.right, inInclusiveRange(0, 8));
+    expect(status.left, closeTo(title.left + 10, 1)); // 状态圆点与间距
+    expect(status.top, greaterThanOrEqualTo(title.bottom));
+    final add = tester.getCenter(find.byIcon(Icons.add_comment_outlined));
+    final tasks = find.byIcon(Icons.schedule_rounded);
+    final settings = tester.getCenter(find.byIcon(Icons.tune_rounded));
+    expect(tester.getCenter(tasks).dx, closeTo((add.dx + settings.dx) / 2, 1));
+    await tester.tap(tasks);
+    await tester.pumpAndSettle();
+    expect(find.byType(AiSchedulesScreen), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
     expect(find.text('AI assistant'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await chat;
   });
 
   testWidgets('定时任务的回复也走气泡，并标出来源', (tester) async {
@@ -44,7 +86,10 @@ void main() {
 
     container
         .read(aiChatProvider.notifier)
-        .recordScheduled(title: 'Morning picks', text: 'Picked 5 songs for you');
+        .recordScheduled(
+          title: 'Morning picks',
+          text: 'Picked 5 songs for you',
+        );
     await tester.pumpAndSettle();
 
     expect(find.text('Picked 5 songs for you'), findsOneWidget);
@@ -81,10 +126,7 @@ ProviderContainer _container([List<Override> extra = const []]) {
 
 Widget _app([List<Override> extra = const []]) => UncontrolledProviderScope(
   container: _container(extra),
-  child: const MaterialApp(
-    locale: Locale('en'),
-    home: AiAssistantScreen(),
-  ),
+  child: const MaterialApp(locale: Locale('en'), home: AiAssistantScreen()),
 );
 
 /// 固定返回一条失败回复，用来验气泡的文案。

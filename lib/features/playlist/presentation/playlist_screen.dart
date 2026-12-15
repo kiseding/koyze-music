@@ -32,7 +32,9 @@ import '../domain/playlist_service.dart';
 import '../../player/domain/music_item.dart';
 import '../../local_music/presentation/local_music_provider.dart';
 import '../../search/presentation/search_provider.dart';
+import 'playlist_playback.dart';
 import 'playlist_provider.dart';
+import 'smart_playlists_sheet.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../recommend/presentation/recommendation_provider.dart';
 import '../../nas/domain/nas_kind.dart';
@@ -101,10 +103,8 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
   @override
   Widget build(BuildContext context) {
     final playlists = ref.watch(playlistsProvider);
-    ref.watch(playlistRecentRevisionProvider);
     final playlistService = ref.watch(playlistServiceProvider);
     final favorites = playlistService.favorites;
-    final recent = playlistService.recent;
     final local = playlistService.local;
     final playerService = ref.watch(playerServiceProvider);
     final filteredPlaylists = _filterAndSort(playlists);
@@ -120,6 +120,9 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     );
     final s = S.of(context);
     final isLandscapeShell = RootShellLayout.usesSideNavigationOf(context);
+    if (isLandscapeShell && !widget.standalone && filteredPlaylists.isEmpty) {
+      ref.watch(playlistRecentRevisionProvider);
+    }
     void openImport() => _showImportDialog(context, ref);
     // 搜索块总高：46 输入框 + 10 上内边距 + 12 下内边距。
     const searchBlockHeight = 68.0;
@@ -278,6 +281,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                         // 1.0x 原生 1920×720 等高宽屏下若无自建歌单，5 张内置卡下方
                         // 会有约 380pt 空域：就地承接最近/收藏的真实曲目做「快速续播」
                         // 多列卡片，绝不留大片空白，也绝不显示空自定义歌单占位栏。
+                        final recent = playlistService.recent;
                         final quickResumePlaylist = !hasCustom
                             ? (recent != null && recent.songs.isNotEmpty
                                   ? recent
@@ -356,14 +360,12 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                 hasCustom: hasCustom,
                                 favorites: favorites,
                                 local: local,
-                                recent: recent,
                               );
                             }
                             if (showQuickResume && index == 1) {
                               return _buildLandscapeQuickResumeShelf(
                                 context,
                                 ref,
-                                playerService,
                                 playlist: quickResumePlaylist,
                                 innerWidth: innerWidth,
                               );
@@ -375,7 +377,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                               customRows[index - 1],
                               favorites: favorites,
                               local: local,
-                              recent: recent,
                             );
                           },
                         );
@@ -402,7 +403,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                         bodyItems[index],
                         favorites: favorites,
                         local: local,
-                        recent: recent,
                       ),
                     ),
                   ),
@@ -473,34 +473,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
       pathParameters: {'playlistId': playlist.id},
       queryParameters: {if (focusSongId != null) 'focusSongId': focusSongId},
     );
-  }
-
-  Future<void> _playPlaylist(
-    dynamic playerService,
-    Playlist playlist, {
-    int startIndex = 0,
-  }) async {
-    try {
-      if (playlist.songCount <= 0) return;
-      await playerService.playPagedPlaylist(
-        songCount: playlist.songCount,
-        startIndex: startIndex,
-        playlistId: playlist.id,
-        manual: true,
-        loadPage: (offset, limit) async {
-          final page = await ref
-              .read(playlistServiceProvider)
-              .getSongsPage(playlist.id, offset: offset, limit: limit);
-          return page.songs;
-        },
-      );
-    } catch (error) {
-      if (!mounted) return;
-      showAppNotification(
-        '${S.of(context).loadSongsFailed}: $error',
-        type: AppNotificationType.error,
-      );
-    }
   }
 
   /// 列表项的轻量描述：只有 itemBuilder 真正命中时才会构建对应 widget，
@@ -585,7 +557,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     _PlaylistBodyItem item, {
     required Playlist? favorites,
     required Playlist? local,
-    required Playlist? recent,
   }) {
     final sortActive = _sortMode != PlaylistSortMode.recent;
     return switch (item) {
@@ -595,7 +566,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         playerService,
         favorites: favorites,
         local: local,
-        recent: recent,
       ),
       _BodyGap(:final height) => SizedBox(height: height),
       _BodyHeader(:final title, :final trailing) => Row(
@@ -676,7 +646,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         hit.playlist,
         hit.song,
         hit.index,
-        playerService,
       ),
       _BodySongHitPair(:final first, :final second) => Row(
         children: [
@@ -687,7 +656,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               first.playlist,
               first.song,
               first.index,
-              playerService,
             ),
           ),
           const SizedBox(width: 8),
@@ -700,7 +668,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                     second.playlist,
                     second.song,
                     second.index,
-                    playerService,
                   ),
           ),
         ],
@@ -727,7 +694,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     Playlist playlist,
     MusicItem song,
     int index,
-    dynamic playerService,
   ) {
     final playlistLabel = S
         .of(context)
@@ -748,9 +714,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           Icons.play_arrow_rounded,
           color: AppColors.accentTextOf(context),
         ),
-        onPressed: () async {
-          await _playPlaylist(playerService, playlist, startIndex: index);
-        },
+        onPressed: () => playSavedPlaylist(ref, playlist, startIndex: index),
       ),
     );
   }
@@ -759,8 +723,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
   /// 展示最近播放 / 收藏 / 本地曲库中的前 8–12 首真实可播歌曲，一点即播。
   Widget _buildLandscapeQuickResumeShelf(
     BuildContext context,
-    WidgetRef ref,
-    dynamic playerService, {
+    WidgetRef ref, {
     required Playlist playlist,
     required double innerWidth,
   }) {
@@ -825,8 +788,8 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                           showAlbum: false,
                           showDuration: true,
                           margin: EdgeInsets.zero,
-                          onTap: () => _playPlaylist(
-                            playerService,
+                          onTap: () => playSavedPlaylist(
+                            ref,
                             playlist,
                             startIndex: r * cols + c,
                           ),
@@ -844,7 +807,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
   /// 横屏/8:3 宽屏全宽 Bento 预设区：
   /// - 超宽屏（>= 1340pt）且下方有自建歌单时，5 张内置卡单行 5 列一字排开；
   /// - 常规横屏或无自建歌单时，采用对称的「上 2 主推（收藏/每日推荐）+ 下 3 等宽
-  ///   （本地/自建曲库/最近）」排布，彻底消除空半屏与第 5 张孤卡。
+  ///   （本地/自建曲库/智能歌单）」排布，彻底消除空半屏与第 5 张孤卡。
   Widget _buildLandscapePresetBento(
     BuildContext context,
     WidgetRef ref,
@@ -853,13 +816,12 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     required bool hasCustom,
     required Playlist? favorites,
     required Playlist? local,
-    required Playlist? recent,
   }) {
-    final favCard = _buildFavoritesCard(context, ref, favorites, playerService);
+    final favCard = _buildFavoritesCard(context, ref, favorites);
     final recCard = _buildRecommendCard(context, ref, playerService);
-    final locCard = _buildLocalCard(context, ref, local, playerService);
+    final locCard = _buildLocalCard(context, ref, local);
     final subCard = _buildSubsonicCard(context, ref, playerService);
-    final recentCard = _buildRecentCard(context, ref, recent, playerService);
+    final smartCard = _buildSmartPlaylistsCard(context);
 
     if (hasCustom && innerWidth >= 1340) {
       return Row(
@@ -872,7 +834,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           const SizedBox(width: 10),
           Expanded(child: subCard),
           const SizedBox(width: 10),
-          Expanded(child: recentCard),
+          Expanded(child: smartCard),
         ],
       );
     }
@@ -896,7 +858,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               SizedBox(width: bentoGap),
               Expanded(child: subCard),
               SizedBox(width: bentoGap),
-              Expanded(child: recentCard),
+              Expanded(child: smartCard),
             ],
           ),
         ],
@@ -909,7 +871,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
       playerService,
       favorites: favorites,
       local: local,
-      recent: recent,
     );
   }
 
@@ -920,14 +881,13 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     dynamic playerService, {
     required Playlist? favorites,
     required Playlist? local,
-    required Playlist? recent,
   }) {
     final cards = <Widget>[
-      _buildFavoritesCard(context, ref, favorites, playerService),
+      _buildFavoritesCard(context, ref, favorites),
       _buildRecommendCard(context, ref, playerService),
-      _buildLocalCard(context, ref, local, playerService),
+      _buildLocalCard(context, ref, local),
       _buildSubsonicCard(context, ref, playerService),
-      _buildRecentCard(context, ref, recent, playerService),
+      _buildSmartPlaylistsCard(context),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -968,7 +928,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     BuildContext context,
     WidgetRef ref,
     Playlist? favorites,
-    dynamic playerService,
   ) {
     final songCount = favorites?.songCount ?? 0;
     return _PresetCard(
@@ -981,30 +940,20 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         pathParameters: {'playlistId': 'favorites'},
       ),
       onPlay: favorites != null && favorites.songCount > 0
-          ? () => _playPlaylist(playerService, favorites)
+          ? () => playSavedPlaylist(ref, favorites)
           : null,
     );
   }
 
-  Widget _buildRecentCard(
-    BuildContext context,
-    WidgetRef ref,
-    Playlist? recent,
-    dynamic playerService,
-  ) {
-    final songCount = recent?.songCount ?? 0;
+  Widget _buildSmartPlaylistsCard(BuildContext context) {
+    final s = S.of(context);
     return _PresetCard(
-      icon: Icons.history_rounded,
-      tone: const Color(0xFF3E8BFF),
-      title: S.of(context).recentPlays,
-      subtitle: S.of(context).songCount(songCount),
-      onTap: () => context.pushNamed(
-        'playlistDetail',
-        pathParameters: {'playlistId': 'recent'},
-      ),
-      onPlay: recent != null && recent.songCount > 0
-          ? () => _playPlaylist(playerService, recent)
-          : null,
+      icon: Icons.auto_awesome_motion_rounded,
+      tone: const Color(0xFF2E7D32),
+      title: s.smartPlaylists,
+      subtitle: s.smartPlaylistsSubtitle,
+      opensSheet: true,
+      onTap: () => showSmartPlaylistsSheet(context),
     );
   }
 
@@ -1012,7 +961,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     BuildContext context,
     WidgetRef ref,
     Playlist? local,
-    dynamic playerService,
   ) {
     final songCount = local?.songCount ?? 0;
     return _PresetCard(
@@ -1027,7 +975,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         pathParameters: {'playlistId': 'local'},
       ),
       onPlay: local != null && local.songCount > 0
-          ? () => _playPlaylist(playerService, local)
+          ? () => playSavedPlaylist(ref, local)
           : null,
     );
   }
@@ -2449,6 +2397,7 @@ class _PresetCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.opensSheet = false,
     this.onPlay,
   });
 
@@ -2457,6 +2406,7 @@ class _PresetCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final bool opensSheet;
 
   /// 为 null 时按钮仍在位（禁用态），避免卡片右侧塌成一块空白。
   final VoidCallback? onPlay;
@@ -2474,7 +2424,7 @@ class _PresetCard extends StatelessWidget {
     return HoverFloat(
       child: Pressable(
         borderRadius: BorderRadius.circular(18),
-        captureExpandRect: true,
+        captureExpandRect: !opensSheet,
         onTap: onTap,
         // 固定高度：五个入口的副标题长短不一（"3 songs" / "Choose a folder
         // to scan this device"），高度随内容走会让并排两张卡的基线错开。
@@ -2530,28 +2480,35 @@ class _PresetCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                // 中性色而不是 accent：五张卡各带一个 accent 圆点会在右列排成
-                // 五颗同色的亮点，视线先落在按钮上而不是歌单名。左侧图标已经
-                // 承担了分类的颜色信息，这里只需要一个安静的播放 affordance。
-                CardPlayButton(
-                  size: 42,
-                  color: AppColors.onScaffold(context),
-                  backgroundColor: onPlay == null
-                      ? (AppColors.isDark(context)
-                            ? Colors.white.withValues(alpha: 0.03)
-                            : Colors.black.withValues(alpha: 0.03))
-                      : (AppColors.isDark(context)
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.black.withValues(alpha: 0.06)),
-                  onPressed: onPlay,
-                  icon: Icon(
-                    Icons.play_arrow_rounded,
-                    color: onPlay == null
-                        ? AppColors.mutedText(context).withValues(alpha: 0.45)
-                        : AppColors.onScaffold(context).withValues(alpha: 0.78),
-                    size: 24,
+                // 弹窗入口只提示展开，避免把规则集合误认为可以直接播放的歌单。
+                if (opensSheet)
+                  SizedBox.square(
+                    dimension: 42,
+                    child: Icon(
+                      Icons.expand_more_rounded,
+                      color: AppColors.mutedText(context),
+                    ),
+                  )
+                else
+                  CardPlayButton(
+                    size: 42,
+                    color: AppColors.onScaffold(context),
+                    backgroundColor: onPlay == null
+                        ? (AppColors.isDark(context)
+                              ? Colors.white.withValues(alpha: 0.03)
+                              : Colors.black.withValues(alpha: 0.03))
+                        : (AppColors.isDark(context)
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.black.withValues(alpha: 0.06)),
+                    onPressed: onPlay,
+                    icon: Icon(
+                      Icons.play_arrow_rounded,
+                      color: onPlay == null
+                          ? AppColors.mutedText(context).withValues(alpha: 0.45)
+                          : AppColors.onScaffold(context).withValues(alpha: 0.78),
+                      size: 24,
+                    ),
                   ),
-                ),
               ],
             ),
           ),

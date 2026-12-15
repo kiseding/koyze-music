@@ -15,6 +15,7 @@ const List<String> kResettablePreferenceKeys = <String>[
   'player_backdrop_blur',
   'player_backdrop_scrim',
   'player_flowing_backdrop',
+  'mini_player_v1',
   // 通用
   'force_landscape',
   'landscape_ui_scale',
@@ -27,7 +28,6 @@ const List<String> kResettablePreferenceKeys = <String>[
   'pitch_semitones',
   'skip_silence_enabled',
   'playback_fade_enabled',
-  'replay_gain_enabled',
   'lock_screen_lyric_enabled',
   'desktop_lyric_enabled',
   'desktop_lyric_locked',
@@ -35,6 +35,7 @@ const List<String> kResettablePreferenceKeys = <String>[
   'precache_recent_enabled',
   'precache_recent_count',
   'auto_resume_playback',
+  'resume_after_interruption',
   'android_floating_player',
   'default_search_platform',
   'search_hidden_keywords',
@@ -49,6 +50,7 @@ const List<String> kResettablePreferenceKeys = <String>[
   'lyric_align',
   'lyric_text_align',
   'lyric_show_translation',
+  'lyric_word_mode',
   'lyric_blur',
   'lyric_single_line_animation',
   'lyric_font_family',
@@ -103,7 +105,11 @@ Future<int> resetPreferences(StorageService storage) async {
       await storage.remove(key);
       if (before[key] != null) removed++;
     } catch (error) {
-      AppLog.instance.record('settings', 'delete failed, UI state is authoritative: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'delete failed, UI state is authoritative: $error',
+        level: AppLogLevel.warning,
+      );
       // 单个键删除失败不影响其它键；最终以 UI 状态为准。
     }
   }

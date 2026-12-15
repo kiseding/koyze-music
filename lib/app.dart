@@ -19,7 +19,6 @@ import 'package:koyze/features/settings/presentation/settings_provider.dart';
 import 'package:koyze/features/player/platform/android_floating_player.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/features/player/presentation/precache_provider.dart';
-import 'package:koyze/features/lyric/presentation/lock_screen_lyric.dart';
 import 'package:koyze/features/stats/presentation/play_history_provider.dart';
 import 'package:koyze/core/windows/windows_caption_bar.dart';
 import 'package:koyze/core/windows/windows_close_handler.dart';
@@ -115,12 +114,10 @@ class LxMusicApp extends ConsumerWidget {
     ref.watch(playbackVolumeBindingProvider);
     ref.watch(playbackSpeedBindingProvider);
     ref.watch(playbackTuningBindingProvider);
-    ref.watch(replayGainBindingProvider);
     ref.watch(audioEnhancementBindingProvider);
     ref.watch(queueArtworkWarmerProvider);
     ref.watch(recentPlayRecorderProvider);
     ref.watch(playHistoryRecorderProvider);
-    ref.watch(lockScreenLyricProvider);
     ref.watch(precacheRunnerProvider);
     ref.watch(ratingServiceProvider);
     // Attach every local sync target before the first Pull can run. Without

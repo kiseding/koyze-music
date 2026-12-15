@@ -14,6 +14,7 @@ import '../../../core/theme/glass_config.dart';
 import '../../../core/widgets/compact_high_resolution_scale.dart';
 import '../../nas/domain/nas_url.dart';
 import '../../player/domain/player_backdrop.dart';
+import '../../player/domain/mini_player_settings.dart';
 import '../../player/domain/player_spectrum_settings.dart';
 import 'settings_provider.dart' show AudioQualityOption, audioQualityToken;
 import '../../../core/logging/app_log.dart';
@@ -77,7 +78,11 @@ abstract class _PersistedSettingNotifier<T> extends Notifier<T> {
     try {
       state = _setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'state not attached to a ProviderContainer: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'state not attached to a ProviderContainer: $error',
+        level: AppLogLevel.warning,
+      );
       // Not attached to a ProviderContainer.
     }
   }
@@ -112,6 +117,30 @@ abstract class _PersistedSettingNotifier<T> extends Notifier<T> {
   void applyCommittedValue(T next) {
     _setting.applyCommitted(next);
     _mirrorState();
+  }
+}
+
+class MiniPlayerSettingsNotifier
+    extends _PersistedSettingNotifier<MiniPlayerSettings> {
+  MiniPlayerSettingsNotifier({StorageLoader? storage})
+    : super(const MiniPlayerSettings(), storage: storage);
+
+  static const storageKey = 'mini_player_v1';
+
+  @override
+  MiniPlayerSettings? readFrom(StorageService storage) {
+    final json = storage.getJson(storageKey);
+    return json == null ? null : MiniPlayerSettings.fromJson(json);
+  }
+
+  Future<void> update(
+    MiniPlayerSettings Function(MiniPlayerSettings) change,
+  ) async {
+    final next = change(value);
+    await persist(
+      next,
+      (storage) => storage.setJson(storageKey, next.toJson()),
+    );
   }
 }
 
@@ -223,7 +252,11 @@ class AudioQualityNotifier
     try {
       await _applyPreferredQuality(token);
     } catch (error) {
-      AppLog.instance.record('settings', 'audio handler not initialized yet: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'audio handler not initialized yet: $error',
+        level: AppLogLevel.warning,
+      );
       // audioHandler 可能尚未 init（单测）；忽略
     }
   }
@@ -344,6 +377,20 @@ class AutoResumePlaybackNotifier extends _PersistedSettingNotifier<bool> {
   }
 }
 
+class ResumeAfterInterruptionNotifier extends _PersistedSettingNotifier<bool> {
+  ResumeAfterInterruptionNotifier({StorageLoader? storage})
+    : super(true, storage: storage);
+
+  static const storageKey = 'resume_after_interruption';
+
+  @override
+  bool? readFrom(StorageService storage) => storage.getBool(storageKey);
+
+  Future<void> setEnabled(bool enabled) async {
+    await persist(enabled, (storage) => storage.setBool(storageKey, enabled));
+  }
+}
+
 class AndroidFloatingPlayerNotifier extends _PersistedSettingNotifier<bool> {
   AndroidFloatingPlayerNotifier({StorageLoader? storage})
     : super(false, storage: storage) {
@@ -379,7 +426,8 @@ class ForceLandscapeNotifier extends _PersistedSettingNotifier<bool> {
   }
 }
 
-class LandscapeScaleNotifier extends _PersistedSettingNotifier<LandscapeUiScale> {
+class LandscapeScaleNotifier
+    extends _PersistedSettingNotifier<LandscapeUiScale> {
   LandscapeScaleNotifier({StorageLoader? storage})
     : super(LandscapeUiScale.auto, storage: storage) {
     startLoad();
@@ -636,7 +684,11 @@ class LiquidGlassNotifier extends _PersistedSettingNotifier<bool> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(
       persist(enabled, (storage) => storage.setBool(storageKey, enabled)),
@@ -760,7 +812,11 @@ class PlaybackVolumeNotifier extends _PersistedSettingNotifier<double> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
       // Direct instantiation outside a container.
     }
   }
@@ -792,7 +848,11 @@ class DesktopLyricEnabledNotifier extends _PersistedSettingNotifier<bool> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(
       persist(enabled, (storage) => storage.setBool(storageKey, enabled)),
@@ -825,7 +885,11 @@ class DesktopLyricFontSizeNotifier extends _PersistedSettingNotifier<int> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(persist(next, (storage) => storage.setInt(storageKey, next)));
   }
@@ -847,7 +911,11 @@ class DesktopLyricLockedNotifier extends _PersistedSettingNotifier<bool> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(
       persist(locked, (storage) => storage.setBool(storageKey, locked)),
@@ -872,32 +940,11 @@ class LockScreenLyricNotifier extends _PersistedSettingNotifier<bool> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
-    }
-    unawaited(
-      persist(enabled, (storage) => storage.setBool(storageKey, enabled)),
-    );
-  }
-}
-
-/// 响度均衡（ReplayGain）。默认开启：它只在本曲有标签时生效，
-/// 没有标签的歌完全不受影响。
-class ReplayGainNotifier extends _PersistedSettingNotifier<bool> {
-  ReplayGainNotifier({StorageLoader? storage}) : super(true, storage: storage) {
-    startLoad();
-  }
-
-  static const String storageKey = 'replay_gain_enabled';
-
-  @override
-  bool? readFrom(StorageService storage) => storage.getBool(storageKey);
-
-  void setEnabled(bool enabled) {
-    setting.applyCommitted(enabled);
-    try {
-      if (state != setting.value) state = setting.value;
-    } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(
       persist(enabled, (storage) => storage.setBool(storageKey, enabled)),
@@ -931,7 +978,11 @@ class PitchSemitonesNotifier extends _PersistedSettingNotifier<double> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(persist(next, (storage) => storage.setDouble(storageKey, next)));
   }
@@ -959,7 +1010,11 @@ class SkipSilenceNotifier extends _PersistedSettingNotifier<bool> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(
       persist(enabled, (storage) => storage.setBool(storageKey, enabled)),
@@ -984,7 +1039,11 @@ class PlaybackFadeNotifier extends _PersistedSettingNotifier<bool> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(
       persist(enabled, (storage) => storage.setBool(storageKey, enabled)),
@@ -1048,7 +1107,11 @@ class PlaybackSpeedNotifier extends _PersistedSettingNotifier<double> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
       // Direct instantiation outside a container.
     }
     unawaited(persist(next, (storage) => storage.setDouble(storageKey, next)));
@@ -1107,7 +1170,11 @@ class PrecacheEnabledNotifier extends _PersistedSettingNotifier<bool> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(
       persist(enabled, (storage) => storage.setBool(storageKey, enabled)),
@@ -1138,7 +1205,11 @@ class PrecacheCountNotifier extends _PersistedSettingNotifier<int> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(persist(next, (storage) => storage.setInt(storageKey, next)));
   }
@@ -1198,7 +1269,11 @@ class LyricOffsetNotifier extends _PersistedSettingNotifier<int> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(persist(next, (storage) => storage.setInt(storageKey, next)));
   }
@@ -1229,7 +1304,11 @@ class LyricScaleNotifier extends _PersistedSettingNotifier<double> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(persist(next, (storage) => storage.setDouble(storageKey, next)));
   }
@@ -1260,7 +1339,11 @@ class LyricAlignNotifier extends _PersistedSettingNotifier<double> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(persist(next, (storage) => storage.setDouble(storageKey, next)));
   }
@@ -1272,7 +1355,8 @@ class LyricAlignNotifier extends _PersistedSettingNotifier<double> {
 /// 这个管「每一行文字贴在左边、中间还是右边」。默认靠左——歌词是拿来读的，
 /// 左对齐的行首稳定，长句换行时不会左右跳。
 class LyricTextAlignNotifier extends _PersistedSettingNotifier<int> {
-  LyricTextAlignNotifier({StorageLoader? storage}) : super(0, storage: storage) {
+  LyricTextAlignNotifier({StorageLoader? storage})
+    : super(0, storage: storage) {
     startLoad();
   }
 
@@ -1296,9 +1380,30 @@ class LyricTextAlignNotifier extends _PersistedSettingNotifier<int> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(persist(next, (storage) => storage.setInt(storageKey, next)));
+  }
+}
+
+enum LyricWordMode { off, timed, estimate }
+
+class LyricWordModeNotifier extends _PersistedSettingNotifier<LyricWordMode> {
+  LyricWordModeNotifier({StorageLoader? storage})
+    : super(LyricWordMode.timed, storage: storage);
+
+  static const storageKey = 'lyric_word_mode';
+
+  @override
+  LyricWordMode? readFrom(StorageService storage) =>
+      LyricWordMode.values.asNameMap()[storage.getString(storageKey)];
+
+  Future<void> setMode(LyricWordMode mode) async {
+    await persist(mode, (storage) => storage.setString(storageKey, mode.name));
   }
 }
 
@@ -1318,7 +1423,11 @@ class LyricTranslationNotifier extends _PersistedSettingNotifier<bool> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(
       persist(enabled, (storage) => storage.setBool(storageKey, enabled)),
@@ -1346,7 +1455,11 @@ class CoverThemedAccentNotifier extends _PersistedSettingNotifier<bool> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(
       persist(enabled, (storage) => storage.setBool(storageKey, enabled)),
@@ -1388,7 +1501,11 @@ class LyricBlurNotifier extends _PersistedSettingNotifier<double> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(persist(next, (storage) => storage.setDouble(storageKey, next)));
   }
@@ -1418,7 +1535,11 @@ class SingleLineAnimationNotifier extends _PersistedSettingNotifier<int> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(persist(next, (storage) => storage.setInt(storageKey, next)));
   }
@@ -1441,7 +1562,11 @@ class FlowingBackdropNotifier extends _PersistedSettingNotifier<bool> {
     try {
       if (state != setting.value) state = setting.value;
     } catch (error) {
-      AppLog.instance.record('settings', 'setting state sync failed: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'settings',
+        'setting state sync failed: $error',
+        level: AppLogLevel.warning,
+      );
     }
     unawaited(
       persist(enabled, (storage) => storage.setBool(storageKey, enabled)),

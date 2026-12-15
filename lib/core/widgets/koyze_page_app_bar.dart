@@ -84,13 +84,15 @@ class KoyzePageAppBar extends StatelessWidget implements PreferredSizeWidget {
             ? Text(title, style: baseStyle)
             : Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
+                crossAxisAlignment: centerTitle
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
+                    textAlign: centerTitle ? TextAlign.center : TextAlign.start,
                     style: baseStyle,
                   ),
                   const SizedBox(height: 2),

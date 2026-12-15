@@ -23,9 +23,6 @@ class PlaybackVolumeController {
   double _volume = 1;
   bool _ducked = false;
 
-  /// 当前曲目的响度补偿（ReplayGain），1 表示不调整。
-  double _trackGain = 1;
-
   /// 临时衰减，睡眠定时的渐弱与其它一次性淡出共用。
   double _temporaryGain = 1;
 
@@ -35,12 +32,9 @@ class PlaybackVolumeController {
   /// User-set loudness, 0..1. Unaffected by ducking.
   double get volume => _volume;
 
-  /// 当前曲目的增益倍数。
-  double get trackGain => _trackGain;
-
   /// Effective loudness actually written to the player, 0..1.
   double get effectiveVolume {
-    final scaled = _volume * _trackGain * _temporaryGain;
+    final scaled = _volume * _temporaryGain;
     final ducked = _ducked ? scaled * duckedPlaybackVolumeFactor : scaled;
     return ducked.clamp(0.0, 1.0).toDouble();
   }
@@ -57,15 +51,6 @@ class PlaybackVolumeController {
   /// Sets the user-facing volume. Values outside 0..1 are clamped.
   void apply(double volume) {
     _volume = volume.clamp(0.0, 1.0).toDouble();
-    push();
-  }
-
-  /// 换曲时更新响度补偿。0.5~2.0 之外的值按边界处理：
-  /// 单个 Tag 写错（例如 20 dB）不应该让整首歌静音或炸响。
-  void setTrackGain(double gain) {
-    final next = gain.isFinite ? gain.clamp(0.5, 2.0).toDouble() : 1.0;
-    if (next == _trackGain) return;
-    _trackGain = next;
     push();
   }
 

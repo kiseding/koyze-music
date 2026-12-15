@@ -264,19 +264,20 @@ void main() {
       greaterThan(tester.getTopRight(favorites).dx),
     );
 
-    // 第二行 3 卡（本地 + 自建曲库 + 最近播放）同排等宽分布
+    // 第二行 3 卡（本地 + 自建曲库 + 智能歌单）同排等宽分布
     final local = find.text(s.localMusic);
     final subsonic = find.text(s.nasLibrary);
-    final recent = find.text(s.recentPlays);
+    final smart = find.text(s.smartPlaylists);
     expect(local, findsOneWidget);
     expect(subsonic, findsOneWidget);
-    expect(recent, findsOneWidget);
+    expect(smart, findsOneWidget);
+    expect(find.text(s.recentPlays), findsNothing);
     expect(
       tester.getTopLeft(subsonic).dx,
       greaterThan(tester.getTopRight(local).dx),
     );
     expect(
-      tester.getTopLeft(recent).dx,
+      tester.getTopLeft(smart).dx,
       greaterThan(tester.getTopRight(subsonic).dx),
     );
 
@@ -284,6 +285,10 @@ void main() {
     expect(find.text(s.customPlaylists), findsNothing);
     expect(find.text(s.create), findsOneWidget);
     expect(find.text(s.importAction), findsOneWidget);
+    await tester.tap(smart);
+    await tester.pumpAndSettle();
+    expect(find.text(s.recentPlays).hitTestable(), findsOneWidget);
+    expect(find.text(s.smartNeverPlayed).hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -410,7 +415,6 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
-        settingsDeviceIdProvider.overrideWith((ref) async => 'device_test'),
         sleepTimerProvider.overrideWith(() => SleepTimerNotifier(() async {})),
         playerSpectrumSupportedProvider.overrideWithValue(true),
       ],
@@ -765,7 +769,6 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
-        settingsDeviceIdProvider.overrideWith((ref) async => 'device_test'),
         sleepTimerProvider.overrideWith(() => SleepTimerNotifier(() async {})),
         playerSpectrumSupportedProvider.overrideWithValue(true),
       ],
@@ -894,7 +897,6 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
-        settingsDeviceIdProvider.overrideWith((ref) async => 'dev-scale'),
         sleepTimerProvider.overrideWith(() => SleepTimerNotifier(() async {})),
         playerSpectrumSupportedProvider.overrideWithValue(false),
       ],

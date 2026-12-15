@@ -123,10 +123,8 @@ void main() {
       ),
       (
         'lib/features/player/presentation/widgets/mini_player.dart',
-        // 标记改成常量名：这两个数字已经挪进 mini_bar.dart 统一定义，
-        // 用字面量当锚点一改尺寸就会把守卫测试带崩。
-        'widget.floating ? kMiniBarFloatingPaddingLeft : kMiniBarPaddingLeft',
-        'widget.floating\n                      ? kMiniBarFloatingControlsWidth',
+        'label: S.of(context).openNowPlaying',
+        'if (showTimeBadge)',
       ),
     ];
 

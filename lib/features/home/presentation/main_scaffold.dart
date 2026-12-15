@@ -21,6 +21,10 @@ import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/root_tab_bar.dart';
 import '../../cloud/presentation/cloud_provider.dart';
 import '../../player/presentation/widgets/mini_player.dart';
+import '../../player/presentation/player_provider.dart'
+    show currentMusicProvider;
+import '../../settings/presentation/settings_provider.dart'
+    show miniPlayerSettingsProvider;
 import 'widgets/mini_bar.dart';
 
 class MainScaffold extends ConsumerStatefulWidget {
@@ -122,7 +126,12 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
         }
       });
     }
-    final chromeBottom = usesSideNavigation
+    final hideMini =
+        ref.watch(miniPlayerSettingsProvider.select((s) => s.hideIdle)) &&
+        ref.watch(currentMusicProvider.select((song) => song == null));
+    final chromeBottom = hideMini
+        ? bottomInset
+        : usesSideNavigation
         ? miniBottom + miniHeight + 8.0
         : miniBar.contentObstruction;
     final pageWidth = media.size.width - sideRailWidth - contentRightInset;
@@ -222,14 +231,15 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
             ),
           ),
         ),
-        Positioned(
-          left: usesSideNavigation ? miniInset : kMiniBarSideMargin,
-          right: usesSideNavigation
-              ? contentRightInset + miniInset
-              : kMiniBarSideMargin,
-          bottom: miniBottom,
-          child: MiniPlayer(floating: usesSideNavigation, alwaysShow: true),
-        ),
+        if (!hideMini)
+          Positioned(
+            left: usesSideNavigation ? miniInset : kMiniBarSideMargin,
+            right: usesSideNavigation
+                ? contentRightInset + miniInset
+                : kMiniBarSideMargin,
+            bottom: miniBottom,
+            child: MiniPlayer(floating: usesSideNavigation, alwaysShow: true),
+          ),
       ],
     );
 

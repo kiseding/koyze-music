@@ -247,24 +247,23 @@ typedef PlaybackPlatformUrlLoader<T> =
       required String platform,
       required String preferredQuality,
     });
-typedef PlaybackCancelablePlatformUrlLoader<T> =
-    Future<PlayUrlResult?> Function(
+typedef PlaybackCandidateLoader<T> =
+    Stream<PlayUrlResult> Function(
       T music, {
-      required String platform,
+      String? fallbackPlatform,
       required String preferredQuality,
       CancelToken? cancelToken,
     });
 
 /// Resolves quality once, then cache-or-stream with generation-safe cancel.
 class PlaybackUrlResolver<T> {
-  final PlaybackUrlLoader<T> resolvePlayableUrl;
+  final PlaybackUrlLoader<T>? resolvePlayableUrl;
   final PlaybackCancelableUrlLoader<T>? resolvePlayableUrlWithCancel;
+  final PlaybackCandidateLoader<T>? loadCandidates;
   final List<String> fallbackPlatforms;
   final List<String> Function()? fallbackPlatformsProvider;
   final Future<T?> Function(T, String, CancelToken?)? matchFallbackTrack;
   final PlaybackPlatformUrlLoader<T>? resolveFallbackPlayableUrl;
-  final PlaybackCancelablePlatformUrlLoader<T>?
-  resolveFallbackPlayableUrlWithCancel;
   final PlaybackLeaseAcquirer acquireOrDownload;
   final PlaybackLeaseAcquirerWithHeaders? acquireOrDownloadWithHeaders;
   final PlaybackLeaseAcquirer? acquireCustomOrDownload;
@@ -281,13 +280,13 @@ class PlaybackUrlResolver<T> {
   final Map<int, Set<String>> _generationKeys = {};
 
   PlaybackUrlResolver({
-    required this.resolvePlayableUrl,
+    this.resolvePlayableUrl,
     this.resolvePlayableUrlWithCancel,
+    this.loadCandidates,
     this.fallbackPlatforms = const [],
     this.fallbackPlatformsProvider,
     this.matchFallbackTrack,
     this.resolveFallbackPlayableUrl,
-    this.resolveFallbackPlayableUrlWithCancel,
     required this.acquireOrDownload,
     this.acquireOrDownloadWithHeaders,
     this.acquireCustomOrDownload,
@@ -299,7 +298,11 @@ class PlaybackUrlResolver<T> {
     this.validateCustomStreamWithHeaders,
     this.cancelCacheKey,
     this.isPlayableUrl = isPlayableMediaUrl,
-  });
+  }) : assert(
+         loadCandidates != null ||
+             resolvePlayableUrl != null ||
+             resolvePlayableUrlWithCancel != null,
+       );
 
   static const _qualityChain = ['hires', 'flac24bit', 'flac', '320k', '128k'];
 
@@ -364,6 +367,7 @@ class PlaybackUrlResolver<T> {
   Future<PlaybackResolution?> resolve(
     T music, {
     required String preferredQuality,
+    String? excludedUrl,
     int? generation,
     bool exclusive = false,
     CancelToken? cancelToken,
@@ -378,10 +382,9 @@ class PlaybackUrlResolver<T> {
     }
 
     bool cancelled() => cancelToken?.isCancelled ?? false;
-    if (cancelled()) return null;
-
     try {
-      final attemptedUrls = <String>{};
+      if (cancelled()) return null;
+      final attemptedUrls = <String>{if (excludedUrl != null) excludedUrl};
       final attemptedPlatforms = <String>{};
       final sourcePlatform = platformFor?.call(music);
       if (sourcePlatform != null && sourcePlatform.isNotEmpty) {
@@ -395,17 +398,13 @@ class PlaybackUrlResolver<T> {
         attemptedUrls: attemptedUrls,
         attemptedPlatforms: attemptedPlatforms,
         cancelled: cancelled,
-        loader: resolvePlayableUrl,
-        cancelableLoader: resolvePlayableUrlWithCancel,
         onCacheDownloadStarted: onCacheDownloadStarted,
       );
       if (primary != null) return primary;
 
-      final fallbackLoader = resolveFallbackPlayableUrl;
-      final cancelableFallbackLoader = resolveFallbackPlayableUrlWithCancel;
       final platforms = fallbackPlatformsProvider?.call() ?? fallbackPlatforms;
       if (platforms.isEmpty ||
-          fallbackLoader == null && cancelableFallbackLoader == null) {
+          resolveFallbackPlayableUrl == null && loadCandidates == null) {
         return null;
       }
       for (final platform in platforms) {
@@ -417,17 +416,15 @@ class PlaybackUrlResolver<T> {
             : await matcher(music, platform, cancelToken);
         if (!isGenerationCurrent(gen) || cancelled()) return null;
         if (candidate == null) continue;
-        final fallback = await _resolvePlatformAcrossQualities(
+        final fallback = await _resolveAcrossQualities(
           candidate,
-          platform: platform,
+          fallbackPlatform: platform,
           preferredQuality: preferredQuality,
           generation: gen,
           cancelToken: cancelToken,
           attemptedUrls: attemptedUrls,
           attemptedPlatforms: attemptedPlatforms,
           cancelled: cancelled,
-          loader: fallbackLoader,
-          cancelableLoader: cancelableFallbackLoader,
           onCacheDownloadStarted: onCacheDownloadStarted,
         );
         if (fallback != null) return fallback;
@@ -446,94 +443,77 @@ class PlaybackUrlResolver<T> {
     required Set<String> attemptedUrls,
     required Set<String> attemptedPlatforms,
     required bool Function() cancelled,
-    required PlaybackUrlLoader<T> loader,
-    required PlaybackCancelableUrlLoader<T>? cancelableLoader,
+    String? fallbackPlatform,
     void Function()? onCacheDownloadStarted,
   }) async {
     final songId = songIdFor(music);
     for (final candidateQuality in _qualityCandidates(preferredQuality)) {
       if (!_generationKeys.containsKey(generation) || cancelled()) return null;
-      final result = cancelableLoader == null
-          ? await loader(music, preferredQuality: candidateQuality)
-          : await cancelableLoader(
-              music,
-              preferredQuality: candidateQuality,
-              cancelToken: cancelToken,
-            );
-      if (!_generationKeys.containsKey(generation) || cancelled()) return null;
-      if (result != null && result.platform.isNotEmpty) {
-        attemptedPlatforms.add(result.platform);
+      final candidates =
+          loadCandidates?.call(
+            music,
+            fallbackPlatform: fallbackPlatform,
+            preferredQuality: candidateQuality,
+            cancelToken: cancelToken,
+          ) ??
+          _singleCandidate(
+            music,
+            candidateQuality,
+            fallbackPlatform,
+            cancelToken,
+          );
+      await for (final result in candidates) {
+        if (!isGenerationCurrent(generation) || cancelled()) return null;
+        if (result.platform.isNotEmpty) attemptedPlatforms.add(result.platform);
+        if (!isPlayableUrl(result.url) || !attemptedUrls.add(result.url)) {
+          continue;
+        }
+        PlaybackResolution? resolution;
+        try {
+          resolution = await _resolveCandidate(
+            result,
+            requestedQuality: preferredQuality,
+            candidateQuality: candidateQuality,
+            fallbackSongId: songId,
+            generation: generation,
+            cancelled: cancelled,
+            onCacheDownloadStarted: onCacheDownloadStarted,
+          );
+        } on DioException catch (error) {
+          if (CancelToken.isCancel(error)) rethrow;
+        } on IOException {
+          // 下载和 Range 探测都可能在收到响应头之前断开。
+        } on TimeoutException {
+          // 仅淘汰超时的候选。
+        } on MediaTransferHttpException {
+          // 继续试同音质的下一个候选。
+        }
+        if (resolution != null) return resolution;
+        if (!isGenerationCurrent(generation) || cancelled()) return null;
       }
-      if (result == null ||
-          !isPlayableUrl(result.url) ||
-          !attemptedUrls.add(result.url)) {
-        continue;
-      }
-
-      final resolution = await _resolveCandidate(
-        result,
-        requestedQuality: preferredQuality,
-        candidateQuality: candidateQuality,
-        fallbackSongId: songId,
-        generation: generation,
-        cancelled: cancelled,
-        onCacheDownloadStarted: onCacheDownloadStarted,
-      );
-      if (resolution != null) return resolution;
     }
     return null;
   }
 
-  Future<PlaybackResolution?> _resolvePlatformAcrossQualities(
-    T music, {
-    required String platform,
-    required String preferredQuality,
-    required int generation,
-    required CancelToken? cancelToken,
-    required Set<String> attemptedUrls,
-    required Set<String> attemptedPlatforms,
-    required bool Function() cancelled,
-    required PlaybackPlatformUrlLoader<T>? loader,
-    required PlaybackCancelablePlatformUrlLoader<T>? cancelableLoader,
-    void Function()? onCacheDownloadStarted,
-  }) async {
-    final songId = songIdFor(music);
-    for (final candidateQuality in _qualityCandidates(preferredQuality)) {
-      if (!_generationKeys.containsKey(generation) || cancelled()) return null;
-      final result = cancelableLoader == null
-          ? await loader!(
-              music,
-              platform: platform,
-              preferredQuality: candidateQuality,
-            )
-          : await cancelableLoader(
-              music,
-              platform: platform,
-              preferredQuality: candidateQuality,
-              cancelToken: cancelToken,
-            );
-      if (!_generationKeys.containsKey(generation) || cancelled()) return null;
-      if (result != null && result.platform.isNotEmpty) {
-        attemptedPlatforms.add(result.platform);
-      }
-      if (result == null ||
-          !isPlayableUrl(result.url) ||
-          !attemptedUrls.add(result.url)) {
-        continue;
-      }
-
-      final resolution = await _resolveCandidate(
-        result,
-        requestedQuality: preferredQuality,
-        candidateQuality: candidateQuality,
-        fallbackSongId: songId,
-        generation: generation,
-        cancelled: cancelled,
-        onCacheDownloadStarted: onCacheDownloadStarted,
-      );
-      if (resolution != null) return resolution;
-    }
-    return null;
+  Stream<PlayUrlResult> _singleCandidate(
+    T music,
+    String quality,
+    String? platform,
+    CancelToken? cancelToken,
+  ) async* {
+    final result = platform != null
+        ? await resolveFallbackPlayableUrl!(
+            music,
+            platform: platform,
+            preferredQuality: quality,
+          )
+        : await (resolvePlayableUrlWithCancel?.call(
+                music,
+                preferredQuality: quality,
+                cancelToken: cancelToken,
+              ) ??
+              resolvePlayableUrl!(music, preferredQuality: quality));
+    if (result != null) yield result;
   }
 
   Future<PlaybackResolution?> _resolveCandidate(
@@ -857,6 +837,7 @@ class PlaybackCacheService {
     }
 
     if (starts(const [0x66, 0x4c, 0x61, 0x43])) return '.flac';
+    if (starts(const [0x4d, 0x41, 0x43, 0x20])) return '.ape';
     if (starts(const [0x49, 0x44, 0x33])) return '.mp3';
     if (starts(const [0x4f, 0x67, 0x67, 0x53])) return '.ogg';
     if (starts(const [0x52, 0x49, 0x46, 0x46])) return '.wav';
@@ -1369,6 +1350,7 @@ class PlaybackCacheService {
     required String songId,
     required String quality,
     required String destinationDirectory,
+    bool uniqueName = false,
   }) async {
     if (_disposed) return null;
     await init();
@@ -1380,8 +1362,16 @@ class PlaybackCacheService {
       final extension = hit.path.contains('.')
           ? hit.path.substring(hit.path.lastIndexOf('.'))
           : '.audio';
-      final target = File('$destinationDirectory/$key$extension');
-      await source.copy(target.path);
+      final name = uniqueName
+          ? '.koyze-$key-${DateTime.now().microsecondsSinceEpoch}'
+          : key;
+      final target = File('$destinationDirectory/$name$extension');
+      try {
+        await source.copy(target.path);
+      } on FileSystemException {
+        if (uniqueName && await target.exists()) await target.delete();
+        rethrow;
+      }
       return target.path;
     });
   }

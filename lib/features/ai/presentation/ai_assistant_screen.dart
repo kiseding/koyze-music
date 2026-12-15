@@ -84,6 +84,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: KoyzePageAppBar(
         title: s.aiAssistantTitle,
+        centerTitle: false,
         subtitle: _ModelLine(config: config, s: s),
         actions: [
           FxIconButton(
@@ -98,6 +99,11 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                     HapticFeedback.selectionClick();
                     ref.read(aiChatProvider.notifier).clear();
                   },
+          ),
+          FxIconButton(
+            tooltip: s.aiSchedulesTitle,
+            icon: Icon(Icons.schedule_rounded, color: onSurface),
+            onPressed: () => context.push('/ai-schedules'),
           ),
           FxIconButton(
             tooltip: s.aiSettingsTitle,
@@ -720,7 +726,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
 /// 标题下面那行：一个小圆点 + 模型名（或状态）。
 ///
 /// 点用颜色说话——能动手是强调色，只读是灰的，没配是错误色——文字仍然只有
-/// 一行，居中，长模型名用省略号收尾。
+/// 一行，长模型名用省略号收尾。
 class _ModelLine extends StatelessWidget {
   const _ModelLine({required this.config, required this.s});
 
@@ -737,7 +743,6 @@ class _ModelLine extends StatelessWidget {
         : (muted, s.aiAssistantReadOnly);
     return Row(
       mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Container(
           width: 5,
@@ -750,7 +755,7 @@ class _ModelLine extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
+            textAlign: TextAlign.start,
             style: TextStyle(fontSize: 11, color: muted, height: 1.1),
           ),
         ),

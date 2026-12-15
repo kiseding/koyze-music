@@ -12,8 +12,6 @@ import '../../../core/audio/playback_engine.dart';
 import '../../../core/logging/ohos_hilog.dart';
 import '../../../core/state/buildless_notifier.dart';
 import '../../../core/storage/storage_service.dart';
-import '../../../core/audio/replay_gain.dart';
-import '../../local_music/presentation/local_music_provider.dart';
 import '../../settings/presentation/settings_provider.dart';
 import '../../playlist/presentation/playlist_provider.dart';
 import '../../search/presentation/search_provider.dart';
@@ -169,46 +167,6 @@ final audioEnhancementBindingProvider = Provider<void>((ref) {
     (_, _) => apply(),
   );
   apply();
-});
-
-/// 把当前曲目的 ReplayGain 应用到音量上。
-///
-/// 只对本地文件生效：在线音源的响度由服务端归一，我们没有它们的标签。
-/// 查库是异步的，用 generation 防止切换过快时旧结果覆盖新歌。
-final replayGainBindingProvider = Provider<void>((ref) {
-  var generation = 0;
-
-  Future<void> apply(MusicItem? music) async {
-    final current = ++generation;
-    final handler = audioHandler;
-    if (handler is! LxAudioHandler) return;
-    if (music == null || music.source != 'local') {
-      handler.applyTrackGain(1);
-      return;
-    }
-    try {
-      final library = await ref.read(localMusicLibraryProvider.future);
-      await library.init();
-      if (current != generation) return;
-      final db = ref.read(replayGainEnabledProvider)
-          ? library.replayGainForSongId(music.id)
-          : null;
-      if (current != generation) return;
-      handler.applyTrackGain(db == null ? 1 : replayGainFactor(db));
-    } catch (_) {
-      if (current != generation) return;
-      handler.applyTrackGain(1);
-    }
-  }
-
-  ref.listen<MusicItem?>(currentMusicProvider, (_, next) {
-    unawaited(apply(next));
-  }, fireImmediately: true);
-  // 开关本身也要立刻重算：否则拨动之后要等到下一首才听得出差别，
-  // 用户会认为这个设置没生效。
-  ref.listen<bool>(replayGainEnabledProvider, (_, _) {
-    unawaited(apply(ref.read(currentMusicProvider)));
-  });
 });
 
 final playerServiceProvider = Provider<PlayerService>((ref) {
@@ -368,6 +326,15 @@ PlayMode nextPlayMode(PlayMode current) {
     case PlayMode.shuffle:
       return PlayMode.repeatOne;
   }
+}
+
+void applyPlayMode(PlayerService player, PlayMode mode) {
+  player.setRepeatMode(
+    mode == PlayMode.repeatOne
+        ? AudioServiceRepeatMode.one
+        : AudioServiceRepeatMode.none,
+  );
+  player.setShuffleMode(mode == PlayMode.shuffle);
 }
 
 /// 每种播放模式对应的图标。
@@ -1170,25 +1137,22 @@ class ScrubCoordinator {
         stillOwnsScrub: () => !pauseTimedOut && generation == _generation,
       );
       unawaited(
-        rawPauseFuture.then(
-          (lateOwner) {
-            if (pauseTimedOut && lateOwner != null) {
-              unawaited(
-                _playback
-                    .releaseAfterScrub(
-                      lateOwner,
-                      resumeAfter: resumeOnRelease,
-                      sourceGeneration: sourceGeneration,
-                      userIntentGeneration: userIntentGeneration,
-                      interruptionGeneration: interruptionGeneration,
-                      startBlockGeneration: startBlockGeneration,
-                    )
-                    .catchError((Object _, StackTrace __) {}),
-              );
-            }
-          },
-          onError: (Object _, StackTrace __) {},
-        ),
+        rawPauseFuture.then((lateOwner) {
+          if (pauseTimedOut && lateOwner != null) {
+            unawaited(
+              _playback
+                  .releaseAfterScrub(
+                    lateOwner,
+                    resumeAfter: resumeOnRelease,
+                    sourceGeneration: sourceGeneration,
+                    userIntentGeneration: userIntentGeneration,
+                    interruptionGeneration: interruptionGeneration,
+                    startBlockGeneration: startBlockGeneration,
+                  )
+                  .catchError((Object _, StackTrace __) {}),
+            );
+          }
+        }, onError: (Object _, StackTrace __) {}),
       );
       pauseFuture = rawPauseFuture
           // 暂停迟迟不返回时不再等：null 等于「没拿到暂停所有权」，

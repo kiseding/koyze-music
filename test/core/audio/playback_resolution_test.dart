@@ -1278,6 +1278,56 @@ void main() {
       },
     );
 
+    test('原生装源失败只重解一次，排除坏地址，验证异常继续换源', () async {
+      final player = _FailNInstallPlayer(1, StateError('decode failed'));
+      final handler = LxAudioHandler(player: player);
+      addTearDown(player.dispose);
+      const bad = 'https://cdn.example/bad.mp3';
+      const timeout = 'https://cdn.example/timeout.mp3';
+      const backup = 'https://cdn.example/backup.mp3';
+      final attempts = <String>[];
+      final resolver = PlaybackUrlResolver<MusicItem>(
+        loadCandidates:
+            (
+              music, {
+              fallbackPlatform,
+              required preferredQuality,
+              cancelToken,
+            }) => Stream.fromIterable([
+              for (final url in [bad, timeout, backup]) _playResult(url: url),
+            ]),
+        songIdFor: (music) => music.id,
+        acquireOrDownload:
+            ({
+              required remoteUrl,
+              required platform,
+              required songId,
+              required quality,
+            }) async => null,
+        validateStream:
+            ({required remoteUrl, required platform, required quality}) async {
+              attempts.add(remoteUrl);
+              if (remoteUrl == timeout) throw TimeoutException('probe');
+              return true;
+            },
+      );
+      handler.urlResolver = (id, [extras]) async => (await resolver.resolve(
+        _item(),
+        preferredQuality: '320k',
+        excludedUrl: extras?['_failedPlaybackUrl'] as String?,
+      ))?.playableUrl;
+      await handler.setPlaylist([
+        _unresolvedItem('test'),
+      ], playWhenReady: false);
+      expect(attempts, [bad, timeout, backup]);
+      expect(player.installs, [bad, backup]);
+      expect(player.playing, isFalse);
+      expect(
+        handler.mediaItem.value?.extras,
+        isNot(contains('_failedPlaybackUrl')),
+      );
+    });
+
     test(
       'corrupt cached source install discards cache and retries once',
       () async {
@@ -1294,6 +1344,7 @@ void main() {
         handler.urlResolver = (id, [extras]) async {
           resolveCalls++;
           expect(extras?['cacheKey'], isNull);
+          expect(extras?['_failedPlaybackUrl'], 'https://cdn.example/bad.mp3');
           return 'https://cdn.example/recovered.mp3';
         };
 
@@ -1304,6 +1355,7 @@ void main() {
             extras: {
               'url': PlaybackCacheService.toPlayableUri(lease.path),
               'cacheKey': 'deadbeef',
+              'remoteUrl': 'https://cdn.example/bad.mp3',
               'requestedQuality': '320k',
             },
           ),

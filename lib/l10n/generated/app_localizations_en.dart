@@ -66,6 +66,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fullScreenPlayer => 'Full-screen player';
 
   @override
+  String get miniPlayer => 'Mini player';
+
+  @override
+  String get miniPlayerSummary => 'Subtitle, controls and gestures';
+
+  @override
+  String get miniHideIdle => 'Hide when no song is loaded';
+
+  @override
+  String get miniProgress => 'Show progress along the bottom';
+
+  @override
+  String get miniSubtitle => 'Subtitle';
+
+  @override
+  String get miniLiveLyrics => 'Live lyrics';
+
+  @override
+  String get miniAlternate => 'Alternate artist and lyrics';
+
+  @override
+  String get miniControls => 'Customize controls';
+
+  @override
+  String get miniControlHint =>
+      'Select buttons and drag the handles to reorder';
+
+  @override
+  String get miniSwipeTrack => 'Swipe left or right to change tracks';
+
+  @override
+  String get miniSwipeExpand => 'Swipe up to open the player';
+
+  @override
+  String get miniHoldQueue => 'Long press to open the queue';
+
+  @override
   String get screenAndLayout => 'Screen & layout';
 
   @override
@@ -82,9 +119,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupAndRestore => 'Backup & restore';
-
-  @override
-  String get aiAndAutomation => 'AI & automation';
 
   @override
   String get diagnosticInfo => 'Diagnostic information';
@@ -166,6 +200,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoResumeSubtitle => 'Resume the last song on launch';
+
+  @override
+  String get resumeAfterInterruption => 'Resume after interruptions';
+
+  @override
+  String get resumeAfterInterruptionSubtitle =>
+      'Resume music paused by another app when the system allows it';
 
   @override
   String get floatingPlayer => 'Floating player';
@@ -487,13 +528,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get version => 'Version';
 
   @override
-  String get deviceUuid => 'Device UUID';
-
-  @override
   String get loading => 'Loading…';
-
-  @override
-  String get deviceUuidCopied => 'Device UUID copied';
 
   @override
   String get diagnostics => 'Live diagnostics';
@@ -2808,10 +2843,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiAssistantTitle => 'AI assistant';
 
   @override
-  String get aiAssistantSubtitle =>
-      'Play, queue, and change settings in one sentence';
-
-  @override
   String get aiAssistantPlaceholder => 'What do you want to hear or do?';
 
   @override
@@ -2918,9 +2949,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSectionTitle => 'AI';
-
-  @override
-  String get aiSettingsSubtitle => 'Endpoint, key and model';
 
   @override
   String get aiSchedulesTitle => 'AI scheduled tasks';
@@ -3185,18 +3213,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoEqImportFailed => 'No AutoEQ curve found in this file';
 
   @override
-  String get replayGain => 'Loudness normalisation';
-
-  @override
-  String get replayGainSubtitle =>
-      'Level volume across albums with ReplayGain tags';
-
-  @override
   String get lockScreenLyric => 'Lock screen lyrics';
 
   @override
   String get lockScreenLyricSubtitle =>
-      'Shows the current line on the lock screen';
+      'Show the current line in place of the artist in system media controls';
 
   @override
   String get desktopLyricWindow => 'Desktop lyric window';
@@ -3252,9 +3273,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smartNeverPlayedHint => 'In your library but never played';
-
-  @override
-  String get smartFavoritesHint => 'Your liked songs';
 
   @override
   String get smartEmpty => 'No songs match this rule yet';
@@ -3401,7 +3419,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricDisplay => 'Lyrics display';
 
   @override
-  String get lyricDisplaySubtitle => 'Blur, font, text size and timing offset';
+  String get lyricDisplaySubtitle =>
+      'Word highlighting, blur, font, size and timing offset';
 
   @override
   String get lyricOffset => 'Timing offset';
@@ -3454,6 +3473,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricEntrance => 'Entrance';
+
+  @override
+  String get lyricWordMode => 'Word highlighting';
+
+  @override
+  String get lyricWordOff => 'Off';
+
+  @override
+  String get lyricWordTimed => 'Timed only';
+
+  @override
+  String get lyricWordEstimate => 'Fill gaps';
+
+  @override
+  String get lyricWordHint =>
+      'Timed only uses the original word timings. Fill gaps estimates missing timings, so highlights may not match the vocals exactly.';
 
   @override
   String get lyricEntranceSlide => 'Slide up';
@@ -3898,8 +3933,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get platformApis => 'Platform APIs';
 
   @override
-  String get platformApisSubtitle =>
-      'Built-in requests, plus platforms you import';
+  String platformApisSubtitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count platforms connected',
+      one: '1 platform connected',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get platformApiExportJson => 'Export JSON file';

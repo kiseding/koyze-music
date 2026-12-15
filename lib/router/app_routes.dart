@@ -34,7 +34,6 @@ abstract final class AppRoutes {
   static const String leaderboardSettings = '/leaderboard-settings';
   static const String leaderboardDetail = '/leaderboard/detail';
   static const String sync = '/sync';
-  static const String smartPlaylists = '/smart-playlists';
   static const String stats = '/stats';
   static const String terms = '/terms';
   static const String lyricDisplay = '/lyric-display';

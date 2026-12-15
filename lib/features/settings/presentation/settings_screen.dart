@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
@@ -12,7 +13,6 @@ import '../../../core/app_version.dart';
 import '../../../core/card_expand.dart';
 import '../../../core/io/bounded_input.dart';
 import '../../../core/logging/app_log.dart';
-import '../../../core/platform/app_clipboard.dart';
 import '../../../core/platform/save_file_target.dart';
 import '../../../core/storage/cache_maintenance_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -29,6 +29,7 @@ import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/sleep_timer_sheet.dart';
 import 'settings_provider.dart';
 import 'glass_effect_sheet.dart';
+import 'mini_player_options.dart';
 import '../../search/presentation/search_provider.dart';
 import '../../playlist/data/playlist_repository.dart';
 import '../../playlist/presentation/playlist_provider.dart';
@@ -46,7 +47,6 @@ import 'app_log_screen.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../l10n/app_strings.dart';
-import '../../sync/data/sync_identity_store.dart';
 import '../../cloud/presentation/cloud_provider.dart';
 import '../../sync/presentation/cloud_sync_provider.dart';
 import '../../nas/domain/nas_url.dart';
@@ -73,10 +73,6 @@ import '../../ai/presentation/ai_schedule_provider.dart';
 import '../../local_music/presentation/scrape_provider.dart';
 
 const double settingsOptionMaxWidth = 340;
-
-final settingsDeviceIdProvider = FutureProvider<String>((ref) async {
-  return (await SyncIdentityStore().load()).deviceId;
-});
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({
@@ -174,7 +170,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    ref.watch(importedPlatformsProvider);
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     final isLandscapeShell = RootShellLayout.usesSideNavigationOf(context);
     final sections = _buildSections(context, ref, s);
@@ -416,7 +411,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final followsCover = ref.watch(coverThemedAccentProvider);
     final spectrumSupported = ref.watch(playerSpectrumSupportedProvider);
 
-    const toneAi = Color(0xFF8B5CF6);
     const toneSources = Color(0xFF38BDF8);
     const toneDownloads = Color(0xFF06B6D4);
     const tonePlayback = Color(0xFF6366F1);
@@ -510,7 +504,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               SettingsEntry(
                 title: s.platformApis,
-                subtitle: s.platformApisSubtitle,
+                subtitle: s.platformApisSubtitle(
+                  scope.watch(importedPlatformsProvider).length,
+                ),
                 icon: Icons.api_rounded,
                 iconTone: toneSources,
                 keywords: const [
@@ -584,24 +580,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
             onTap: _showSearchPreferences,
           ),
-          SettingsEntry(
-            title: s.smartPlaylists,
-            subtitle: s.smartPlaylistsSubtitle,
-            icon: Icons.auto_awesome_motion_rounded,
-            iconTone: toneSources,
-            keywords: const [
-              '智能',
-              'smart',
-              '歌单',
-              'playlist',
-              '规则',
-              'rule',
-              '最近添加',
-              '最常播放',
-            ],
-            onTap: () => context.push('/smart-playlists'),
-            captureExpandOrigin: true,
-          ),
         ],
       ),
       SettingsSectionSpec(
@@ -655,27 +633,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onTap: () => context.push('/equalizer'),
                 captureExpandOrigin: true,
               ),
-              SettingsEntry(
-                title: s.replayGain,
-                subtitle: s.replayGainSubtitle,
-                icon: Icons.volume_up_rounded,
-                iconTone: tonePlayback,
-                keywords: const [
-                  '响度',
-                  'replaygain',
-                  '音量',
-                  'volume',
-                  '均衡',
-                  'loudness',
-                  '归一',
-                ],
-                toggleValue: scope.watch(replayGainEnabledProvider),
-                onToggle: (value) {
-                  ref
-                      .read(replayGainEnabledProvider.notifier)
-                      .setEnabled(value);
-                },
-              ),
             ],
           ),
           SettingsEntry(
@@ -683,7 +640,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: s.autoResumeSubtitle,
             icon: Icons.play_circle_outline_rounded,
             iconTone: tonePlayback,
-            keywords: const ['续播', 'resume', 'autoplay', '自动播放', '接着播'],
+            keywords: const [
+              '续播',
+              'resume',
+              'autoplay',
+              '自动播放',
+              '自动恢复播放',
+              '接着播',
+            ],
             toggleValue: ref.watch(autoResumePlaybackProvider),
             onToggle: (value) {
               ref
@@ -691,6 +655,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   .setAutoResume(value);
             },
           ),
+          if (!kIsWeb &&
+              (defaultTargetPlatform == TargetPlatform.android ||
+                  defaultTargetPlatform == TargetPlatform.iOS ||
+                  Platform.operatingSystem == 'ohos'))
+            SettingsEntry(
+              title: s.resumeAfterInterruption,
+              subtitle: s.resumeAfterInterruptionSubtitle,
+              icon: Icons.play_circle_filled_rounded,
+              iconTone: tonePlayback,
+              keywords: const [
+                '音频焦点',
+                '打断',
+                '中断',
+                '来电',
+                '自动恢复播放',
+                '续播',
+                'audio focus',
+                'other apps',
+                'phone call',
+              ],
+              toggleValue: ref.watch(resumeAfterInterruptionProvider),
+              onToggle: (value) async {
+                try {
+                  await ref
+                      .read(resumeAfterInterruptionProvider.notifier)
+                      .setEnabled(value);
+                } catch (_) {
+                  if (context.mounted) {
+                    showAppNotification(
+                      s.saveFailed,
+                      type: AppNotificationType.error,
+                    );
+                  }
+                }
+              },
+            ),
           SettingsEntry(
             title: s.skipSilence,
             subtitle: s.skipSilenceSubtitle,
@@ -834,6 +834,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               'surface',
             ],
             onTap: () => showGlassEffectSheet(context),
+          ),
+          group(
+            title: s.miniPlayer,
+            subtitle: s.miniPlayerSummary,
+            icon: Icons.view_stream_outlined,
+            tone: toneAppearance,
+            keywords: const ['迷你播放条', '底部播放栏', 'mini player'],
+            entries: (scope) => miniPlayerOptions(
+              context,
+              ref,
+              scope.watch(miniPlayerSettingsProvider),
+              toneAppearance,
+            ),
           ),
           group(
             title: s.fullScreenPlayer,
@@ -1000,6 +1013,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               '模糊',
               'blur',
               '景深',
+              '逐字效果',
+              '逐字歌词',
+              '逐字高亮',
+              'KTV',
+              'karaoke',
+              'word by word',
               '翻译',
               'translation',
             ],
@@ -1223,70 +1242,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       SettingsSectionSpec(
         title: s.general,
         entries: [
-          group(
-            title: s.aiAndAutomation,
-            icon: Icons.auto_awesome_rounded,
-            tone: toneAi,
-            entries: (scope) => [
-              SettingsEntry(
-                title: s.aiSettingsTitle,
-                subtitle: s.aiSettingsSubtitle,
-                icon: Icons.tune_rounded,
-                iconTone: toneAi,
-                keywords: const [
-                  'ai',
-                  '设置',
-                  'settings',
-                  '密钥',
-                  'key',
-                  'api',
-                  '接口',
-                  'endpoint',
-                  '模型',
-                  'model',
-                ],
-                onTap: () => context.push('/ai-settings'),
-                captureExpandOrigin: true,
-              ),
-              SettingsEntry(
-                title: s.aiSchedulesTitle,
-                subtitle: s.aiSchedulesSubtitle,
-                icon: Icons.schedule_rounded,
-                iconTone: toneAi,
-                keywords: const [
-                  'ai',
-                  '定时',
-                  'schedule',
-                  '任务',
-                  'task',
-                  '自动化',
-                  'automation',
-                  '每天',
-                  '每周',
-                ],
-                onTap: () => context.push('/ai-schedules'),
-                captureExpandOrigin: true,
-              ),
-              SettingsEntry(
-                title: s.aiAssistantTitle,
-                subtitle: s.aiAssistantSubtitle,
-                icon: Icons.psychology_rounded,
-                iconTone: toneAi,
-                keywords: const [
-                  'ai',
-                  '助手',
-                  'assistant',
-                  '智能',
-                  '对话',
-                  'chat',
-                  '模型',
-                  'model',
-                ],
-                onTap: () => context.push('/ai-assistant'),
-                captureExpandOrigin: true,
-              ),
-            ],
-          ),
           SettingsEntry(
             title: s.language,
             subtitle: s.languageName(language),
@@ -1373,11 +1328,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
                 onTap: () => showDiagnosticLogOverlay(context),
               ),
-              _deviceIdEntry(
-                context,
-                scope.watch(settingsDeviceIdProvider).valueOrNull,
-                toneAbout,
-              ),
             ],
           ),
           SettingsEntry(
@@ -1413,31 +1363,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (time == null) return sync.message ?? s.cloudAccountSubtitle;
     final locale = MaterialLocalizations.of(context);
     return '${s.syncFinished} · ${locale.formatShortDate(time)} ${locale.formatTimeOfDay(TimeOfDay.fromDateTime(time))}';
-  }
-
-  SettingsEntry _deviceIdEntry(BuildContext context, String? full, Color tone) {
-    final s = S.of(context);
-    final raw = full?.replaceFirst('device_', '') ?? '';
-    final short = raw.length > 12
-        ? '${raw.substring(0, 8)}…${raw.substring(raw.length - 4)}'
-        : (raw.isEmpty ? s.loading : raw);
-    return SettingsEntry(
-      title: s.deviceUuid,
-      subtitle: short,
-      icon: Icons.perm_device_info_rounded,
-      iconTone: tone,
-      keywords: const ['uuid', '设备 ID', 'device id'],
-      trailing: full == null
-          ? const SizedBox.shrink()
-          : const Icon(Icons.copy_rounded, size: 16),
-      onTap: full == null
-          ? null
-          : () async {
-              unawaited(HapticFeedback.selectionClick());
-              await setClipboardText(full);
-              if (context.mounted) showAppNotification(s.deviceUuidCopied);
-            },
-    );
   }
 
   Future<void> _showGroup(
@@ -1525,8 +1450,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  /// 一行的渲染入口。列表在调用处给每一行套一层 [RepaintBoundary]（见
-  /// build 里 `addRepaintBoundaries: false` 的注释），这里只管内容。
+  /// 分区卡片管理整体图层，跳转行由 [_SettingsNavTile] 提供独立的展开动画起点。
   Widget _buildEntry(
     BuildContext context,
     SettingsEntry entry, {
@@ -1755,6 +1679,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         downloadQualityProvider,
         wifiOnlyDownloadProvider,
         autoResumePlaybackProvider,
+        resumeAfterInterruptionProvider,
         androidFloatingPlayerProvider,
         forceLandscapeProvider,
         landscapeScaleProvider,
@@ -1764,7 +1689,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         pitchSemitonesProvider,
         skipSilenceEnabledProvider,
         playbackFadeEnabledProvider,
-        replayGainEnabledProvider,
         lockScreenLyricEnabledProvider,
         desktopLyricEnabledProvider,
         desktopLyricLockedProvider,
@@ -1774,6 +1698,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         defaultSearchPlatformProvider,
         searchHiddenKeywordsProvider,
         playerBackdropBlurProvider,
+        miniPlayerSettingsProvider,
         playerBackdropScrimProvider,
         glassOpacityProvider,
         equalizerProvider,
@@ -1785,6 +1710,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         lyricAlignProvider,
         lyricTextAlignProvider,
         lyricTranslationProvider,
+        lyricWordModeProvider,
         lyricBlurProvider,
         lyricEntranceProvider,
         coverThemedAccentProvider,
@@ -2000,14 +1926,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           for (final provider in <ProviderOrFamily>[
             accentColorProvider,
             playerBackdropBlurProvider,
+            miniPlayerSettingsProvider,
             playerBackdropScrimProvider,
             glassOpacityProvider,
             glassBlurProvider,
             liquidGlassProvider,
-            replayGainEnabledProvider,
             skipSilenceEnabledProvider,
             lockScreenLyricEnabledProvider,
             lyricTranslationProvider,
+            lyricWordModeProvider,
             lyricScaleProvider,
             lyricAlignProvider,
             lyricTextAlignProvider,

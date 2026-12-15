@@ -27,7 +27,6 @@ const _pageSources = <String, String>{
   'AI 定时任务': 'lib/features/ai/presentation/ai_schedules_screen.dart',
   'AI 助手': 'lib/features/ai/presentation/ai_assistant_screen.dart',
   '均衡器': 'lib/features/equalizer/presentation/equalizer_screen.dart',
-  '智能歌单': 'lib/features/playlist/presentation/smart_playlists_screen.dart',
   '本地音乐设置': 'lib/features/local_music/presentation/local_music_screen.dart',
   '文件管理':
       'lib/features/local_music/presentation/local_file_manager_screen.dart',

@@ -194,6 +194,78 @@ abstract class AppLocalizations {
   /// **'Full-screen player'**
   String get fullScreenPlayer;
 
+  /// No description provided for @miniPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Mini player'**
+  String get miniPlayer;
+
+  /// No description provided for @miniPlayerSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitle, controls and gestures'**
+  String get miniPlayerSummary;
+
+  /// No description provided for @miniHideIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide when no song is loaded'**
+  String get miniHideIdle;
+
+  /// No description provided for @miniProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Show progress along the bottom'**
+  String get miniProgress;
+
+  /// No description provided for @miniSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitle'**
+  String get miniSubtitle;
+
+  /// No description provided for @miniLiveLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Live lyrics'**
+  String get miniLiveLyrics;
+
+  /// No description provided for @miniAlternate.
+  ///
+  /// In en, this message translates to:
+  /// **'Alternate artist and lyrics'**
+  String get miniAlternate;
+
+  /// No description provided for @miniControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize controls'**
+  String get miniControls;
+
+  /// No description provided for @miniControlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select buttons and drag the handles to reorder'**
+  String get miniControlHint;
+
+  /// No description provided for @miniSwipeTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left or right to change tracks'**
+  String get miniSwipeTrack;
+
+  /// No description provided for @miniSwipeExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe up to open the player'**
+  String get miniSwipeExpand;
+
+  /// No description provided for @miniHoldQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press to open the queue'**
+  String get miniHoldQueue;
+
   /// No description provided for @screenAndLayout.
   ///
   /// In en, this message translates to:
@@ -229,12 +301,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Backup & restore'**
   String get backupAndRestore;
-
-  /// No description provided for @aiAndAutomation.
-  ///
-  /// In en, this message translates to:
-  /// **'AI & automation'**
-  String get aiAndAutomation;
 
   /// No description provided for @diagnosticInfo.
   ///
@@ -391,6 +457,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Resume the last song on launch'**
   String get autoResumeSubtitle;
+
+  /// No description provided for @resumeAfterInterruption.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume after interruptions'**
+  String get resumeAfterInterruption;
+
+  /// No description provided for @resumeAfterInterruptionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume music paused by another app when the system allows it'**
+  String get resumeAfterInterruptionSubtitle;
 
   /// No description provided for @floatingPlayer.
   ///
@@ -962,23 +1040,11 @@ abstract class AppLocalizations {
   /// **'Version'**
   String get version;
 
-  /// No description provided for @deviceUuid.
-  ///
-  /// In en, this message translates to:
-  /// **'Device UUID'**
-  String get deviceUuid;
-
   /// No description provided for @loading.
   ///
   /// In en, this message translates to:
   /// **'Loading…'**
   String get loading;
-
-  /// No description provided for @deviceUuidCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Device UUID copied'**
-  String get deviceUuidCopied;
 
   /// No description provided for @diagnostics.
   ///
@@ -5012,12 +5078,6 @@ abstract class AppLocalizations {
   /// **'AI assistant'**
   String get aiAssistantTitle;
 
-  /// No description provided for @aiAssistantSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Play, queue, and change settings in one sentence'**
-  String get aiAssistantSubtitle;
-
   /// No description provided for @aiAssistantPlaceholder.
   ///
   /// In en, this message translates to:
@@ -5221,12 +5281,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AI'**
   String get aiSectionTitle;
-
-  /// No description provided for @aiSettingsSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Endpoint, key and model'**
-  String get aiSettingsSubtitle;
 
   /// No description provided for @aiSchedulesTitle.
   ///
@@ -5696,18 +5750,6 @@ abstract class AppLocalizations {
   /// **'No AutoEQ curve found in this file'**
   String get autoEqImportFailed;
 
-  /// No description provided for @replayGain.
-  ///
-  /// In en, this message translates to:
-  /// **'Loudness normalisation'**
-  String get replayGain;
-
-  /// No description provided for @replayGainSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Level volume across albums with ReplayGain tags'**
-  String get replayGainSubtitle;
-
   /// No description provided for @lockScreenLyric.
   ///
   /// In en, this message translates to:
@@ -5717,7 +5759,7 @@ abstract class AppLocalizations {
   /// No description provided for @lockScreenLyricSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Shows the current line on the lock screen'**
+  /// **'Show the current line in place of the artist in system media controls'**
   String get lockScreenLyricSubtitle;
 
   /// No description provided for @desktopLyricWindow.
@@ -5821,12 +5863,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'In your library but never played'**
   String get smartNeverPlayedHint;
-
-  /// No description provided for @smartFavoritesHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Your liked songs'**
-  String get smartFavoritesHint;
 
   /// No description provided for @smartEmpty.
   ///
@@ -6077,7 +6113,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricDisplaySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Blur, font, text size and timing offset'**
+  /// **'Word highlighting, blur, font, size and timing offset'**
   String get lyricDisplaySubtitle;
 
   /// No description provided for @lyricOffset.
@@ -6175,6 +6211,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Entrance'**
   String get lyricEntrance;
+
+  /// No description provided for @lyricWordMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Word highlighting'**
+  String get lyricWordMode;
+
+  /// No description provided for @lyricWordOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get lyricWordOff;
+
+  /// No description provided for @lyricWordTimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed only'**
+  String get lyricWordTimed;
+
+  /// No description provided for @lyricWordEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill gaps'**
+  String get lyricWordEstimate;
+
+  /// No description provided for @lyricWordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed only uses the original word timings. Fill gaps estimates missing timings, so highlights may not match the vocals exactly.'**
+  String get lyricWordHint;
 
   /// No description provided for @lyricEntranceSlide.
   ///
@@ -6971,8 +7037,8 @@ abstract class AppLocalizations {
   /// No description provided for @platformApisSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Built-in requests, plus platforms you import'**
-  String get platformApisSubtitle;
+  /// **'{count, plural, =1{1 platform connected} other{{count} platforms connected}}'**
+  String platformApisSubtitle(int count);
 
   /// No description provided for @platformApiExportJson.
   ///

@@ -589,7 +589,24 @@ void main() {
       ),
     );
 
+    void checkGlass() {
+      final button = find.byType(SearchGoButton);
+      LiquidGlassSurface glass(Finder control) => tester.widget(
+        find.ancestor(of: control, matching: find.byType(LiquidGlassSurface)),
+      );
+      final field = glass(find.byType(SearchFieldBar));
+      final submit = glass(button);
+      expect(submit.blur, field.blur);
+      expect(submit.tint, field.tint);
+      expect(submit.keepBlurWhileScrolling, field.keepBlurWhileScrolling);
+      final material = tester.widget<Material>(
+        find.descendant(of: button, matching: find.byType(Material)),
+      );
+      expect(material.type, MaterialType.transparency);
+    }
+
     // 空输入时按钮只是把焦点交回输入行，不发请求。
+    checkGlass();
     await tester.tap(find.byType(SearchGoButton));
     await tester.pumpAndSettle();
     expect(searches, isEmpty);
@@ -600,6 +617,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), '晴天');
     await tester.pump();
+    checkGlass();
     await tester.tap(find.byType(SearchGoButton));
     await tester.pumpAndSettle();
     expect(searches, ['晴天']);

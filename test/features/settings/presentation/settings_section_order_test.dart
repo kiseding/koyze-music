@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:koyze/core/app_version.dart';
 import 'package:koyze/core/audio/equalizer_bridge.dart';
+import 'package:koyze/core/music_source/platform/imported_platform_store.dart';
+import 'package:koyze/core/music_source/platform/platform_api_config.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/features/equalizer/presentation/equalizer_provider.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
@@ -12,7 +14,9 @@ import 'package:koyze/features/settings/presentation/settings_screen.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 
 void main() {
-  testWidgets('账号置顶，音乐相关分区优先，AI 与重置归入通用', (tester) async {
+  testWidgets('设置分区顺序正确，音源管理实时显示接入平台数', (tester) async {
+    ImportedPlatformRegistry.clearForTesting();
+    addTearDown(ImportedPlatformRegistry.clearForTesting);
     tester.view.physicalSize = const Size(390, 6000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -28,7 +32,6 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
-        settingsDeviceIdProvider.overrideWith((ref) async => 'device_test'),
         sleepTimerProvider.overrideWith(() => SleepTimerNotifier(() async {})),
         // 频谱条要引擎真的吐 FFT 才可用，测试里没有播放引擎，直接放行。
         playerSpectrumSupportedProvider.overrideWithValue(true),
@@ -84,7 +87,7 @@ void main() {
       (4, ['歌词显示', '锁屏歌词']),
       (5, ['下载设置', '缓存管理']),
       (6, ['备份与恢复']),
-      (7, ['AI 与自动化', '语言', '恢复默认设置']),
+      (7, ['语言', '恢复默认设置']),
     ]) {
       var previous = tops[index];
       for (final label in labels) {
@@ -94,7 +97,14 @@ void main() {
         previous = y;
       }
     }
-    for (final label in ['自定义源', '平台接口', '下载管理', '清除缓存', '设备 UUID']) {
+    for (final label in [
+      'AI 与自动化',
+      '智能歌单',
+      '自定义源',
+      '平台接口',
+      '下载管理',
+      '清除缓存',
+    ]) {
       expect(find.text(label), findsNothing);
     }
     expect(find.text(kAppVersionLabel), findsOneWidget);
@@ -106,9 +116,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('自定义源'), findsOneWidget);
     expect(find.text('平台接口'), findsOneWidget);
+    expect(find.text('已接入 0 个平台'), findsOneWidget);
+    ImportedPlatformRegistry.upsert(
+      ImportedPlatform(
+        api: const PlatformApi(
+          platformId: 'example',
+          name: '测试',
+          shortName: '测试',
+          baseUrl: '',
+          userAgent: '',
+          referer: '',
+          calls: [],
+        ),
+        importedAt: DateTime(2026),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('已接入 1 个平台'), findsOneWidget);
+    ImportedPlatformRegistry.clearForTesting();
+    await tester.pumpAndSettle();
+    expect(find.text('已接入 0 个平台'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('诊断信息'));
+    await tester.pumpAndSettle();
+    expect(find.text('实时诊断日志').hitTestable(), findsOneWidget);
+    expect(find.text('设备 UUID'), findsNothing);
   });
 
-  testWidgets('音效包含均衡器和响度归一化，频谱样式随播放器开关实时显隐', (tester) async {
+  testWidgets('音效保留均衡器，频谱样式随播放器开关实时显隐', (tester) async {
     tester.view.physicalSize = const Size(390, 6000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -124,7 +160,6 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
-        settingsDeviceIdProvider.overrideWith((ref) async => 'device_test'),
         sleepTimerProvider.overrideWith(() => SleepTimerNotifier(() async {})),
         // 频谱条要引擎真的吐 FFT 才可用，测试里没有播放引擎，直接放行。
         playerSpectrumSupportedProvider.overrideWithValue(true),
@@ -147,8 +182,9 @@ void main() {
 
     await tester.tap(find.text('音效'));
     await tester.pumpAndSettle();
-    expect(find.text('均衡器'), findsOneWidget);
-    expect(find.text('响度归一化'), findsOneWidget);
+    // 背后的音效分组也以「均衡器」作副标题，只检查弹层里能点的入口。
+    expect(find.text('均衡器').hitTestable(), findsOneWidget);
+    expect(find.text('响度归一化'), findsNothing);
     expect(find.text('实时频谱'), findsNothing);
     await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pumpAndSettle();

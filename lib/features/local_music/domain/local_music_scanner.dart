@@ -5,7 +5,6 @@ import 'dart:typed_data';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 
-import '../../../core/audio/replay_gain.dart';
 import 'local_music_debug_log.dart';
 import 'local_scan_rules.dart';
 import '../../../core/logging/app_log.dart';
@@ -58,7 +57,6 @@ class LocalTrack {
     this.androidSource,
     this.safRoot,
     this.mimeType,
-    this.replayGainDb,
   });
 
   final String path;
@@ -86,9 +84,6 @@ class LocalTrack {
   final String? safRoot;
   final String? mimeType;
 
-  /// ReplayGain 曲目增益（dB）。null 表示文件里没有这个标签。
-  final double? replayGainDb;
-
   LocalTrack copyWith({String? title, String? artist, String? album}) {
     return LocalTrack(
       path: path,
@@ -109,7 +104,6 @@ class LocalTrack {
       androidSource: androidSource,
       safRoot: safRoot,
       mimeType: mimeType,
-      replayGainDb: replayGainDb,
     );
   }
 }
@@ -126,7 +120,6 @@ class LocalTagProbe {
     this.durationMs,
     this.bitrate,
     this.artwork,
-    this.replayGainDb,
   });
 
   final String? title;
@@ -135,7 +128,6 @@ class LocalTagProbe {
   final int? durationMs;
   final int? bitrate;
   final Uint8List? artwork;
-  final double? replayGainDb;
 }
 
 /// Argument for [probeTagsOnWorker].
@@ -144,28 +136,6 @@ class LocalScanProbeRequest {
 
   final String path;
   final bool getImage;
-}
-
-/// 读文件开头一段解析 ReplayGain。
-///
-/// 只读前 512 KB：标签块远小于这个量级，而整文件读进来会在大文件上
-/// 把一次扫描变成磁盘压力测试。必须是顶层函数——它要在 worker isolate 里跑。
-double? probeReplayGainDb(File file) {
-  RandomAccessFile? handle;
-  try {
-    handle = file.openSync();
-    final head = handle.readSync(512 * 1024);
-    return readReplayGainDb(head);
-  } catch (_) {
-    return null;
-  } finally {
-    try {
-      handle?.closeSync();
-    } catch (error) {
-      AppLog.instance.record('local_music', 'cancelled or stale handle: $error', level: AppLogLevel.warning);
-      // 已经关闭或句柄失效，忽略。
-    }
-  }
 }
 
 AudioMetadata _readMetadataWithArtworkFallbackInWorker(File file) {
@@ -198,7 +168,6 @@ LocalTagProbe probeTagsOnWorker(LocalScanProbeRequest request) {
       durationMs: tag.duration?.inMilliseconds,
       bitrate: bitrate is int && bitrate > 0 ? bitrate : null,
       artwork: artwork,
-      replayGainDb: probeReplayGainDb(file),
     );
   } on Object {
     // A malformed or unsupported tag block must not drop the file: the caller
@@ -494,7 +463,6 @@ class LocalMusicScanner {
         folderArtworkPath: hasEmbeddedArtwork
             ? null
             : await _folderArtworkFor(file.path),
-        replayGainDb: tag.replayGainDb,
       );
     } catch (error, stackTrace) {
       LocalMusicDebugLog.warning(

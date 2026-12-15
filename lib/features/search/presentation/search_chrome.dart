@@ -236,13 +236,11 @@ class SearchGoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppColors.accentOf(context);
-    final primary = AppColors.onScaffold(context);
-    final ink = AppColors.onAccentOf(context);
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: enabled ? accent : primary.withValues(alpha: 0.06),
+        // 与输入栏共用外层 controlBar 材质，输入状态只改变图标，不遮挡玻璃。
+        type: MaterialType.transparency,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -255,7 +253,7 @@ class SearchGoButton extends StatelessWidget {
                 Icons.search_rounded,
                 size: 21,
                 color: enabled
-                    ? ink
+                    ? AppColors.onScaffold(context)
                     : AppColors.mutedText(context).withValues(alpha: 0.8),
               ),
             ),

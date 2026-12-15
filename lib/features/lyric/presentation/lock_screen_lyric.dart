@@ -1,57 +1,67 @@
-import 'package:audio_service/audio_service.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/audio/audio_handler.dart';
+import '../../../core/audio/lock_screen_audio_handler.dart';
+import '../../player/presentation/player_provider.dart';
 import '../../settings/presentation/settings_provider.dart';
 import 'lyric_provider.dart';
 
-/// 把当前歌词行同步到锁屏 / 通知栏。
-///
-/// 实现方式是改写 `MediaItem.displaySubtitle`——Android 的 MediaStyle 通知与
-/// iOS 的 Now Playing 都读这个字段，改它不需要任何原生代码。
-///
-/// 代价是每次更新都会让 `mediaItem` 流发一次事件，进而重建所有依赖
-/// 「当前歌曲」的 provider。所以这里做了三件事：
-/// * 默认关闭，用户主动打开才启用；
-/// * 只在歌词行变化时写，且两次写入至少间隔 [minInterval]；
-/// * 恢复成「歌手 · 专辑」而不是留下最后一句歌词。
-///
-/// 已知限制：它只是「当前行」，不是滚动的逐字歌词；真要逐字得改 Android
-/// 通知布局，那是原生工作量。
-const Duration lockScreenLyricMinInterval = Duration(seconds: 8);
+/// 熄屏时没有 Flutter 帧，不能等派生 provider 在下一帧重建。
+/// 直接订阅进度、媒体和歌词加载事件，在同一轮事件结束后读取校准过的时间轴。
+void Function() bindLockScreenLyrics(
+  ProviderContainer container,
+  LockScreenAudioHandler handler,
+) {
+  final subscriptions = <ProviderSubscription<Object?>>[];
+  var scheduled = false;
 
-final lockScreenLyricProvider = Provider<void>((ref) {
-  DateTime lastWrite = DateTime.fromMillisecondsSinceEpoch(0);
-  int lastIndex = -2;
+  void refresh() {
+    if (scheduled) return;
+    scheduled = true;
+    scheduleMicrotask(() {
+      scheduled = false;
+      if (subscriptions.isEmpty) return;
+      // 先刷新当前歌曲，触发 LyricNotifier 切歌并清空上一首的歌词。
+      final music = container.read(currentMusicProvider);
+      final lyrics = container.read(currentLyricLoadProvider).lyrics;
+      final index = lyrics.getTimedLineIndex(
+        container.read(lyricPositionProvider),
+      );
+      final line = index < 0 ? '' : lyrics.lines[index].text.trim();
+      handler.updateLyric(
+        music == null || line.isEmpty
+            ? null
+            : (mediaId: music.identityKey, line: line),
+      );
+    });
+  }
 
-  ref.listen<int>(currentLineIndexProvider, (_, index) {
-    if (!ref.read(lockScreenLyricEnabledProvider)) return;
-    if (index == lastIndex) return;
-    lastIndex = index;
-    final now = DateTime.now();
-    if (now.difference(lastWrite) < lockScreenLyricMinInterval) return;
+  void stop() {
+    for (final subscription in subscriptions) {
+      subscription.close();
+    }
+    subscriptions.clear();
+  }
 
-    final handler = audioHandler;
-    if (handler is! LxAudioHandler) return;
-    final item = handler.mediaItem.value;
-    if (item == null) return;
-
-    final lyrics = ref.read(currentLyricProvider);
-    final line = index >= 0 && index < lyrics.lines.length
-        ? lyrics.lines[index].text.trim()
-        : '';
-    final base = _baseSubtitle(item);
-    final next = line.isEmpty ? base : line;
-    if (item.displaySubtitle == next) return;
-    lastWrite = now;
-    handler.mediaItem.add(item.copyWith(displaySubtitle: next));
-  });
-});
-
-String _baseSubtitle(MediaItem item) {
-  final artist = (item.extras?['singer'] ?? item.artist)?.toString().trim();
-  final album = (item.extras?['album'] ?? item.album)?.toString().trim();
-  if (artist == null || artist.isEmpty) return album ?? '';
-  if (album == null || album.isEmpty) return artist;
-  return '$artist · $album';
+  final toggle = container.listen(lockScreenLyricEnabledProvider, (_, enabled) {
+    stop();
+    if (!enabled) {
+      handler.updateLyric(null);
+      return;
+    }
+    for (final source in <ProviderListenable<Object?>>[
+      currentMediaItemProvider,
+      currentLyricLoadProvider,
+      playerPositionProvider,
+      lyricOffsetProvider,
+    ]) {
+      subscriptions.add(container.listen(source, (_, _) => refresh()));
+    }
+    refresh();
+  }, fireImmediately: true);
+  return () {
+    toggle.close();
+    stop();
+  };
 }

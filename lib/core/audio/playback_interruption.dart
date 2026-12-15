@@ -20,8 +20,7 @@ enum InterruptionAction {
 /// headphone unplug) and decides what to do on each transition.
 ///
 /// Interruptions nest: a call can begin while a navigation prompt is already
-/// ducking us. Only the outermost begin/end pair is allowed to change playback
-/// state, which is why every transition returns `none` while `depth > 0`.
+/// ducking us. A pause takes precedence over ducking until the last end.
 ///
 /// The three pieces of state that must survive until the outermost end:
 ///
@@ -38,14 +37,16 @@ class AudioInterruptionPolicy {
   bool _mayResume = true;
 
   bool get active => _depth > 0;
+  bool get blocksPlayback => active && !_ducking;
+  bool get mayResume => _mayResume;
   int get depth => _depth;
 
   InterruptionAction onBegin({required bool wasPlaying, bool duck = false}) {
     _depth++;
-    if (_depth > 1) return InterruptionAction.none;
+    if (_depth > 1 && (!_ducking || duck)) return InterruptionAction.none;
     _ownsPause = wasPlaying && !duck;
     _ducking = duck;
-    _mayResume = true;
+    if (_depth == 1) _mayResume = true;
     if (duck) return InterruptionAction.duck;
     return wasPlaying
         ? InterruptionAction.pausePreservingIntent

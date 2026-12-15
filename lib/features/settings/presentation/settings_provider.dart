@@ -4,12 +4,19 @@ import '../../../core/audio/audio_enhancement.dart';
 import '../../../core/storage/cache_maintenance_service.dart';
 import '../../../core/widgets/compact_high_resolution_scale.dart';
 import '../../player/domain/player_spectrum_settings.dart';
+import '../../player/domain/mini_player_settings.dart';
 
 import 'settings_notifiers.dart';
 
 export '../../../core/widgets/compact_high_resolution_scale.dart'
     show LandscapeUiScale, landscapeUiScaleFromStorage;
 export 'settings_notifiers.dart';
+export '../../player/domain/mini_player_settings.dart';
+
+final miniPlayerSettingsProvider =
+    NotifierProvider<MiniPlayerSettingsNotifier, MiniPlayerSettings>(
+      MiniPlayerSettingsNotifier.new,
+    );
 
 // 音质选择
 enum AudioQualityOption {
@@ -71,6 +78,12 @@ final autoResumePlaybackProvider =
       AutoResumePlaybackNotifier.new,
     );
 
+/// 音频焦点归还时是否自动续播，与冷启动恢复独立。
+final resumeAfterInterruptionProvider =
+    NotifierProvider<ResumeAfterInterruptionNotifier, bool>(
+      ResumeAfterInterruptionNotifier.new,
+    );
+
 /// Android overlay player. Off until the user enables it.
 final androidFloatingPlayerProvider =
     NotifierProvider<AndroidFloatingPlayerNotifier, bool>(
@@ -123,11 +136,6 @@ final desktopLyricFontSizeProvider =
     NotifierProvider<DesktopLyricFontSizeNotifier, int>(
       DesktopLyricFontSizeNotifier.new,
     );
-
-/// 响度均衡（ReplayGain）开关。
-final replayGainEnabledProvider = NotifierProvider<ReplayGainNotifier, bool>(
-  ReplayGainNotifier.new,
-);
 
 /// 播放倍速（0.5~2.0 的离散档位）。
 final playbackSpeedProvider = NotifierProvider<PlaybackSpeedNotifier, double>(
@@ -235,9 +243,13 @@ final lyricAlignProvider = NotifierProvider<LyricAlignNotifier, double>(
 );
 
 /// 歌词的水平对齐（0 靠左 / 1 居中 / 2 靠右）。
-final lyricTextAlignProvider =
-    NotifierProvider<LyricTextAlignNotifier, int>(
-      LyricTextAlignNotifier.new,
+final lyricTextAlignProvider = NotifierProvider<LyricTextAlignNotifier, int>(
+  LyricTextAlignNotifier.new,
+);
+
+final lyricWordModeProvider =
+    NotifierProvider<LyricWordModeNotifier, LyricWordMode>(
+      LyricWordModeNotifier.new,
     );
 
 /// 是否显示翻译行。

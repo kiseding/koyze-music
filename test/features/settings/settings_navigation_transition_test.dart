@@ -35,7 +35,6 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
-        settingsDeviceIdProvider.overrideWith((ref) async => 'device_test'),
         sleepTimerProvider.overrideWith(
           () => SleepTimerNotifier(() async {}),
         ),
@@ -119,7 +118,6 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
-        settingsDeviceIdProvider.overrideWith((ref) async => 'device_test'),
         sleepTimerProvider.overrideWith(
           () => SleepTimerNotifier(() async {}),
         ),
@@ -183,9 +181,6 @@ void main() {
       '/download-folder',
       '/local-music',
       '/custom-source',
-      '/ai-assistant',
-      '/ai-settings',
-      '/ai-schedules',
       '/subsonic-settings',
       '/equalizer',
       '/sync',
@@ -202,9 +197,14 @@ void main() {
 
     expect(source, isNot(contains('重复歌曲')));
     expect(source, isNot(contains('/duplicates')));
-    // 这两项有更贴切的入口，设置页里不再重复放一份：音源检测在音源卡片上，
-    // AI 歌单已并入 AI 助手。
-    for (final retired in ['/source-check', '/ai-playlist']) {
+    // 音源检测在音源卡片上，AI 设置和定时任务在聊天页。
+    for (final retired in [
+      '/source-check',
+      '/ai-playlist',
+      '/ai-assistant',
+      '/ai-settings',
+      '/ai-schedules',
+    ]) {
       expect(
         source,
         isNot(contains(retired)),

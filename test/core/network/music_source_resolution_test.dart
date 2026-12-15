@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/audio/playback_cache_service.dart';
 import 'package:koyze/core/network/music_source_service.dart';
 import 'package:koyze/core/network/play_url_result.dart';
 import 'package:koyze/core/music_source/platform/built_in_source_manager.dart';
@@ -172,6 +173,90 @@ void main() {
       expect(await service.matchPlaybackFallback(original, 'tx', null), isNull);
     },
   );
+
+  test('失效地址先换同音质备用源，跳过重复地址，成功即停止', () async {
+    final calls = <String>[];
+    final attempts = <String>[];
+    final service = MusicSourceService(
+      CustomSourceService(),
+      platformManager: BuiltInSourceManager(
+        platforms: [_SearchPlatform(platformId: 'tx')],
+      ),
+      enabledCustomSourceIds: () => [
+        'denied',
+        'duplicate',
+        'invalid',
+        'backup',
+        'unused',
+      ],
+      customSourceQualityResolver: (source, music, quality, token) async {
+        calls.add('$source:$quality');
+        final host = source == 'duplicate' ? 'denied' : source;
+        return PlayUrlResult(
+          url: 'https://$host.example/song.mp3',
+          requestedQuality: quality,
+          actualQuality: quality,
+          platform: music.platform,
+        );
+      },
+    );
+    final resolver = PlaybackUrlResolver<MusicItem>(
+      loadCandidates:
+          (music, {fallbackPlatform, required preferredQuality, cancelToken}) =>
+              service.playbackCandidates(
+                music,
+                preferredQuality: preferredQuality,
+                cancelToken: cancelToken,
+              ),
+      songIdFor: service.songIdOf,
+      acquireOrDownload:
+          ({
+            required remoteUrl,
+            required platform,
+            required songId,
+            required quality,
+          }) async {
+            attempts.add(Uri.parse(remoteUrl).host);
+            if (remoteUrl.contains('denied')) {
+              throw const PlaybackCacheTerminalHttpException(403);
+            }
+            return null;
+          },
+      validateStream:
+          ({required remoteUrl, required platform, required quality}) async =>
+              remoteUrl.contains('backup'),
+    );
+    final result = await resolver.resolve(item, preferredQuality: '320k');
+    expect(result?.playableUrl, 'https://backup.example/song.mp3');
+    expect(result?.qualityExtras['songId'], item.id);
+    expect(calls, [
+      'denied:320k',
+      'duplicate:320k',
+      'invalid:320k',
+      'backup:320k',
+    ]);
+    expect(attempts, ['denied.example', 'invalid.example', 'backup.example']);
+  });
+
+  test('单个脚本超时后仍能使用备用源，整首任务未取消', () async {
+    final token = CancelToken();
+    final service = MusicSourceService(
+      CustomSourceService(),
+      sourceAttemptTimeout: const Duration(milliseconds: 20),
+      enabledCustomSourceIds: () => ['timeout', 'backup'],
+      customSourceQualityResolver: (source, music, quality, token) async {
+        if (source == 'timeout') return Completer<PlayUrlResult?>().future;
+        return playable(quality);
+      },
+    );
+    final result = await service.resolvePlayableUrl(
+      item,
+      preferredQuality: '320k',
+      cancelToken: token,
+    );
+    expect(result?.url, playable('320k').url);
+    expect(token.isCancelled, isFalse);
+  });
 
   test('unknown platform is not remapped to another platform', () {
     // 只有已注册（用户导入）的平台会被保留，未注册的 id 一律清空。

@@ -46,6 +46,7 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
     final align = ref.watch(lyricAlignProvider);
     final textAlign = ref.watch(lyricTextAlignProvider);
     final translation = ref.watch(lyricTranslationProvider);
+    final wordMode = ref.watch(lyricWordModeProvider);
     final blur = ref.watch(lyricBlurProvider);
     final entrance =
         LyricEntranceStyle.values[ref.watch(lyricEntranceProvider).clamp(0, 3)];
@@ -67,6 +68,7 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
               scale: scale,
               blur: blur,
               showTranslation: translation,
+              wordMode: wordMode,
               entrance: entrance,
               fontFamily: font.family,
               textAlign: textAlign,
@@ -77,6 +79,18 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
             ),
             _LyricSectionCard(
               children: [
+                _LyricChoiceRow(
+                  label: s.lyricWordMode,
+                  values: [
+                    (LyricWordMode.off.index, s.lyricWordOff),
+                    (LyricWordMode.timed.index, s.lyricWordTimed),
+                    (LyricWordMode.estimate.index, s.lyricWordEstimate),
+                  ],
+                  selected: wordMode.index,
+                  onSelected: (index) =>
+                      _setWordMode(LyricWordMode.values[index]),
+                  hint: s.lyricWordHint,
+                ),
                 _LyricSlider(
                   label: s.lyricBlur,
                   valueText: '${(blur * 100).round()}%',
@@ -187,6 +201,7 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
               child: TextButton.icon(
                 onPressed: () {
                   HapticFeedback.selectionClick();
+                  _setWordMode(LyricWordMode.timed);
                   ref
                       .read(lyricOffsetProvider.notifier)
                       .setOffset(LyricOffsetNotifier.defaultOffsetMs);
@@ -287,6 +302,19 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
       );
     } finally {
       if (mounted) setState(() => _pickingFont = false);
+    }
+  }
+
+  Future<void> _setWordMode(LyricWordMode mode) async {
+    try {
+      await ref.read(lyricWordModeProvider.notifier).setMode(mode);
+    } catch (_) {
+      if (mounted) {
+        showAppNotification(
+          S.of(context).saveFailed,
+          type: AppNotificationType.error,
+        );
+      }
     }
   }
 
@@ -466,6 +494,7 @@ class _LyricSwitch extends StatelessWidget {
 class _LyricChoiceRow extends StatelessWidget {
   const _LyricChoiceRow({
     required this.label,
+    this.hint,
     required this.values,
     required this.selected,
     required this.onSelected,
@@ -473,6 +502,7 @@ class _LyricChoiceRow extends StatelessWidget {
 
   final String label;
   final List<(int, String)> values;
+  final String? hint;
   final int selected;
   final ValueChanged<int> onSelected;
 
@@ -517,6 +547,17 @@ class _LyricChoiceRow extends StatelessWidget {
             ),
           ),
         ),
+        if (hint != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            hint!,
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.4,
+              color: AppColors.mutedText(context),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -558,8 +599,9 @@ class _FontTile extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: (fontName == null ? AppColors.mutedText(context) : accent)
-                    .withValues(alpha: 0.14),
+                color:
+                    (fontName == null ? AppColors.mutedText(context) : accent)
+                        .withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Center(

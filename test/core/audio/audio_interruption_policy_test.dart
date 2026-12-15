@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:koyze/core/audio/audio_handler.dart';
 import 'package:koyze/core/audio/playback_command_coordinator.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
+import 'package:koyze/startup_audio_stack.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -155,9 +157,91 @@ void main() {
     expect(handler.userIntentGeneration, intentGeneration);
   });
 
-  test('handler ducks playback volume and restores it exactly', () async {
+  test('中断期间关闭续播，归还焦点后保持暂停，仍能手动继续', () async {
     final player = _InterruptionAudioPlayer();
     final handler = LxAudioHandler(player: player);
+    addTearDown(handler.dispose);
+    await handler.setPlaylist([_item('A'), _item('B')]);
+    await handler.beginAudioInterruption();
+    handler.resumeAfterInterruption = false;
+    final calls = player.playCalls;
+    await handler.endAudioInterruption(mayResume: true);
+    handler.debugEmitTrackCompleted();
+    await pumpEventQueue();
+    expect(player.playCalls, calls);
+    expect(handler.currentQueueIndex, 0);
+    expect(player.playing, isFalse);
+    await handler.play();
+    expect(player.playing, isTrue);
+  });
+
+  test('关闭续播时尊重中断期间的主动播放和切歌', () async {
+    final player = _InterruptionAudioPlayer();
+    final handler = LxAudioHandler(player: player)
+      ..resumeAfterInterruption = false;
+    addTearDown(handler.dispose);
+    await handler.setPlaylist([_item('A'), _item('B')]);
+    await handler.beginAudioInterruption();
+    await handler.play();
+    expect(player.playing, isFalse);
+    await handler.endAudioInterruption(mayResume: true);
+    expect(player.playing, isTrue);
+    await handler.beginAudioInterruption();
+    await handler.skipToQueueItem(1);
+    await handler.endAudioInterruption(mayResume: true);
+    expect(handler.currentQueueIndex, 1);
+    expect(player.playing, isTrue);
+  });
+
+  test('导航播报中遇到暂停型中断，最后只恢复音量', () async {
+    final player = _InterruptionAudioPlayer();
+    final handler = LxAudioHandler(player: player)
+      ..resumeAfterInterruption = false;
+    addTearDown(handler.dispose);
+    await handler.setPlaylist([_item('A')]);
+    handler.applyPlaybackVolume(0.8);
+    await handler.beginAudioInterruption(duck: true);
+    expect(player.playing, isTrue);
+    expect(player.volume, lessThan(0.8));
+    await handler.beginAudioInterruption();
+    await handler.endAudioInterruption(mayResume: true);
+    expect(player.playing, isFalse);
+    await handler.endAudioInterruption(mayResume: true);
+    expect(player.playing, isFalse);
+    expect(player.volume, closeTo(0.8, 0.0001));
+  });
+
+  test('iOS unknown 开始后按结束类型续播，Android 永久失焦不会锁住手动播放', () async {
+    final player = _InterruptionAudioPlayer();
+    final handler = LxAudioHandler(player: player);
+    addTearDown(handler.dispose);
+    await handler.setPlaylist([_item('A')]);
+    final begin = AudioInterruptionEvent(true, AudioInterruptionType.unknown);
+    for (final type in [
+      AudioInterruptionType.pause,
+      AudioInterruptionType.unknown,
+    ]) {
+      await handleSessionInterruption(handler, begin, platform: 'ios');
+      expect(player.playing, isFalse);
+      await handleSessionInterruption(
+        handler,
+        AudioInterruptionEvent(false, type),
+        platform: 'ios',
+      );
+      expect(player.playing, type == AudioInterruptionType.pause);
+    }
+    await handler.play();
+    await handleSessionInterruption(handler, begin, platform: 'android');
+    expect(handler.interruptionActive, isFalse);
+    expect(player.playing, isFalse);
+    await handler.play();
+    expect(player.playing, isTrue);
+  });
+
+  test('handler ducks playback volume and restores it exactly', () async {
+    final player = _InterruptionAudioPlayer();
+    final handler = LxAudioHandler(player: player)
+      ..resumeAfterInterruption = false;
     addTearDown(player.dispose);
     await handler.setPlaylist([_item('A')]);
     handler.applyPlaybackVolume(0.8);

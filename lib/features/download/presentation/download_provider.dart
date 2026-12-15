@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/download_service.dart';
+import '../domain/download_metadata.dart';
+import '../../lyric/presentation/lyric_provider.dart';
+import '../../../core/widgets/artwork_disk_cache.dart';
 import '../domain/download_task.dart';
 import '../../player/domain/music_item.dart';
 import '../../local_music/presentation/local_music_provider.dart';
@@ -20,6 +24,23 @@ final downloadServiceProvider = Provider<DownloadService>((ref) {
   final customDirectory = ref.read(downloadDirectoryProvider);
   final connectivity = Connectivity();
   final service = DownloadService(
+    metadataWriter: DownloadMetadataWriter(
+      loadLyrics: (song) => ref.read(lyricLoaderProvider)(song),
+      loadCover: (song) async {
+        final url = await ref
+            .read(musicSourceServiceProvider)
+            .resolveArtwork(song);
+        if (url == null || url.isEmpty) return null;
+        final uri = Uri.tryParse(url);
+        final file = uri?.scheme == 'file'
+            ? File.fromUri(uri!)
+            : await ArtworkDiskCache.instance.ensureLocalFile(url);
+        if (file == null || await file.length() > maxDownloadCoverBytes) {
+          return null;
+        }
+        return file.readAsBytes();
+      },
+    ),
     customDownloadDirectory: customDirectory,
     wifiOnly: wifiOnly,
     connectivity: connectivity.onConnectivityChanged.map((results) {

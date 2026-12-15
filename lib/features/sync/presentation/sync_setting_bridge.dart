@@ -72,12 +72,16 @@ final class SyncSettingBridge {
     toggle(flowingBackdropProvider, 'player_flowing_backdrop', (v) => v);
 
     // ---- 播放增强 ----
-    toggle(replayGainEnabledProvider, 'replay_gain_enabled', (v) => v);
     toggle(skipSilenceEnabledProvider, 'skip_silence_enabled', (v) => v);
 
     // ---- 歌词 ----
-    toggle(lockScreenLyricEnabledProvider, 'lock_screen_lyric_enabled', (v) => v);
+    toggle(
+      lockScreenLyricEnabledProvider,
+      'lock_screen_lyric_enabled',
+      (v) => v,
+    );
     toggle(lyricTranslationProvider, 'lyric_show_translation', (v) => v);
+    raw(lyricWordModeProvider, 'lyric_word_mode', (v) => v.name);
     raw(lyricScaleProvider, 'lyric_scale', _encodeDouble);
     raw(lyricAlignProvider, 'lyric_align', _encodeDouble);
     raw(lyricTextAlignProvider, 'lyric_text_align', (v) => '$v');
@@ -89,6 +93,11 @@ final class SyncSettingBridge {
     raw(precacheCountProvider, 'precache_recent_count', (v) => '$v');
 
     // ---- 结构化设置 ----
+    raw(
+      miniPlayerSettingsProvider,
+      'mini_player_v1',
+      (v) => jsonEncode(v.toJson()),
+    );
     raw(
       audioEnhancementProvider,
       'audio_enhancement_v1',
@@ -147,29 +156,27 @@ final class SyncSettingBridge {
       case 'audio_quality':
         final index = int.tryParse(value);
         if (index == null) return false;
-        final next = AudioQualityOption.values[(index).clamp(
-          0,
-          AudioQualityOption.values.length - 1,
-        )];
+        final next = AudioQualityOption
+            .values[(index).clamp(0, AudioQualityOption.values.length - 1)];
         await ref.read(audioQualityProvider.notifier).setQuality(next);
       case 'download_quality':
         final index = int.tryParse(value);
         if (index == null) return false;
-        final next = AudioQualityOption.values[(index).clamp(
-          0,
-          AudioQualityOption.values.length - 1,
-        )];
+        final next = AudioQualityOption
+            .values[(index).clamp(0, AudioQualityOption.values.length - 1)];
         await ref.read(downloadQualityProvider.notifier).setQuality(next);
       case 'wifi_only_download':
-        await ref.read(wifiOnlyDownloadProvider.notifier).setWifiOnly(
-          value == 'true',
-        );
+        await ref
+            .read(wifiOnlyDownloadProvider.notifier)
+            .setWifiOnly(value == 'true');
       case 'auto_resume_playback':
-        await ref.read(autoResumePlaybackProvider.notifier).setAutoResume(
-          value == 'true',
-        );
+        await ref
+            .read(autoResumePlaybackProvider.notifier)
+            .setAutoResume(value == 'true');
       case 'default_search_platform':
-        await ref.read(defaultSearchPlatformProvider.notifier).setPlatform(value);
+        await ref
+            .read(defaultSearchPlatformProvider.notifier)
+            .setPlatform(value);
       case 'app_language':
         await ref
             .read(appLanguageProvider.notifier)
@@ -179,11 +186,13 @@ final class SyncSettingBridge {
       case 'app_accent_color':
         final argb = int.tryParse(value);
         if (argb == null) return false;
-        await ref.read(accentColorProvider.notifier).setAccentColor(
-          Color(argb),
-        );
+        await ref
+            .read(accentColorProvider.notifier)
+            .setAccentColor(Color(argb));
       case 'accent_follows_cover':
-        ref.read(coverThemedAccentProvider.notifier).setEnabled(value == 'true');
+        ref
+            .read(coverThemedAccentProvider.notifier)
+            .setEnabled(value == 'true');
       case 'glass_surface_opacity':
         final parsed = double.tryParse(value);
         if (parsed == null) return false;
@@ -208,10 +217,10 @@ final class SyncSettingBridge {
         ref.read(flowingBackdropProvider.notifier).setEnabled(value == 'true');
 
       // ---- 播放增强 ----
-      case 'replay_gain_enabled':
-        ref.read(replayGainEnabledProvider.notifier).setEnabled(value == 'true');
       case 'skip_silence_enabled':
-        ref.read(skipSilenceEnabledProvider.notifier).setEnabled(value == 'true');
+        ref
+            .read(skipSilenceEnabledProvider.notifier)
+            .setEnabled(value == 'true');
 
       // ---- 歌词 ----
       case 'lock_screen_lyric_enabled':
@@ -220,6 +229,10 @@ final class SyncSettingBridge {
             .setEnabled(value == 'true');
       case 'lyric_show_translation':
         ref.read(lyricTranslationProvider.notifier).setEnabled(value == 'true');
+      case 'lyric_word_mode':
+        await ref
+            .read(lyricWordModeProvider.notifier)
+            .setMode(LyricWordMode.values.byName(value));
       case 'lyric_scale':
         final parsed = double.tryParse(value);
         if (parsed == null) return false;
@@ -250,6 +263,12 @@ final class SyncSettingBridge {
         ref.read(precacheCountProvider.notifier).setCount(count);
 
       // ---- 结构化设置 ----
+      case 'mini_player_v1':
+        final raw = _decodeJson(value);
+        if (raw is! Map<String, dynamic>) return false;
+        await ref
+            .read(miniPlayerSettingsProvider.notifier)
+            .update((_) => MiniPlayerSettings.fromJson(raw));
       case 'audio_enhancement_v1':
         final raw = _decodeJson(value);
         if (raw is! Map) return false;
@@ -265,15 +284,11 @@ final class SyncSettingBridge {
       case 'leaderboard_layout_v1':
         final raw = _decodeJson(value);
         if (raw is! List) return false;
-        await ref
-            .read(leaderboardLayoutProvider.notifier)
-            .applyRemoteLayout([
-              for (final item in raw)
-                if (item is Map)
-                  LeaderboardLayoutItem.fromJson(
-                    Map<String, dynamic>.from(item),
-                  ),
-            ]);
+        await ref.read(leaderboardLayoutProvider.notifier).applyRemoteLayout([
+          for (final item in raw)
+            if (item is Map)
+              LeaderboardLayoutItem.fromJson(Map<String, dynamic>.from(item)),
+        ]);
       case 'home_quick_features_v2':
         final raw = _decodeJson(value);
         if (raw is! Map) return false;
@@ -310,7 +325,9 @@ final class SyncSettingBridge {
   static String _encodeDouble(double value) {
     final fixed = value.toStringAsFixed(4);
     if (!fixed.contains('.')) return fixed;
-    return fixed.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+    return fixed
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
   }
 
   static String _encodeColor(Color value) => value.toARGB32().toString();

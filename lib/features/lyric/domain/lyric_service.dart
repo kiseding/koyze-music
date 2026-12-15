@@ -56,6 +56,21 @@ class LyricService {
       }
     }
 
+    final localPath =
+        music.source == 'local' || music.meta?['downloaded'] == true
+        ? (music.meta?['filePath']?.toString())
+        : null;
+    if (localPath != null && localPath.isNotEmpty) {
+      final embedded = await compute(readEmbeddedLyric, localPath);
+      if (embedded != null && embedded.trim().isNotEmpty) {
+        final lyrics = _parseLyricString(embedded);
+        if (lyrics.isNotEmpty) {
+          _cache.set(cacheKey, lyrics);
+          return lyrics;
+        }
+      }
+    }
+
     if (_preferredLyricLoader != null || _musicSourceService != null) {
       try {
         debugPrint('[LyricService] 尝试从 MusicSourceService 获取歌词');

@@ -222,11 +222,7 @@ void main() {
               .first,
         )
         .opacity;
-    expect(
-      opacity,
-      1.0,
-      reason: '位图接管时必须全亮；跟着 contentOpacity 会是 0，整页闪一下再淡回来',
-    );
+    expect(opacity, 1.0, reason: '位图接管时必须全亮；跟着 contentOpacity 会是 0，整页闪一下再淡回来');
 
     // 交错淡入也不该在抓图后回退：标题/歌名要一直处在终态。
     final stagger = find.ancestor(
@@ -237,11 +233,7 @@ void main() {
         .widgetList<Opacity>(stagger)
         .map((widget) => widget.opacity)
         .toList();
-    expect(
-      staggerOpacities,
-      isNot(contains(0.0)),
-      reason: '打开阶段控件不能先消失再淡入',
-    );
+    expect(staggerOpacities, isNot(contains(0.0)), reason: '打开阶段控件不能先消失再淡入');
     expect(tester.takeException(), isNull);
   });
 
@@ -265,14 +257,12 @@ void main() {
             of: find.byType(PlayerScreen),
             matching: find.byType(RawImage),
           ),
-        ).any((widget) => widget.image != null);
+        )
+        .any((widget) => widget.image != null);
     if (hasBitmap) return;
 
     double minBodyOpacity() => find
-        .ancestor(
-          of: find.text('测试歌曲名称'),
-          matching: find.byType(Opacity),
-        )
+        .ancestor(of: find.text('测试歌曲名称'), matching: find.byType(Opacity))
         .evaluate()
         .map((element) => (element.widget as Opacity).opacity)
         .reduce((a, b) => a < b ? a : b);
@@ -346,9 +336,7 @@ void main() {
       await gesture.moveBy(const Offset(0, 36));
       await tester.pump(const Duration(milliseconds: 16));
 
-      final flight = find.byKey(
-        const ValueKey('full-player-flight-artwork'),
-      );
+      final flight = find.byKey(const ValueKey('full-player-flight-artwork'));
       if (flight.evaluate().isEmpty) continue;
       final box = tester.renderObject<RenderBox>(flight);
       final rect = box.localToGlobal(Offset.zero) & box.size;
@@ -380,25 +368,17 @@ void main() {
     expect(start, greaterThan(0));
     final end = source.indexOf('bool _isSaneArtworkRect', start);
     final block = source.substring(start, end);
-    expect(
-      block,
-      contains('if (_currentPage == 0)'),
-      reason: '只在封面页记录封面矩形',
-    );
-    expect(
-      block,
-      contains('_isSaneArtworkRect'),
-      reason: '记录到的矩形必须过屏内与正方形校验',
-    );
+    expect(block, contains('if (_currentPage == 0)'), reason: '只在封面页记录封面矩形');
+    expect(block, contains('_isSaneArtworkRect'), reason: '记录到的矩形必须过屏内与正方形校验');
   });
 
   test('播放队列面板用弹层档模糊，并单独采样背景', () {
     final source = File(
       'lib/features/player/presentation/player_screen.dart',
     ).readAsStringSync();
-    final start = source.indexOf('void _showPlaylist(BuildContext context)');
+    final start = source.indexOf('void showPlaybackQueue(');
     expect(start, greaterThan(0));
-    final end = source.indexOf('void _', start + 10);
+    final end = source.indexOf('class _PlaybackQueueSheet ', start);
     final block = source.substring(start, end < 0 ? source.length : end);
 
     expect(block, contains('style: AppGlassStyle.sheet'));

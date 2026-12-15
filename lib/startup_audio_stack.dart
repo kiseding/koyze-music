@@ -12,6 +12,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:koyze/core/audio/audio_handler.dart';
 import 'package:koyze/core/audio/audio_runtime.dart';
 import 'package:koyze/core/audio/audio_session_config.dart';
+import 'package:koyze/core/audio/lock_screen_audio_handler.dart';
 import 'package:koyze/core/audio/playback_engine_factory.dart';
 import 'package:koyze/core/logging/app_log.dart';
 import 'package:koyze/core/logging/ohos_hilog.dart';
@@ -23,7 +24,13 @@ import 'package:koyze/startup_lifecycle.dart';
 ///
 /// 返回 [lxHandler]（供后续管线装配、桌面媒体会话与锁屏同步使用）与
 /// [runtime]（缓存与设备事件的归属）。全局 [audioHandler] 也在此赋值。
-Future<({LxAudioHandler lxHandler, AudioRuntime runtime})>
+Future<
+  ({
+    LxAudioHandler lxHandler,
+    AudioRuntime runtime,
+    LockScreenAudioHandler? lockScreen,
+  })
+>
 configurePlaybackStack({
   required ResourceDisposalTracker disposals,
   required AudioQualityOption persistedAudioQuality,
@@ -43,9 +50,7 @@ configurePlaybackStack({
     engine: engine,
     beginAutoNextBackgroundTask: Platform.isIOS
         ? () async {
-            const channel = MethodChannel(
-              'koyze/auto_next_background_task',
-            );
+            const channel = MethodChannel('koyze/auto_next_background_task');
             final token = await channel.invokeMethod<String>('begin');
             if (token == null) return null;
             return () => channel.invokeMethod<void>('end', token);
@@ -73,8 +78,12 @@ configurePlaybackStack({
     disposeHandler: lxHandler.dispose,
     initialize: (_) async {},
   );
-  audioHandler = await AudioService.init(
-    builder: () => lxHandler,
+  final lockScreen = Platform.isAndroid || Platform.isIOS || isOhosPlatform
+      ? LockScreenAudioHandler(lxHandler)
+      : null;
+  if (lockScreen != null) disposals.register(lockScreen.dispose);
+  await AudioService.init<AudioHandler>(
+    builder: () => lockScreen ?? lxHandler,
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.koyze.app.audio',
       androidNotificationChannelName: 'Koyze Playback',
@@ -85,6 +94,7 @@ configurePlaybackStack({
       rewindInterval: Duration(seconds: 10),
     ),
   );
+  audioHandler = lxHandler;
   AppLog.instance.record('audio.service', 'audio service initialized');
   // Android 13+ 需动态申请通知权限，否则后台播放通知/媒体控制不可见。
   // 放到 AudioService.init 之后，静默异步请求，不阻塞启动（iOS 无需此权限）。
@@ -94,9 +104,7 @@ configurePlaybackStack({
   AudioProcessingState? previousProcessingState;
   bool? previousPlaying;
   int? previousQueueIndex;
-  final playbackStateSubscription = lxHandler.playbackState.listen((
-    state,
-  ) {
+  final playbackStateSubscription = lxHandler.playbackState.listen((state) {
     if (state.processingState == previousProcessingState &&
         state.playing == previousPlaying &&
         state.queueIndex == previousQueueIndex) {
@@ -109,9 +117,7 @@ configurePlaybackStack({
       'audio.state',
       'processing=${state.processingState.name} playing=${state.playing} '
           'queueIndex=${state.queueIndex}',
-      level:
-          state.processingState == AudioProcessingState.idle &&
-              state.playing
+      level: state.processingState == AudioProcessingState.idle && state.playing
           ? AppLogLevel.warning
           : AppLogLevel.info,
     );
@@ -123,37 +129,18 @@ configurePlaybackStack({
     previousMediaId = item?.id;
     AppLog.instance.record(
       'audio.media',
-      item == null
-          ? 'current media cleared'
-          : 'current media id=${item.id}',
+      item == null ? 'current media cleared' : 'current media id=${item.id}',
     );
   });
   disposals.register(mediaItemSubscription.cancel);
   runtime.attachAudioSession<AudioInterruptionEvent>(
     interruptionEvents: session.interruptionEventStream,
     noisyEvents: session.becomingNoisyEventStream,
-    onInterruption: (event) async {
-      final ignored = event.type == AudioInterruptionType.unknown;
-      AppLog.instance.record(
-        'audio.interruption',
-        'type=${event.type.name} begin=${event.begin} ignored=$ignored',
-        level: ignored
-            ? AppLogLevel.info
-            : (event.begin ? AppLogLevel.warning : AppLogLevel.info),
-      );
-      if (ignored) return;
-      if (event.begin) {
-        await lxHandler.beginAudioInterruption(
-          duck: event.type == AudioInterruptionType.duck,
-        );
-      } else {
-        await lxHandler.endAudioInterruption(
-          mayResume:
-              event.type == AudioInterruptionType.pause ||
-              event.type == AudioInterruptionType.duck,
-        );
-      }
-    },
+    onInterruption: (event) => handleSessionInterruption(
+      lxHandler,
+      event,
+      platform: Platform.operatingSystem,
+    ),
     onNoisy: () {
       AppLog.instance.record(
         'audio.route',
@@ -174,8 +161,7 @@ configurePlaybackStack({
           .toList(growable: false);
       String outputDeviceSummary(Iterable devices) {
         final summaries = devices.map(
-          (device) =>
-              'id=${device.id} name=${device.name} type=${device.type}',
+          (device) => 'id=${device.id} name=${device.name} type=${device.type}',
         );
         return summaries.isEmpty ? 'none' : summaries.join('; ');
       }
@@ -196,7 +182,35 @@ configurePlaybackStack({
       return lxHandler.handleAudioOutputRouteChanged();
     },
   );
-  return (lxHandler: lxHandler, runtime: runtime);
+  return (lxHandler: lxHandler, runtime: runtime, lockScreen: lockScreen);
+}
+
+/// iOS 的中断开始事件始终是 unknown，结束时才知道系统是否允许续播。
+/// Android 的 unknown 则表示永久失焦，插件会放弃焦点，没有配对的结束事件。
+Future<void> handleSessionInterruption(
+  LxAudioHandler handler,
+  AudioInterruptionEvent event, {
+  required String platform,
+}) async {
+  AppLog.instance.record(
+    'audio.interruption',
+    'type=${event.type.name} begin=${event.begin} autoResume=${handler.resumeAfterInterruption}',
+    level: event.begin ? AppLogLevel.warning : AppLogLevel.info,
+  );
+  final unknown = event.type == AudioInterruptionType.unknown;
+  if (unknown && platform != 'ios') {
+    if (platform == 'android' && event.begin) {
+      await handler.handlePermanentFocusLoss();
+    }
+    return;
+  }
+  if (event.begin) {
+    await handler.beginAudioInterruption(
+      duck: event.type == AudioInterruptionType.duck,
+    );
+  } else {
+    await handler.endAudioInterruption(mayResume: !unknown);
+  }
 }
 
 /// Android 13+ 动态申请通知权限（后台播放通知/媒体控制可见所需）。

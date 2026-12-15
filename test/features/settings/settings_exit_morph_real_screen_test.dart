@@ -39,7 +39,6 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
-        settingsDeviceIdProvider.overrideWith((ref) async => 'device_test'),
         sleepTimerProvider.overrideWith(
           () => SleepTimerNotifier(() async {}),
         ),

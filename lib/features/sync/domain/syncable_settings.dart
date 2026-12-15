@@ -184,11 +184,6 @@ const List<SyncableSetting> kSyncableSettings = <SyncableSetting>[
     kind: SyncSettingKind.toggle,
   ),
   SyncableSetting(
-    key: 'replay_gain_enabled',
-    label: '响度均衡',
-    kind: SyncSettingKind.toggle,
-  ),
-  SyncableSetting(
     key: 'skip_silence_enabled',
     label: '跳过静音',
     kind: SyncSettingKind.toggle,
@@ -202,6 +197,12 @@ const List<SyncableSetting> kSyncableSettings = <SyncableSetting>[
     key: 'lyric_show_translation',
     label: '显示歌词翻译',
     kind: SyncSettingKind.toggle,
+  ),
+  SyncableSetting(
+    key: 'lyric_word_mode',
+    label: '歌词逐字效果',
+    kind: SyncSettingKind.choice,
+    allowedValues: {'off', 'timed', 'estimate'},
   ),
   SyncableSetting(
     key: 'lyric_scale',
@@ -236,6 +237,11 @@ const List<SyncableSetting> kSyncableSettings = <SyncableSetting>[
   SyncableSetting(
     key: 'audio_enhancement_v1',
     label: '音频增强',
+    kind: SyncSettingKind.json,
+  ),
+  SyncableSetting(
+    key: 'mini_player_v1',
+    label: '迷你播放器',
     kind: SyncSettingKind.json,
   ),
   SyncableSetting(
@@ -274,6 +280,8 @@ const Set<String> kLocalOnlySettingKeys = <String>{
   'playback_speed',
   'pitch_semitones',
   'playback_fade_enabled',
+  // 音频焦点归还后的行为取决于这台设备的使用场景。
+  'resume_after_interruption',
   // 歌词时间偏移按「这套输出链路」校准，换设备常需要重调。
   'lyric_offset_ms',
   // 桌面歌词窗口的存在性与位置只在一部分平台上有意义。

@@ -12,6 +12,7 @@ import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/sleep_timer_sheet.dart';
 import '../../download/presentation/download_provider.dart';
 import '../../player/presentation/player_provider.dart';
+import '../../playlist/presentation/smart_playlists_sheet.dart';
 import '../../settings/presentation/settings_provider.dart';
 import 'home_hero_card.dart';
 import 'home_quick_provider.dart';
@@ -612,6 +613,8 @@ class _QuickEntryCard extends ConsumerWidget {
             showSleepTimerSheet(context, ref);
           case HomeQuickAction.themeToggle:
             _toggleTheme(ref);
+          case HomeQuickAction.smartPlaylists:
+            showSmartPlaylistsSheet(context);
           case null:
             if (entry.route == 'localPlaylist' ||
                 entry.route == 'favoritesPlaylist' ||
@@ -885,6 +888,8 @@ class _QuickStatusSubtitle extends ConsumerWidget {
           ThemeMode.light => s.lightMode,
           ThemeMode.system => s.followSystem,
         });
+      case HomeQuickAction.smartPlaylists:
+        break;
       case null:
         if (entry.route.contains('download')) {
           final count = ref.watch(downloadCountProvider);

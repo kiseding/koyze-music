@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:koyze/l10n/app_strings.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, KeyDownEvent;
 
 import '../platform/app_clipboard.dart';
 import '../theme/app_colors.dart';
@@ -52,7 +54,10 @@ class _AppNotificationHostState extends State<AppNotificationHost>
   late final Animation<double> _fadeAnimation;
   Timer? _hideTimer;
   bool _dismissing = false;
-  bool _paused = false;
+  bool _hovered = false;
+  bool _focused = false;
+  bool _dragging = false;
+  double _dragY = 0;
   int _generation = 0;
 
   Duration get _displayDuration => _current?.type == AppNotificationType.error
@@ -108,7 +113,8 @@ class _AppNotificationHostState extends State<AppNotificationHost>
 
   void _showNow(AppNotification notification) {
     _dismissing = false;
-    _paused = false;
+    _hovered = _focused = _dragging = false;
+    _dragY = 0;
     setState(() => _current = notification);
     if (!_controller.isCompleted) _controller.forward(from: 0);
     _scheduleDismiss();
@@ -116,19 +122,27 @@ class _AppNotificationHostState extends State<AppNotificationHost>
 
   void _scheduleDismiss() {
     _hideTimer?.cancel();
-    if (_current != null && !_paused) {
+    if (_current != null &&
+        !_dismissing &&
+        !_hovered &&
+        !_focused &&
+        !_dragging) {
       _hideTimer = Timer(_displayDuration, _dismissCurrent);
     }
   }
 
-  void _setPaused(bool paused) {
-    if (_paused == paused || _current == null) return;
-    _paused = paused;
-    if (paused) {
-      _hideTimer?.cancel();
-    } else {
-      _scheduleDismiss();
+  void _finishDrag([DragEndDetails? details]) {
+    if (!_dragging || _dismissing) return;
+    if (details != null &&
+        (_dragY <= -26 || (details.primaryVelocity ?? 0) < -350)) {
+      _dismissCurrent();
+      return;
     }
+    setState(() {
+      _dragging = false;
+      _dragY = 0;
+    });
+    _scheduleDismiss();
   }
 
   void _dismissCurrent() {
@@ -152,6 +166,7 @@ class _AppNotificationHostState extends State<AppNotificationHost>
 
   @override
   Widget build(BuildContext context) {
+    final generation = _generation;
     return Stack(
       textDirection: TextDirection.ltr,
       children: [
@@ -164,20 +179,71 @@ class _AppNotificationHostState extends State<AppNotificationHost>
             child: SafeArea(
               bottom: false,
               child: Center(
-                child: MouseRegion(
-                  onEnter: (_) => _setPaused(true),
-                  onExit: (_) => _setPaused(false),
-                  child: Focus(
-                    onFocusChange: _setPaused,
-                    child: GestureDetector(
-                      onTap: _copyMessage,
-                      child: FadeTransition(
-                        opacity: _fadeAnimation,
-                        child: SlideTransition(
-                          position: _slideAnimation,
-                          child: _AppNotificationBanner(
-                            notification: _current!,
-                            onDismiss: _dismissCurrent,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  child: MouseRegion(
+                    key: ValueKey(generation),
+                    onEnter: (_) {
+                      _hovered = true;
+                      _scheduleDismiss();
+                    },
+                    onExit: (_) {
+                      _hovered = false;
+                      _scheduleDismiss();
+                    },
+                    child: Focus(
+                      onFocusChange: (focused) {
+                        if (!mounted || generation != _generation) return;
+                        _focused = focused;
+                        _scheduleDismiss();
+                      },
+                      onKeyEvent: (_, event) {
+                        if (event is KeyDownEvent &&
+                            (event.logicalKey == LogicalKeyboardKey.escape ||
+                                event.logicalKey == LogicalKeyboardKey.enter)) {
+                          _dismissCurrent();
+                          return KeyEventResult.handled;
+                        }
+                        return KeyEventResult.ignored;
+                      },
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _copyMessage,
+                        dragStartBehavior: DragStartBehavior.down,
+                        onVerticalDragStart: (_) {
+                          if (_dismissing) return;
+                          _dragging = true;
+                          _hideTimer?.cancel();
+                        },
+                        onVerticalDragUpdate: (details) {
+                          if (!_dragging || _dismissing) return;
+                          setState(
+                            () => _dragY = (_dragY + details.delta.dy).clamp(
+                              -150.0,
+                              0.0,
+                            ),
+                          );
+                        },
+                        onVerticalDragEnd: _finishDrag,
+                        onVerticalDragCancel: () => _finishDrag(),
+                        child: AnimatedContainer(
+                          duration: _dragging
+                              ? Duration.zero
+                              : motionDuration(
+                                  context,
+                                  const Duration(milliseconds: 160),
+                                ),
+                          curve: Curves.easeOutCubic,
+                          transform: Matrix4.translationValues(0, _dragY, 0),
+                          child: FadeTransition(
+                            opacity: _fadeAnimation,
+                            child: SlideTransition(
+                              position: _slideAnimation,
+                              child: _AppNotificationBanner(
+                                notification: _current!,
+                                onDismiss: _dismissCurrent,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -234,8 +300,8 @@ class _AppNotificationBanner extends StatelessWidget {
       explicitChildNodes: true,
       liveRegion: true,
       label: '$status: $shown',
+      onDismiss: onDismiss,
       child: Container(
-        margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
         constraints: const BoxConstraints(maxWidth: 420),
         child: GlassSurface(
           style: AppGlassStyle.regular,
@@ -257,7 +323,10 @@ class _AppNotificationBanner extends StatelessWidget {
                 color: accent.withValues(alpha: dark ? 0.10 : 0.07),
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -285,35 +354,6 @@ class _AppNotificationBanner extends StatelessWidget {
                             fontWeight: FontWeight.w500,
                             height: 1.25,
                             decoration: TextDecoration.none,
-                          ),
-                        ),
-                      ),
-                    ),
-                    // 不能用 IconButton 的 tooltip：这个横幅挂在
-                    // AppNotificationHost 里，而它在 MaterialApp.builder 中
-                    // 是 Navigator 的**父节点**，整棵子树没有 Overlay 祖先。
-                    // RawTooltip 找不到 Overlay 会直接抛异常，debug 下把整个
-                    // 页面替换成红屏——也就是说任何一条通知都会炸界面。
-                    // 无障碍标签改用 Semantics 给，不依赖 Overlay。
-                    Semantics(
-                      label: S.of(context).dismissNotification,
-                      button: true,
-                      child: ExcludeSemantics(
-                        child: IconButton(
-                          onPressed: onDismiss,
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          style: IconButton.styleFrom(
-                            hoverColor: Colors.transparent,
-                            focusColor: Colors.transparent,
-                            highlightColor: Colors.transparent,
-                          ).copyWith(splashFactory: NoSplash.splashFactory),
-                          icon: Icon(
-                            Icons.close,
-                            size: 20,
-                            color: AppColors.mutedText(context),
                           ),
                         ),
                       ),

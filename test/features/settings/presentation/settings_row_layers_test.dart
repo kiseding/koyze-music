@@ -3,21 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:koyze/core/audio/equalizer_bridge.dart';
+import 'package:koyze/core/card_expand.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/features/equalizer/presentation/equalizer_provider.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/features/settings/presentation/settings_screen.dart';
 import 'package:koyze/features/settings/presentation/settings_section_card.dart';
 
-/// 设置页滚动掉帧的结构性护栏。
-///
-/// 掉帧不是 build 慢（实测每帧 build 0.5ms），而是**图层太大**：整张分区卡片
-/// 曾经是一个 `RepaintBoundary`，一张卡 700~900pt 高、整屏宽，落到真实像素是
-/// 近千万像素；滚动时引擎的栅格缓存装不下几块这么大的图层，逐帧重画整卡，
-/// 于是滑动一顿一顿。现在列表不再自动加边界（`addRepaintBoundaries: false`），
-/// 改成每一行自己一层。
+/// 分区卡片自己管理图层，只有展开到新页面的行需要独立的动画起点。
 void main() {
-  testWidgets('设置列表把每一行拆成独立图层', (tester) async {
+  testWidgets('设置列表不重复包裹图层，跳转行有独立的展开动画起点', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -33,7 +28,6 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
-        settingsDeviceIdProvider.overrideWith((ref) async => 'device_test'),
         sleepTimerProvider.overrideWith(() => SleepTimerNotifier(() async {})),
       ],
     );
@@ -54,16 +48,28 @@ void main() {
     expect(
       (delegate as SliverChildListDelegate).addRepaintBoundaries,
       isFalse,
-      reason: '整卡一层会把 700pt 高的内容压进同一个图层，栅格缓存装不下',
+      reason: '分区已有独立图层，列表不需要重复包裹',
     );
 
-    // 账号卡只有一行，取首个多行分区验证子项的独立图层。
-    expect(
-      find.descendant(
-        of: find.widgetWithText(SettingsSectionCard, 'Library & sources'),
-        matching: find.byType(RepaintBoundary),
-      ),
-      findsAtLeastNWidgets(3),
+    final section = find.widgetWithText(
+      SettingsSectionCard,
+      'Library & sources',
     );
+    final anchors = find.descendant(
+      of: section,
+      matching: find.byType(CardExpandSourceVisibility),
+    );
+    for (final label in ['NAS music server', 'Local music']) {
+      expect(
+        find.descendant(of: anchors, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+    for (final anchor in tester.widgetList<CardExpandSourceVisibility>(
+      anchors,
+    )) {
+      expect(anchor.child, isA<RepaintBoundary>());
+      expect(anchor.child.key, same(anchor.sourceKey));
+    }
   });
 }

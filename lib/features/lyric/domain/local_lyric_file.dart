@@ -1,20 +1,58 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 import '../../../core/logging/app_log.dart';
+
+/// 在 worker 中按需读当前文件，避免扫描曲库时把每首歌词都放入索引。
+String? readEmbeddedLyric(String path) {
+  try {
+    final file = File(path);
+    if (!path.toLowerCase().endsWith('.wav')) {
+      return readMetadata(file, getImage: false).lyrics;
+    }
+    // RIFF 的通用模型不返回歌词，直接解析内嵌的 ID3 块。
+    final reader = file.openSync();
+    try {
+      final length = reader.lengthSync();
+      final header = reader.readSync(12);
+      if (header.length != 12 || String.fromCharCodes(header, 8) != 'WAVE') {
+        return null;
+      }
+      while (reader.positionSync() + 8 <= length) {
+        final chunk = reader.readSync(8);
+        final size = ByteData.sublistView(chunk).getUint32(4, Endian.little);
+        final start = reader.positionSync();
+        if (start + size > length) return null;
+        if (String.fromCharCodes(chunk, 0, 4).toLowerCase() == 'id3 ' &&
+            size >= 10) {
+          final tag = reader.readSync(10);
+          final bytes = tag
+              .skip(6)
+              .fold<int>(0, (n, b) => (n << 7) | (b & 127));
+          if (String.fromCharCodes(tag, 0, 3) != 'ID3' || bytes + 10 > size) {
+            return null;
+          }
+          reader.setPositionSync(start);
+          return ID3v2Parser(fetchImage: false).parse(reader).lyric;
+        }
+        reader.setPositionSync(start + size + size % 2);
+      }
+    } finally {
+      reader.closeSync();
+    }
+  } catch (_) {
+    // 读不到标签时继续尝试外部歌词来源。
+  }
+  return null;
+}
 
 /// 同名侧车歌词的候选后缀，按优先级排列。
 ///
 /// 大小写都列出来是因为 Android 的 `/sdcard` 常见 exFAT/FAT32，那些分区
 /// 大小写不敏感；而 Linux 桌面上的 ext4 是敏感的，用户的文件可能叫
 /// `song.LRC`。直接挨个试比先 `listSync` 整个目录便宜得多。
-const kSidecarLyricExtensions = <String>[
-  'lrc',
-  'LRC',
-  'Lrc',
-  'txt',
-  'TXT',
-];
+const kSidecarLyricExtensions = <String>['lrc', 'LRC', 'Lrc', 'txt', 'TXT'];
 
 /// 读取本地音频同目录下的同名歌词文件。
 ///
@@ -37,7 +75,11 @@ Future<String?> readSidecarLyric(String audioPath) async {
       if (extension.toLowerCase() == 'txt' && !looksLikeLyric(text)) continue;
       return text;
     } catch (error) {
-      AppLog.instance.record('lyric', 'lyric read failed, trying next suffix: $error', level: AppLogLevel.warning);
+      AppLog.instance.record(
+        'lyric',
+        'lyric read failed, trying next suffix: $error',
+        level: AppLogLevel.warning,
+      );
       // 权限不足 / 文件被占用 / 分存存储读不到：换下一个后缀继续试。
     }
   }

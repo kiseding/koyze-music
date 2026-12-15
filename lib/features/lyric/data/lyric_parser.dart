@@ -78,7 +78,12 @@ class LyricParser {
       return _ParsedLine(time: t, text: p.text, words: words);
     }).toList();
 
-    adjusted.sort((a, b) => a.time.compareTo(b.time));
+    // Dart 的 List.sort 不保证稳定；同时间的译文不能被排到原文之前。
+    final order = {for (final (i, line) in adjusted.indexed) line: i};
+    adjusted.sort((a, b) {
+      final byTime = a.time.compareTo(b.time);
+      return byTime != 0 ? byTime : order[a]!.compareTo(order[b]!);
+    });
     if (hasTimingScale) _clampWordsToNextLine(adjusted);
 
     int i = 0;

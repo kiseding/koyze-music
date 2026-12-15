@@ -193,7 +193,8 @@ class _LyricViewState extends ConsumerState<LyricView>
   @override
   Widget build(BuildContext context) {
     final loadState = ref.watch(currentLyricLoadProvider);
-    final lyrics = loadState.lyrics;
+    final lyrics = ref.watch(displayLyricsProvider);
+    final showWords = ref.watch(lyricWordModeProvider) != LyricWordMode.off;
     final currentLineIndex = ref.watch(currentLineIndexProvider);
     // 高亮和间奏点按歌词时间戳推进，列表可以提前滚到下一句。
     final timedLineIndex = ref.watch(timedLineIndexProvider);
@@ -374,7 +375,8 @@ class _LyricViewState extends ConsumerState<LyricView>
                             fontWeight: weight,
                             height: 1.15,
                           ),
-                          child: isHighlighted && line.hasWordTiming
+                          child:
+                              showWords && isHighlighted && line.hasWordTiming
                               ? _PositionedKtvLyricLine(
                                   line: line,
                                   lineIndex: index,
@@ -390,8 +392,9 @@ class _LyricViewState extends ConsumerState<LyricView>
                                       ? TextStyle(color: lineColor)
                                       : null,
                                   textAlign: lyricTextAlignOf(textAlign),
-                                  maxLines:
-                                      isCurrent && widget.isFullScreen ? 2 : 1,
+                                  maxLines: isCurrent && widget.isFullScreen
+                                      ? 2
+                                      : 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                         ),
@@ -682,7 +685,8 @@ class _PositionedKtvLyricLineState
       final estimated = playing
           ? _anchorPosition + DateTime.now().difference(_anchorTime)
           : _anchorPosition;
-      if (!playing || (next - estimated).abs() > const Duration(milliseconds: 250)) {
+      if (!playing ||
+          (next - estimated).abs() > const Duration(milliseconds: 250)) {
         _anchorPosition = next;
         _anchorTime = DateTime.now();
         if (mounted) setState(() {});
@@ -703,7 +707,7 @@ class _PositionedKtvLyricLineState
   Widget build(BuildContext context) {
     final playing = ref.watch(isPlayingProvider).valueOrNull ?? false;
     return RepaintBoundary(
-      child: _KtvLyricLine(
+      child: KtvLyricLine(
         line: widget.line,
         lineIndex: widget.lineIndex,
         lyrics: widget.lyrics,
@@ -724,7 +728,7 @@ class _PositionedKtvLyricLineState
 ///   无谓的重建与重排；
 /// - 当前字的填充用 [TweenAnimationBuilder] 在两次位置更新之间插值，
 ///   把 ~10Hz 的步进渲染成逐帧连续扫过。
-class _KtvLyricLine extends StatefulWidget {
+class KtvLyricLine extends StatefulWidget {
   final LyricLine line;
   final int lineIndex;
   final Lyrics lyrics;
@@ -738,7 +742,8 @@ class _KtvLyricLine extends StatefulWidget {
   /// 水平对齐：0 靠左 / 1 居中 / 2 靠右。
   final int textAlign;
 
-  const _KtvLyricLine({
+  const KtvLyricLine({
+    super.key,
     required this.line,
     required this.lineIndex,
     required this.lyrics,
@@ -750,10 +755,10 @@ class _KtvLyricLine extends StatefulWidget {
   });
 
   @override
-  State<_KtvLyricLine> createState() => _KtvLyricLineState();
+  State<KtvLyricLine> createState() => _KtvLyricLineState();
 }
 
-class _KtvLyricLineState extends State<_KtvLyricLine>
+class _KtvLyricLineState extends State<KtvLyricLine>
     with SingleTickerProviderStateMixin {
   /// 本地推进的播放位置。
   ///
@@ -787,7 +792,7 @@ class _KtvLyricLineState extends State<_KtvLyricLine>
   }
 
   @override
-  void didUpdateWidget(covariant _KtvLyricLine oldWidget) {
+  void didUpdateWidget(covariant KtvLyricLine oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.line != widget.line ||
         oldWidget.lyrics != widget.lyrics ||
@@ -1019,10 +1024,7 @@ class _KtvLyricLineState extends State<_KtvLyricLine>
     );
     // 唱完的词停在上浮终点（solveWordMotion 的 offsetEm 落定值 -0.05em）。
     final built = raised
-        ? Transform.translate(
-            offset: Offset(0, -0.05 * fontSize),
-            child: child,
-          )
+        ? Transform.translate(offset: Offset(0, -0.05 * fontSize), child: child)
         : child;
     _settledCache[index] = _SettledWord(built, text, fill, raised);
     return built;

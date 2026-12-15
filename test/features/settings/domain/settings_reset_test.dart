@@ -54,7 +54,6 @@ void main() {
       'lock_screen_lyric_enabled',
       'precache_recent_enabled',
       'precache_recent_count',
-      'replay_gain_enabled',
       'playback_speed',
     ];
     for (final key in expected) {

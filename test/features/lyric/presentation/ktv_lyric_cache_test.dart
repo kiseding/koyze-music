@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/features/lyric/domain/lyric.dart';
+import 'package:koyze/features/lyric/presentation/estimated_word_timing.dart';
 import 'package:koyze/features/lyric/presentation/lyric_provider.dart';
 import 'package:koyze/features/lyric/presentation/lyric_view.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
@@ -101,6 +102,67 @@ void main() {
 
   Color? effectiveColorOf(WidgetTester tester, String text) =>
       tester.renderObject<RenderParagraph>(find.text(text)).text.style?.color;
+
+  test('补全按字素和单词拆分，保留原文翻译、逐字时间和末句边界', () {
+    const source = Lyrics(
+      raw: 'raw',
+      lines: [
+        LyricLine(
+          time: Duration.zero,
+          text: '「你，Hello world! 👩🏽‍💻」',
+          translation: '译文',
+        ),
+        LyricLine(
+          time: Duration(seconds: 2),
+          text: '原',
+          words: [LyricWord(time: Duration(milliseconds: 2200), text: '原')],
+        ),
+        LyricLine(time: Duration(seconds: 3), text: '重复时间'),
+        LyricLine(time: Duration(seconds: 3), text: '末句'),
+      ],
+    );
+    final result = withEstimatedWordTiming(
+      source,
+      trackDuration: const Duration(milliseconds: 3550),
+    );
+    final words = result.lines.first.words!;
+    expect(words.map((w) => w.text), ['「你，', 'Hello ', 'world! ', '👩🏽‍💻」']);
+    expect(words.map((w) => w.text).join(), source.lines.first.text);
+    expect(result.lines.first.translation, '译文');
+    expect(result.lines[1], same(source.lines[1]));
+    expect(result.lines[2].words, isNull);
+    expect(result.estimatedLineEnd(0), const Duration(seconds: 2));
+    expect(result.estimatedLineEnd(3), const Duration(milliseconds: 3550));
+    expect(source.lines.first.words, isNull);
+  });
+
+  testWidgets('切换逐字模式立即生效，普通歌词估算后不提前跳行', (tester) async {
+    await tester.pumpWidget(harness(position: settledPos));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(LyricView)),
+      listen: false,
+    );
+    final mode = container.read(lyricWordModeProvider.notifier);
+    expect(find.byType(KtvLyricLine), findsOneWidget);
+    await mode.setMode(LyricWordMode.off);
+    await tester.pumpAndSettle();
+    expect(find.byType(KtvLyricLine), findsNothing);
+    expect(find.text('第二句'), findsOneWidget);
+    await advanceTo(tester, 3000);
+    await mode.setMode(LyricWordMode.estimate);
+    await tester.pumpAndSettle();
+    expect(container.read(currentLineIndexProvider), 0);
+    expect(
+      tester.widget<KtvLyricLine>(find.byType(KtvLyricLine)).line.text,
+      '第一句',
+    );
+    expect(container.read(currentLyricProvider).lines.first.words, isNull);
+    await mode.setMode(LyricWordMode.timed);
+    await tester.pumpAndSettle();
+    expect(container.read(currentLineIndexProvider), 1);
+    expect(find.byType(KtvLyricLine), findsNothing);
+  });
 
   Text wordText(WidgetTester tester, String data) =>
       tester.widget<Text>(find.text(data));

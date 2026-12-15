@@ -252,7 +252,6 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
-        settingsDeviceIdProvider.overrideWith((ref) async => 'device_test'),
         sleepTimerProvider.overrideWith(() => SleepTimerNotifier(() async {})),
       ],
     );
@@ -289,6 +288,15 @@ void main() {
     // 开着搜索时，右上角那颗按钮变成关闭。
     expect(find.byIcon(Icons.close_rounded), findsOneWidget);
 
+    await tester.enterText(find.byType(TextField), 'audio focus');
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(SettingsSearchLayer),
+        matching: find.text('Resume after interruptions'),
+      ),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextField), 'download quality');
     await tester.pumpAndSettle();
     final results = find.byType(SettingsSearchLayer);
@@ -323,7 +331,6 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
-        settingsDeviceIdProvider.overrideWith((ref) async => 'device_test'),
         sleepTimerProvider.overrideWith(() => SleepTimerNotifier(() async {})),
       ],
     );

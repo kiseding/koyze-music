@@ -5,7 +5,7 @@ import '../../../core/state/buildless_notifier.dart';
 import '../../../core/storage/storage_service.dart';
 import '../../../core/logging/app_log.dart';
 
-enum HomeQuickAction { sleepTimer, themeToggle }
+enum HomeQuickAction { sleepTimer, themeToggle, smartPlaylists }
 
 class HomeQuickFeature {
   const HomeQuickFeature({
@@ -123,7 +123,7 @@ const homeQuickFeatures = <HomeQuickFeature>[
     title: '智能歌单',
     subtitle: '按规则自动整理',
     icon: Icons.auto_awesome_motion_rounded,
-    route: '/smart-playlists',
+    action: HomeQuickAction.smartPlaylists,
     color: Color(0xFF2E7D32),
   ),
   HomeQuickFeature(

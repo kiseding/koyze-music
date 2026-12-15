@@ -27,6 +27,7 @@ import 'package:koyze/features/settings/presentation/settings_provider.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/features/player/presentation/lock_screen_sync.dart';
 import 'package:koyze/features/lyric/presentation/lyric_provider.dart';
+import 'package:koyze/features/lyric/presentation/lock_screen_lyric.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:path_provider/path_provider.dart';
@@ -182,6 +183,12 @@ Future<void> _bootstrapUnsafe(
           persistedAudioQuality: persistedAudioQuality,
         );
         final lxHandler = stack.lxHandler;
+        final resumeSubscription = container.listen<bool>(
+          resumeAfterInterruptionProvider,
+          (_, enabled) => lxHandler.resumeAfterInterruption = enabled,
+          fireImmediately: true,
+        );
+        disposals.register(() async => resumeSubscription.close());
 
         // 1. 初始化自定义音源
         await container.read(customSourceServiceProvider).init();
@@ -414,17 +421,16 @@ Future<void> _bootstrapUnsafe(
           );
         }
 
+        final lockScreen = stack.lockScreen;
+        if (lockScreen != null) {
+          final unbind = bindLockScreenLyrics(container, lockScreen);
+          disposals.register(() async => unbind());
+        }
+
         if (Platform.isIOS) {
           final lockScreenSync = LockScreenSyncService(
             lxHandler,
-            currentLyricLine: () {
-              // 与「锁屏歌词」开关保持同一条规则，否则关掉开关后小组件仍在
-              // 显示歌词，用户会以为设置没生效。
-              if (!container.read(lockScreenLyricEnabledProvider)) return '';
-              final lyrics = container.read(currentLyricLoadProvider).lyrics;
-              return lyrics.getCurrentLine(lxHandler.engine.position)?.text ??
-                  '';
-            },
+            currentLyricLine: () => lockScreen?.currentLyricLine ?? '',
           );
           disposals.register(lockScreenSync.dispose);
           unawaited(lockScreenSync.init());

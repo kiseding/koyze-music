@@ -46,6 +46,8 @@ import '../../download/presentation/download_provider.dart';
 import '../../settings/presentation/settings_provider.dart'
     show
         flowingBackdropProvider,
+        miniPlayerSettingsProvider,
+        MiniControl,
         playerBackdropBlurProvider,
         playerBackdropScrimProvider,
         playbackSpeedProvider,
@@ -834,15 +836,15 @@ Rect _fullArtworkRect(
   );
 }
 
-Rect _miniPlayButtonRect(Rect miniRect) {
+Rect _miniPlayButtonRect(Rect miniRect, List<MiniControl> buttons) {
   final floating = miniRect.height > 70;
-  final controls = floating
-      ? kMiniBarFloatingControlsWidth
-      : kMiniBarControlsWidth;
-  final size = floating ? kMiniBarFloatingPlaySize : 38.0;
+  final extent = miniControlExtent(miniRect.width, floating, buttons.length);
+  final size = math.min(extent, floating ? kMiniBarFloatingPlaySize : 38.0);
+  final fromRight =
+      buttons.length - buttons.indexOf(MiniControl.playPause) - 0.5;
   return Rect.fromCenter(
     center: Offset(
-      miniRect.right - kMiniBarPaddingRight - controls / 2,
+      miniRect.right - kMiniBarPaddingRight - extent * fromRight,
       miniRect.center.dy,
     ),
     width: size,
@@ -852,7 +854,7 @@ Rect _miniPlayButtonRect(Rect miniRect) {
 
 /// 迷你栏"歌词行"区域：歌词页退出动效整页对称收成这个长条落位。
 /// 起点在封面右侧，到右侧控件区之前，纵向落在标题/歌词那一行的下半部。
-Rect _miniLyricRowRect(Rect miniRect) {
+Rect _miniLyricRowRect(Rect miniRect, int count) {
   final floating = miniRect.height > 70;
   final cover = floating ? kMiniBarFloatingArtworkSize : kMiniBarArtworkSize;
   const gap = 12.0;
@@ -860,9 +862,7 @@ Rect _miniLyricRowRect(Rect miniRect) {
       (floating ? kMiniBarFloatingPaddingLeft : kMiniBarPaddingLeft) +
       cover +
       gap;
-  final controls = floating
-      ? kMiniBarFloatingControlsWidth
-      : kMiniBarControlsWidth;
+  final controls = miniControlExtent(miniRect.width, floating, count) * count;
   final width = miniRect.width - left - kMiniBarPaddingRight - controls - 8;
   return Rect.fromLTWH(
     miniRect.left + left,
@@ -1398,6 +1398,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       playbackStateProvider.select((s) => s.value?.playing ?? false),
     );
     final playMode = ref.watch(playModeProvider);
+    final miniButtons = ref.watch(miniPlayerSettingsProvider).controls;
 
     if (currentMusic == null) {
       return Scaffold(
@@ -1558,7 +1559,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // 歌词页→dock 上方的控件行；内容以矩形中心锚定并按宽度比等比缩放，
         // 上下从两侧对称裁剪（焦点 = 矩形中心）。
         final lyricCollapseRect = usesSideNavigation
-            ? _miniLyricRowRect(miniRect)
+            ? _miniLyricRowRect(miniRect, miniButtons.length)
             : Rect.fromCenter(center: miniRect.center, width: 210, height: 18);
         final collapseTarget = lyricCollapsing ? lyricCollapseRect : miniRect;
         final currentRect = Rect.lerp(collapseTarget, fullRect, progress)!;
@@ -1577,9 +1578,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           fullArtworkRect,
           progress,
         )!;
-        final miniPlayButtonRect = usesSideNavigation
-            ? _miniPlayButtonRect(miniRect)
-            : miniBar.playRect;
+        final miniPlayButtonRect = _miniPlayButtonRect(miniRect, miniButtons);
         final lyricTargetRect =
             _lyricPlayRect ??
             _fullLyricPlayButtonRect(
@@ -1854,7 +1853,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 artwork: currentMusic.artwork,
                 fallback: _defaultArtwork,
               )
-            else if (!lyricCollapsing)
+            else if (!lyricCollapsing &&
+                miniButtons.contains(MiniControl.playPause))
               _RoutePlayButtonMorphOverlay(
                 rect: playButtonMorphRect,
                 progress: progress,
@@ -3546,7 +3546,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             onTap: () {
               HapticFeedback.selectionClick();
               final nextMode = nextPlayMode(playMode);
-              _applyPlayMode(playerService, nextMode);
+              applyPlayMode(playerService, nextMode);
             },
             child: Padding(
               padding: EdgeInsets.all(spacious ? 13 : 11),
@@ -3613,7 +3613,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             scale: 0.9,
             onTap: () {
               HapticFeedback.selectionClick();
-              _showPlaylist(context);
+              showPlaybackQueue(context, playerService);
             },
             child: Padding(
               padding: EdgeInsets.all(spacious ? 13 : 11),
@@ -3626,75 +3626,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           ),
         ],
       ),
-    );
-  }
-
-  void _applyPlayMode(PlayerService playerService, PlayMode mode) {
-    switch (mode) {
-      case PlayMode.repeatOne:
-        playerService.setRepeatMode(AudioServiceRepeatMode.one);
-        playerService.setShuffleMode(false);
-        break;
-      case PlayMode.sequential:
-        playerService.setRepeatMode(AudioServiceRepeatMode.none);
-        playerService.setShuffleMode(false);
-        break;
-      case PlayMode.shuffle:
-        playerService.setRepeatMode(AudioServiceRepeatMode.none);
-        playerService.setShuffleMode(true);
-        break;
-    }
-  }
-
-  void _showPlaylist(BuildContext context) {
-    final playerService = ref.read(playerServiceProvider);
-    final queue = playerService.queue;
-    final currentIndex = playerService.currentIndex;
-
-    showKoyzeSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        final itemCount = playerService.currentLazyPlaylistSongCount > 0
-            ? playerService.currentLazyPlaylistSongCount
-            : queue.length;
-        final sheetSize = _playbackQueueSheetInitialSize(context, itemCount);
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: sheetSize,
-          minChildSize: 0.18,
-          maxChildSize: sheetSize,
-          snap: true,
-          // 面板四边都离屏了，圆角必须四个角都给：只倒上角会让底部两条
-          // 直边悬在页面之上，看起来像被切掉了一截。
-          builder: (context, scrollController) => GlassSurface(
-            // 和其它底部弹窗同一套材质：sheet 档的模糊半径（25）才是「弹层」
-            // 该有的浓度。这里原来用的是 regular（8，卡片/图标级别），压在
-            // 已经虚化过的封面上几乎看不出变化，读起来就是「弹窗没做虚化」。
-            style: AppGlassStyle.sheet,
-            borderRadius: BorderRadius.circular(koyzeSheetRadius),
-            // 播放器内的队列面板同样压在封面上，保留实时模糊。
-            blurBehind: true,
-            emphasized: true,
-            // 弹层是独立路由，不能复用下层播放器的采样键：grouped 采样拿到
-            // 的是播放器那一层拍的背景，面板位置和它对不上，模糊就会整个
-            // 失效。这里让面板自己采一次。
-            shareBackdrop: false,
-            boxShadow: const <BoxShadow>[],
-            child: Material(
-              color: Colors.transparent,
-              child: _PlaybackQueueSheet(
-                queue: queue,
-                currentIndex: currentIndex,
-                playerService: playerService,
-                lazyPlaylistId: playerService.currentLazyPlaylistId,
-                dragScrollController: scrollController,
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -4055,6 +3986,48 @@ class _SpeedTile extends StatelessWidget {
   }
 }
 
+void showPlaybackQueue(BuildContext context, PlayerService playerService) {
+  final queue = playerService.queue;
+  final currentIndex = playerService.currentIndex;
+  showKoyzeSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (context) {
+      final itemCount = playerService.currentLazyPlaylistSongCount > 0
+          ? playerService.currentLazyPlaylistSongCount
+          : queue.length;
+      final sheetSize = _playbackQueueSheetInitialSize(context, itemCount);
+      return DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: sheetSize,
+        minChildSize: 0.18,
+        maxChildSize: sheetSize,
+        snap: true,
+        builder: (context, scrollController) => GlassSurface(
+          style: AppGlassStyle.sheet,
+          borderRadius: BorderRadius.circular(koyzeSheetRadius),
+          blurBehind: true,
+          emphasized: true,
+          // 弹层是独立路由，不能复用下层播放器的采样键。
+          shareBackdrop: false,
+          boxShadow: const <BoxShadow>[],
+          child: Material(
+            color: Colors.transparent,
+            child: _PlaybackQueueSheet(
+              queue: queue,
+              currentIndex: currentIndex,
+              playerService: playerService,
+              lazyPlaylistId: playerService.currentLazyPlaylistId,
+              dragScrollController: scrollController,
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class _PlaybackQueueSheet extends ConsumerStatefulWidget {
   const _PlaybackQueueSheet({
     required this.queue,
@@ -4388,15 +4361,12 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                         horizontal: 8,
                         vertical: 1,
                       ),
-                      decoration: isPlaying
-                          ? BoxDecoration(
-                              color: AppColors.accentOf(
-                                context,
-                              ).withValues(alpha: isDark ? 0.14 : 0.09),
-                              borderRadius: BorderRadius.circular(12),
-                            )
-                          : null,
                       child: ListTile(
+                        tileColor: isPlaying
+                            ? AppColors.accentOf(
+                                context,
+                              ).withValues(alpha: isDark ? 0.14 : 0.09)
+                            : null,
                         dense: true,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -4867,15 +4837,12 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                                 horizontal: 8,
                                 vertical: 1,
                               ),
-                              decoration: isPlaying
-                                  ? BoxDecoration(
-                                      color: AppColors.accentOf(
-                                        context,
-                                      ).withValues(alpha: isDark ? 0.14 : 0.09),
-                                      borderRadius: BorderRadius.circular(12),
-                                    )
-                                  : null,
                               child: ListTile(
+                                tileColor: isPlaying
+                                    ? AppColors.accentOf(
+                                        context,
+                                      ).withValues(alpha: isDark ? 0.14 : 0.09)
+                                    : null,
                                 dense: true,
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 10,

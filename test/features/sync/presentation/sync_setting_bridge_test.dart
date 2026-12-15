@@ -58,6 +58,39 @@ void main() {
 
   const bridge = SyncSettingBridge();
 
+  test('逐字效果和迷你播放器双向同步，焦点恢复只在本机保存', () async {
+    final recorded = <String, String>{};
+    bridge.wire(ref(), (key, value) => recorded[key] = value);
+    expect(container.read(lyricWordModeProvider), LyricWordMode.timed);
+    await container
+        .read(lyricWordModeProvider.notifier)
+        .setMode(LyricWordMode.estimate);
+    expect(recorded['lyric_word_mode'], 'estimate');
+    expect(await bridge.apply(ref(), 'lyric_word_mode', 'bad'), isFalse);
+    expect(await bridge.apply(ref(), 'lyric_word_mode', 'off'), isTrue);
+    expect((await _storage()).getString('lyric_word_mode'), 'off');
+    await container
+        .read(miniPlayerSettingsProvider.notifier)
+        .update((p) => p.copyWith(hideIdle: true));
+    expect(recorded['mini_player_v1'], contains('"hideIdle":true'));
+    expect(
+      await bridge.apply(
+        ref(),
+        'mini_player_v1',
+        '{"subtitle":"album","enabled":["next","mode"],"order":["mode","mode","x"]}',
+      ),
+      isTrue,
+    );
+    final settings = container.read(miniPlayerSettingsProvider);
+    expect(settings.controls, [MiniControl.mode, MiniControl.next]);
+    expect(settings.subtitle, MiniSubtitle.album);
+    expect((await _storage()).getJson('mini_player_v1')?['subtitle'], 'album');
+    expect(
+      await bridge.apply(ref(), 'resume_after_interruption', 'false'),
+      isFalse,
+    );
+  });
+
   test('wire 把开关改动编码成 true/false', () async {
     final recorded = <String, String>{};
     bridge.wire(ref(), (key, value) => recorded[key] = value);
@@ -71,9 +104,9 @@ void main() {
     var calls = 0;
     bridge.wire(ref(), (_, __) => calls++);
 
-    await container.read(autoResumePlaybackProvider.notifier).setAutoResume(
-      false,
-    );
+    await container
+        .read(autoResumePlaybackProvider.notifier)
+        .setAutoResume(false);
     // 默认就是 false，值没变就不该产生事件。
     expect(calls, 0);
   });

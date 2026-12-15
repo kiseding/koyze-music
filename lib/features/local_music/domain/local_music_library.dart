@@ -379,7 +379,6 @@ class LocalMusicLibrary {
       bitrate: bitrate,
       hasEmbeddedTags: cleanTitle != null && artist != null,
       hasEmbeddedArtwork: false,
-      replayGainDb: (entry['replayGainDb'] as num?)?.toDouble(),
       contentUri: contentUri,
       androidSource: entry['androidSource']?.toString(),
       safRoot: safRoot ?? entry['safRoot']?.toString(),
@@ -439,7 +438,6 @@ class LocalMusicLibrary {
         'modifiedAt': track.modifiedAt.toIso8601String(),
         'title': track.title,
         'artist': track.artist,
-        'replayGainDb': track.replayGainDb,
         'album': track.album,
         'hasEmbeddedTags': track.hasEmbeddedTags,
         'hasEmbeddedArtwork': track.hasEmbeddedArtwork,
@@ -503,30 +501,6 @@ class LocalMusicLibrary {
       return null;
     }
     return text;
-  }
-
-  /// 按歌曲 id（`local:<sha1(path)>`）取 ReplayGain 增益。
-  double? replayGainForSongId(String id) {
-    for (final entry in _files.values) {
-      final path = entry['path']?.toString() ?? '';
-      if (path.isEmpty) continue;
-      final songId = 'local:${sha1.convert(utf8.encode(path))}';
-      if (songId != id) continue;
-      return (entry['replayGainDb'] as num?)?.toDouble();
-    }
-    return null;
-  }
-
-  /// 按文件路径取 ReplayGain 增益（dB）。找不到返回 null。
-  double? replayGainForPath(String path) {
-    final normalized = normalizeLocalMusicPath(path);
-    for (final entry in _files.values) {
-      final entryPath = entry['path']?.toString() ?? '';
-      if (entryPath.isEmpty) continue;
-      if (normalizeLocalMusicPath(entryPath) != normalized) continue;
-      return (entry['replayGainDb'] as num?)?.toDouble();
-    }
-    return null;
   }
 
   int _asInt(Object? value) {

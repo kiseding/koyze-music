@@ -37,7 +37,7 @@ class MpvPlayerAfWriter implements MpvAfWriter {
 ///   滤波器之前，否则等于「先削波再衰减」。
 /// * 交叉馈送排在音色之后：它做的是声道间混音，先定好音色再决定混多少，
 ///   顺序反了会让低频被串到对侧后再被 EQ 抬一次。
-/// * 响度归一倒数第二：它要看到所有音色处理之后的电平。
+/// * 响度均衡倒数第二：它要看到所有音色处理之后的电平。
 /// * 限幅器必须最后：它看的是最终输出电平，放中间就管不到后面的增益。
 List<String> composeMpvFilterChain({
   required List<String> skipSilence,
@@ -111,10 +111,6 @@ List<String> buildMpvCrossfeedFilters({
 /// 参数刻意放缓：`f=1500` 的 1.5 秒窗口 + `g=101` 的高斯平滑，让它
 /// 只跟住「这一段比上一段响」这种量级的变化，而不是逐字压。`m=3` 把
 /// 最大提升限制在 3 倍（约 +9.5 dB），避免把底噪一起抬起来。
-///
-/// 注意它和 ReplayGain 是两套机制：ReplayGain 按标签给一个固定的曲目
-/// 增益，不改变动态；这里是实时的。同时开不会互相破坏，但会叠加补偿，
-/// 所以设置页把两者放在一起说明。
 List<String> buildMpvLoudnessFilters({required bool enabled}) {
   if (!enabled) return const <String>[];
   return const <String>[
@@ -316,9 +312,7 @@ class MpvAudioChain {
 
   /// 放弃一个可选环节，返回是否真的降级了。
   ///
-  /// 顺序按「可牺牲程度」排：交叉馈送只是听感增强，响度归一有 ReplayGain
-  /// 兜底，限幅器缺失只是有削波风险，跳过静音是次要便利——而均衡器是
-  /// 用户亲手调过的曲线，任何情况下都不放弃。
+  /// 依次放弃交叉馈送、响度均衡、限幅器和跳过静音，保留用户调过的均衡器曲线。
   bool _degradeOnce(Object error) {
     if (!_crossfeedDegraded && _crossfeed.isNotEmpty) {
       _crossfeedDegraded = true;

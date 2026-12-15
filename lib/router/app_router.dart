@@ -33,7 +33,6 @@ import '../features/equalizer/presentation/equalizer_screen.dart';
 import '../features/leaderboard/presentation/leaderboard_screen.dart';
 import '../features/leaderboard/presentation/leaderboard_settings_screen.dart';
 import '../features/sync/presentation/sync_screen.dart';
-import '../features/playlist/presentation/smart_playlists_screen.dart';
 import '../features/stats/presentation/stats_screen.dart';
 import '../features/playlist/presentation/duplicate_screen.dart';
 import '../features/recommend/presentation/recommendation_screen.dart';
@@ -591,12 +590,6 @@ final appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) =>
           expandablePage(state.pageKey, const SyncScreen()),
-    ),
-    GoRoute(
-      path: '/smart-playlists',
-      parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const SmartPlaylistsScreen()),
     ),
     GoRoute(
       path: '/stats',

@@ -10,6 +10,7 @@ import 'package:rxdart/rxdart.dart';
 
 import '../logging/app_log.dart';
 import '../logging/ohos_hilog.dart';
+import '../network/play_url_result.dart' show isPlayableMediaUrl;
 import 'audio_enhancement.dart';
 import 'audio_spectrum.dart';
 import 'equalizer_bridge.dart';
@@ -355,6 +356,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   final Duration _outputRouteRecoveryTimeout;
   final Duration _resolveTimeout;
   final AudioInterruptionPolicy _interruptionPolicy = AudioInterruptionPolicy();
+  bool resumeAfterInterruption = true;
   // just_audio_windows 不支持 SilenceAudioSource；Windows 切歌跳过静音过渡
   final bool _useSilenceKeepalive;
   // Windows WinRT 播不了任意 file://，本地文件改走 just_audio 本地代理 HTTP。
@@ -385,7 +387,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   String? _activeItemId;
   int _consecutiveAutomaticTrackFailures = 0;
   int? _playRecoveryAttemptedOccurrenceId;
-  final Set<int> _badCacheRetriedOccurrenceIds = {};
+  final Set<int> _sourceRetriedOccurrences = {};
 
   /// 本轮连失败里已经失败的 occurrence，用于在队尾回绕时避开同一首。
   ///
@@ -736,14 +738,6 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     PlaybackCacheLease? lease,
   ) => _leases.discardStaged(occurrenceId, lease);
 
-  String? _cacheKeyFromLeasePath(String path) =>
-      PlaybackLeaseRegistry.cacheKeyFromLeasePath(path);
-
-  Future<PlaybackCacheLease?> _takePendingLeaseForUrl(
-    int occurrenceId,
-    String url,
-  ) => _leases.takeLeaseForUrl(occurrenceId, url);
-
   Future<PlaybackCachePathClassification> _classifyExistingCachePath(
     String url,
   ) async {
@@ -828,9 +822,6 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   /// App-level loudness. Reapplied when the native player is rebuilt.
   void applyPlaybackVolume(double volume) => _volume.apply(volume);
-
-  /// 当前曲目的响度补偿（ReplayGain）。1 表示不调整。
-  void applyTrackGain(double gain) => _volume.setTrackGain(gain);
 
   /// 睡眠定时渐弱用的一次性衰减；不影响用户音量。
   void applyTemporaryGain(double gain) => _volume.setTemporaryGain(gain);
@@ -1173,7 +1164,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _consecutiveAutomaticTrackFailures = 0;
     _playRecoveryAttemptedOccurrenceId = null;
     _automaticFailureSkippingHalted = false;
-    _badCacheRetriedOccurrenceIds.clear();
+    _sourceRetriedOccurrences.clear();
     _failedOccurrencesInStreak.clear();
     _resolveTimedOutOccurrenceId = null;
     _timeoutRetriedOccurrences.clear();
@@ -1301,12 +1292,28 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   ///
   /// 用延时把重试排到当前播放事务之外：直接 await 递归会撞上
   /// `_trackOperation` 的串行队列。
-  void _scheduleTimeoutRetry({required int occurrenceId}) {
+  void _scheduleTimeoutRetry(
+    int occurrenceId,
+    String? failedUrl,
+    Duration position,
+  ) {
+    final generation = _playGeneration;
     Future<void>.delayed(const Duration(seconds: 2), () {
-      if (_disposed || _activeOccurrenceId != occurrenceId) return;
+      if (_disposed ||
+          _isStale(generation) ||
+          _activeOccurrenceId != occurrenceId) {
+        return;
+      }
       final index = _indexOfOccurrence(occurrenceId);
       if (index < 0) return;
-      unawaited(_loadQueueItem(index, preserveUserIntent: true));
+      unawaited(
+        _loadQueueItem(
+          index,
+          preserveUserIntent: true,
+          failedUrl: failedUrl,
+          initialPosition: position,
+        ),
+      );
     });
   }
 
@@ -2073,10 +2080,17 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       override: AudioProcessingState.buffering,
       playingOverride: true,
     );
-    final retryCurrent =
-        allowCurrentRetry &&
+    final failedUrl = _remoteSource(mediaItem.value);
+    final switchSource =
+        !routeRecoveryPending &&
+        failedUrl != null &&
         occurrenceId != null &&
-        _playRecoveryAttemptedOccurrenceId != occurrenceId;
+        !_sourceRetriedOccurrences.contains(occurrenceId);
+    final retryCurrent =
+        switchSource ||
+        (allowCurrentRetry &&
+            occurrenceId != null &&
+            _playRecoveryAttemptedOccurrenceId != occurrenceId);
     if (retryCurrent) {
       _playRecoveryAttemptedOccurrenceId = occurrenceId;
       onError?.call('播放歌曲失败，正在重新加载');
@@ -2099,7 +2113,32 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       }
       try {
         final provenance = _captureStartProvenance();
-        if (retryCurrent) {
+        if (switchSource) {
+          _sourceRetriedOccurrences.add(occurrenceId);
+          final lease = _leases.activeLease;
+          if (lease != null) {
+            await _leases.discardBadCache(
+              lease,
+              mediaItem.value?.extras,
+              _discardCacheKey,
+            );
+            if (_disposed ||
+                generation != _playGeneration ||
+                occurrenceId != _activeOccurrenceId ||
+                !_userWantsPlay) {
+              return;
+            }
+          }
+          _clearSource(_currentIndex);
+          await _loadQueueItem(
+            _currentIndex,
+            preserveUserIntent: true,
+            recoverStaleInstall: false,
+            initialPosition: recoveryPosition,
+            provenance: provenance,
+            failedUrl: failedUrl,
+          );
+        } else if (retryCurrent) {
           await _recoverAuthoritativeSource(
             provenance: provenance,
             initialPosition: recoveryPosition,
@@ -2307,7 +2346,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// 播放/暂停时的音量淡入淡出。
   ///
   /// 硬切会在安静环境里听到「啪」的一声，耳机下尤其明显。这里复用睡眠定时
-  /// 的临时衰减通道，用户音量与 ReplayGain 都不受影响。
+  /// 的临时衰减通道，不改变用户设定的音量。
   bool _playbackFade = true;
 
   static const Duration _fadeInDuration = Duration(milliseconds: 220);
@@ -2401,33 +2440,26 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> _beginAudioInterruption({bool duck = false}) async {
     if (_disposed) return;
-    final firstBegin = !_interruptionPolicy.active;
-    if (firstBegin) {
+    if (!_interruptionPolicy.active) {
       ++_interruptionGeneration;
       _interruptionClosing = false;
       _interruptionSourceGeneration = _playGeneration;
       _interruptionUserIntentGeneration = _userIntentGeneration;
       _interruptionMediaId = _activeItemId;
     }
+    final alreadyPaused = _interruptionPolicy.blocksPlayback;
     final action = _interruptionPolicy.onBegin(
       wasPlaying: _player.playing || (_userWantsPlay && _activeItemId != null),
       duck: duck,
     );
-    if (action == InterruptionAction.duck) {
-      duckPlaybackVolume();
-      return;
-    }
+    if (action == InterruptionAction.duck) duckPlaybackVolume();
+    if (alreadyPaused || !_interruptionPolicy.blocksPlayback) return;
     final interruptionGeneration = _interruptionGeneration;
-    final sourceGeneration = _interruptionSourceGeneration;
-    final userIntentGeneration = _interruptionUserIntentGeneration;
-
     await _commands.beginInterruption();
     if (_disposed) return;
     if (action == InterruptionAction.pausePreservingIntent &&
         interruptionGeneration == _interruptionGeneration &&
-        interruptionActive &&
-        sourceGeneration != null &&
-        userIntentGeneration != null) {
+        interruptionActive) {
       await super.pause();
     }
   }
@@ -2439,46 +2471,50 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       );
 
   Future<void> _endAudioInterruption({required bool mayResume}) async {
-    if (_disposed) return;
-    final previousDepth = interruptionDepth;
+    if (_disposed || !_interruptionPolicy.active) return;
     final interruptionGeneration = _interruptionGeneration;
+    final systemAllowsResume = mayResume && _interruptionPolicy.mayResume;
     final action = _interruptionPolicy.onEnd(
       userStillWantsPlay: _userWantsPlay,
       mayResume: mayResume,
     );
-    if (previousDepth == 0) return;
-    final finalEnd = interruptionDepth == 0;
-    if (finalEnd) _interruptionClosing = true;
+    if (_interruptionPolicy.active) return;
+    _interruptionClosing = true;
     final ownsPlayback =
         _interruptionSourceGeneration == _playGeneration &&
         _interruptionUserIntentGeneration == _userIntentGeneration &&
         _interruptionMediaId == _activeItemId &&
         _userWantsPlay;
+    // 只取消这次自动续播。中断期间主动点播的新意图仍由协调器执行。
+    final stayPaused =
+        !resumeAfterInterruption &&
+        ownsPlayback &&
+        action == InterruptionAction.resume;
+    if (stayPaused) _userWantsPlay = false;
     await _commands.endInterruption(
-      mayResume: mayResume,
-      allowAutomaticResume: !finalEnd || ownsPlayback,
+      mayResume: systemAllowsResume,
+      allowAutomaticResume: ownsPlayback && !stayPaused,
     );
-    if (_disposed) return;
-    if (interruptionGeneration != _interruptionGeneration) return;
-    if (!finalEnd || _interruptionPolicy.active) return;
+    if (_disposed || interruptionGeneration != _interruptionGeneration) return;
     _interruptionClosing = false;
-    if (action == InterruptionAction.unduck ||
-        action == InterruptionAction.resume) {
-      restoreDuckedPlaybackVolume();
-    }
-    if (action == InterruptionAction.resume && ownsPlayback) {
+    restoreDuckedPlaybackVolume();
+    if (action == InterruptionAction.resume && ownsPlayback && !stayPaused) {
       if (_player.processingState == EngineProcessingState.completed) {
         _onTrackCompleted();
       }
-    } else if (action != InterruptionAction.resume &&
-        action != InterruptionAction.unduck) {
+    } else if (stayPaused || action == InterruptionAction.none) {
       ++_playbackStartBlockGeneration;
     }
     _clearInterruptionOwnership();
   }
 
-  Future<void> handleBecomingNoisy() =>
-      _runPublicOperation<void>(_handleBecomingNoisy, disposedValue: null);
+  Future<void> handleBecomingNoisy() => _runPublicOperation<void>(
+    () => _pauseForFocusLoss(outputChanged: true),
+    disposedValue: null,
+  );
+
+  Future<void> handlePermanentFocusLoss() =>
+      _runPublicOperation<void>(_pauseForFocusLoss, disposedValue: null);
 
   Future<void> handleAudioOutputRouteChanged() => _runPublicOperation<void>(
     _handleAudioOutputRouteChanged,
@@ -2512,23 +2548,22 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     return Future<void>.value();
   }
 
-  Future<void> _handleBecomingNoisy() async {
+  Future<void> _pauseForFocusLoss({bool outputChanged = false}) async {
     if (_disposed) return;
-    _markOutputRouteRecoveryPending('output became noisy', force: true);
-    if (_interruptionPolicy.onBecomingNoisy() ==
-        InterruptionAction.pausePreservingIntent) {
-      final userIntentGeneration = _recordExplicitPlaybackIntent(true);
-      ++_interruptionGeneration;
-      ++_playbackStartBlockGeneration;
-      _interruptionClosing = false;
-      _clearInterruptionOwnership();
-      await _commands.becomingNoisy();
-      if (_disposed) return;
-      // 切换输出源（耳机/喇叭）后用户可能立即按播放或切歌，此时已发起新的
-      // 播放意图；不要再执行本暂停，否则新操作会被覆盖导致"无法播放"。
-      if (userIntentGeneration != _userIntentGeneration) return;
-      await super.pause();
+    if (outputChanged) {
+      _markOutputRouteRecoveryPending('output became noisy', force: true);
     }
+    _interruptionPolicy.onBecomingNoisy();
+    final intent = _recordExplicitPlaybackIntent(outputChanged);
+    ++_interruptionGeneration;
+    ++_playbackStartBlockGeneration;
+    _interruptionClosing = false;
+    _clearInterruptionOwnership();
+    restoreDuckedPlaybackVolume();
+    await _commands.becomingNoisy();
+    // 不覆盖等待期间用户新发起的播放或切歌。
+    if (_disposed || intent != _userIntentGeneration) return;
+    await super.pause();
   }
 
   void _clearInterruptionOwnership() {
@@ -3451,6 +3486,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> _loadQueueItem(
     int index, {
+    String? failedUrl,
     bool seamless = false,
     bool preserveUserIntent = false,
     bool recoverStaleInstall = true,
@@ -3464,6 +3500,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     return _trackOperation(
       () => _loadQueueItemImpl(
         index,
+        failedUrl: failedUrl,
         seamless: seamless,
         preserveUserIntent: preserveUserIntent,
         recoverStaleInstall: recoverStaleInstall,
@@ -3547,6 +3584,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> _loadQueueItemImpl(
     int index, {
+    String? failedUrl,
     bool seamless = false,
     bool preserveUserIntent = false,
     bool recoverStaleInstall = true,
@@ -3629,7 +3667,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         cachedActualQuality: cachedActualQ,
         currentRequestedQuality: preferredQuality,
       );
-      final localUrl = _localPlaybackUrlFor(item);
+      final localUrl = localPlaybackUrlFor(item);
       final isLocalMedia = localUrl != null;
       String? currentUrl = isLocalMedia
           ? localUrl
@@ -3643,9 +3681,23 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         String? url = currentUrl;
         var checkedExistingPath = false;
         var rejectedResolverProducedFile = false;
+        Future<String?> resolve() => _resolveForegroundUrl(
+          mediaId: item.id,
+          generation: gen,
+          occurrenceId: occurrenceId,
+          extras:
+              {
+                  ...?item.extras,
+                  'requestedQuality': preferredQuality,
+                  '_playbackGeneration': gen,
+                  if (failedUrl != null) '_failedPlaybackUrl': failedUrl,
+                }
+                ..remove('url')
+                ..remove('remoteUrl'),
+        );
 
         if (canReuse && !isLocalMedia && url != null && url.isNotEmpty) {
-          stagedLease = await _takePendingLeaseForUrl(occurrenceId, url);
+          stagedLease = await _leases.takeLeaseForUrl(occurrenceId, url);
           if (stagedLease == null) {
             checkedExistingPath = true;
             final classification = await _classifyExistingCachePath(url);
@@ -3657,21 +3709,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
               return;
             }
             if (classification is RejectedPlaybackCachePath) {
-              final staleExtras = Map<String, dynamic>.from(
-                _queue[liveIndex].extras ?? {},
-              );
-              staleExtras
-                ..remove('url')
-                ..remove('remoteUrl')
-                ..remove('cacheKey')
-                ..remove('actualQuality');
-              final clearedItem = _queue[liveIndex].copyWith(
-                extras: staleExtras,
-              );
-              _replaceQueueItem(liveIndex, clearedItem);
-              queue.add(List.from(_queue));
-              mediaItem.add(clearedItem);
-              foregroundRequest.item = clearedItem;
+              _clearSource(liveIndex);
               url = null;
             } else if (classification is LeasedPlaybackCachePath) {
               stagedLease = classification.lease;
@@ -3679,30 +3717,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           }
         }
 
-        if (url == null || url.isEmpty) {
-          if (localUrl != null) {
-            url = localUrl;
-          }
-        }
-        if (url == null || url.isEmpty) {
-          if (urlResolver != null) {
-            // 强制按当前 preferredQuality 重新解析，忽略过期的 extras.url
-            final resolveExtras = item.extras == null
-                ? <String, dynamic>{}
-                : Map<String, dynamic>.from(item.extras!);
-            resolveExtras.remove('url');
-            resolveExtras.remove('remoteUrl');
-            resolveExtras['requestedQuality'] = preferredQuality;
-            resolveExtras['_playbackGeneration'] = gen;
-            // 解析总超时：音源不可用时避免无限等待，直接进入失败分支。
-            url = await _resolveForegroundUrl(
-              mediaId: item.id,
-              extras: resolveExtras,
-              generation: gen,
-              occurrenceId: occurrenceId,
-            );
-          }
-        }
+        if (url == null || url.isEmpty) url = await resolve();
 
         var transactionIndex = activeItemIndex();
         if (transactionIndex < 0) {
@@ -3714,7 +3729,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             stagedLease == null &&
             !checkedExistingPath &&
             !isLocalMedia) {
-          stagedLease = await _takePendingLeaseForUrl(occurrenceId, url);
+          stagedLease = await _leases.takeLeaseForUrl(occurrenceId, url);
           if (stagedLease == null) {
             final classification = await _classifyExistingCachePath(url);
             transactionIndex = activeItemIndex();
@@ -3725,21 +3740,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
               return;
             }
             if (classification is RejectedPlaybackCachePath) {
-              final staleExtras = Map<String, dynamic>.from(
-                _queue[transactionIndex].extras ?? {},
-              );
-              staleExtras
-                ..remove('url')
-                ..remove('remoteUrl')
-                ..remove('cacheKey')
-                ..remove('actualQuality');
-              final clearedItem = _queue[transactionIndex].copyWith(
-                extras: staleExtras,
-              );
-              _replaceQueueItem(transactionIndex, clearedItem);
-              queue.add(List.from(_queue));
-              mediaItem.add(clearedItem);
-              foregroundRequest.item = clearedItem;
+              _clearSource(transactionIndex);
               url = null;
               rejectedResolverProducedFile = true;
             } else if (classification is LeasedPlaybackCachePath) {
@@ -3748,23 +3749,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           }
         }
 
-        if (url == null &&
-            rejectedResolverProducedFile &&
-            urlResolver != null) {
-          final resolveExtras = item.extras == null
-              ? <String, dynamic>{}
-              : Map<String, dynamic>.from(item.extras!);
-          resolveExtras.remove('url');
-          resolveExtras.remove('remoteUrl');
-          resolveExtras['requestedQuality'] = preferredQuality;
-          resolveExtras['_playbackGeneration'] = gen;
-          url = await _resolveForegroundUrl(
-            mediaId: item.id,
-            extras: resolveExtras,
-            generation: gen,
-            occurrenceId: occurrenceId,
-          );
-        }
+        if (url == null && rejectedResolverProducedFile) url = await resolve();
 
         if (url == null || url.isEmpty) {
           await _discardStagedLease(occurrenceId, stagedLease);
@@ -3777,7 +3762,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           if (_resolveTimedOutOccurrenceId == occurrenceId &&
               _timeoutRetriedOccurrences.add(occurrenceId)) {
             onError?.call('音源响应超时，正在重试');
-            _scheduleTimeoutRetry(occurrenceId: occurrenceId);
+            _scheduleTimeoutRetry(occurrenceId, failedUrl, initialPosition);
             return;
           }
           onError?.call('无法解析歌曲 "${item.title}" 的播放地址（源无效地址或本地缓存失败，已尝试降级音质）');
@@ -3960,60 +3945,38 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         if (_disposed) Error.throwWithStackTrace(e, stackTrace);
         var transactionIndex = activeItemIndex();
         if (transactionIndex >= 0 && _currentIndex == transactionIndex) {
-          // 本地缓存文件装源失败（如 AVPlayer -11800）：丢弃坏缓存并重解一次，
-          // 而不是直接跳到下一首。仅对持有缓存租约的本地文件生效。
-          if (stagedLease != null &&
-              _discardCacheKey != null &&
-              _badCacheRetriedOccurrenceIds.add(occurrenceId)) {
-            final discardCacheKey = _discardCacheKey!;
-            final badKey =
-                _cacheKeyFromLeasePath(stagedLease.path) ??
-                _leases.foregroundCacheKey ??
-                _queue[transactionIndex].extras?['cacheKey']?.toString();
-            if (badKey != null && badKey.isNotEmpty) {
-              debugPrint(
-                '[AudioHandler] retrying cached source occurrence=$occurrenceId '
-                'token=$commandToken cacheKey=$badKey',
+          final failed = _queue[transactionIndex];
+          final remote = _remoteSource(failed);
+          if (sourceInstallAttempted &&
+              !isLocalMedia &&
+              (remote != null ||
+                  (stagedLease != null && _discardCacheKey != null)) &&
+              _sourceRetriedOccurrences.add(occurrenceId)) {
+            if (stagedLease != null) {
+              await _leases.discardBadCache(
+                stagedLease,
+                failed.extras,
+                _discardCacheKey,
               );
-              try {
-                await discardCacheKey(badKey);
-              } catch (discardError) {
-                AppLog.instance.record(
-                  'audio.bad_cache',
-                  'failed to discard bad cache $badKey: $discardError',
-                  level: AppLogLevel.error,
-                );
-              }
+            }
+            transactionIndex = activeItemIndex();
+            if (transactionIndex < 0) return;
+            _clearSource(transactionIndex);
+            if (preservingPauseOwner != null) {
+              await _commands.releasePreservingIntent(preservingPauseOwner);
+              preservingPauseOwner = null;
               transactionIndex = activeItemIndex();
               if (transactionIndex < 0) return;
-              final clearedExtras = Map<String, dynamic>.from(
-                _queue[transactionIndex].extras ?? {},
-              );
-              clearedExtras
-                ..remove('url')
-                ..remove('remoteUrl')
-                ..remove('cacheKey')
-                ..remove('actualQuality');
-              final clearedItem = _queue[transactionIndex].copyWith(
-                extras: clearedExtras,
-              );
-              _replaceQueueItem(transactionIndex, clearedItem);
-              queue.add(List.from(_queue));
-              mediaItem.add(clearedItem);
-              foregroundRequest.item = clearedItem;
-              if (preservingPauseOwner != null) {
-                await _commands.releasePreservingIntent(preservingPauseOwner);
-                preservingPauseOwner = null;
-              }
-              await _loadQueueItem(
-                transactionIndex,
-                preserveUserIntent: true,
-                recoverStaleInstall: false,
-                initialPosition: initialPosition,
-                provenance: startProvenance,
-              );
-              return;
             }
+            await _loadQueueItem(
+              transactionIndex,
+              preserveUserIntent: true,
+              recoverStaleInstall: false,
+              initialPosition: initialPosition,
+              provenance: startProvenance,
+              failedUrl: remote,
+            );
+            return;
           }
           onError?.call('播放歌曲 "${item.title}" 失败: $e');
           if (_canAdvanceAfterTrackFailure) {
@@ -4057,7 +4020,29 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     }
   }
 
-  String? _localPlaybackUrlFor(MediaItem item) => localPlaybackUrlFor(item);
+  String? _remoteSource(MediaItem? item) {
+    if (urlResolver == null ||
+        item == null ||
+        localPlaybackUrlFor(item) != null) {
+      return null;
+    }
+    final extras = item.extras;
+    final url = (extras?['remoteUrl'] ?? extras?['url'])?.toString();
+    return isPlayableMediaUrl(url) ? url : null;
+  }
+
+  void _clearSource(int index) {
+    final extras = Map<String, dynamic>.from(_queue[index].extras ?? {})
+      ..remove('url')
+      ..remove('remoteUrl')
+      ..remove('cacheKey')
+      ..remove('actualQuality')
+      ..remove('urlValidUntil');
+    final cleared = _queue[index].copyWith(extras: extras);
+    _replaceQueueItem(index, cleared);
+    queue.add(List.from(_queue));
+    mediaItem.add(cleared);
+  }
 
   Future<void> _recoverAuthoritativeSource({
     required PlaybackStartProvenance provenance,

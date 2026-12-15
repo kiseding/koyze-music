@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import '../../features/lyric/domain/lyric.dart';
@@ -28,20 +30,6 @@ typedef CustomSourceQualityResolver =
       CancelToken? cancelToken,
     );
 
-class _QualityAttempt {
-  final PlayUrlResult result;
-  final int sourceIndex;
-  final int candidateIndex;
-  final String songId;
-
-  const _QualityAttempt({
-    required this.result,
-    required this.sourceIndex,
-    required this.candidateIndex,
-    this.songId = '',
-  });
-}
-
 class MusicSourceService {
   /// 可跨平台换源的候选：运行时从已注册平台里取，不预设任何具体平台。
   List<String> get fallbackPlatforms => _platforms.allIds;
@@ -60,6 +48,7 @@ class MusicSourceService {
   final SubsonicService? _subsonicService;
   final Map<NasKind, NasService> _nasServices;
   final Duration playUrlResolutionTimeout;
+  final Duration sourceAttemptTimeout;
   final Map<String, Future<({String url, String? type})?>> _customUrlRequests =
       {};
   final Map<String, DateTime> _customFailureUntil = {};
@@ -75,6 +64,7 @@ class MusicSourceService {
     this._subsonicService,
     Map<NasKind, NasService>? nasServices,
     this.playUrlResolutionTimeout = const Duration(seconds: 30),
+    this.sourceAttemptTimeout = const Duration(seconds: 8),
     this.lyricSourceTimeout = const Duration(seconds: 18),
   }) : _platforms = platformManager ?? PlatformManager(),
        _nasServices = nasServices ?? const {};
@@ -282,15 +272,51 @@ class MusicSourceService {
     required bool allowSamePlatformRefresh,
     required bool allowQualityFallback,
   }) async {
+    await for (final candidate in playbackCandidates(
+      music,
+      preferredQuality: preferredQuality,
+      cancelToken: cancelToken,
+      allowQualityFallback: allowQualityFallback,
+      allowSamePlatformRefresh: allowSamePlatformRefresh,
+    )) {
+      return candidate;
+    }
+    if (!allowCrossPlatformFallback ||
+        !_platforms.contains(resolvePlatform(music)) ||
+        !_hasCustomResolver) {
+      return null;
+    }
+    return _resolveCrossPlatformFallback(music, preferredQuality, cancelToken);
+  }
+
+  bool get _hasCustomResolver =>
+      _enabledCustomSourceIds != null ||
+      _customSourceQualityResolver != null ||
+      hasEnabledCustomSource;
+
+  /// 按需给出同平台的候选地址。调用方验证成功就停止迭代，失效才请求下一源。
+  /// 播放管线自己负责降档和跨平台匹配；单次取址的调用方可在这里降档。
+  Stream<PlayUrlResult> playbackCandidates(
+    MusicItem music, {
+    required String preferredQuality,
+    CancelToken? cancelToken,
+    bool allowSamePlatformRefresh = true,
+    bool allowQualityFallback = false,
+  }) async* {
+    _throwIfCancelled(cancelToken);
     final resolvedQuality = preferredQuality.isEmpty
         ? '320k'
         : preferredQuality;
     if (isSubsonicMusic(music.source, music.platform)) {
-      return _resolveSubsonicUrl(music, resolvedQuality);
+      final result = await _resolveSubsonicUrl(music, resolvedQuality);
+      if (result != null) yield result;
+      return;
     }
     final nasKind = nasKindOf(music.source, music.platform);
     if (nasKind != null) {
-      return _resolveNasUrl(nasKind, music, resolvedQuality);
+      final result = await _resolveNasUrl(nasKind, music, resolvedQuality);
+      if (result != null) yield result;
+      return;
     }
     final songId = songIdOf(music);
     final platform = resolvePlatform(music);
@@ -298,82 +324,51 @@ class MusicSourceService {
       '[getPlayUrl] 开始解析: platform=$platform, songId=$songId, quality=$resolvedQuality, source=${music.source}',
     );
 
-    final hasCustom =
-        _enabledCustomSourceIds != null ||
-        _customSourceQualityResolver != null ||
-        (_hasEnabledCustomSources?.call() ??
-            _customSourceService.enabledSources.isNotEmpty);
-    if (!hasCustom) {
+    if (!_hasCustomResolver) {
       // 本项目不内置任何音频地址解析。没有用户启用的音源时，这里必须
       // 直接失败，而不是回落到任何内置通道。
       debugPrint('[getPlayUrl] 未启用任何音源，无法解析音频地址');
-      return null;
+      return;
     }
 
     final customAttemptKeys = <String>{};
     final qualities = allowQualityFallback
         ? qualityChain(resolvedQuality)
         : [resolvedQuality];
-    final customResult = await _resolveQualityChain(
-      music,
-      resolvedQuality,
-      qualities,
-      (music, quality, cancelToken, {required candidateIndex}) =>
-          _resolveCustomQuality(
-            music,
-            quality,
-            cancelToken,
-            candidateIndex: candidateIndex,
-            attemptKeys: customAttemptKeys,
-          ),
-      cancelToken,
-      acceptDowngradeImmediately: true,
-    );
-    if (customResult != null) return customResult;
-
-    // 平台只提供元数据。只有已注册（用户导入）的平台才继续补元数据；
-    // 音频地址始终由用户音源脚本解析，这里不会走任何平台内置实现。
-    if (!_platforms.contains(platform)) {
-      return null;
-    }
-
-    // 以下两条路径补的是 songmid / hash 这类定位字段，或在另一个已注册
-    // 平台找到同一首歌再试一次；音频地址始终由用户音源解析。
-    if (allowSamePlatformRefresh) {
-      _throwIfCancelled(cancelToken);
-      final matches = await _platforms
-          .search(platform, music.name, page: 1, limit: 10)
-          .catchError((_) => <MusicItem>[]);
-      final candidate = _bestSongMatch(music, matches);
-      if (candidate != null && !identical(candidate, music)) {
-        debugPrint('[getPlayUrl] 使用同平台搜索结果补全播放元数据: $platform');
-        final refreshed = await _resolvePlayableUrl(
-          candidate,
-          preferredQuality: resolvedQuality,
-          cancelToken: cancelToken,
-          allowCrossPlatformFallback: false,
-          allowSamePlatformRefresh: false,
-          allowQualityFallback: false,
-        );
-        if (refreshed != null) return refreshed;
+    var found = false;
+    for (final quality in qualities) {
+      await for (final result in _customCandidates(
+        music,
+        quality,
+        cancelToken,
+        requestedQuality: resolvedQuality,
+        attemptKeys: customAttemptKeys,
+      )) {
+        found = true;
+        yield result;
       }
     }
 
-    if (allowCrossPlatformFallback) {
-      final fallback = await _resolveCrossPlatformFallback(
-        music,
-        resolvedQuality,
-        cancelToken,
-      );
-      if (fallback != null) return fallback;
+    // 只在完全取不到地址时补 songmid / hash，避免坏链接反复请求同一批脚本。
+    if (!found && allowSamePlatformRefresh && _platforms.contains(platform)) {
+      _throwIfCancelled(cancelToken);
+      final matches = await _platforms
+          .search(platform, music.name, page: 1, limit: 10)
+          .timeout(const Duration(seconds: 4))
+          .catchError((_) => <MusicItem>[]);
+      _throwIfCancelled(cancelToken);
+      final candidate = _bestSongMatch(music, matches);
+      if (candidate != null && !identical(candidate, music)) {
+        debugPrint('[getPlayUrl] 使用同平台搜索结果补全播放元数据: $platform');
+        yield* playbackCandidates(
+          candidate,
+          preferredQuality: resolvedQuality,
+          cancelToken: cancelToken,
+          allowSamePlatformRefresh: false,
+          allowQualityFallback: allowQualityFallback,
+        );
+      }
     }
-
-    debugPrint(
-      allowCrossPlatformFallback
-          ? '[getPlayUrl] 用户音源未能解析该歌曲，跨平台换源后仍失败'
-          : '[getPlayUrl] 用户音源未能解析该歌曲',
-    );
-    return null;
   }
 
   Future<PlayUrlResult?> _resolveCrossPlatformFallback(
@@ -486,103 +481,35 @@ class MusicSourceService {
       .replaceAll(RegExp(r'\s+'), '')
       .replaceAll(RegExp(r'[()（）\[\]【】]'), '');
 
-  Future<PlayUrlResult?> _resolveQualityChain(
-    MusicItem music,
-    String requestedQuality,
-    List<String> qualities,
-    Future<_QualityAttempt?> Function(
-      MusicItem music,
-      String quality,
-      CancelToken? cancelToken, {
-      required int candidateIndex,
-    })
-    resolver,
-    CancelToken? cancelToken, {
-    required bool acceptDowngradeImmediately,
-  }) async {
-    final songId = songIdOf(music);
-    _QualityAttempt? bestBelow;
-
-    final attemptedQualities = <String>{};
-    for (
-      var candidateIndex = 0;
-      candidateIndex < qualities.length;
-      candidateIndex++
-    ) {
-      final quality = qualities[candidateIndex];
-      if (!attemptedQualities.add(quality)) continue;
-      _throwIfCancelled(cancelToken);
-      final attempt = await resolver(
-        music,
-        quality,
-        cancelToken,
-        candidateIndex: candidateIndex,
-      );
-      _throwIfCancelled(cancelToken);
-      if (attempt == null || !isPlayableMediaUrl(attempt.result.url)) continue;
-
-      final normalized = PlayUrlResult(
-        url: attempt.result.url,
-        requestedQuality: requestedQuality,
-        actualQuality: attempt.result.actualQuality,
-        platform: attempt.result.platform,
-        songId: attempt.songId.isNotEmpty ? attempt.songId : songId,
-        headers: attempt.result.headers,
-        trustedNetwork: attempt.result.trustedNetwork,
-        validUntil:
-            attempt.result.validUntil ??
-            DateTime.now().add(const Duration(hours: 3)),
-        fromCustomSource: attempt.result.fromCustomSource,
-      );
-      final normalizedAttempt = _QualityAttempt(
-        result: normalized,
-        sourceIndex: attempt.sourceIndex,
-        candidateIndex: candidateIndex,
-      );
-      if (isQualityBelow(normalized.actualQuality, quality)) {
-        if (acceptDowngradeImmediately) return normalized;
-        bestBelow = _betterProvisional(bestBelow, normalizedAttempt);
-        continue;
-      }
-      return _betterProvisional(bestBelow, normalizedAttempt)?.result;
-    }
-
-    if (bestBelow != null) {
-      debugPrint(
-        '[getPlayUrl] 使用偏低但可播结果 actual=${bestBelow.result.actualQuality}',
-      );
-      return bestBelow.result;
-    }
-    return null;
-  }
-
-  Future<_QualityAttempt?> _resolveCustomQuality(
+  Stream<PlayUrlResult> _customCandidates(
     MusicItem music,
     String quality,
     CancelToken? cancelToken, {
-    required int candidateIndex,
+    required String requestedQuality,
     required Set<String> attemptKeys,
-  }) async {
+  }) async* {
+    _throwIfCancelled(cancelToken);
+    final platform = resolvePlatform(music);
+    PlayUrlResult normalized(PlayUrlResult result) => PlayUrlResult(
+      url: result.url,
+      requestedQuality: requestedQuality,
+      actualQuality: result.actualQuality,
+      platform: platform,
+      songId: result.songId.isEmpty ? songIdOf(music) : result.songId,
+      fromCustomSource: true,
+      headers: result.headers,
+      validUntil:
+          result.validUntil ?? DateTime.now().add(const Duration(hours: 3)),
+    );
     if (_customSourceQualityResolver == null &&
         _customQualityResolver != null) {
       final result = await _customQualityResolver(music, quality, cancelToken);
-      return result == null
-          ? null
-          : _QualityAttempt(
-              result: PlayUrlResult(
-                url: result.url,
-                requestedQuality: result.requestedQuality,
-                actualQuality: result.actualQuality,
-                platform: resolvePlatform(music),
-                songId: result.songId,
-                fromCustomSource: true,
-              ),
-              sourceIndex: 0,
-              candidateIndex: candidateIndex,
-              songId: result.songId,
-            );
+      _throwIfCancelled(cancelToken);
+      if (result != null && isPlayableMediaUrl(result.url)) {
+        yield normalized(result);
+      }
+      return;
     }
-    final platform = resolvePlatform(music);
     final musicForScript = music.copyWith(platform: platform);
     final candidateSourceIds =
         _enabledCustomSourceIds?.call() ??
@@ -591,100 +518,81 @@ class MusicSourceService {
     final sourceIds =
         sourceCheckPolicy?.order(candidateSourceIds, platform) ??
         candidateSourceIds;
-    _QualityAttempt? bestBelow;
-    for (var sourceIndex = 0; sourceIndex < sourceIds.length; sourceIndex++) {
-      final sourceId = sourceIds[sourceIndex];
+    // 低于请求音质的链接先保留，等所有足质候选都失败，再按实际音质和源顺序尝试。
+    final lower = <int, List<PlayUrlResult>>{};
+    for (final sourceId in sourceIds) {
       _throwIfCancelled(cancelToken);
       try {
-        if (_customSourceQualityResolver != null) {
-          final result = await _customSourceQualityResolver(
-            sourceId,
-            musicForScript,
-            quality,
-            cancelToken,
-          );
-          _throwIfCancelled(cancelToken);
-          if (result == null || !isPlayableMediaUrl(result.url)) continue;
-          final normalized = PlayUrlResult(
-            url: result.url,
-            requestedQuality: quality,
-            actualQuality: result.actualQuality,
-            platform: platform,
-            songId: result.songId,
-            fromCustomSource: true,
-          );
-          if (!isQualityBelow(normalized.actualQuality, quality)) {
-            return _QualityAttempt(
-              result: normalized,
-              sourceIndex: sourceIndex,
-              candidateIndex: candidateIndex,
-              songId: normalized.songId,
-            );
-          }
-          bestBelow = _betterProvisional(
-            bestBelow,
-            _QualityAttempt(
-              result: normalized,
-              sourceIndex: sourceIndex,
-              candidateIndex: candidateIndex,
-              songId: normalized.songId,
-            ),
-          );
-          continue;
-        }
-        final effectiveQuality = await _customSourceService
-            .effectiveMusicQuality(sourceId, platform, quality);
-        if (effectiveQuality == null ||
-            !attemptKeys.add('$sourceId|$effectiveQuality')) {
-          continue;
-        }
-        final detailed = await _getCustomUrlOnce(
+        final request = _loadSource(
           sourceId,
           musicForScript,
           quality,
+          cancelToken,
+          attemptKeys,
         );
+        // 单源失联不能耗尽整首歌的取址预算，也不能取消后续脚本共用的 token。
+        final result = await (sourceIds.length > 1
+            ? request.timeout(sourceAttemptTimeout)
+            : request);
         _throwIfCancelled(cancelToken);
-        final rawUrl = detailed?.url;
-        final url = rawUrl == null ? null : normalizeMediaUrl(rawUrl);
-        if (!isPlayableMediaUrl(url)) {
-          debugPrint(
-            '[getPlayUrl] 自定义源 $sourceId q=$quality 返回不可播放URL '
-            'host=${Uri.tryParse(rawUrl ?? '')?.host}',
-          );
-          continue;
+        if (result == null || !isPlayableMediaUrl(result.url)) continue;
+        if (isQualityBelow(result.actualQuality, quality)) {
+          final rank = qualityRankIndex(result.actualQuality);
+          (lower[rank] ??= []).add(normalized(result));
+        } else {
+          yield normalized(result);
         }
-        final result = PlayUrlResult(
-          url: url!,
-          requestedQuality: quality,
-          actualQuality:
-              normalizeScriptQuality(detailed?.type) ??
-              correctQualityFromUrl(url, quality),
-          platform: platform,
-          fromCustomSource: true,
-        );
-        if (!isQualityBelow(result.actualQuality, quality)) {
-          return _QualityAttempt(
-            result: result,
-            sourceIndex: sourceIndex,
-            candidateIndex: candidateIndex,
-            songId: result.songId,
-          );
-        }
-        bestBelow = _betterProvisional(
-          bestBelow,
-          _QualityAttempt(
-            result: result,
-            sourceIndex: sourceIndex,
-            candidateIndex: candidateIndex,
-            songId: result.songId,
-          ),
-        );
       } catch (error) {
         if (error is DioException && CancelToken.isCancel(error)) rethrow;
         debugPrint('[getPlayUrl] 自定义源 $sourceId q=$quality 失败: $error');
       }
     }
-    return bestBelow;
+    _throwIfCancelled(cancelToken);
+    for (final rank in lower.keys.toList()..sort()) {
+      for (final result in lower[rank]!) {
+        _throwIfCancelled(cancelToken);
+        yield result;
+      }
+    }
+  }
+
+  Future<PlayUrlResult?> _loadSource(
+    String sourceId,
+    MusicItem music,
+    String quality,
+    CancelToken? cancelToken,
+    Set<String> attemptKeys,
+  ) async {
+    if (_customSourceQualityResolver != null) {
+      return _customSourceQualityResolver(
+        sourceId,
+        music,
+        quality,
+        cancelToken,
+      );
+    }
+    final effectiveQuality = await _customSourceService.effectiveMusicQuality(
+      sourceId,
+      music.platform,
+      quality,
+    );
+    _throwIfCancelled(cancelToken);
+    if (effectiveQuality == null ||
+        !attemptKeys.add('$sourceId|$effectiveQuality')) {
+      return null;
+    }
+    final detailed = await _getCustomUrlOnce(sourceId, music, quality);
+    if (detailed == null) return null;
+    final url = normalizeMediaUrl(detailed.url);
+    return PlayUrlResult(
+      url: url,
+      requestedQuality: quality,
+      actualQuality:
+          normalizeScriptQuality(detailed.type) ??
+          correctQualityFromUrl(url, effectiveQuality),
+      platform: music.platform,
+      fromCustomSource: true,
+    );
   }
 
   Future<({String url, String? type})?> _getCustomUrlOnce(
@@ -734,24 +642,6 @@ class MusicSourceService {
   void _throwIfCancelled(CancelToken? cancelToken) {
     final error = cancelToken?.cancelError;
     if (error != null) throw error;
-  }
-
-  _QualityAttempt? _betterProvisional(
-    _QualityAttempt? current,
-    _QualityAttempt candidate,
-  ) {
-    if (current == null) return candidate;
-    final actualComparison = qualityRankIndex(
-      candidate.result.actualQuality,
-    ).compareTo(qualityRankIndex(current.result.actualQuality));
-    if (actualComparison < 0 ||
-        (actualComparison == 0 &&
-            (candidate.sourceIndex < current.sourceIndex ||
-                (candidate.sourceIndex == current.sourceIndex &&
-                    candidate.candidateIndex < current.candidateIndex)))) {
-      return candidate;
-    }
-    return current;
   }
 
   Future<PlayUrlResult?> _resolveSubsonicUrl(
@@ -1020,7 +910,10 @@ class MusicSourceService {
       multiLine: true,
     ).hasMatch(payload.main);
     final lyrics =
-        isRangeWordTimed || isClockWordTimed || isYrcWordTimed || !hasLrcLineTime
+        isRangeWordTimed ||
+            isClockWordTimed ||
+            isYrcWordTimed ||
+            !hasLrcLineTime
         ? LyricParser.parseQrc(payload.main)
         : LyricParser.parseLrc(payload.main);
     if (!payload.hasExtras) return lyrics;

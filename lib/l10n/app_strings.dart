@@ -67,13 +67,24 @@ class S {
   String get soundEffects => _l10n.soundEffects;
   String get appearanceAndPlayer => _l10n.appearanceAndPlayer;
   String get fullScreenPlayer => _l10n.fullScreenPlayer;
+  String get miniPlayer => _l10n.miniPlayer;
+  String get miniPlayerSummary => _l10n.miniPlayerSummary;
+  String get miniHideIdle => _l10n.miniHideIdle;
+  String get miniProgress => _l10n.miniProgress;
+  String get miniSubtitle => _l10n.miniSubtitle;
+  String get miniLiveLyrics => _l10n.miniLiveLyrics;
+  String get miniAlternate => _l10n.miniAlternate;
+  String get miniControls => _l10n.miniControls;
+  String get miniControlHint => _l10n.miniControlHint;
+  String get miniSwipeTrack => _l10n.miniSwipeTrack;
+  String get miniSwipeExpand => _l10n.miniSwipeExpand;
+  String get miniHoldQueue => _l10n.miniHoldQueue;
   String get screenAndLayout => _l10n.screenAndLayout;
   String get downloadsAndCache => _l10n.downloadsAndCache;
   String get downloadPreferences => _l10n.downloadPreferences;
   String get cacheManagement => _l10n.cacheManagement;
   String get dataAndPrivacy => _l10n.dataAndPrivacy;
   String get backupAndRestore => _l10n.backupAndRestore;
-  String get aiAndAutomation => _l10n.aiAndAutomation;
   String get diagnosticInfo => _l10n.diagnosticInfo;
   String get projectOnGitHub => _l10n.projectOnGitHub;
   String get sync => _l10n.sync;
@@ -100,6 +111,9 @@ class S {
   String get sleepTimerCancelled => _l10n.sleepTimerCancelled;
   String get autoResume => _l10n.autoResume;
   String get autoResumeSubtitle => _l10n.autoResumeSubtitle;
+  String get resumeAfterInterruption => _l10n.resumeAfterInterruption;
+  String get resumeAfterInterruptionSubtitle =>
+      _l10n.resumeAfterInterruptionSubtitle;
   String get floatingPlayer => _l10n.floatingPlayer;
   String get floatingPlayerSubtitle => _l10n.floatingPlayerSubtitle;
   String get floatingPlayerPermission => _l10n.floatingPlayerPermission;
@@ -167,6 +181,11 @@ class S {
   String heartModeAdded(int n) => _l10n.heartModeAdded(n);
   String get heartModeEmpty => _l10n.heartModeEmpty;
   String get lyricEntrance => _l10n.lyricEntrance;
+  String get lyricWordMode => _l10n.lyricWordMode;
+  String get lyricWordOff => _l10n.lyricWordOff;
+  String get lyricWordTimed => _l10n.lyricWordTimed;
+  String get lyricWordEstimate => _l10n.lyricWordEstimate;
+  String get lyricWordHint => _l10n.lyricWordHint;
   String get lyricEntranceSlide => _l10n.lyricEntranceSlide;
   String get lyricEntranceFade => _l10n.lyricEntranceFade;
   String get lyricEntranceZoom => _l10n.lyricEntranceZoom;
@@ -323,9 +342,7 @@ class S {
   String get clearCacheSubtitle => _l10n.clearCacheSubtitle;
   String get about => _l10n.about;
   String get version => _l10n.version;
-  String get deviceUuid => _l10n.deviceUuid;
   String get loading => _l10n.loading;
-  String get deviceUuidCopied => _l10n.deviceUuidCopied;
   String get diagnostics => _l10n.diagnostics;
   String get diagnosticsSubtitle => _l10n.diagnosticsSubtitle;
   String get volume => _l10n.volume;
@@ -1145,7 +1162,6 @@ class S {
   String get aiDestructiveTitle => _l10n.aiDestructiveTitle;
   String get aiDestructiveSubtitle => _l10n.aiDestructiveSubtitle;
   String get aiAssistantTitle => _l10n.aiAssistantTitle;
-  String get aiAssistantSubtitle => _l10n.aiAssistantSubtitle;
   String get aiAssistantPlaceholder => _l10n.aiAssistantPlaceholder;
   String get aiAssistantEmptyTitle => _l10n.aiAssistantEmptyTitle;
   String get aiAssistantEmptyHint => _l10n.aiAssistantEmptyHint;
@@ -1167,7 +1183,6 @@ class S {
   String get aiCategorySource => _l10n.aiCategorySource;
   String get aiCategorySettings => _l10n.aiCategorySettings;
   String get aiSectionTitle => _l10n.aiSectionTitle;
-  String get aiSettingsSubtitle => _l10n.aiSettingsSubtitle;
   String get aiSchedulesTitle => _l10n.aiSchedulesTitle;
   String get aiSchedulesSubtitle => _l10n.aiSchedulesSubtitle;
   String get aiSchedulesIntro => _l10n.aiSchedulesIntro;
@@ -1281,8 +1296,6 @@ class S {
   String get autoEqImport => _l10n.autoEqImport;
   String autoEqImported(String name) => _l10n.autoEqImported(name);
   String get autoEqImportFailed => _l10n.autoEqImportFailed;
-  String get replayGain => _l10n.replayGain;
-  String get replayGainSubtitle => _l10n.replayGainSubtitle;
   String get lockScreenLyric => _l10n.lockScreenLyric;
   String get lockScreenLyricSubtitle => _l10n.lockScreenLyricSubtitle;
   String get desktopLyricWindow => _l10n.desktopLyricWindow;
@@ -1302,7 +1315,6 @@ class S {
   String get smartMostPlayedHint => _l10n.smartMostPlayedHint;
   String get smartNeverPlayed => _l10n.smartNeverPlayed;
   String get smartNeverPlayedHint => _l10n.smartNeverPlayedHint;
-  String get smartFavoritesHint => _l10n.smartFavoritesHint;
   String get smartEmpty => _l10n.smartEmpty;
   String smartSongCount(int n) => _l10n.smartSongCount(n);
   String get precacheRecent => _l10n.precacheRecent;
@@ -1354,7 +1366,7 @@ class S {
 
   // ---- 平台接口 ----
   String get platformApis => _l10n.platformApis;
-  String get platformApisSubtitle => _l10n.platformApisSubtitle;
+  String platformApisSubtitle(int count) => _l10n.platformApisSubtitle(count);
   String get platformApiExportJson => _l10n.platformApiExportJson;
   String get platformApiCopyCall => _l10n.platformApiCopyCall;
   String get platformApiCopied => _l10n.platformApiCopied;

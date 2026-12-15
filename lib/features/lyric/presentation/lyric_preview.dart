@@ -8,6 +8,10 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../settings/presentation/settings_provider.dart' show LyricWordMode;
+import '../domain/lyric.dart';
+import 'estimated_word_timing.dart';
+import 'lyric_view.dart' show KtvLyricLine;
 import 'lyric_effects.dart';
 import 'lyric_text_align.dart';
 
@@ -17,6 +21,7 @@ class LyricPreview extends StatefulWidget {
     required this.scale,
     required this.blur,
     required this.showTranslation,
+    this.wordMode = LyricWordMode.timed,
     this.entrance = LyricEntranceStyle.fade,
     this.fontFamily,
     this.textAlign = 0,
@@ -27,6 +32,7 @@ class LyricPreview extends StatefulWidget {
   /// 0~1 的模糊档位，和设置里那根滑杆是同一个值。
   final double blur;
   final bool showTranslation;
+  final LyricWordMode wordMode;
   final LyricEntranceStyle entrance;
   final String? fontFamily;
 
@@ -50,6 +56,14 @@ class _LyricPreviewState extends State<LyricPreview> {
     ('思い出だけが邪魔をする', '只有回忆在碍事'),
     ('このまま忘れてしまえたら', '若能就这样忘掉'),
   ];
+
+  static final _sample = withEstimatedWordTiming(
+    Lyrics(
+      raw: '',
+      lines: [LyricLine(time: Duration.zero, text: _lines[_currentIndex].$1)],
+    ),
+    trackDuration: const Duration(milliseconds: 2600),
+  );
 
   /// 换歌 / 换字体时让预览整体重放一次入场，用户能立刻看到那个动画。
   Object _playKey = 0;
@@ -107,6 +121,12 @@ class _LyricPreviewState extends State<LyricPreview> {
                       text: _lines[i].$1,
                       translation: _lines[i].$2,
                       distance: (i - _currentIndex).abs(),
+                      sample:
+                          i == _currentIndex &&
+                              widget.wordMode != LyricWordMode.off
+                          ? _sample
+                          : null,
+                      mode: widget.wordMode,
                       scale: widget.scale,
                       blur: widget.blur,
                       showTranslation: widget.showTranslation,
@@ -128,6 +148,8 @@ class _PreviewLine extends StatelessWidget {
     required this.text,
     required this.translation,
     required this.distance,
+    required this.sample,
+    required this.mode,
     required this.scale,
     required this.blur,
     required this.showTranslation,
@@ -138,6 +160,8 @@ class _PreviewLine extends StatelessWidget {
   final String text;
   final String? translation;
   final int distance;
+  final Lyrics? sample;
+  final LyricWordMode mode;
   final double scale;
   final double blur;
   final bool showTranslation;
@@ -165,18 +189,38 @@ class _PreviewLine extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              text,
-              textAlign: lyricTextAlignOf(textAlign),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: baseStyle.copyWith(
-                color: color,
-                fontSize: fontSize,
-                fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-                height: 1.15,
+            if (sample != null)
+              DefaultTextStyle(
+                style: baseStyle.copyWith(
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.bold,
+                  height: 1.15,
+                ),
+                child: KtvLyricLine(
+                  key: ValueKey(mode),
+                  line: sample!.lines.first,
+                  lineIndex: 0,
+                  lyrics: sample!,
+                  position: Duration.zero,
+                  activeColor: accent,
+                  dimColor: primary,
+                  playing: true,
+                  textAlign: textAlign,
+                ),
+              )
+            else
+              Text(
+                text,
+                textAlign: lyricTextAlignOf(textAlign),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: baseStyle.copyWith(
+                  color: color,
+                  fontSize: fontSize,
+                  fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                  height: 1.15,
+                ),
               ),
-            ),
             if (showTranslation && translation != null)
               Text(
                 translation!,

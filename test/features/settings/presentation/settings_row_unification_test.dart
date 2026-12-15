@@ -43,10 +43,15 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
+        miniPlayerSettingsProvider.overrideWith(
+          () => MiniPlayerSettingsNotifier(storage: () async => storage),
+        ),
+        resumeAfterInterruptionProvider.overrideWith(
+          () => ResumeAfterInterruptionNotifier(storage: () async => storage),
+        ),
         searchHiddenKeywordsProvider.overrideWith(
           () => SearchHiddenKeywordsNotifier(storage: () async => storage),
         ),
-        settingsDeviceIdProvider.overrideWith((ref) async => 'device_test'),
         sleepTimerProvider.overrideWith(() => SleepTimerNotifier(() async {})),
         playerSpectrumSupportedProvider.overrideWithValue(true),
         // 面板里的预览会读当前封面；测试里没有播放引擎，直接当作没在播。
@@ -78,6 +83,67 @@ void main() {
     expect(row, findsWidgets, reason: '「$label」不在任何一行里');
     return tester.getSize(row.first).height;
   }
+
+  testWidgets('迷你播放器各项可独立修改，保存按钮选择和顺序', (tester) async {
+    final container = await pumpSettings(tester);
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('迷你播放器');
+    expect(find.text('实时歌词'), findsOneWidget);
+    for (final label in [
+      '没有播放歌曲时隐藏',
+      '显示底部播放进度',
+      '左右滑动切歌',
+      '上滑展开播放器',
+      '长按打开播放队列',
+    ]) {
+      await tap(label);
+    }
+    await tap('副标题内容');
+    await tap('歌手与歌词交替');
+    await tap('迷你播放器');
+    await tap('控制按钮自定义');
+    await tap('收藏');
+    await tester.drag(
+      find.byIcon(Icons.drag_handle_rounded).first,
+      const Offset(0, 110),
+    );
+    await tester.pumpAndSettle();
+    await tap('保存');
+    container.invalidate(miniPlayerSettingsProvider);
+    await tester.pumpAndSettle();
+    final settings = container.read(miniPlayerSettingsProvider);
+    expect(settings.hideIdle, isTrue);
+    expect(settings.progress, isFalse);
+    expect(settings.swipeTrack, isFalse);
+    expect(settings.swipeExpand, isFalse);
+    expect(settings.holdQueue, isFalse);
+    expect(settings.subtitle, MiniSubtitle.alternate);
+    expect(settings.controls, [
+      MiniControl.playPause,
+      MiniControl.next,
+      MiniControl.previous,
+      MiniControl.favorite,
+    ]);
+  });
+
+  testWidgets('焦点恢复默认开，能独立保存并重新加载', (tester) async {
+    final container = await pumpSettings(tester);
+    const title = '其他应用停止后自动恢复';
+    expect(container.read(resumeAfterInterruptionProvider), isTrue);
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    container.invalidate(resumeAfterInterruptionProvider);
+    await tester.pumpAndSettle();
+    expect(container.read(resumeAfterInterruptionProvider), isFalse);
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    expect(container.read(resumeAfterInterruptionProvider), isTrue);
+    expect(container.read(autoResumePlaybackProvider), isFalse);
+  });
 
   testWidgets('搜索偏好保存去重的多词过滤，关闭时放弃草稿，清空后恢复显示', (tester) async {
     final container = await pumpSettings(tester);

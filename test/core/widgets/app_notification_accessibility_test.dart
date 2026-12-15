@@ -23,14 +23,8 @@ void main() {
         .widgetList<Semantics>(find.byType(Semantics))
         .singleWhere((widget) => widget.properties.liveRegion == true);
     expect(liveRegion.properties.label, 'Error: 无法收藏');
-    // 关闭按钮的无障碍标签走 Semantics 而不是 Tooltip：横幅挂在
-    // Navigator 之上（没有 Overlay 祖先），带 tooltip 会直接抛异常。
-    final dismissButton = tester
-        .widgetList<Semantics>(find.byType(Semantics))
-        .where((widget) => widget.properties.label == 'Dismiss')
-        .toList();
-    expect(dismissButton, hasLength(1));
-    expect(dismissButton.single.properties.button, isTrue);
+    expect(liveRegion.properties.onDismiss, isNotNull);
+    expect(find.byIcon(Icons.close), findsNothing);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -58,6 +52,32 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('已收藏'), findsOneWidget);
+  });
+
+  testWidgets('只有从通知区域上滑才关闭，短拖回弹，下滑和区域外滑动都不关闭', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: AppNotificationHost(child: Scaffold())),
+    );
+    showAppNotification('上滑关闭');
+    await tester.pumpAndSettle();
+    final banner = find.text('上滑关闭');
+    final original = tester.getCenter(banner);
+    await tester.dragFrom(const Offset(50, 180), const Offset(0, -120));
+    await tester.drag(banner, const Offset(0, 70));
+    await tester.pumpAndSettle();
+    final drag = await tester.startGesture(original);
+    await drag.moveBy(const Offset(0, -22));
+    await tester.pump();
+    expect(tester.getCenter(banner).dy, lessThan(original.dy));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(banner), original);
+    await tester.drag(
+      find.byIcon(Icons.info_outline_rounded),
+      const Offset(0, -65),
+    );
+    await tester.pumpAndSettle();
+    expect(banner, findsNothing);
   });
 
   testWidgets('notification timeout pauses while focused', (tester) async {

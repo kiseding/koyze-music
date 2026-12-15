@@ -27,6 +27,17 @@ const double kMiniBarFloatingPaddingLeft = 10;
 const double kMiniBarFloatingControlsWidth = 148;
 const double kMiniBarFloatingPlaySize = 44;
 
+/// 给封面和歌名留出空间。播放页的收起动画也按同一格宽定位播放按钮。
+double miniControlExtent(double barWidth, bool floating, int count) {
+  if (count == 0) return 0;
+  final cover = floating ? kMiniBarFloatingArtworkSize : kMiniBarArtworkSize;
+  final left = floating ? kMiniBarFloatingPaddingLeft : kMiniBarPaddingLeft;
+  final available = barWidth - left - cover - 11 - 48 - kMiniBarPaddingRight;
+  final normal =
+      (floating ? kMiniBarFloatingControlsWidth : kMiniBarControlsWidth) / 3;
+  return (available / count).clamp(0.0, normal);
+}
+
 class KoyzeMiniBarMetrics {
   KoyzeMiniBarMetrics({required this.screen, required this.bottomInset});
 

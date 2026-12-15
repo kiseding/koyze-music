@@ -59,6 +59,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fullScreenPlayer => '全屏播放器';
 
   @override
+  String get miniPlayer => '迷你播放器';
+
+  @override
+  String get miniPlayerSummary => '副标题、控制按钮与手势';
+
+  @override
+  String get miniHideIdle => '没有播放歌曲时隐藏';
+
+  @override
+  String get miniProgress => '显示底部播放进度';
+
+  @override
+  String get miniSubtitle => '副标题内容';
+
+  @override
+  String get miniLiveLyrics => '实时歌词';
+
+  @override
+  String get miniAlternate => '歌手与歌词交替';
+
+  @override
+  String get miniControls => '控制按钮自定义';
+
+  @override
+  String get miniControlHint => '勾选显示的按钮，拖动右侧手柄调整顺序';
+
+  @override
+  String get miniSwipeTrack => '左右滑动切歌';
+
+  @override
+  String get miniSwipeExpand => '上滑展开播放器';
+
+  @override
+  String get miniHoldQueue => '长按打开播放队列';
+
+  @override
   String get screenAndLayout => '屏幕与布局';
 
   @override
@@ -75,9 +111,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backupAndRestore => '备份与恢复';
-
-  @override
-  String get aiAndAutomation => 'AI 与自动化';
 
   @override
   String get diagnosticInfo => '诊断信息';
@@ -154,10 +187,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sleepTimerCancelled => '已取消睡眠定时';
 
   @override
-  String get autoResume => '自动恢复播放';
+  String get autoResume => '启动时自动续播';
 
   @override
   String get autoResumeSubtitle => '启动时续播上次的歌曲';
+
+  @override
+  String get resumeAfterInterruption => '其他应用停止后自动恢复';
+
+  @override
+  String get resumeAfterInterruptionSubtitle => '被其他应用暂停后，系统允许时继续播放';
 
   @override
   String get floatingPlayer => '悬浮窗';
@@ -457,13 +496,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get version => '版本';
 
   @override
-  String get deviceUuid => '设备 UUID';
-
-  @override
   String get loading => '读取中…';
-
-  @override
-  String get deviceUuidCopied => '完整设备 UUID 已复制';
 
   @override
   String get diagnostics => '实时诊断日志';
@@ -2712,9 +2745,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiAssistantTitle => 'AI 助手';
 
   @override
-  String get aiAssistantSubtitle => '用一句话播歌、排队、改设置';
-
-  @override
   String get aiAssistantPlaceholder => '说你想听的、想做的…';
 
   @override
@@ -2819,9 +2849,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiSectionTitle => 'AI';
-
-  @override
-  String get aiSettingsSubtitle => '接口地址、密钥与模型';
 
   @override
   String get aiSchedulesTitle => 'AI 定时任务';
@@ -3080,16 +3107,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoEqImportFailed => '这个文件里没有可识别的 AutoEQ 曲线';
 
   @override
-  String get replayGain => '响度归一化';
-
-  @override
-  String get replayGainSubtitle => '按 ReplayGain 标签拉平专辑间音量';
-
-  @override
   String get lockScreenLyric => '锁屏歌词';
 
   @override
-  String get lockScreenLyricSubtitle => '在锁屏与通知栏显示当前歌词行';
+  String get lockScreenLyricSubtitle => '在系统播放器的歌手位置显示当前歌词行';
 
   @override
   String get desktopLyricWindow => '桌面歌词窗';
@@ -3143,9 +3164,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get smartNeverPlayedHint => '入库后一直没听过的歌曲';
-
-  @override
-  String get smartFavoritesHint => '我喜欢的音乐';
 
   @override
   String get smartEmpty => '这个规则暂时没有歌曲';
@@ -3287,7 +3305,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricDisplay => '歌词显示';
 
   @override
-  String get lyricDisplaySubtitle => '模糊、字体、字号与时间偏移';
+  String get lyricDisplaySubtitle => '逐字效果、模糊、字体、字号与时间偏移';
 
   @override
   String get lyricOffset => '时间偏移';
@@ -3338,6 +3356,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lyricEntrance => '入场动画';
+
+  @override
+  String get lyricWordMode => '逐字效果';
+
+  @override
+  String get lyricWordOff => '关闭';
+
+  @override
+  String get lyricWordTimed => '仅原生';
+
+  @override
+  String get lyricWordEstimate => '智能补全';
+
+  @override
+  String get lyricWordHint => '仅原生时，只高亮自带逐字时间的歌词。智能补全会为普通歌词估算每个字的时间，可能与演唱有偏差。';
 
   @override
   String get lyricEntranceSlide => '上滑';
@@ -3762,7 +3795,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get platformApis => '平台接口';
 
   @override
-  String get platformApisSubtitle => '内置平台的请求，也能导入新的';
+  String platformApisSubtitle(int count) {
+    return '已接入 $count 个平台';
+  }
 
   @override
   String get platformApiExportJson => '导出 JSON 文件';

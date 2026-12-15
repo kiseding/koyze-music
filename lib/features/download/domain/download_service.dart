@@ -18,6 +18,7 @@ import '../../../core/storage/portable_mode.dart';
 import '../../../core/storage/storage_service.dart';
 import '../../player/domain/music_item.dart';
 import 'download_task.dart';
+import 'download_metadata.dart';
 import '../../../core/logging/app_log.dart';
 
 enum DownloadNetwork { wifi, mobile, none }
@@ -231,6 +232,7 @@ class DownloadService {
   final int _maxConcurrent;
   bool _wifiOnly;
   final DownloadExecutor? _downloader;
+  final DownloadMetadataWriter metadataWriter;
   final String Function() _taskIdFactory;
   final Duration _progressPersistenceInterval;
   final Future<DownloadNetwork> Function() _currentNetwork;
@@ -318,6 +320,7 @@ class DownloadService {
     Future<DownloadNetwork> Function()? currentNetwork,
     String Function()? taskIdFactory,
     this._downloader,
+    this.metadataWriter = const DownloadMetadataWriter(),
     this._storage,
     this._downloadDirectory,
     String? customDownloadDirectory,
@@ -873,6 +876,13 @@ class DownloadService {
       songmid: music.songmid,
       hash: music.hash,
       album: music.album,
+      albumId: music.albumId,
+      tags: downloadTagFields(music),
+      lyricsUrl: music.lyricsUrl,
+      localLyrics: switch (music.meta?['localLyrics']) {
+        String s => s,
+        _ => null,
+      },
       artwork: music.artwork,
       duration: music.duration.inSeconds,
       status: DownloadStatus.pending,
@@ -917,7 +927,7 @@ class DownloadService {
         }
         return;
       }
-      final music = _musicFromTask(latest);
+      final music = latest.toMusicItem();
       // 丢弃任务里缓存的 CDN 直链：签名会过期，重试时复用会 403。
       // 每次下载/重试都向源重新解析（与播放路径一致）。
       final preferred = (latest.quality == null || latest.quality!.isEmpty)
@@ -930,26 +940,24 @@ class DownloadService {
             : (latest.hash?.isNotEmpty == true ? latest.hash! : latest.musicId),
         quality: preferred,
         destinationDirectory: _downloadDir!,
+        uniqueName: true,
       );
       if (cachedPath != null) {
         final cachedFile = File(cachedPath);
         final extension = cachedPath.substring(cachedPath.lastIndexOf('.'));
-        final savePath = _finalPathFor(task.id, attempt.revision, extension);
-        final size = await cachedFile.length();
-        await cachedFile.copy(savePath);
-        await _safeDelete(cachedPath);
-        if (_isCurrent(attempt)) {
-          _updateCurrent(
-            attempt,
-            status: DownloadStatus.completed,
-            progress: 1.0,
-            savePath: savePath,
-            completedAt: DateTime.now(),
-            fileSize: size,
-            quality: preferred,
-            errorMsg: '',
-          );
+        try {
+          if (!_isCurrent(attempt)) return;
+          await cachedFile.rename(partPath);
+        } finally {
+          await _safeDelete(cachedPath);
         }
+        await _finishDownload(
+          latest,
+          attempt,
+          File(partPath),
+          extension,
+          preferred,
+        );
         return;
       }
       var completedOk = false;
@@ -1044,45 +1052,13 @@ class DownloadService {
             if (detectedExt == '.audio') {
               await _safeDeleteOwned(partPath, attempt);
             } else {
-              final savePath = _finalPathFor(
-                task.id,
-                attempt.revision,
-                detectedExt,
-              );
-              final out = File(savePath);
-              if (!_isCurrent(attempt)) {
-                await _safeDeleteOwned(partPath, attempt);
-                return;
-              }
-              if (await out.exists()) {
-                if (!_isCurrent(attempt)) return;
-                await _safeDeleteOwned(savePath, attempt);
-              }
-              if (!_isCurrent(attempt) ||
-                  !await _promotePartFile(part, savePath, attempt)) {
-                await _safeDeleteOwned(savePath, attempt);
-                return;
-              }
-              final size = await File(savePath).length();
-              if (size > maximumDownloadBytes ||
-                  await _downloadDirectoryBytes() > maximumAggregateBytes) {
-                await _safeDeleteOwned(savePath, attempt);
-                throw const MediaTransferLimitException(maximumDownloadBytes);
-              }
-              if (!_isCurrent(attempt)) {
-                await _safeDeleteOwned(savePath, attempt);
-                return;
-              }
-              _updateCurrent(
+              completedOk = await _finishDownload(
+                latest,
                 attempt,
-                status: DownloadStatus.completed,
-                progress: 1.0,
-                savePath: savePath,
-                completedAt: DateTime.now(),
-                fileSize: size,
-                errorMsg: '',
+                part,
+                detectedExt,
+                resolved.actualQuality,
               );
-              completedOk = true;
             }
           }
         }
@@ -1168,13 +1144,13 @@ class DownloadService {
         name: music.name,
         singer: music.singer,
         album: music.album,
+        albumId: music.albumId,
         duration: music.duration,
         source: music.source,
         platform: music.platform,
         artwork: music.artwork,
         songmid: music.songmid,
         hash: music.hash,
-        meta: music.meta,
       );
       return await resolveFreshPlayableUrl(
         music: clean,
@@ -1261,20 +1237,62 @@ class DownloadService {
     }
   }
 
-  MusicItem _musicFromTask(DownloadTask task) {
-    // 故意不带 task.url：CDN 签名链极易过期，下载一律重新解析
-    return MusicItem(
-      id: task.musicId,
-      name: task.name,
-      singer: task.singer,
-      album: task.album ?? '',
-      duration: Duration(seconds: task.duration ?? 0),
-      source: task.source ?? '',
-      platform: task.platform ?? '',
-      artwork: task.artwork,
-      songmid: task.songmid,
-      hash: task.hash,
-    );
+  Future<bool> _finishDownload(
+    DownloadTask task,
+    _DownloadAttempt attempt,
+    File part,
+    String extension,
+    String quality,
+  ) async {
+    bool current() => _isCurrent(attempt) && !attempt.cancelToken.isCancelled;
+    final savePath = _finalPathFor(task.id, attempt.revision, extension);
+    try {
+      if (!current()) return false;
+      final room =
+          maximumAggregateBytes -
+          await _downloadDirectoryBytes() +
+          await part.length();
+      await metadataWriter.embed(
+        part,
+        extension,
+        task.toMusicItem(),
+        task.tags,
+        cancelToken: attempt.cancelToken,
+        maxBytes: room.clamp(0, maximumDownloadBytes),
+      );
+      if (!current()) return false;
+      if (await File(savePath).exists() && current()) {
+        await _safeDeleteOwned(savePath, attempt);
+      }
+      if (!current()) return false;
+      if (!await _promotePartFile(part, savePath, attempt)) {
+        await _safeDeleteOwned(savePath, attempt);
+        return false;
+      }
+      final size = await File(savePath).length();
+      if (size > maximumDownloadBytes ||
+          await _downloadDirectoryBytes() > maximumAggregateBytes) {
+        await _safeDeleteOwned(savePath, attempt);
+        throw const MediaTransferLimitException(maximumDownloadBytes);
+      }
+      if (!current()) {
+        await _safeDeleteOwned(savePath, attempt);
+        return false;
+      }
+      _updateCurrent(
+        attempt,
+        status: DownloadStatus.completed,
+        progress: 1.0,
+        savePath: savePath,
+        completedAt: DateTime.now(),
+        fileSize: size,
+        quality: quality,
+        errorMsg: '',
+      );
+      return true;
+    } finally {
+      await _safeDeleteOwned(part.path, attempt);
+    }
   }
 
   void _processQueue() {

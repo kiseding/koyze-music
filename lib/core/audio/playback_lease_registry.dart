@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../logging/app_log.dart';
 import 'playback_cache_service.dart';
 
 /// Runs an internal async operation under the handler's error-tracking scope.
@@ -49,6 +50,28 @@ class PlaybackLeaseRegistry {
   /// Cache key of the foreground resolution, used to evict a corrupt cache
   /// file after a failed source install.
   String? get foregroundCacheKey => _foregroundCacheKey;
+  PlaybackCacheLease? get activeLease => _session.activeLease;
+
+  Future<void> discardBadCache(
+    PlaybackCacheLease lease,
+    Map<String, dynamic>? extras,
+    Future<void> Function(String)? discard,
+  ) async {
+    final key =
+        cacheKeyFromLeasePath(lease.path) ??
+        extras?['cacheKey']?.toString() ??
+        _foregroundCacheKey;
+    if (key == null || key.isEmpty || discard == null) return;
+    try {
+      await discard(key);
+    } catch (error) {
+      AppLog.instance.record(
+        'audio.bad_cache',
+        'failed to discard bad cache $key: $error',
+        level: AppLogLevel.error,
+      );
+    }
+  }
 
   /// Clears and returns the foreground cache key, so the caller can cancel the
   /// in-flight download exactly once.
@@ -148,7 +171,10 @@ class PlaybackLeaseRegistry {
 
   /// Drops the pending resolution for [occurrenceId] plus [lease] if it is a
   /// different object, releasing both.
-  Future<void> discardStaged(int occurrenceId, PlaybackCacheLease? lease) async {
+  Future<void> discardStaged(
+    int occurrenceId,
+    PlaybackCacheLease? lease,
+  ) async {
     final resolution = _pending.remove(occurrenceId);
     final resolvedLease = resolution?.leaseOrNull;
     if (resolvedLease != null) {
@@ -244,9 +270,7 @@ class PlaybackLeaseRegistry {
   /// created it may already be gone by the time a corrupted file needs
   /// evicting.
   static String? cacheKeyFromLeasePath(String path) {
-    final name = path.contains('/')
-        ? path.substring(path.lastIndexOf('/') + 1)
-        : path;
+    final name = path.split(RegExp(r'[/\\]')).last;
     final match = _stableCacheKey.firstMatch(name);
     return match?.group(1);
   }

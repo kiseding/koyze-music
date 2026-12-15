@@ -38,65 +38,29 @@ Future<void> wirePlaybackPipeline({
   runtime.ownCache(playbackCache.dispose);
   await playbackCache.init();
   container.read(downloadServiceProvider).setPlaybackCache(playbackCache);
-  disposals.register(
-    cacheMaintenance.attachPlaybackCache(playbackCache.clear),
-  );
+  disposals.register(cacheMaintenance.attachPlaybackCache(playbackCache.clear));
 
   {
     sourceService() => container.read(musicSourceServiceProvider);
 
     final playbackResolver = PlaybackUrlResolver<MusicItem>(
-      resolvePlayableUrl: (music, {required preferredQuality}) {
-        return sourceService().resolvePlayableUrl(
-          music,
-          preferredQuality: preferredQuality,
-          allowCrossPlatformFallback: false,
-          allowQualityFallback: false,
-        );
-      },
-      resolvePlayableUrlWithCancel:
-          (music, {required preferredQuality, cancelToken}) {
-            return sourceService().resolvePlayableUrl(
-              music,
+      loadCandidates:
+          (music, {fallbackPlatform, required preferredQuality, cancelToken}) {
+            return sourceService().playbackCandidates(
+              fallbackPlatform == null
+                  ? music
+                  : music.copyWith(
+                      source: fallbackPlatform,
+                      platform: fallbackPlatform,
+                    ),
               preferredQuality: preferredQuality,
               cancelToken: cancelToken,
-              allowCrossPlatformFallback: false,
-              allowQualityFallback: false,
+              allowSamePlatformRefresh: fallbackPlatform == null,
             );
           },
       fallbackPlatformsProvider: () => sourceService().fallbackPlatforms,
       matchFallbackTrack: (music, platform, cancelToken) =>
-          sourceService().matchPlaybackFallback(
-            music,
-            platform,
-            cancelToken,
-          ),
-      resolveFallbackPlayableUrl:
-          (music, {required platform, required preferredQuality}) {
-            return sourceService().resolvePlayableUrl(
-              music.copyWith(source: platform, platform: platform),
-              allowSamePlatformRefresh: false,
-              preferredQuality: preferredQuality,
-              allowCrossPlatformFallback: false,
-              allowQualityFallback: false,
-            );
-          },
-      resolveFallbackPlayableUrlWithCancel:
-          (
-            music, {
-            required platform,
-            required preferredQuality,
-            cancelToken,
-          }) {
-            return sourceService().resolvePlayableUrl(
-              music.copyWith(source: platform, platform: platform),
-              allowSamePlatformRefresh: false,
-              preferredQuality: preferredQuality,
-              cancelToken: cancelToken,
-              allowCrossPlatformFallback: false,
-              allowQualityFallback: false,
-            );
-          },
+          sourceService().matchPlaybackFallback(music, platform, cancelToken),
       acquireOrDownload: playbackCache.acquireOrDownloadForResolution,
       acquireOrDownloadWithHeaders:
           ({
@@ -199,8 +163,7 @@ Future<void> wirePlaybackPipeline({
           () {
             // 仅按 id 从队列查找，禁止回落到“当前曲”extras（会播错歌）
             if (audioHandler is LxAudioHandler) {
-              for (final m
-                  in (audioHandler as LxAudioHandler).queueItems) {
+              for (final m in (audioHandler as LxAudioHandler).queueItems) {
                 if (m.id == mediaId && m.extras != null) {
                   return Map<String, dynamic>.from(m.extras!);
                 }
@@ -223,8 +186,7 @@ Future<void> wirePlaybackPipeline({
                 : (localPath != null && localPath.isNotEmpty
                       ? Uri.file(localPath).toString()
                       : null));
-        if ((musicItem.source == 'local' ||
-                musicItem.meta?['local'] == true) &&
+        if ((musicItem.source == 'local' || musicItem.meta?['local'] == true) &&
             localUrl != null &&
             localUrl.isNotEmpty) {
           final localUri = Uri.tryParse(localUrl);
@@ -263,6 +225,7 @@ Future<void> wirePlaybackPipeline({
         final resolution = await playbackResolver.resolve(
           musicItem,
           preferredQuality: requested,
+          excludedUrl: rawExtras['_failedPlaybackUrl'] as String?,
           exclusive: resolutionGeneration is int,
           cancelToken: resolutionCancelToken is CancelToken
               ? resolutionCancelToken

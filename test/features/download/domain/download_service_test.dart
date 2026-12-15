@@ -1,11 +1,37 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/audio/playback_cache_service.dart';
+import 'package:koyze/core/network/music_source_service.dart';
+import 'package:koyze/core/network/play_url_result.dart';
+import 'package:koyze/features/custom_source/domain/custom_source_service.dart';
+import 'package:koyze/features/lyric/domain/lyric_service.dart';
 import 'package:koyze/features/download/domain/download_service.dart';
 import 'package:koyze/features/download/domain/download_task.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
+
+class _TestSource extends MusicSourceService {
+  _TestSource() : super(CustomSourceService());
+
+  @override
+  Future<PlayUrlResult?> resolvePlayableUrl(
+    MusicItem music, {
+    required String preferredQuality,
+    CancelToken? cancelToken,
+    bool allowCrossPlatformFallback = true,
+    bool allowSamePlatformRefresh = true,
+    bool allowQualityFallback = true,
+  }) async => PlayUrlResult(
+    url: 'https://example.com/song.mp3',
+    requestedQuality: preferredQuality,
+    actualQuality: '128k',
+    platform: 'tx',
+  );
+}
 
 class _MemoryStorage implements DownloadTaskStorage {
   List<Map<String, dynamic>> saved = [];
@@ -108,6 +134,93 @@ MusicItem _song(String id) => MusicItem(
 );
 
 void main() {
+  for (final fromCache in [true, false]) {
+    test('下载${fromCache ? '缓存副本' : '网络音频'}写入标签后再完成，离线可读', () async {
+      final root = await Directory.systemTemp.createTemp('koyze_tags_');
+      addTearDown(() => root.delete(recursive: true));
+      final bytes = await File(
+        'third_party/just_audio/example/audio/nature.mp3',
+      ).readAsBytes();
+      final cache = PlaybackCacheService(
+        cacheRootOverride: '${root.path}/cache',
+        indexStore: MemoryPlaybackCacheIndexStore(),
+        downloader: (url, path, {cancelToken}) async {
+          await File(path).writeAsBytes(bytes);
+        },
+      );
+      addTearDown(cache.dispose);
+      const url = 'https://example.com/song.mp3';
+      final lease = fromCache
+          ? await cache.acquireOrDownload(
+              remoteUrl: url,
+              platform: 'tx',
+              songId: 'id',
+              quality: '320k',
+            )
+          : null;
+      if (fromCache) expect(lease, isNotNull);
+      final dio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  data: ResponseBody.fromBytes(bytes, 200),
+                  statusCode: 200,
+                ),
+              );
+            },
+          ),
+        );
+      final storage = _MemoryStorage();
+      final service = DownloadService(
+        dio: dio,
+        storage: storage,
+        customDownloadDirectory: '${root.path}/downloads',
+      );
+      addTearDown(service.dispose);
+      service.setPlaybackCache(cache);
+      if (!fromCache) service.setMusicSourceService(_TestSource());
+      await service.init();
+      await service.addTask(
+        _song('id').copyWith(
+          album: '专辑',
+          albumId: 'a',
+          lyricsUrl: 'https://example.com/private',
+          meta: {
+            'albumReleaseDate': '2024-02-01',
+            'localLyrics': '[00:01.25]离线歌词',
+            'headers': 'private',
+          },
+        ),
+      );
+      await service.idle;
+      await service.persistenceIdle;
+      final task = DownloadTask.decodePersisted(storage.saved.single);
+      expect(task.status, DownloadStatus.completed, reason: task.errorMsg);
+      expect(task.quality, fromCache ? '320k' : '128k');
+      expect(task.albumId, 'a');
+      expect(jsonEncode(storage.saved), isNot(contains('private')));
+      final file = File(task.savePath!);
+      expect(task.fileSize, await file.length());
+      expect(await file.parent.list().length, 1);
+      final tag = readMetadata(file);
+      expect(tag.title, 'Song id');
+      expect(tag.album, '专辑');
+      expect(tag.year?.year, 2024);
+      final offline = LyricService();
+      addTearDown(offline.dispose);
+      expect(
+        (await offline.fetchLyric(task.toMusicItem())).lines.single.text,
+        '离线歌词',
+      );
+      if (lease != null) {
+        expect(await File(lease.path).readAsBytes(), bytes);
+        await lease.release();
+      }
+    });
+  }
   test('never starts more than maxConcurrent downloads', () async {
     final downloader = _GatedDownloader();
     // 时间戳工厂在同一微秒内会产出重复 ID，任务会被 `_activeTaskIds` 判重跳过，
@@ -129,9 +242,11 @@ void main() {
     expect(downloader.started, hasLength(2));
     downloader.complete(downloader.started.first);
     // 队列补位要跨若干次异步调度：让事件队列彻底空转，避免只看一次微任务。
-    for (var attempt = 0;
-        attempt < 50 && downloader.started.length < 3;
-        attempt++) {
+    for (
+      var attempt = 0;
+      attempt < 50 && downloader.started.length < 3;
+      attempt++
+    ) {
       await pumpEventQueue(times: 10);
     }
     expect(downloader.started, hasLength(3));

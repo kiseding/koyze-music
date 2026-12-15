@@ -1215,6 +1215,38 @@ void main() {
     expect(handler.playbackState.value.controls, contains(MediaControl.pause));
   });
 
+  test('远程流中途失败从原位置换源，备用流再失败才跳歌', () async {
+    final player = _PlaybackStateAudioPlayer()
+      ..sourceInstallProcessingState = ProcessingState.ready;
+    final handler = LxAudioHandler(player: player);
+    addTearDown(player.dispose);
+    const primary = 'https://example.com/primary.mp3';
+    const backup = 'https://example.com/backup.mp3';
+    const position = Duration(seconds: 17);
+    handler.urlResolver = (id, [extras]) async {
+      if (id != 'A') return 'file:///tmp/B.mp3';
+      return extras?['_failedPlaybackUrl'] == primary ? backup : primary;
+    };
+    await handler.setPlaylist(const [
+      MediaItem(id: 'A', title: 'A'),
+      MediaItem(id: 'B', title: 'B'),
+    ]);
+    player.emit(
+      processingState: ProcessingState.ready,
+      position: position,
+      playing: true,
+    );
+    player.emitPlaybackError(StateError('stream lost'));
+    await pumpEventQueue();
+    expect(handler.currentQueueIndex, 0);
+    expect(handler.mediaItem.value?.extras?['url'], backup);
+    expect(player.position, position);
+    expect(player.playing, isTrue);
+    player.emitPlaybackError(StateError('stream lost again'));
+    await pumpEventQueue();
+    expect(handler.currentQueueIndex, 1);
+  });
+
   test('playback stream error skips failed track and keeps navigation usable',
       () async {
     final player = _PlaybackStateAudioPlayer()

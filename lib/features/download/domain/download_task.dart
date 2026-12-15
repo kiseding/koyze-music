@@ -23,6 +23,11 @@ class DownloadTask {
   final String? songmid;
   final String? hash;
   final String? album;
+  final String? albumId;
+  final Map<String, String> tags;
+  // 仅当前会话使用，避免把整段歌词或带签名的地址放入任务索引。
+  final String? lyricsUrl;
+  final String? localLyrics;
   final String? artwork;
   final int? duration;
   final int attemptRevision;
@@ -55,6 +60,10 @@ class DownloadTask {
     this.songmid,
     this.hash,
     this.album,
+    this.albumId,
+    this.tags = const {},
+    this.lyricsUrl,
+    this.localLyrics,
     this.artwork,
     this.duration,
     this.attemptRevision = 0,
@@ -106,6 +115,10 @@ class DownloadTask {
       songmid: songmid ?? this.songmid,
       hash: hash ?? this.hash,
       album: album ?? this.album,
+      albumId: albumId,
+      tags: tags,
+      lyricsUrl: lyricsUrl,
+      localLyrics: localLyrics,
       artwork: artwork ?? this.artwork,
       duration: duration ?? this.duration,
       attemptRevision: attemptRevision ?? this.attemptRevision,
@@ -132,6 +145,8 @@ class DownloadTask {
       'songmid': songmid,
       'hash': hash,
       'album': album,
+      if (albumId != null) 'albumId': albumId,
+      if (tags.isNotEmpty) 'tags': tags,
       'artwork': artwork,
       'duration': duration,
       'attemptRevision': attemptRevision,
@@ -204,6 +219,10 @@ class DownloadTask {
       songmid: _optionalString(json, 'songmid'),
       hash: _optionalString(json, 'hash'),
       album: _optionalString(json, 'album'),
+      albumId: _optionalString(json, 'albumId'),
+      tags: json['tags'] is Map
+          ? Map<String, String>.from(json['tags'])
+          : const {},
       artwork: _optionalString(json, 'artwork'),
       duration: duration,
       attemptRevision: attemptRevision,
@@ -282,6 +301,16 @@ class DownloadTask {
       name: name,
       singer: singer,
       album: album ?? '',
+      albumId: albumId,
+      lyricsUrl: status == DownloadStatus.completed ? null : lyricsUrl,
+      meta: {
+        if (status == DownloadStatus.completed && savePath != null) ...{
+          'local': true,
+          'downloaded': true,
+          'filePath': savePath,
+        } else if (localLyrics != null)
+          'localLyrics': localLyrics,
+      },
       duration: Duration(seconds: duration ?? 0),
       source: source ?? 'download',
       platform: platform ?? source,

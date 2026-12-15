@@ -4,6 +4,7 @@ import '../../../core/state/buildless_notifier.dart';
 
 import '../domain/lyric.dart';
 import '../domain/lyric_service.dart';
+import 'estimated_word_timing.dart';
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../settings/presentation/settings_provider.dart';
@@ -150,10 +151,25 @@ final lyricPositionProvider = Provider<Duration>((ref) {
   return position - Duration(milliseconds: offsetMs);
 });
 
+/// 只在换歌、歌词或模式变化时生成，避免进度更新时重复拆字。
+final displayLyricsProvider = Provider<Lyrics>((ref) {
+  final lyrics = ref.watch(currentLyricProvider);
+  if (ref.watch(lyricWordModeProvider) != LyricWordMode.estimate) return lyrics;
+  final duration = ref.watch(
+    currentMusicProvider.select((song) => song?.duration),
+  );
+  return withEstimatedWordTiming(
+    lyrics,
+    trackDuration: duration != null && duration > Duration.zero
+        ? duration
+        : null,
+  );
+});
+
 /// 显示用的当前行，可以在下一句开始前提前定位。
 final currentLineIndexProvider = Provider<int>((ref) {
   final position = ref.watch(lyricPositionProvider);
-  final lyrics = ref.watch(currentLyricProvider);
+  final lyrics = ref.watch(displayLyricsProvider);
   return lyrics.getCurrentLineIndex(position);
 });
 
