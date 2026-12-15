@@ -370,6 +370,27 @@ final searchStateProvider = NotifierProvider<SearchNotifier, SearchState>(
   SearchNotifier.new,
 );
 
+/// Keep pagination and empty/error states based on the source's raw page.
+/// Editing the filter can reveal already loaded songs without another request.
+final visibleSearchSongsProvider = Provider((ref) {
+  final search = ref.watch(searchStateProvider);
+  final keywords = ref.watch(searchHiddenKeywordsProvider);
+  if (keywords.isEmpty) {
+    return (items: search.items, localMatches: search.localMatches);
+  }
+
+  final terms = keywords.map((word) => word.toLowerCase()).toList();
+  bool visible(MusicItem song) {
+    final title = song.name.toLowerCase();
+    return !terms.any(title.contains);
+  }
+
+  return (
+    items: search.items.where(visible).toList(growable: false),
+    localMatches: search.localMatches.where(visible).toList(growable: false),
+  );
+});
+
 /// 本地曲库的拼音索引，跨搜索复用。
 final localSongSearchCacheProvider = Provider<LocalSongSearchCache>(
   (ref) => LocalSongSearchCache(),

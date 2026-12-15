@@ -21,6 +21,71 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings => '设置';
 
   @override
+  String get accountAndSync => '账号与同步';
+
+  @override
+  String get sourceManagement => '音源管理';
+
+  @override
+  String get searchPreferences => '搜索偏好';
+
+  @override
+  String get searchFilterKeywords => '歌名过滤关键词';
+
+  @override
+  String get searchFilterHelp => '搜索时隐藏歌名中包含任一关键词的歌曲，不区分大小写。用逗号或换行分隔，留空则不过滤。';
+
+  @override
+  String get searchFilterExample => '例如：Live，伴奏，Remix';
+
+  @override
+  String searchSongsFiltered(int count) {
+    return '已按搜索偏好隐藏 $count 首歌';
+  }
+
+  @override
+  String get showDesktopLyrics => '显示桌面歌词';
+
+  @override
+  String get playbackAndSound => '播放与音效';
+
+  @override
+  String get soundEffects => '音效';
+
+  @override
+  String get appearanceAndPlayer => '外观与播放器';
+
+  @override
+  String get fullScreenPlayer => '全屏播放器';
+
+  @override
+  String get screenAndLayout => '屏幕与布局';
+
+  @override
+  String get downloadsAndCache => '下载与缓存';
+
+  @override
+  String get downloadPreferences => '下载设置';
+
+  @override
+  String get cacheManagement => '缓存管理';
+
+  @override
+  String get dataAndPrivacy => '数据与隐私';
+
+  @override
+  String get backupAndRestore => '备份与恢复';
+
+  @override
+  String get aiAndAutomation => 'AI 与自动化';
+
+  @override
+  String get diagnosticInfo => '诊断信息';
+
+  @override
+  String get projectOnGitHub => 'GitHub 项目';
+
+  @override
   String get sync => '同步';
 
   @override
@@ -1443,7 +1508,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrapeArtworkLyrics => '刮削封面和歌词';
 
   @override
-  String get scrapeNoPlatforms => '还没有可用的音乐平台，先在「设置 → 平台接口」里导入一个';
+  String get scrapeNoPlatforms => '还没有可用的音乐平台，先在「设置 → 音源管理 → 平台接口」里导入一个';
 
   @override
   String get importAudioFiles => '导入音频文件';
@@ -1522,7 +1587,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get skipStep => '跳过这一步';
 
   @override
-  String get skipStepHint => '跳过后不会影响本地播放；你之后可以随时在“设置 → 同步”添加账号。';
+  String get skipStepHint => '跳过后不会影响本地播放；你之后可以随时在「设置 → 云端账号」添加账号。';
 
   @override
   String get fillServerLogin => '请填写服务器、用户名和密码';

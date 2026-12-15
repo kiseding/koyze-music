@@ -47,6 +47,8 @@ import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../l10n/app_strings.dart';
 import '../../sync/data/sync_identity_store.dart';
+import '../../cloud/presentation/cloud_provider.dart';
+import '../../sync/presentation/cloud_sync_provider.dart';
 import '../../nas/domain/nas_url.dart';
 import '../../car_mode/domain/car_connection.dart';
 import '../../car_mode/presentation/car_mode_provider.dart';
@@ -176,6 +178,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     final isLandscapeShell = RootShellLayout.usesSideNavigationOf(context);
     final sections = _buildSections(context, ref, s);
+    // 账号卡固定在分栏之前，宽屏也不会被分到某一列里。
+    final account = sections.first;
+    final groups = sections.skip(1);
+    Widget accountCard({double margin = 16}) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: SettingsSectionCard(
+        title: '',
+        horizontalMargin: margin,
+        children: [_buildEntry(context, account.entries.single)],
+      ),
+    );
     final searchIcon = _searching ? Icons.close_rounded : Icons.search_rounded;
     final searchLabel = _searching ? s.cancel : s.settingsSearch;
     void toggleSearch() => setState(() => _searching = !_searching);
@@ -191,196 +204,196 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: Container(
         color: Theme.of(context).scaffoldBackgroundColor,
         child: Scaffold(
-        // The root shell stays fixed behind the keyboard; let this tab resize
-        // so its inline search layer can use the reduced viewport.
-        resizeToAvoidBottomInset: true,
-        backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: widget.standalone,
-        appBar: widget.standalone
-            ? KoyzePageAppBar(
-                title: s.settings,
-                actions: [
-                  IconButton(
-                    icon: Icon(searchIcon),
-                    tooltip: searchLabel,
-                    onPressed: toggleSearch,
-                  ),
-                ],
-              )
-            : null,
-        body: Builder(
-          builder: (bodyContext) {
-            final topInset = widget.standalone
-                ? koyzeAppBarExtent(bodyContext)
-                : (isLandscapeShell ? 0.0 : FrostedTabHeader.extent(context));
-            final bottomInset = widget.standalone
-                ? MediaQuery.paddingOf(bodyContext).bottom
-                : RootShellLayout.obscuredBottomOf(context);
-            final showLandscapeHeader = isLandscapeShell && !widget.standalone;
-            final landscapeTop = landscapeFramelessTopInset(context);
-            Widget landscapeHeaderBar({double horizontal = 16}) => Padding(
-              padding: EdgeInsets.fromLTRB(
-                horizontal,
-                landscapeTop,
-                horizontal,
-                10,
-              ),
-              child: Row(
-                children: [
-                  Text(
-                    s.settings,
-                    style: TextStyle(
-                      fontSize: MediaQuery.sizeOf(context).height >= 540
-                          ? 26
-                          : 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: AppColors.onScaffold(context),
+          // The root shell stays fixed behind the keyboard; let this tab resize
+          // so its inline search layer can use the reduced viewport.
+          resizeToAvoidBottomInset: true,
+          backgroundColor: Colors.transparent,
+          extendBodyBehindAppBar: widget.standalone,
+          appBar: widget.standalone
+              ? KoyzePageAppBar(
+                  title: s.settings,
+                  actions: [
+                    IconButton(
+                      icon: Icon(searchIcon),
+                      tooltip: searchLabel,
+                      onPressed: toggleSearch,
                     ),
-                  ),
-                  const Spacer(),
-                  FrostedHeaderButton(
-                    icon: searchIcon,
-                    label: _searching ? s.close : s.searchAction,
-                    emphasized: _searching,
-                    semanticLabel: searchLabel,
-                    onTap: toggleSearch,
-                  ),
-                ],
-              ),
-            );
-            return Stack(
-              children: [
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    if (constraints.maxWidth >= 720) {
-                      // 宽屏对称多栏：按行权重均衡分配，8:3 超宽车机屏解锁三列、
-                      // 常规平板/桌面保持双列，消除底部悬殊留白并将列间距统一为 16pt。
-                      final isUltraWide = isUltraWideCockpitOf(context);
-                      final columnCount =
-                          (isUltraWide && constraints.maxWidth >= 1040) ||
-                              constraints.maxWidth >= 1320
-                          ? 3
-                          : 2;
-                      final columns = List.generate(
-                        columnCount,
-                        (_) => <Widget>[],
-                      );
-                      final weights = List.filled(columnCount, 0);
-                      for (final section in sections) {
-                        final weight =
-                            section.entries.length + section.leadIn.length + 1;
-                        final card = RepaintBoundary(
-                          child: SettingsSectionCard(
-                            title: section.title,
-                            horizontalMargin: 0,
-                            children: [
-                              for (final leadIn in section.leadIn) leadIn,
-                              for (final entry in section.entries)
-                                _buildEntry(context, entry),
-                            ],
+                  ],
+                )
+              : null,
+          body: Builder(
+            builder: (bodyContext) {
+              final topInset = widget.standalone
+                  ? koyzeAppBarExtent(bodyContext)
+                  : (isLandscapeShell ? 0.0 : FrostedTabHeader.extent(context));
+              final bottomInset = widget.standalone
+                  ? MediaQuery.paddingOf(bodyContext).bottom
+                  : RootShellLayout.obscuredBottomOf(context);
+              final showLandscapeHeader =
+                  isLandscapeShell && !widget.standalone;
+              final landscapeTop = landscapeFramelessTopInset(context);
+              Widget landscapeHeaderBar({double horizontal = 16}) => Padding(
+                padding: EdgeInsets.fromLTRB(
+                  horizontal,
+                  landscapeTop,
+                  horizontal,
+                  10,
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      s.settings,
+                      style: TextStyle(
+                        fontSize: MediaQuery.sizeOf(context).height >= 540
+                            ? 26
+                            : 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: AppColors.onScaffold(context),
+                      ),
+                    ),
+                    const Spacer(),
+                    FrostedHeaderButton(
+                      icon: searchIcon,
+                      label: _searching ? s.close : s.searchAction,
+                      emphasized: _searching,
+                      semanticLabel: searchLabel,
+                      onTap: toggleSearch,
+                    ),
+                  ],
+                ),
+              );
+              return Stack(
+                children: [
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth >= 720) {
+                        // 宽屏对称多栏：按行权重均衡分配，8:3 超宽车机屏解锁三列、
+                        // 常规平板/桌面保持双列，消除底部悬殊留白并将列间距统一为 16pt。
+                        final isUltraWide = isUltraWideCockpitOf(context);
+                        final columnCount =
+                            (isUltraWide && constraints.maxWidth >= 1040) ||
+                                constraints.maxWidth >= 1320
+                            ? 3
+                            : 2;
+                        final columns = List.generate(
+                          columnCount,
+                          (_) => <Widget>[],
+                        );
+                        final weights = List.filled(columnCount, 0);
+                        for (final section in groups) {
+                          final weight = section.entries.length + 1;
+                          final card = RepaintBoundary(
+                            child: SettingsSectionCard(
+                              title: section.title,
+                              horizontalMargin: 0,
+                              children: [
+                                for (final entry in section.entries)
+                                  _buildEntry(context, entry),
+                              ],
+                            ),
+                          );
+                          var target = 0;
+                          for (var i = 1; i < columnCount; i++) {
+                            if (weights[i] < weights[target]) target = i;
+                          }
+                          columns[target].add(card);
+                          weights[target] += weight;
+                        }
+                        return ShellContentFrame(
+                          maxWidth: 1120,
+                          child: SingleChildScrollView(
+                            padding: EdgeInsets.fromLTRB(
+                              20,
+                              topInset,
+                              20,
+                              bottomInset + 40,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (showLandscapeHeader)
+                                  landscapeHeaderBar(horizontal: 0),
+                                accountCard(margin: 0),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    for (var i = 0; i < columnCount; i++) ...[
+                                      if (i > 0) const SizedBox(width: 16),
+                                      Expanded(
+                                        child: Column(children: columns[i]),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         );
-                        var target = 0;
-                        for (var i = 1; i < columnCount; i++) {
-                          if (weights[i] < weights[target]) target = i;
-                        }
-                        columns[target].add(card);
-                        weights[target] += weight;
                       }
+                      final sectionCards = [
+                        if (showLandscapeHeader) landscapeHeaderBar(),
+                        accountCard(),
+                        for (final section in groups)
+                          // 一张卡一层：卡片底色、圆角、边线、分隔线和里面的
+                          // 所有行一起进这一个图层。不要下沉到行级（原因见上）。
+                          RepaintBoundary(
+                            child: SettingsSectionCard(
+                              title: section.title,
+                              children: [
+                                for (final entry in section.entries)
+                                  _buildEntry(context, entry),
+                              ],
+                            ),
+                          ),
+                      ];
                       return ShellContentFrame(
-                        maxWidth: 1120,
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.fromLTRB(
-                            20,
-                            topInset,
-                            20,
-                            bottomInset + 40,
+                        // 这里**不要**再给整个 ListView 套 RepaintBoundary：那是把整页
+                        // 内容包成一个整屏高的超大图层，滚动时必然撑爆栅格缓存，等于
+                        // 每帧全页重画。分层交给下面的卡片（一卡一层）。
+                        child: _SettingsScrollList(
+                          columns: 1,
+                          padding: EdgeInsets.only(
+                            top: topInset,
+                            bottom: bottomInset,
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (showLandscapeHeader)
-                                landscapeHeaderBar(horizontal: 0),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  for (var i = 0; i < columnCount; i++) ...[
-                                    if (i > 0) const SizedBox(width: 16),
-                                    Expanded(
-                                      child: Column(children: columns[i]),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ],
-                          ),
+                          footer: const SizedBox(height: 40),
+                          children: sectionCards,
                         ),
                       );
-                    }
-                    final sectionCards = [
-                      if (showLandscapeHeader) landscapeHeaderBar(),
-                      for (final section in sections)
-                        // 一张卡一层：卡片底色、圆角、边线、分隔线和里面的
-                        // 所有行一起进这一个图层。不要下沉到行级（原因见上）。
-                        RepaintBoundary(
-                          child: SettingsSectionCard(
-                            title: section.title,
-                            children: [
-                              for (final leadIn in section.leadIn) leadIn,
-                              for (final entry in section.entries)
-                                _buildEntry(context, entry),
-                            ],
-                          ),
-                        ),
-                    ];
-                    return ShellContentFrame(
-                      // 这里**不要**再给整个 ListView 套 RepaintBoundary：那是把整页
-                      // 内容包成一个整屏高的超大图层，滚动时必然撑爆栅格缓存，等于
-                      // 每帧全页重画。分层交给下面的卡片（一卡一层）。
-                      child: _SettingsScrollList(
-                        columns: 1,
-                        padding: EdgeInsets.only(
-                          top: topInset,
-                          bottom: bottomInset,
-                        ),
-                        footer: const SizedBox(height: 40),
-                        children: sectionCards,
+                    },
+                  ),
+                  if (_searching)
+                    Positioned.fill(
+                      child: SettingsSearchLayer(
+                        sections: sections,
+                        topInset: topInset,
+                        bottomInset: bottomInset,
+                        keyboardVisible: keyboardVisible,
+                        onClose: () => setState(() => _searching = false),
+                        onActivate: _activateFromSearch,
                       ),
-                    );
-                  },
-                ),
-                if (_searching)
-                  Positioned.fill(
-                    child: SettingsSearchLayer(
-                      sections: sections,
-                      topInset: topInset,
-                      bottomInset: bottomInset,
-                      keyboardVisible: keyboardVisible,
-                      onClose: () => setState(() => _searching = false),
-                      onActivate: _activateFromSearch,
                     ),
-                  ),
-                if (!widget.standalone)
-                  RootHeaderPublisher(
-                    index: 3,
-                    title: s.settings,
-                    actions: [
-                      FrostedHeaderButton(
-                        icon: searchIcon,
-                        label: _searching ? s.close : s.searchAction,
-                        emphasized: _searching,
-                        semanticLabel: searchLabel,
-                        onTap: toggleSearch,
-                      ),
-                    ],
-                  ),
-              ],
-            );
-          },
+                  if (!widget.standalone)
+                    RootHeaderPublisher(
+                      index: 3,
+                      title: s.settings,
+                      actions: [
+                        FrostedHeaderButton(
+                          icon: searchIcon,
+                          label: _searching ? s.close : s.searchAction,
+                          emphasized: _searching,
+                          semanticLabel: searchLabel,
+                          onTap: toggleSearch,
+                        ),
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ),
-    ),
     );
   }
 
@@ -401,7 +414,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final glassOpacity = ref.watch(glassOpacityProvider);
     final glassBlur = ref.watch(glassBlurProvider);
     final followsCover = ref.watch(coverThemedAccentProvider);
-    final spectrum = ref.watch(playerSpectrumProvider);
     final spectrumSupported = ref.watch(playerSpectrumSupportedProvider);
 
     const toneAi = Color(0xFF8B5CF6);
@@ -414,126 +426,108 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     const toneGeneral = Color(0xFF64748B);
     const toneAbout = Color(0xFF60A5FA);
 
-    // 分组的依据是「用户对一首歌做了什么」，不是代码在哪个目录，也不是
-    // 哪个功能顺手写在了这里。十个小节按一首歌的一生排下来：
-    //
-    //   音源（从哪来）→ 音乐库（存哪）→ 下载（怎么拿到本机）→ 播放（怎么听）
-    //   → 歌词（听的时候看什么）→ 外观（长什么样）→ 数据（带走什么）
-    //   → 通用（系统级开关与复位）→ 关于
-    //
-    // 三条硬规则，新增设置项时照这个走：
-    //
-    // 1. 区内先「内容」再「行为」再「场景」。播放区里音质、均衡器在前，
-    //    淡入淡出这类行为开关居中，睡眠定时、车载、悬浮这类「什么时候、
-    //    在哪听」压尾。
-    // 2. 平台专属项一律放区内末尾。锁屏歌词全平台都有、桌面歌词只有
-    //    Win/Linux 有，把锁屏歌词放前面，移动端和桌面端看到的前几项就一致。
-    // 3. 越往下越重。语言 → 方向 → 动效 → 重置设置，破坏性最大的排最后，
-    //    正好贴着「关于」，滑到底才会碰到。
-    //
-    // 歌词单独成区，是因为它同时被「播放」（开关）和「外观」（样式）牵扯，
-    // 两边各放一半时用户只能靠猜。
+    final session = ref.watch(cloudSessionProvider);
+    final sync = session.loggedIn ? ref.watch(cloudSyncProvider) : null;
+    final hiddenKeywords = ref.watch(searchHiddenKeywordsProvider);
+    final sideNavigation = RootShellLayout.usesSideNavigationOf(context);
+
+    // 同一份子项给搜索和弹层使用。弹层用自己的 scope 订阅开关，操作使用
+    // 设置页的 ref 和 context，收起弹层后仍能跳转、打开选择器和处理异步结果。
+    SettingsEntry group({
+      required String title,
+      required IconData icon,
+      required Color tone,
+      required List<SettingsEntry> Function(WidgetRef) entries,
+      String? subtitle,
+      List<String> keywords = const [],
+    }) {
+      final children = entries(ref);
+      return SettingsEntry(
+        title: title,
+        subtitle: subtitle ?? children.map((row) => row.title).join(' · '),
+        icon: icon,
+        iconTone: tone,
+        keywords: keywords,
+        children: children,
+        onTap: () => _showGroup(title, entries),
+      );
+    }
+
     return [
       SettingsSectionSpec(
-        title: s.aiSectionTitle,
+        title: s.accountAndSync,
         entries: [
           SettingsEntry(
-            title: s.aiAssistantTitle,
-            subtitle: s.aiAssistantSubtitle,
-            icon: Icons.psychology_rounded,
-            iconTone: toneAi,
-            keywords: const [
-              'ai',
-              '助手',
-              'assistant',
-              '智能',
-              '对话',
-              'chat',
-              '模型',
-              'model',
+            title: session.loggedIn
+                ? session.username ?? s.cloudAccount
+                : s.cloudAccount,
+            subtitle: sync == null
+                ? s.cloudAccountSubtitle
+                : _syncSummary(context, sync),
+            icon: Icons.account_circle_rounded,
+            iconTone: toneData,
+            keywords: [
+              s.cloudAccount,
+              '同步',
+              'sync',
+              '账号',
+              'account',
+              '云端',
+              'cloud',
             ],
-            onTap: () => context.push('/ai-assistant'),
-            captureExpandOrigin: true,
-          ),
-          SettingsEntry(
-            title: s.aiSettingsTitle,
-            subtitle: s.aiSettingsSubtitle,
-            icon: Icons.tune_rounded,
-            iconTone: toneAi,
-            keywords: const [
-              'ai',
-              '设置',
-              'settings',
-              '密钥',
-              'key',
-              'api',
-              '接口',
-              'endpoint',
-              '模型',
-              'model',
-            ],
-            onTap: () => context.push('/ai-settings'),
-            captureExpandOrigin: true,
-          ),
-          SettingsEntry(
-            title: s.aiSchedulesTitle,
-            subtitle: s.aiSchedulesSubtitle,
-            icon: Icons.schedule_rounded,
-            iconTone: toneAi,
-            keywords: const [
-              'ai',
-              '定时',
-              'schedule',
-              '任务',
-              'task',
-              '自动化',
-              'automation',
-              '每天',
-              '每周',
-            ],
-            onTap: () => context.push('/ai-schedules'),
+            onTap: () => context.push('/sync'),
             captureExpandOrigin: true,
           ),
         ],
       ),
       SettingsSectionSpec(
         title: s.libraryAndSources,
-        // 音源与音乐库统一归为一区：外部音源与接口配置、自建 NAS 服务器、
-        // 本地曲库设置与智能歌单按「外部来源 → 自建 → 本地与歌单」顺次排列。
-        // 整组共用音源蓝一种色调：这里都是「歌从哪来」，不再按外部 / 本地
-        // 拆成蓝绿两色，否则同一张卡片里两种颜色各站一边。
         entries: [
-          SettingsEntry(
-            title: s.customSources,
-            // 副标题给的是「已经接了几个」，而不是把标题再说一遍。
-            subtitle: switch (ref.watch(customSourcesProvider).length) {
-              0 => s.customSourcesEmpty,
-              final count => s.customSourcesCount(count),
-            },
-            icon: Icons.extension_rounded,
-            iconTone: toneSources,
-            keywords: const ['音源', 'source', '自定义', 'custom', '插件', 'plugin'],
-            onTap: () => context.push('/custom-source'),
-            captureExpandOrigin: true,
-          ),
-          SettingsEntry(
-            title: s.platformApis,
-            subtitle: s.platformApisSubtitle,
-            icon: Icons.api_rounded,
-            iconTone: toneSources,
-            keywords: const [
-              '接口',
-              'api',
-              '平台',
-              'platform',
-              'endpoint',
-              '请求',
-              'request',
-              '响应',
-              'response',
+          group(
+            title: s.sourceManagement,
+            icon: Icons.hub_rounded,
+            tone: toneSources,
+            entries: (scope) => [
+              SettingsEntry(
+                title: s.customSources,
+                // 副标题给的是「已经接了几个」，而不是把标题再说一遍。
+                subtitle: switch (scope.watch(customSourcesProvider).length) {
+                  0 => s.customSourcesEmpty,
+                  final count => s.customSourcesCount(count),
+                },
+                icon: Icons.extension_rounded,
+                iconTone: toneSources,
+                keywords: const [
+                  '音源',
+                  'source',
+                  '自定义',
+                  'custom',
+                  '插件',
+                  'plugin',
+                ],
+                onTap: () => context.push('/custom-source'),
+                captureExpandOrigin: true,
+              ),
+              SettingsEntry(
+                title: s.platformApis,
+                subtitle: s.platformApisSubtitle,
+                icon: Icons.api_rounded,
+                iconTone: toneSources,
+                keywords: const [
+                  '接口',
+                  'api',
+                  '平台',
+                  'platform',
+                  'endpoint',
+                  '请求',
+                  'request',
+                  '响应',
+                  'response',
+                ],
+                onTap: () => context.push('/platform-apis'),
+                captureExpandOrigin: true,
+              ),
             ],
-            onTap: () => context.push('/platform-apis'),
-            captureExpandOrigin: true,
           ),
           SettingsEntry(
             title: s.nasServer,
@@ -561,16 +555,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               'folder',
               '音乐库',
               'library',
-              // 下载目录、扫描规则都收进了这一页，搜「下载目录 / 保存位置 /
-              // 扫描规则 / 过滤」也应该能找到入口，否则从设置页删掉那些行
-              // 之后它们就彻底搜不到了。
-              '下载',
-              'download',
-              '目录',
-              'directory',
-              '路径',
-              'path',
-              '保存位置',
               '规则',
               'rule',
               '过滤',
@@ -580,6 +564,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
             onTap: () => context.push('/local-music'),
             captureExpandOrigin: true,
+          ),
+          SettingsEntry(
+            title: s.searchPreferences,
+            subtitle: hiddenKeywords.isEmpty
+                ? s.searchFilterKeywords
+                : '${s.searchFilterKeywords} · ${hiddenKeywords.join('、')}',
+            icon: Icons.manage_search_rounded,
+            iconTone: toneSources,
+            keywords: const [
+              '隐藏',
+              '版本',
+              '屏蔽',
+              '伴奏',
+              'live',
+              'remix',
+              'keyword',
+              'filter',
+            ],
+            onTap: _showSearchPreferences,
           ),
           SettingsEntry(
             title: s.smartPlaylists,
@@ -602,49 +605,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
       SettingsSectionSpec(
-        title: s.downloads,
-        // 这里只管「怎么下」：看任务 → 定质量 → 限网络。位置已经归音乐库。
-        entries: [
-          SettingsEntry(
-            title: s.downloadManager,
-            subtitle: s.downloadManagerSubtitle,
-            icon: Icons.download_for_offline_rounded,
-            iconTone: toneDownloads,
-            keywords: const ['下载', 'download', '任务', '队列', 'queue'],
-            onTap: () => context.push('/download'),
-            captureExpandOrigin: true,
-          ),
-          SettingsEntry(
-            title: s.downloadQuality,
-            subtitle: _getQualityName(ref.watch(downloadQualityProvider)),
-            icon: Icons.high_quality_rounded,
-            iconTone: toneDownloads,
-            keywords: const [
-              '下载音质',
-              'download',
-              'quality',
-              '码率',
-              'bitrate',
-              '无损',
-            ],
-            onTap: () => _showDownloadQualityDialog(context, ref),
-          ),
-          SettingsEntry(
-            title: s.wifiOnly,
-            subtitle: s.wifiOnlySubtitle,
-            icon: Icons.wifi_rounded,
-            iconTone: toneDownloads,
-            keywords: const ['wifi', '无线', '流量', 'data', '网络', 'network', '下载'],
-            toggleValue: ref.watch(wifiOnlyDownloadProvider),
-            onToggle: (value) {
-              ref.read(wifiOnlyDownloadProvider.notifier).setWifiOnly(value);
-              ref.read(setWifiOnlyDownloadProvider)(value);
-            },
-          ),
-        ],
-      ),
-      SettingsSectionSpec(
-        title: s.playback,
+        title: s.playbackAndSound,
         entries: [
           SettingsEntry(
             title: s.audioQuality,
@@ -663,105 +624,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
             onTap: () => _showAudioQualityDialog(context, ref),
           ),
-          // 音效入口紧跟音质：这一页里的东西改的都是「声音本身」，
-          // 剩下的是播放行为。均衡器和交叉馈送 / 响度 / 限幅现在都在
-          // 音效页里，所以关键词也一并收进来——搜索「交叉馈送」的人
-          // 应该落到这一行，而不是搜不到。
-          SettingsEntry(
-            title: s.equalizer,
-            subtitle: equalizerSubtitle(
-              ref.watch(equalizerProvider),
-              locale: Localizations.localeOf(context),
-            ),
+          group(
+            title: s.soundEffects,
             icon: Icons.equalizer_rounded,
-            iconTone: tonePlayback,
-            keywords: const [
-              '均衡器',
-              'equalizer',
-              'eq',
-              '音效',
-              '低音',
-              'bass',
-              '频段',
-              '交叉馈送',
-              'crossfeed',
-              '响度',
-              'loudness',
-              '削波',
-              'limiter',
-            ],
-            onTap: () => context.push('/equalizer'),
-            captureExpandOrigin: true,
-          ),
-          // 频谱是纯视觉项，不跟交叉馈送那几项去音效页：那一页改的都是
-          // 声音。放在播放区紧跟音效入口，从旧版本找过来的人不会找不到。
-          // 引擎不支持时整项不显示——拨了没反应的开关比没有更糟。
-          if (spectrumSupported) ...[
-            SettingsEntry(
-              title: s.playerSpectrum,
-              subtitle: s.playerSpectrumSubtitle,
-              icon: Icons.bar_chart_rounded,
-              iconTone: tonePlayback,
-              keywords: const ['频谱', 'spectrum', '可视化', 'visualizer', '律动'],
-              toggleValue: spectrum.enabled,
-              onToggle: (value) =>
-                  ref.read(playerSpectrumProvider.notifier).setEnabled(value),
-            ),
-            // 样式只在开着时有意义，和预缓存数量同一套从属关系。
-            if (spectrum.enabled)
+            tone: tonePlayback,
+            entries: (scope) => [
               SettingsEntry(
-                title: s.playerSpectrumStyle,
-                subtitle: spectrumStyleLabel(s, spectrum.style),
-                icon: Icons.palette_rounded,
+                title: s.equalizer,
+                subtitle: equalizerSubtitle(
+                  scope.watch(equalizerProvider),
+                  locale: Localizations.localeOf(context),
+                ),
+                icon: Icons.equalizer_rounded,
                 iconTone: tonePlayback,
-                keywords: const ['样式', 'style', '频谱', 'spectrum', '光点', '柱状'],
-                onTap: () => showSpectrumStyleSheet(context, ref),
+                keywords: const [
+                  '均衡器',
+                  'equalizer',
+                  'eq',
+                  '音效',
+                  '低音',
+                  'bass',
+                  '频段',
+                  '交叉馈送',
+                  'crossfeed',
+                  '响度',
+                  'loudness',
+                  '削波',
+                  'limiter',
+                ],
+                onTap: () => context.push('/equalizer'),
+                captureExpandOrigin: true,
               ),
-          ],
-          // 交叉馈送 / 响度均衡 / 削波保护搬去了均衡器页
-          // （页面现在叫「音效」）。它们和均衡器一样，改的都是「声音本身」，
-          // 而这里剩下的都是播放行为——两件事混在一页里，找一个音效项得先
-          // 猜它归哪边。设置页只留一行入口，放在音质下面。
-          SettingsEntry(
-            title: s.playbackFade,
-            subtitle: s.playbackFadeSubtitle,
-            icon: Icons.waves_rounded,
-            iconTone: tonePlayback,
-            keywords: const ['淡入', '淡出', 'fade', '爆音', 'pop', '渐变', 'ramp'],
-            toggleValue: ref.watch(playbackFadeEnabledProvider),
-            onToggle: (value) {
-              ref.read(playbackFadeEnabledProvider.notifier).setEnabled(value);
-            },
-          ),
-          SettingsEntry(
-            title: s.skipSilence,
-            subtitle: s.skipSilenceSubtitle,
-            icon: Icons.fast_forward_rounded,
-            iconTone: tonePlayback,
-            keywords: const ['静音', 'silence', '跳过', 'skip', '空白', 'gapless'],
-            toggleValue: ref.watch(skipSilenceEnabledProvider),
-            onToggle: (value) {
-              ref.read(skipSilenceEnabledProvider.notifier).setEnabled(value);
-            },
-          ),
-          SettingsEntry(
-            title: s.replayGain,
-            subtitle: s.replayGainSubtitle,
-            icon: Icons.volume_up_rounded,
-            iconTone: tonePlayback,
-            keywords: const [
-              '响度',
-              'replaygain',
-              '音量',
-              'volume',
-              '均衡',
-              'loudness',
-              '归一',
+              SettingsEntry(
+                title: s.replayGain,
+                subtitle: s.replayGainSubtitle,
+                icon: Icons.volume_up_rounded,
+                iconTone: tonePlayback,
+                keywords: const [
+                  '响度',
+                  'replaygain',
+                  '音量',
+                  'volume',
+                  '均衡',
+                  'loudness',
+                  '归一',
+                ],
+                toggleValue: scope.watch(replayGainEnabledProvider),
+                onToggle: (value) {
+                  ref
+                      .read(replayGainEnabledProvider.notifier)
+                      .setEnabled(value);
+                },
+              ),
             ],
-            toggleValue: ref.watch(replayGainEnabledProvider),
-            onToggle: (value) {
-              ref.read(replayGainEnabledProvider.notifier).setEnabled(value);
-            },
           ),
           SettingsEntry(
             title: s.autoResume,
@@ -777,33 +692,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             },
           ),
           SettingsEntry(
-            title: s.precacheRecent,
-            subtitle: s.precacheRecentSubtitle,
-            icon: Icons.cached_rounded,
+            title: s.skipSilence,
+            subtitle: s.skipSilenceSubtitle,
+            icon: Icons.fast_forward_rounded,
             iconTone: tonePlayback,
-            keywords: const [
-              '预缓存',
-              'precache',
-              '缓存',
-              'cache',
-              '常听',
-              'frequent',
-              '下载',
-            ],
-            toggleValue: ref.watch(precacheEnabledProvider),
+            keywords: const ['静音', 'silence', '跳过', 'skip', '空白', 'gapless'],
+            toggleValue: ref.watch(skipSilenceEnabledProvider),
             onToggle: (value) {
-              ref.read(precacheEnabledProvider.notifier).setEnabled(value);
+              ref.read(skipSilenceEnabledProvider.notifier).setEnabled(value);
             },
           ),
-          if (ref.watch(precacheEnabledProvider))
-            SettingsEntry(
-              title: s.precacheCount,
-              subtitle: s.precacheCountValue(ref.watch(precacheCountProvider)),
-              icon: Icons.format_list_numbered_rounded,
-              iconTone: tonePlayback,
-              keywords: const ['数量', 'count', '预缓存', 'precache'],
-              onTap: () => _showPrecacheCountDialog(context, ref),
-            ),
+          SettingsEntry(
+            title: s.playbackFade,
+            subtitle: s.playbackFadeSubtitle,
+            icon: Icons.waves_rounded,
+            iconTone: tonePlayback,
+            keywords: const ['淡入', '淡出', 'fade', '爆音', 'pop', '渐变', 'ramp'],
+            toggleValue: ref.watch(playbackFadeEnabledProvider),
+            onToggle: (value) {
+              ref.read(playbackFadeEnabledProvider.notifier).setEnabled(value);
+            },
+          ),
           SettingsEntry(
             title: s.sleepTimer,
             subtitle: sleepTimerSubtitle(
@@ -841,10 +750,233 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
       SettingsSectionSpec(
+        title: s.appearanceAndPlayer,
+        entries: [
+          SettingsEntry(
+            title: s.themeModeRow,
+            subtitle: switch (themeMode) {
+              ThemeMode.light => s.lightMode,
+              ThemeMode.dark => s.darkMode,
+              ThemeMode.system => s.followSystem,
+            },
+            icon: Icons.contrast_rounded,
+            iconTone: toneAppearance,
+            keywords: const [
+              '深色',
+              'dark',
+              '夜间',
+              'night',
+              '浅色',
+              'light',
+              '主题',
+              'theme',
+              '跟随',
+              'system',
+              '自动',
+            ],
+            onTap: () => showKoyzeSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => const _ThemeModePickerDialog(),
+            ),
+          ),
+          SettingsEntry(
+            title: s.themeColor,
+            // 跟随封面是强调色的一种来源，开关收进了强调色面板（见
+            // [_ThemeColorPickerDialog]），这里只回显当前状态。
+            subtitle: followsCover
+                ? s.accentFollowsCover
+                : s.themeColorSubtitle,
+            icon: Icons.color_lens_rounded,
+            iconTone: toneAppearance,
+            keywords: const [
+              '主题',
+              'theme',
+              '颜色',
+              'color',
+              '配色',
+              'accent',
+              '强调色',
+              '封面',
+              'cover',
+              '取色',
+              '跟随',
+              'follow',
+              'palette',
+              'artwork',
+            ],
+            onTap: () => _showThemeColorDialog(context),
+            trailing: const _AccentColorTrailing(),
+          ),
+          SettingsEntry(
+            title: s.glassEffect,
+            subtitle: s.glassEffectSummary(
+              (glassOpacity * 100).round(),
+              (glassBlur * 100).round(),
+            ),
+            icon: Icons.blur_on_rounded,
+            iconTone: toneAppearance,
+            keywords: const [
+              '不透明度',
+              'opacity',
+              '透明',
+              'transparent',
+              '虚化',
+              '模糊',
+              'blur',
+              '毛玻璃',
+              'glass',
+              '液态玻璃',
+              'liquid',
+              '折射',
+              'refraction',
+              '质感',
+              'surface',
+            ],
+            onTap: () => showGlassEffectSheet(context),
+          ),
+          group(
+            title: s.fullScreenPlayer,
+            icon: Icons.album_rounded,
+            tone: toneAppearance,
+            keywords: [if (spectrumSupported) s.playerSpectrumStyle],
+            entries: (scope) {
+              final spectrum = scope.watch(playerSpectrumProvider);
+              return [
+                SettingsEntry(
+                  title: s.playerBackdrop,
+                  subtitle:
+                      '${s.backdropBlurShort} ${PlayerBackdrop.blurLabel(backdropBlur)} · ${s.backdropScrimShort} ${PlayerBackdrop.scrimLabel(backdropScrim)}',
+                  icon: Icons.wallpaper_rounded,
+                  iconTone: toneAppearance,
+                  keywords: const [
+                    '背景',
+                    'background',
+                    '模糊',
+                    'blur',
+                    '遮罩',
+                    'scrim',
+                    '透明度',
+                    'opacity',
+                    '播放页',
+                    '封面',
+                    'cover',
+                    '虚化',
+                  ],
+                  onTap: () => showPlayerBackdropSheet(context),
+                ),
+                if (scope.watch(playerSpectrumSupportedProvider)) ...[
+                  SettingsEntry(
+                    title: s.playerSpectrum,
+                    subtitle: s.playerSpectrumSubtitle,
+                    icon: Icons.bar_chart_rounded,
+                    iconTone: toneAppearance,
+                    keywords: const [
+                      '频谱',
+                      'spectrum',
+                      '可视化',
+                      'visualizer',
+                      '律动',
+                    ],
+                    toggleValue: spectrum.enabled,
+                    onToggle: (value) => ref
+                        .read(playerSpectrumProvider.notifier)
+                        .setEnabled(value),
+                  ),
+                  // 样式只在开着时有意义，和预缓存数量同一套从属关系。
+                  if (spectrum.enabled)
+                    SettingsEntry(
+                      title: s.playerSpectrumStyle,
+                      subtitle: spectrumStyleLabel(s, spectrum.style),
+                      icon: Icons.palette_rounded,
+                      iconTone: toneAppearance,
+                      keywords: const [
+                        '样式',
+                        'style',
+                        '频谱',
+                        'spectrum',
+                        '光点',
+                        '柱状',
+                      ],
+                      onTap: () => showSpectrumStyleSheet(context, ref),
+                    ),
+                ],
+              ];
+            },
+          ),
+          group(
+            title: s.screenAndLayout,
+            icon: Icons.screen_rotation_rounded,
+            tone: toneAppearance,
+            entries: (scope) => [
+              SettingsEntry(
+                title: s.forceLandscape,
+                subtitle: s.forceLandscapeSubtitle,
+                icon: Icons.screen_rotation_rounded,
+                iconTone: toneAppearance,
+                keywords: const [
+                  '横屏',
+                  'landscape',
+                  '旋转',
+                  'rotate',
+                  '方向',
+                  'orientation',
+                ],
+                toggleValue: scope.watch(forceLandscapeProvider),
+                onToggle: (value) {
+                  ref.read(forceLandscapeProvider.notifier).setEnabled(value);
+                },
+              ),
+              if (sideNavigation ||
+                  MediaQuery.orientationOf(scope.context) ==
+                      Orientation.landscape)
+                SettingsEntry(
+                  title: s.landscapeScale,
+                  subtitle: _landscapeScaleLabel(
+                    s,
+                    scope.watch(landscapeScaleProvider),
+                  ),
+                  icon: Icons.aspect_ratio_rounded,
+                  iconTone: toneAppearance,
+                  keywords: const [
+                    '横屏缩放',
+                    '缩放',
+                    '比例',
+                    'dpi',
+                    '自动',
+                    '1.0x',
+                    '1.5x',
+                    '2.0x',
+                    'scale',
+                    'landscape',
+                  ],
+                  onTap: () => _showLandscapeScaleDialog(context),
+                ),
+              SettingsEntry(
+                title: s.simplifyEffects,
+                subtitle: s.simplifyEffectsSubtitle,
+                icon: Icons.bolt_rounded,
+                iconTone: toneAppearance,
+                keywords: const [
+                  '动效',
+                  'effects',
+                  '动画',
+                  'animation',
+                  '流畅',
+                  '性能',
+                  'performance',
+                ],
+                toggleValue: scope.watch(simplifyEffectsProvider),
+                onToggle: (value) {
+                  ref.read(simplifyEffectsProvider.notifier).setEnabled(value);
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+      SettingsSectionSpec(
         title: s.lyrics,
-        // 以前这四项一半在「播放」（三个开关）、一半在「外观」（样式页），
-        // 找「歌词怎么调」得先猜它在哪一边。现在样式在前，开关在后，
-        // 平台专属的两个再往后。
         entries: [
           SettingsEntry(
             title: s.lyricDisplay,
@@ -882,8 +1014,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             keywords: const [
               '歌词',
               'lyric',
-              '桌面歌词',
-              'desktop lyrics',
               '锁屏',
               'lock',
               '通知栏',
@@ -896,181 +1026,188 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   .setEnabled(value);
             },
           ),
-          if (Platform.isWindows || Platform.isLinux) ...[
-            SettingsEntry(
+          if (Platform.isWindows || Platform.isLinux)
+            group(
               title: s.desktopLyricWindow,
-              subtitle: s.desktopLyricWindowSubtitle,
               icon: Icons.desktop_windows_rounded,
-              iconTone: toneLyrics,
-              keywords: const ['桌面歌词', 'desktop lyrics', '歌词窗', 'overlay'],
-              toggleValue: ref.watch(desktopLyricEnabledProvider),
-              onToggle: (value) => ref
-                  .read(desktopLyricEnabledProvider.notifier)
-                  .setEnabled(value),
-            ),
-            // 锁定只在窗口开着时有意义，紧跟父项，不单独成行。
-            if (ref.watch(desktopLyricEnabledProvider))
-              SettingsEntry(
-                title: s.desktopLyricLock,
-                subtitle: s.desktopLyricLockSubtitle,
-                icon: Icons.lock_person_rounded,
-                iconTone: toneLyrics,
-                keywords: const ['锁定歌词窗', 'click through', '穿透'],
-                toggleValue: ref.watch(desktopLyricLockedProvider),
-                onToggle: (value) => ref
-                    .read(desktopLyricLockedProvider.notifier)
-                    .setLocked(value),
-              ),
-          ],
-        ],
-      ),
-      SettingsSectionSpec(
-        title: s.appearance,
-        entries: [
-          SettingsEntry(
-            title: s.themeColor,
-            // 跟随封面是强调色的一种来源，开关收进了强调色面板（见
-            // [_ThemeColorPickerDialog]），这里只回显当前状态。
-            subtitle: followsCover
-                ? s.accentFollowsCover
-                : s.themeColorSubtitle,
-            icon: Icons.color_lens_rounded,
-            iconTone: toneAppearance,
-            keywords: const [
-              '主题',
-              'theme',
-              '颜色',
-              'color',
-              '配色',
-              'accent',
-              '强调色',
-              '封面',
-              'cover',
-              '取色',
-              '跟随',
-              'follow',
-              'palette',
-              'artwork',
-            ],
-            onTap: () => _showThemeColorDialog(context),
-            trailing: const _AccentColorTrailing(),
-          ),
-          SettingsEntry(
-            title: s.themeModeRow,
-            subtitle: switch (themeMode) {
-              ThemeMode.light => s.lightMode,
-              ThemeMode.dark => s.darkMode,
-              ThemeMode.system => s.followSystem,
-            },
-            icon: Icons.contrast_rounded,
-            iconTone: toneAppearance,
-            keywords: const [
-              '深色',
-              'dark',
-              '夜间',
-              'night',
-              '浅色',
-              'light',
-              '主题',
-              'theme',
-              '跟随',
-              'system',
-              '自动',
-            ],
-            onTap: () => showKoyzeSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              builder: (_) => const _ThemeModePickerDialog(),
-            ),
-          ),
-          // 两根滑杆合并成一行，点开面板再调：这两个值调的是「整页玻璃的
-          // 观感」，在列表里拖，设置页的卡片是 solidBehind 的，虚化那一根
-          // 根本看不出变化。面板里有封面预览，两个档位各自在改什么一眼可见。
-          SettingsEntry(
-            title: s.glassEffect,
-            subtitle: s.glassEffectSummary(
-              (glassOpacity * 100).round(),
-              (glassBlur * 100).round(),
-            ),
-            icon: Icons.blur_on_rounded,
-            iconTone: toneAppearance,
-            keywords: const [
-              '不透明度',
-              'opacity',
-              '透明',
-              'transparent',
-              '虚化',
-              '模糊',
-              'blur',
-              '毛玻璃',
-              'glass',
-              '液态玻璃',
-              'liquid',
-              '折射',
-              'refraction',
-              '质感',
-              'surface',
-            ],
-            onTap: () => showGlassEffectSheet(context),
-          ),
-          SettingsEntry(
-            title: s.playerBackdrop,
-            subtitle: s.playerBackdropSubtitle,
-            icon: Icons.wallpaper_rounded,
-            iconTone: toneAppearance,
-            keywords: const [
-              '背景',
-              'background',
-              '模糊',
-              'blur',
-              '遮罩',
-              'scrim',
-              '透明度',
-              'opacity',
-              '播放页',
-              '封面',
-              'cover',
-              '虚化',
-            ],
-            onTap: () => showPlayerBackdropSheet(context),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  // 光写「60 · 80%」看不出哪个是哪个，按行的副标题顺序标出来。
-                  '${s.backdropBlurShort} ${PlayerBackdrop.blurLabel(backdropBlur)}'
-                  ' · '
-                  '${s.backdropScrimShort} ${PlayerBackdrop.scrimLabel(backdropScrim)}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.mutedText(context),
-                    fontFeatures: AppText.tabular,
+              tone: toneLyrics,
+              subtitle: s.desktopLyricWindowSubtitle,
+              keywords: [s.desktopLyricLock],
+              entries: (scope) => [
+                SettingsEntry(
+                  title: s.showDesktopLyrics,
+                  icon: Icons.desktop_windows_rounded,
+                  iconTone: toneLyrics,
+                  keywords: const ['桌面歌词', 'desktop lyrics', '歌词窗', 'overlay'],
+                  toggleValue: scope.watch(desktopLyricEnabledProvider),
+                  onToggle: (value) => ref
+                      .read(desktopLyricEnabledProvider.notifier)
+                      .setEnabled(value),
+                ),
+                // 锁定只在窗口开着时有意义。
+                if (scope.watch(desktopLyricEnabledProvider))
+                  SettingsEntry(
+                    title: s.desktopLyricLock,
+                    subtitle: s.desktopLyricLockSubtitle,
+                    icon: Icons.lock_person_rounded,
+                    iconTone: toneLyrics,
+                    keywords: const ['锁定歌词窗', 'click through', '穿透'],
+                    toggleValue: scope.watch(desktopLyricLockedProvider),
+                    onToggle: (value) => ref
+                        .read(desktopLyricLockedProvider.notifier)
+                        .setLocked(value),
                   ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: AppColors.mutedText(context),
-                ),
               ],
             ),
+        ],
+      ),
+      SettingsSectionSpec(
+        title: s.downloadsAndCache,
+        entries: [
+          group(
+            title: s.downloadPreferences,
+            icon: Icons.download_rounded,
+            tone: toneDownloads,
+            subtitle:
+                '${s.downloadQuality} · ${_getQualityName(ref.watch(downloadQualityProvider))}',
+            entries: (scope) => [
+              SettingsEntry(
+                title: s.downloadQuality,
+                subtitle: _getQualityName(scope.watch(downloadQualityProvider)),
+                icon: Icons.high_quality_rounded,
+                iconTone: toneDownloads,
+                keywords: const [
+                  '下载音质',
+                  'download',
+                  'quality',
+                  '码率',
+                  'bitrate',
+                  '无损',
+                ],
+                onTap: () => _showDownloadQualityDialog(context, ref),
+              ),
+              SettingsEntry(
+                title: s.wifiOnly,
+                subtitle: s.wifiOnlySubtitle,
+                icon: Icons.wifi_rounded,
+                iconTone: toneDownloads,
+                keywords: const [
+                  'wifi',
+                  '无线',
+                  '流量',
+                  'data',
+                  '网络',
+                  'network',
+                  '下载',
+                ],
+                toggleValue: scope.watch(wifiOnlyDownloadProvider),
+                onToggle: (value) {
+                  ref
+                      .read(wifiOnlyDownloadProvider.notifier)
+                      .setWifiOnly(value);
+                  ref.read(setWifiOnlyDownloadProvider)(value);
+                },
+              ),
+              SettingsEntry(
+                title: s.downloadDirectory,
+                subtitle:
+                    scope.watch(downloadDirectoryProvider) ??
+                    s.downloadDirectoryDefaultLocation,
+                icon: Icons.folder_open_rounded,
+                iconTone: toneDownloads,
+                keywords: [
+                  s.downloadFolder,
+                  '保存位置',
+                  'download folder',
+                  'directory',
+                ],
+                onTap: () => context.push('/download-folder'),
+                captureExpandOrigin: true,
+              ),
+              SettingsEntry(
+                title: s.downloadManager,
+                subtitle: s.downloadManagerSubtitle,
+                icon: Icons.download_for_offline_rounded,
+                iconTone: toneDownloads,
+                keywords: const ['下载', 'download', '任务', '队列', 'queue'],
+                onTap: () => context.push('/download'),
+                captureExpandOrigin: true,
+              ),
+            ],
+          ),
+          group(
+            title: s.cacheManagement,
+            icon: Icons.cached_rounded,
+            tone: toneDownloads,
+            keywords: [s.precacheCount],
+            entries: (scope) => [
+              SettingsEntry(
+                title: s.precacheRecent,
+                subtitle: s.precacheRecentSubtitle,
+                icon: Icons.cached_rounded,
+                iconTone: toneDownloads,
+                keywords: const [
+                  '预缓存',
+                  'precache',
+                  '缓存',
+                  'cache',
+                  '常听',
+                  'frequent',
+                  '下载',
+                ],
+                toggleValue: scope.watch(precacheEnabledProvider),
+                onToggle: (value) {
+                  ref.read(precacheEnabledProvider.notifier).setEnabled(value);
+                },
+              ),
+              if (scope.watch(precacheEnabledProvider))
+                SettingsEntry(
+                  title: s.precacheCount,
+                  subtitle: s.precacheCountValue(
+                    scope.watch(precacheCountProvider),
+                  ),
+                  icon: Icons.format_list_numbered_rounded,
+                  iconTone: toneDownloads,
+                  keywords: const ['数量', 'count', '预缓存', 'precache'],
+                  onTap: () => _showPrecacheCountDialog(context, ref),
+                ),
+              SettingsEntry(
+                title: s.clearCache,
+                subtitle: s.clearCacheSubtitle,
+                icon: Icons.cleaning_services_rounded,
+                iconTone: toneDownloads,
+                keywords: const ['缓存', 'cache', '清理', 'clean', '空间', 'storage'],
+                onTap: () => _clearCache(context, ref),
+              ),
+            ],
           ),
         ],
       ),
       SettingsSectionSpec(
-        title: s.dataAndSync,
-        // 云 → 统计 → 导出 → 导入 → 清缓存：都是「我的数据」，从云端看到
-        // 本机，从搬走看到清掉。
+        title: s.dataAndPrivacy,
         entries: [
-          SettingsEntry(
-            title: s.cloudAccount,
-            subtitle: s.cloudAccountSubtitle,
-            icon: Icons.cloud_sync_rounded,
-            iconTone: toneData,
-            keywords: const ['同步', 'sync', '账号', 'account', '云端', 'cloud'],
-            onTap: () => context.push('/sync'),
-            captureExpandOrigin: true,
+          group(
+            title: s.backupAndRestore,
+            icon: Icons.backup_rounded,
+            tone: toneData,
+            entries: (scope) => [
+              SettingsEntry(
+                title: s.backup,
+                subtitle: s.backupSubtitle,
+                icon: Icons.backup_rounded,
+                iconTone: toneData,
+                keywords: const ['备份', 'backup', '导出', 'export', '数据', 'data'],
+                onTap: () => _backupData(context, ref),
+              ),
+              SettingsEntry(
+                title: s.restore,
+                subtitle: s.restoreSubtitle,
+                icon: Icons.restore_rounded,
+                iconTone: toneData,
+                keywords: const ['恢复', 'restore', '导入', 'import', '数据', 'data'],
+                onTap: () => _restoreData(context, ref),
+              ),
+            ],
           ),
           SettingsEntry(
             title: s.listeningStats,
@@ -1081,37 +1218,75 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: () => context.push('/stats'),
             captureExpandOrigin: true,
           ),
-          SettingsEntry(
-            title: s.backup,
-            subtitle: s.backupSubtitle,
-            icon: Icons.backup_rounded,
-            iconTone: toneData,
-            keywords: const ['备份', 'backup', '导出', 'export', '数据', 'data'],
-            onTap: () => _backupData(context, ref),
-          ),
-          SettingsEntry(
-            title: s.restore,
-            subtitle: s.restoreSubtitle,
-            icon: Icons.restore_rounded,
-            iconTone: toneData,
-            keywords: const ['恢复', 'restore', '导入', 'import', '数据', 'data'],
-            onTap: () => _restoreData(context, ref),
-          ),
-          SettingsEntry(
-            title: s.clearCache,
-            subtitle: s.clearCacheSubtitle,
-            icon: Icons.cleaning_services_rounded,
-            iconTone: toneData,
-            keywords: const ['缓存', 'cache', '清理', 'clean', '空间', 'storage'],
-            onTap: () => _clearCache(context, ref),
-          ),
         ],
       ),
       SettingsSectionSpec(
         title: s.general,
-        // 系统级、与听歌无关的开关，再往下就只剩「关于」。重置排最后：
-        // 它前面每一项都是可以撤销的，它自己不是。
         entries: [
+          group(
+            title: s.aiAndAutomation,
+            icon: Icons.auto_awesome_rounded,
+            tone: toneAi,
+            entries: (scope) => [
+              SettingsEntry(
+                title: s.aiSettingsTitle,
+                subtitle: s.aiSettingsSubtitle,
+                icon: Icons.tune_rounded,
+                iconTone: toneAi,
+                keywords: const [
+                  'ai',
+                  '设置',
+                  'settings',
+                  '密钥',
+                  'key',
+                  'api',
+                  '接口',
+                  'endpoint',
+                  '模型',
+                  'model',
+                ],
+                onTap: () => context.push('/ai-settings'),
+                captureExpandOrigin: true,
+              ),
+              SettingsEntry(
+                title: s.aiSchedulesTitle,
+                subtitle: s.aiSchedulesSubtitle,
+                icon: Icons.schedule_rounded,
+                iconTone: toneAi,
+                keywords: const [
+                  'ai',
+                  '定时',
+                  'schedule',
+                  '任务',
+                  'task',
+                  '自动化',
+                  'automation',
+                  '每天',
+                  '每周',
+                ],
+                onTap: () => context.push('/ai-schedules'),
+                captureExpandOrigin: true,
+              ),
+              SettingsEntry(
+                title: s.aiAssistantTitle,
+                subtitle: s.aiAssistantSubtitle,
+                icon: Icons.psychology_rounded,
+                iconTone: toneAi,
+                keywords: const [
+                  'ai',
+                  '助手',
+                  'assistant',
+                  '智能',
+                  '对话',
+                  'chat',
+                  '模型',
+                  'model',
+                ],
+                onTap: () => context.push('/ai-assistant'),
+                captureExpandOrigin: true,
+              ),
+            ],
+          ),
           SettingsEntry(
             title: s.language,
             subtitle: s.languageName(language),
@@ -1119,67 +1294,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             iconTone: toneGeneral,
             keywords: const ['语言', 'language', '中文', 'english', '英文', '简体'],
             onTap: () => _showLanguageDialog(context),
-          ),
-          SettingsEntry(
-            title: s.forceLandscape,
-            subtitle: s.forceLandscapeSubtitle,
-            icon: Icons.screen_rotation_rounded,
-            iconTone: toneGeneral,
-            keywords: const [
-              '横屏',
-              'landscape',
-              '旋转',
-              'rotate',
-              '方向',
-              'orientation',
-            ],
-            toggleValue: ref.watch(forceLandscapeProvider),
-            onToggle: (value) {
-              ref.read(forceLandscapeProvider.notifier).setEnabled(value);
-            },
-          ),
-          if (RootShellLayout.usesSideNavigationOf(context) ||
-              MediaQuery.orientationOf(context) == Orientation.landscape)
-            SettingsEntry(
-              title: s.landscapeScale,
-              subtitle: _landscapeScaleLabel(
-                s,
-                ref.watch(landscapeScaleProvider),
-              ),
-              icon: Icons.aspect_ratio_rounded,
-              iconTone: toneGeneral,
-              keywords: const [
-                '横屏缩放',
-                '缩放',
-                '比例',
-                'dpi',
-                '自动',
-                '1.0x',
-                '1.5x',
-                '2.0x',
-                'scale',
-                'landscape',
-              ],
-              onTap: () => _showLandscapeScaleDialog(context),
-            ),
-          SettingsEntry(
-            title: s.simplifyEffects,
-            subtitle: s.simplifyEffectsSubtitle,
-            icon: Icons.bolt_rounded,
-            iconTone: toneGeneral,
-            keywords: const [
-              '动效',
-              'effects',
-              '动画',
-              'animation',
-              '流畅',
-              '性能',
-              'performance',
-            ],
-            toggleValue: ref.watch(simplifyEffectsProvider),
-            onToggle: (value) {
-              ref.read(simplifyEffectsProvider.notifier).setEnabled(value);
-            },
           ),
           SettingsEntry(
             title: s.resetSettings,
@@ -1201,28 +1315,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
       SettingsSectionSpec(
         title: s.about,
-        leadIn: [
-          _SettingRow(
-            name: s.version, value: kAppVersionLabel,
-            icon: Icons.info_outline_rounded,
-            iconTone: toneAbout,
-          ),
-          _DeviceIdRow(
-            deviceId: ref.watch(settingsDeviceIdProvider).valueOrNull,
-            iconTone: toneAbout,
-          ),
-        ],
         entries: [
           SettingsEntry(
             title: s.checkUpdates,
-            subtitle: '',
+            trailing: Text(
+              kAppVersionLabel,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: settingsRowSubtitleStyle(AppColors.secondaryText(context)),
+            ),
             icon: Icons.system_update_rounded,
             iconTone: toneAbout,
-            keywords: const ['更新', 'update', '升级', 'upgrade', '版本', 'version', '新版本'],
+            keywords: const [
+              '更新',
+              'update',
+              '升级',
+              'upgrade',
+              '版本',
+              'version',
+              '新版本',
+            ],
             onTap: () => showUpdateSheet(context),
           ),
           SettingsEntry(
-            title: 'kiseding/koyze',
+            title: s.projectOnGitHub,
             icon: OctIcons.mark_github_16,
             iconTone: toneAbout,
             keywords: [
@@ -1236,21 +1352,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
             onTap: () => openProject(context),
           ),
-          SettingsEntry(
-            title: s.diagnostics,
-            subtitle: s.diagnosticsSubtitle,
-            icon: Icons.bug_report_rounded,
-            iconTone: toneAbout,
-            keywords: const [
-              '日志',
-              'log',
-              '诊断',
-              'diagnostics',
-              '反馈',
-              'feedback',
-              '排查',
+          group(
+            title: s.diagnosticInfo,
+            icon: Icons.monitor_heart_rounded,
+            tone: toneAbout,
+            entries: (scope) => [
+              SettingsEntry(
+                title: s.diagnostics,
+                subtitle: s.diagnosticsSubtitle,
+                icon: Icons.bug_report_rounded,
+                iconTone: toneAbout,
+                keywords: const [
+                  '日志',
+                  'log',
+                  '诊断',
+                  'diagnostics',
+                  '反馈',
+                  'feedback',
+                  '排查',
+                ],
+                onTap: () => showDiagnosticLogOverlay(context),
+              ),
+              _deviceIdEntry(
+                context,
+                scope.watch(settingsDeviceIdProvider).valueOrNull,
+                toneAbout,
+              ),
             ],
-            onTap: () => showDiagnosticLogOverlay(context),
           ),
           SettingsEntry(
             title: s.termsTitle,
@@ -1277,9 +1405,133 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ];
   }
 
+  String _syncSummary(BuildContext context, CloudSyncState sync) {
+    final s = S.of(context);
+    if (sync.phase == CloudSyncPhase.syncing) return s.syncing;
+    if (sync.phase != CloudSyncPhase.idle) return sync.message ?? s.syncTitle;
+    final time = sync.report?.completedAt.toLocal();
+    if (time == null) return sync.message ?? s.cloudAccountSubtitle;
+    final locale = MaterialLocalizations.of(context);
+    return '${s.syncFinished} · ${locale.formatShortDate(time)} ${locale.formatTimeOfDay(TimeOfDay.fromDateTime(time))}';
+  }
+
+  SettingsEntry _deviceIdEntry(BuildContext context, String? full, Color tone) {
+    final s = S.of(context);
+    final raw = full?.replaceFirst('device_', '') ?? '';
+    final short = raw.length > 12
+        ? '${raw.substring(0, 8)}…${raw.substring(raw.length - 4)}'
+        : (raw.isEmpty ? s.loading : raw);
+    return SettingsEntry(
+      title: s.deviceUuid,
+      subtitle: short,
+      icon: Icons.perm_device_info_rounded,
+      iconTone: tone,
+      keywords: const ['uuid', '设备 ID', 'device id'],
+      trailing: full == null
+          ? const SizedBox.shrink()
+          : const Icon(Icons.copy_rounded, size: 16),
+      onTap: full == null
+          ? null
+          : () async {
+              unawaited(HapticFeedback.selectionClick());
+              await setClipboardText(full);
+              if (context.mounted) showAppNotification(s.deviceUuidCopied);
+            },
+    );
+  }
+
+  Future<void> _showGroup(
+    String title,
+    List<SettingsEntry> Function(WidgetRef) entries,
+  ) async {
+    final action = await showKoyzeSheet<VoidCallback>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => Consumer(
+        builder: (context, scope, _) {
+          return _SettingsOptionPanel(
+            title: title,
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(bottom: 8),
+              children: [
+                for (final child in entries(scope))
+                  _buildEntry(
+                    context,
+                    child,
+                    onNavigate: () => Navigator.pop(sheet, child.onTap),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    if (mounted) action?.call();
+  }
+
+  Future<void> _showSearchPreferences() async {
+    final s = S.of(context);
+    var draft = ref.read(searchHiddenKeywordsProvider).join(', ');
+    final result = await showKoyzeSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+        child: _SettingsOptionPanel(
+          title: s.searchPreferences,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  initialValue: draft,
+                  minLines: 2,
+                  maxLines: 5,
+                  onChanged: (text) => draft = text,
+                  decoration: InputDecoration(
+                    labelText: s.searchFilterKeywords,
+                    hintText: s.searchFilterExample,
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  s.searchFilterHelp,
+                  style: settingsRowSubtitleStyle(
+                    AppColors.secondaryText(sheet),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => Navigator.pop(sheet, draft),
+                  child: Text(s.save),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    try {
+      await ref.read(searchHiddenKeywordsProvider.notifier).save(result);
+    } catch (_) {
+      if (mounted) {
+        showAppNotification(s.saveFailed, type: AppNotificationType.error);
+      }
+    }
+  }
+
   /// 一行的渲染入口。列表在调用处给每一行套一层 [RepaintBoundary]（见
   /// build 里 `addRepaintBoundaries: false` 的注释），这里只管内容。
-  Widget _buildEntry(BuildContext context, SettingsEntry entry) {
+  Widget _buildEntry(
+    BuildContext context,
+    SettingsEntry entry, {
+    VoidCallback? onNavigate,
+  }) {
     if (entry.isToggle) {
       return _buildSwitchTile(
         context,
@@ -1297,7 +1549,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       subtitleBuilder: entry.subtitleBuilder,
       icon: entry.icon,
       iconTone: entry.iconTone,
-      onTap: entry.onTap ?? () {},
+      onTap: entry.onTap == null ? () {} : onNavigate ?? entry.onTap!,
       trailing: entry.trailing,
       captureExpandOrigin: entry.captureExpandOrigin,
     );
@@ -1324,6 +1576,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       unawaited(HapticFeedback.selectionClick());
       onChanged(!value);
     }
+
     return MergeSemantics(
       child: Builder(
         builder: (rowContext) {
@@ -1519,6 +1772,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         precacheEnabledProvider,
         precacheCountProvider,
         defaultSearchPlatformProvider,
+        searchHiddenKeywordsProvider,
         playerBackdropBlurProvider,
         playerBackdropScrimProvider,
         glassOpacityProvider,
@@ -2247,9 +2501,7 @@ class _SettingsNavTileState extends State<_SettingsNavTile> {
               // 源矩形在首帧之前已同步记录；GPU 位图异步回读不阻塞跳转首帧，
               // 消除每次点击设置子页前 50~100ms 的停顿。
               if (anchor != null) {
-                unawaited(
-                  captureCardExpandOrigin(anchor).catchError((_) {}),
-                );
+                unawaited(captureCardExpandOrigin(anchor).catchError((_) {}));
               }
               widget.onTap();
             }
@@ -2310,136 +2562,11 @@ class _SettingsNavTileState extends State<_SettingsNavTile> {
   }
 }
 
-class _SettingRow extends StatelessWidget {
-  final String name;
-  final String value;
-  final IconData? icon;
-  final Color? iconTone;
-
-  const _SettingRow({
-    required this.name,
-    required this.value,
-    this.icon,
-    this.iconTone,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      constraints: const BoxConstraints(minHeight: kSettingsRowMinHeight),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            SettingsRowIconBadge(icon: icon!, tone: iconTone),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Text(
-              name,
-              style: settingsRowTitleStyle(AppColors.onScaffold(context)),
-            ),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: AppColors.secondaryText(context),
-              fontFeatures: AppText.tabular,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DeviceIdRow extends StatelessWidget {
-  const _DeviceIdRow({required this.deviceId, this.iconTone});
-
-  final String? deviceId;
-  final Color? iconTone;
-
-  @override
-  Widget build(BuildContext context) {
-    final full = deviceId;
-    final raw = full?.replaceFirst('device_', '') ?? '';
-    final short = raw.length > 12
-        ? '${raw.substring(0, 8)}…${raw.substring(raw.length - 4)}'
-        : (raw.isEmpty ? S.of(context).loading : raw);
-    final rowRadius = settingsRowBorderRadiusOf(context);
-    return InkWell(
-      customBorder: RoundedRectangleBorder(borderRadius: rowRadius),
-      onTap: full == null
-          ? null
-          : () async {
-              unawaited(HapticFeedback.selectionClick());
-              await setClipboardText(full);
-              if (!context.mounted) return;
-              showAppNotification(S.of(context).deviceUuidCopied);
-            },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        constraints: const BoxConstraints(minHeight: kSettingsRowMinHeight),
-        child: Row(
-          children: [
-            SettingsRowIconBadge(
-              icon: Icons.perm_device_info_rounded,
-              tone: iconTone,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    S.of(context).deviceUuid,
-                    style: settingsRowTitleStyle(AppColors.onScaffold(context)),
-                  ),
-                  const SizedBox(height: 3),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          short,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontFamily: 'monospace',
-                            color: AppColors.mutedText(context),
-                          ),
-                        ),
-                      ),
-                      if (full != null) ...[
-                        const SizedBox(width: 8),
-                        Icon(
-                          Icons.copy_rounded,
-                          size: 16,
-                          color: AppColors.mutedText(context),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Settings pickers share one content rail and one header. The outer glass
 /// surface is supplied by [KoyzeDialog], so a picker never nests another glass
 /// card inside the modal.
 class _SettingsOptionPanel extends StatelessWidget {
-  const _SettingsOptionPanel({
-    required this.title,
-    required this.child,
-  });
+  const _SettingsOptionPanel({required this.title, required this.child});
 
   final String title;
   final Widget child;
@@ -2503,93 +2630,93 @@ class _SettingsOptionTile extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             onTap: enabled ? onTap : null,
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOut,
-            decoration: BoxDecoration(
-              color: selected
-                  ? accent.withValues(alpha: isDark ? 0.14 : 0.10)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
-              // 选中态只加一道极细的强调色描边：玻璃底上放大色块会脏，
-              // 一道 0.9pt 的边就足够把这一行从列表里拎出来。
-              border: Border.all(
+            borderRadius: BorderRadius.circular(14),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              decoration: BoxDecoration(
                 color: selected
-                    ? accent.withValues(alpha: isDark ? 0.26 : 0.20)
+                    ? accent.withValues(alpha: isDark ? 0.14 : 0.10)
                     : Colors.transparent,
-                width: 0.9,
+                borderRadius: BorderRadius.circular(14),
+                // 选中态只加一道极细的强调色描边：玻璃底上放大色块会脏，
+                // 一道 0.9pt 的边就足够把这一行从列表里拎出来。
+                border: Border.all(
+                  color: selected
+                      ? accent.withValues(alpha: isDark ? 0.26 : 0.20)
+                      : Colors.transparent,
+                  width: 0.9,
+                ),
               ),
-            ),
-            padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
-            child: Row(
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? accent.withValues(alpha: isDark ? 0.20 : 0.16)
-                        : AppColors.fill(context),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(
-                    icon,
-                    color: selected ? accent : AppColors.mutedText(context),
-                    size: 19,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: selected
-                              ? accent
-                              : AppColors.onScaffold(context),
-                          fontSize: 14.5,
-                          height: 1.15,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: AppColors.secondaryText(context),
-                          fontSize: 11.5,
-                          height: 1.25,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: AnimatedScale(
-                    scale: selected ? 1 : 0,
+              padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+              child: Row(
+                children: [
+                  AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutBack,
-                    child: Icon(Icons.check_rounded, size: 20, color: accent),
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? accent.withValues(alpha: isDark ? 0.20 : 0.16)
+                          : AppColors.fill(context),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: selected ? accent : AppColors.mutedText(context),
+                      size: 19,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: selected
+                                ? accent
+                                : AppColors.onScaffold(context),
+                            fontSize: 14.5,
+                            height: 1.15,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppColors.secondaryText(context),
+                            fontSize: 11.5,
+                            height: 1.25,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: AnimatedScale(
+                      scale: selected ? 1 : 0,
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutBack,
+                      child: Icon(Icons.check_rounded, size: 20, color: accent),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -2839,10 +2966,22 @@ class _LandscapeScalePickerDialog extends ConsumerWidget {
     final rawDpr = rawScope?.rawDevicePixelRatio ?? media.devicePixelRatio;
     final platform = Theme.of(context).platform;
     final options = <(LandscapeUiScale, IconData, String)>[
-      (LandscapeUiScale.auto, Icons.auto_awesome_rounded, s.landscapeScaleDescAuto),
-      (LandscapeUiScale.x10, Icons.desktop_windows_rounded, s.landscapeScaleDesc10),
+      (
+        LandscapeUiScale.auto,
+        Icons.auto_awesome_rounded,
+        s.landscapeScaleDescAuto,
+      ),
+      (
+        LandscapeUiScale.x10,
+        Icons.desktop_windows_rounded,
+        s.landscapeScaleDesc10,
+      ),
       (LandscapeUiScale.x15, Icons.tablet_mac_rounded, s.landscapeScaleDesc15),
-      (LandscapeUiScale.x20, Icons.directions_car_rounded, s.landscapeScaleDesc20),
+      (
+        LandscapeUiScale.x20,
+        Icons.directions_car_rounded,
+        s.landscapeScaleDesc20,
+      ),
     ];
     return _SettingsOptionPanel(
       title: s.landscapeScale,

@@ -275,7 +275,7 @@ void _wirePlaybackResolver(
     if (resolution == null) {
       debugPrint('[web/urlResolver] 源未返回可播地址: ${music.name} q=$requested');
       if (!sourceService().hasEnabledCustomSource) {
-        handler.onError?.call('未启用任何音源，请先在「设置 → 高级 → 自定义源」导入并启用音源');
+        handler.onError?.call('未启用任何音源，请先在「设置 → 音源管理 → 自定义源」导入并启用音源');
       }
       return null;
     }

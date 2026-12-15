@@ -7,7 +7,6 @@ import '../../../../core/player_route_progress.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/effect_policy.dart';
-import '../../../../core/theme/glass_config.dart';
 import '../../../../core/widgets/artwork_image.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/pressable.dart';
@@ -213,18 +212,11 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       color: Colors.transparent,
       child: SizedBox(
         height: widget.floating ? kMiniBarFloatingHeight : kMiniBarHeight,
-        child: LiquidGlassSurface(
+        child: LiquidGlassSurface.controlBar(
+          context,
+          floating: widget.floating,
           borderRadius: BorderRadius.circular(widget.floating ? 24 : 20),
-          blur: GlassEffectConfig.controlBarBlur,
-          saturation: GlassEffectConfig.controlBarSaturation,
-          tint: AppGlass.tintBase(context, style: AppGlassStyle.bar),
-          keepBlurWhileScrolling: true,
           quality: quality,
-          boxShadow: AppGlass.shadowFor(
-            context,
-            style: AppGlassStyle.bar,
-            emphasized: widget.floating,
-          ),
           child: Stack(
             children: [
               Padding(

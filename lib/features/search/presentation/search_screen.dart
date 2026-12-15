@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +10,10 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/text/artist_names.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/artwork_image.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/song_artwork.dart';
+import '../../car_mode/presentation/car_mode_provider.dart';
+import '../../home/presentation/widgets/mini_bar.dart';
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlist/presentation/playlist_provider.dart';
@@ -35,8 +39,6 @@ import '../../../core/widgets/route_entrance_gate.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 
 const double _searchContentInset = 20;
-const double _searchHeaderTop = 4;
-const double _searchHeaderBottom = 8;
 const double _compactActionWidth = 96;
 
 class SearchScreen extends ConsumerStatefulWidget {
@@ -183,15 +185,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final supportsPlaylists = ref.watch(searchSourceSupportsPlaylistsProvider);
     final playlistState = ref.watch(searchPlaylistProvider);
 
-    final size = MediaQuery.sizeOf(context);
-    // 横屏可用高度只有三百多，输入行压一档，别让头部吃掉半屏。
-    final tight = size.height < 520;
-    final fieldHeight = tight ? 42.0 : SearchFieldBar.defaultHeight;
+    final media = MediaQuery.of(context);
+    final tight = media.size.height < 520;
+    final floating = shouldUseSideNavigation(
+      size: media.size,
+      orientation: media.orientation,
+      platform: defaultTargetPlatform,
+      isWeb: kIsWeb,
+      forceLandscape: ref.watch(landscapeShellProvider),
+    );
 
-    // 分节头部（计数）和正文（聚合流）都要用，这里一次算好：歌手 / 专辑
-    // 从已加载的单曲里现攒，歌单是另一条请求。
-    final artists = _groupArtists(searchState.items);
-    final albums = _groupAlbums(searchState.items);
     final playlists =
         playlistState.query == searchState.query &&
             playlistState.sourceId == searchState.sourceId
@@ -204,7 +207,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       playlistsLoaded: playlistState.loaded,
     );
 
-    final controls = _buildControls(fieldHeight: fieldHeight);
+    final controls = _buildControls(fieldHeight: _fieldHeight, floating: floating);
     final progress = searchState.isLoading
         ? LinearProgressIndicator(
             minHeight: 2,
@@ -215,9 +218,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           )
         : null;
 
-    // 头部高度必须是确定的：正文的上内边距就取这个值，差一点就是首行
-    // 压住输入行、或者白空一截。
-    final controlsHeight = _searchHeaderTop + fieldHeight + _searchHeaderBottom;
     final page = Scaffold(
       extendBodyBehindAppBar: true,
       appBar: KoyzePageAppBar(
@@ -249,16 +249,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             const SizedBox(width: _searchContentInset),
           ],
         ),
-        bottom: PreferredSize(
-          preferredSize: Size.fromHeight(controlsHeight),
-          child: Stack(
-            children: [
-              SafeArea(top: false, bottom: false, child: controls),
-              if (progress != null)
-                Positioned(left: 0, right: 0, bottom: 0, child: progress),
-            ],
-          ),
-        ),
+        bottom: progress == null
+            ? null
+            : PreferredSize(preferredSize: const Size.fromHeight(2), child: progress),
       ),
       body: SafeArea(
         // 底部不裁：正文一直画到屏幕下缘，最后一格下方由各滚动视图自己
@@ -266,22 +259,23 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         // 画不到的空白带，上下滑到底时都看得见。
         top: false,
         bottom: false,
-        child: ShellContentFrame(
-          maxWidth: 1160,
-          child: Builder(
-            builder: (context) {
-              final topInset = koyzeAppBarExtent(context);
-              return _buildMainContent(
-                searchState,
-                searchHistory,
-                topInset: topInset,
-                artists: artists,
-                albums: albums,
-                playlists: playlists,
-                showsFeed: showsFeed,
-              );
-            },
-          ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ShellContentFrame(
+              maxWidth: 1160,
+              child: Builder(
+                builder: (context) => _buildMainContent(
+                  searchState,
+                  searchHistory,
+                  topInset: koyzeAppBarExtent(context),
+                  playlists: playlists,
+                  showsFeed: showsFeed,
+                ),
+              ),
+            ),
+            Positioned(left: 0, right: 0, bottom: _controlsBottom, child: controls),
+          ],
         ),
       ),
     );
@@ -306,11 +300,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
   }
 
-  /// 标题栏下方的控制区：输入行 + 行外提交键。
-  ///
-  /// 输入行不占标题栏：标题和音源下拉共用上面那一行。提交键在行外，
-  /// 输入区只剩文字和一个清除键，长歌名才有地方显示。
-  Widget _buildControls({required double fieldHeight}) {
+  /// 底部搜索行沿用原来的胶囊尺寸和独立提交键。
+  Widget _buildControls({required double fieldHeight, required bool floating}) {
     final field = SearchFieldBar(
       controller: _searchController,
       focusNode: _searchFocus,
@@ -320,6 +311,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       submitTooltip: S.of(context).searchAction,
       height: fieldHeight,
       inlineSubmit: false,
+      decorated: false,
       onChanged: widget.fromHomeSearchBar ? _onQueryChanged : null,
       onClear: () {
         _searchController.clear();
@@ -344,26 +336,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       },
     );
 
+    Widget glass(Widget child) => LiquidGlassSurface.controlBar(
+      context,
+      borderRadius: BorderRadius.circular(fieldHeight / 2),
+      floating: floating,
+      child: child,
+    );
     final controls = Padding(
-      padding: const EdgeInsets.only(
-        top: _searchHeaderTop,
-        bottom: _searchHeaderBottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      padding: const EdgeInsets.symmetric(horizontal: _searchContentInset),
+      child: Row(
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: _searchContentInset,
-            ),
-            child: Row(
-              children: [
-                Expanded(child: field),
-                const SizedBox(width: 10),
-                submit,
-              ],
-            ),
-          ),
+          Expanded(child: glass(field)),
+          const SizedBox(width: 10),
+          glass(submit),
         ],
       ),
     );
@@ -473,18 +458,23 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  /// 系统手势区（home indicator）的高度。
-  ///
-  /// 正文画到屏幕下缘，这一截只作为滚动内容的尾部留白，避免最后一格被
-  /// 手势条压住；它不再从身体区域里被整段裁掉。
-  double get _bottomInset => MediaQuery.paddingOf(context).bottom;
+  double get _fieldHeight => MediaQuery.sizeOf(context).height < 520
+      ? 42.0
+      : SearchFieldBar.defaultHeight;
+
+  // 与迷你栏底边对齐。Scaffold 已让出键盘高度，只补未被键盘覆盖的安全区。
+  double get _controlsBottom {
+    final media = MediaQuery.of(context);
+    final safeBottom = math.max(media.padding.bottom, media.viewPadding.bottom);
+    return kMiniBarBottomGap + math.max(0.0, safeBottom - media.viewInsets.bottom);
+  }
+
+  double get _bottomInset => _controlsBottom + _fieldHeight;
 
   Widget _buildMainContent(
     SearchState searchState,
     List<String> searchHistory, {
     required double topInset,
-    required List<_ArtistGroup> artists,
-    required List<_AlbumGroup> albums,
     required List<MusicItem> playlists,
     required bool showsFeed,
   }) {
@@ -513,8 +503,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         searchState,
         searchHistory,
         topInset,
-        artists: artists,
-        albums: albums,
         playlists: playlists,
         showsFeed: showsFeed,
       ),
@@ -525,8 +513,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     SearchState searchState,
     List<String> searchHistory,
     double topInset, {
-    required List<_ArtistGroup> artists,
-    required List<_AlbumGroup> albums,
     required List<MusicItem> playlists,
     required bool showsFeed,
   }) {
@@ -585,8 +571,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       child: _buildAggregatedFeed(
         searchState,
         topInset,
-        artists: artists,
-        albums: albums,
         playlists: playlists,
       ),
     );
@@ -600,19 +584,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget _buildAggregatedFeed(
     SearchState searchState,
     double topInset, {
-    required List<_ArtistGroup> artists,
-    required List<_AlbumGroup> albums,
     required List<MusicItem> playlists,
   }) {
     final query = searchState.query;
-    final localMatches = searchState.localMatches;
-    final results = searchState.items;
+    final visible = ref.watch(visibleSearchSongsProvider);
+    final localMatches = visible.localMatches;
+    final results = visible.items;
+    final artists = _groupArtists(results);
+    final albums = _groupAlbums(results);
     final favoriteSongs =
         ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
     final playlistState = ref.watch(searchPlaylistProvider);
     final showPlaylists = ref.watch(searchSourceSupportsPlaylistsProvider);
 
     final songsTotal = localMatches.length + results.length;
+    final hidden =
+        searchState.items.length + searchState.localMatches.length - songsTotal;
     final artistsCount = artists.length;
     final albumsCount = albums.length;
     final playlistsCount = playlists.length;
@@ -630,7 +617,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         songsTotal > 0 && (artistsCount > 0 || albumsCount > 0);
 
     List<Widget> buildSongSlivers() {
-      if (songsTotal <= 0) return const [];
+      if (songsTotal == 0 && hidden == 0) return const [];
       return [
         SliverToBoxAdapter(
           child: _FeedSectionHeader(
@@ -638,6 +625,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             count: songsTotal,
           ),
         ),
+        if (hidden > 0)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: _searchContentInset,
+                vertical: 6,
+              ),
+              child: Text(
+                S.of(context).searchSongsFiltered(hidden),
+                style: TextStyle(
+                  color: AppColors.mutedText(context),
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ),
         if (landscape)
           SliverPadding(
             padding: const EdgeInsets.symmetric(

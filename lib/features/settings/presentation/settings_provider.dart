@@ -35,6 +35,11 @@ final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
   ThemeModeNotifier.new,
 );
 
+final searchHiddenKeywordsProvider =
+    NotifierProvider<SearchHiddenKeywordsNotifier, List<String>>(
+      SearchHiddenKeywordsNotifier.new,
+    );
+
 /// 主题强调色。照 origo-x：全应用只有一个种子色，浅/深色板都由它生成。
 final accentColorProvider = NotifierProvider<AccentColorNotifier, Color>(
   AccentColorNotifier.new,

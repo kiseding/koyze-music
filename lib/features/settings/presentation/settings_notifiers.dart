@@ -115,6 +115,27 @@ abstract class _PersistedSettingNotifier<T> extends Notifier<T> {
   }
 }
 
+class SearchHiddenKeywordsNotifier
+    extends _PersistedSettingNotifier<List<String>> {
+  SearchHiddenKeywordsNotifier({StorageLoader? storage})
+    : super(const [], storage: storage);
+
+  static const _key = 'search_hidden_keywords';
+
+  @override
+  List<String> readFrom(StorageService storage) => storage.getStringList(_key);
+
+  Future<void> save(String text) async {
+    final seen = <String>{};
+    final keywords = text
+        .split(RegExp(r'[,，、;；\r\n]'))
+        .map((word) => word.trim())
+        .where((word) => word.isNotEmpty && seen.add(word.toLowerCase()))
+        .toList(growable: false);
+    await persist(keywords, (storage) => storage.setStringList(_key, keywords));
+  }
+}
+
 class AccentColorNotifier extends _PersistedSettingNotifier<Color> {
   AccentColorNotifier({StorageLoader? storage})
     : super(AppThemes.defaultAccentColor, storage: storage) {

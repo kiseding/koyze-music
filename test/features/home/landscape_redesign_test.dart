@@ -434,13 +434,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('搜索'), findsOneWidget);
-    // AI 与 曲库与音源 分别落在左右两列
-    final ai = find.text('AI');
+    // 账号卡在分栏上方，曲库和播放分别落在左右两列。
+    final playback = find.text('播放与音效');
     final source = find.text('曲库与音源');
-    expect(ai, findsOneWidget);
+    expect(playback, findsOneWidget);
     expect(source, findsOneWidget);
     expect(
-      (tester.getTopLeft(ai).dx - tester.getTopLeft(source).dx).abs(),
+      tester.getTopLeft(find.text('云端账号')).dy,
+      lessThan(tester.getTopLeft(source).dy),
+    );
+    expect(
+      (tester.getTopLeft(playback).dx - tester.getTopLeft(source).dx).abs(),
       greaterThan(250),
     );
     expect(tester.takeException(), isNull);
@@ -787,11 +791,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 前三组（AI、曲库与音源、下载）应落在 3 个不同的水平列中
+    // 账号卡下的前三组应落在 3 个不同的水平列中。
     final xs = {
-      tester.getTopLeft(find.text('AI')).dx.round(),
       tester.getTopLeft(find.text('曲库与音源')).dx.round(),
-      tester.getTopLeft(find.text('下载')).dx.round(),
+      tester.getTopLeft(find.text('播放与音效')).dx.round(),
+      tester.getTopLeft(find.text('外观与播放器')).dx.round(),
     };
     expect(xs.length, 3);
     expect(tester.takeException(), isNull);
@@ -934,6 +938,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('屏幕与布局'));
+    await tester.pumpAndSettle();
     final scaleRow = find.text('横屏缩放');
     expect(scaleRow, findsOneWidget);
     expect(find.text('自动'), findsOneWidget);
@@ -975,10 +981,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('横屏缩放'),
+      find.text('屏幕与布局'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.tap(find.text('屏幕与布局'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('横屏缩放'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1.5×'), warnIfMissed: false);

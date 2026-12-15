@@ -16,6 +16,7 @@ class SettingsEntry {
     this.icon,
     this.iconTone,
     this.keywords = const [],
+    this.children = const [],
     this.onTap,
     this.trailing,
     this.toggleValue,
@@ -36,6 +37,9 @@ class SettingsEntry {
 
   final List<String> keywords;
 
+  /// The same sub-menu actions, exposed directly in settings search.
+  final List<SettingsEntry> children;
+
   /// Opens a sub-page or a picker. Null on rows that only carry a switch.
   final VoidCallback? onTap;
 
@@ -55,18 +59,10 @@ class SettingsEntry {
 
 /// A titled block of rows.
 class SettingsSectionSpec {
-  const SettingsSectionSpec({
-    required this.title,
-    required this.entries,
-    this.leadIn = const [],
-  });
+  const SettingsSectionSpec({required this.title, required this.entries});
 
   final String title;
   final List<SettingsEntry> entries;
-
-  /// Read-only rows drawn above [entries] (version, device id). They are not
-  /// settings, so they stay out of the search index.
-  final List<Widget> leadIn;
 }
 
 /// A row paired with the section it sits under — what search actually matches.
@@ -93,7 +89,10 @@ List<SettingsSearchItem> buildSettingsIndex(
 ) {
   return [
     for (final section in sections)
-      for (final entry in section.entries)
+      for (final entry in section.entries) ...[
         SettingsSearchItem(sectionLabel: section.title, entry: entry),
+        for (final child in entry.children)
+          SettingsSearchItem(sectionLabel: entry.title, entry: child),
+      ],
   ];
 }

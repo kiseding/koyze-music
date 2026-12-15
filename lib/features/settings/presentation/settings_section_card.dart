@@ -103,7 +103,8 @@ class SettingsSectionCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(title: title, horizontalPadding: horizontalMargin + 4),
+        if (title.isNotEmpty)
+          _SectionHeader(title: title, horizontalPadding: horizontalMargin + 4),
         Container(
           margin: EdgeInsets.symmetric(horizontal: horizontalMargin),
           // 设置页一屏能同时出现四五张这种整宽卡片，背后又是纯色页面底。

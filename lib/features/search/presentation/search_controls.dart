@@ -24,6 +24,7 @@ class SearchFieldBar extends StatefulWidget {
     this.submitTooltip,
     this.autofocus = false,
     this.inlineSubmit = true,
+    this.decorated = true,
     this.height = defaultHeight,
   });
 
@@ -43,6 +44,9 @@ class SearchFieldBar extends StatefulWidget {
 
   /// 输入行内部是否画圆形提交键。
   final bool inlineSubmit;
+
+  /// 独立玻璃面已提供底色、描边和阴影时，不再叠一层胶囊。
+  final bool decorated;
 
   /// 行高。搜索页把提交键挪到了行外，横向空间更紧，横屏时会压到 42。
   final double height;
@@ -107,22 +111,24 @@ class _SearchFieldBarState extends State<SearchFieldBar> {
             child: AnimatedContainer(
               duration: motionDuration(context, MotionDuration.micro),
               curve: MotionCurve.easeOutQuart,
-              decoration: BoxDecoration(
-                color: fill,
-                borderRadius: radius,
-                border: Border.all(color: edge, width: 0.9),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(
-                      alpha: isDark
-                          ? (_focused ? 0.22 : 0.14)
-                          : (_focused ? 0.07 : 0.04),
+              decoration: !widget.decorated
+                  ? null
+                  : BoxDecoration(
+                      color: fill,
+                      borderRadius: radius,
+                      border: Border.all(color: edge, width: 0.9),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: isDark
+                                ? (_focused ? 0.22 : 0.14)
+                                : (_focused ? 0.07 : 0.04),
+                          ),
+                          blurRadius: _focused ? 14 : 9,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
                     ),
-                    blurRadius: _focused ? 14 : 9,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
               child: Row(
                 children: [
                   const SizedBox(width: 15),
@@ -313,7 +319,9 @@ class SearchCancelButton extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(SearchFieldBar.defaultHeight / 2),
+            borderRadius: BorderRadius.circular(
+              SearchFieldBar.defaultHeight / 2,
+            ),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),

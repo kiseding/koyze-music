@@ -43,6 +43,9 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
+        searchHiddenKeywordsProvider.overrideWith(
+          () => SearchHiddenKeywordsNotifier(storage: () async => storage),
+        ),
         settingsDeviceIdProvider.overrideWith((ref) async => 'device_test'),
         sleepTimerProvider.overrideWith(() => SleepTimerNotifier(() async {})),
         playerSpectrumSupportedProvider.overrideWithValue(true),
@@ -76,8 +79,51 @@ void main() {
     return tester.getSize(row.first).height;
   }
 
-  testWidgets('下载区的三行高度完全一致，且等于带副标题那一档', (tester) async {
+  testWidgets('搜索偏好保存去重的多词过滤，关闭时放弃草稿，清空后恢复显示', (tester) async {
+    final container = await pumpSettings(tester);
+    Future<void> openPreferences() async {
+      await tester.tap(find.text('搜索偏好'));
+      await tester.pumpAndSettle();
+    }
+
+    await openPreferences();
+    await tester.enterText(find.byType(TextField), ' Live，伴奏\nlive, DJ Mix, ');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    container.invalidate(searchHiddenKeywordsProvider);
+    await tester.pumpAndSettle();
+    expect(container.read(searchHiddenKeywordsProvider), [
+      'Live',
+      '伴奏',
+      'DJ Mix',
+    ]);
+
+    await openPreferences();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'Live, 伴奏, DJ Mix',
+    );
+    await tester.enterText(find.byType(TextField), 'Remix');
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(container.read(searchHiddenKeywordsProvider), [
+      'Live',
+      '伴奏',
+      'DJ Mix',
+    ]);
+
+    await openPreferences();
+    await tester.enterText(find.byType(TextField), '');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(container.read(searchHiddenKeywordsProvider), isEmpty);
+  });
+
+  testWidgets('下载设置面板的三种行高度一致，目录可直达', (tester) async {
     await pumpSettings(tester);
+    await tester.tap(find.text('下载设置'));
+    await tester.pumpAndSettle();
+    expect(find.text('下载目录'), findsOneWidget);
 
     final manage = rowHeight(tester, '下载管理');
     final quality = rowHeight(tester, '下载音质');

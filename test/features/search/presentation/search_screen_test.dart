@@ -3,11 +3,16 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:koyze/core/music_source/platform/imported_platform_store.dart';
 import 'package:koyze/core/music_source/platform/platform_api_import.dart';
+import 'package:koyze/core/storage/storage_service.dart';
+import 'package:koyze/core/theme/glass_config.dart';
 import 'package:koyze/core/widgets/koyze_song_tile.dart';
+import 'package:koyze/core/widgets/liquid_glass.dart';
 import 'package:koyze/core/widgets/platform_icon.dart';
 import 'package:koyze/core/widgets/song_artwork.dart';
+import 'package:koyze/features/home/presentation/widgets/mini_bar.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
@@ -16,6 +21,7 @@ import 'package:koyze/features/search/presentation/search_controls.dart';
 import 'package:koyze/features/search/presentation/search_playlist_provider.dart';
 import 'package:koyze/features/search/presentation/search_provider.dart';
 import 'package:koyze/features/search/presentation/search_screen.dart';
+import 'package:koyze/features/settings/presentation/settings_provider.dart';
 
 void main() {
   test('pagination keeps a stable result list key', () {
@@ -81,12 +87,17 @@ void main() {
 
     expect(find.text('Trending'), findsOneWidget);
     expect(find.text('热歌1'), findsOneWidget);
-    // 输入行改成胶囊搜索框，提交按钮只在有输入时出现。
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('全网'), findsOneWidget);
   });
 
-  testWidgets('音源下拉占标题栏，输入行落在标题栏下、提交键在行外', (tester) async {
+  testWidgets('音源留在标题栏，玻璃搜索框保留原尺寸，底边与迷你栏对齐并避让键盘', (tester) async {
+    const screen = Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = screen;
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -147,17 +158,42 @@ void main() {
     );
     expect(appBarBounds.right - pillBounds.right, 20);
 
-    // 输入行改到标题栏下方，左缘与页面内容对齐。
-    final fieldBounds = tester.getRect(find.byType(SearchFieldBar));
+    final field = find.byType(SearchFieldBar);
+    final fieldBounds = tester.getRect(field);
+    final miniBar = KoyzeMiniBarMetrics(screen: screen, bottomInset: 34);
+    expect(fieldBounds.bottom, miniBar.barRect.bottom);
     expect(fieldBounds.left, 20);
-    expect(fieldBounds.top, greaterThan(tester.getRect(backButton).bottom));
+    expect(fieldBounds.size, const Size(262, 48));
+    final glass = tester.widget<LiquidGlassSurface>(
+      find.ancestor(of: field, matching: find.byType(LiquidGlassSurface)),
+    );
+    expect(glass.blur, GlassEffectConfig.controlBarBlur);
+    expect(glass.saturation, GlassEffectConfig.controlBarSaturation);
+    expect(glass.keepBlurWhileScrolling, isTrue);
 
     // 提交键在输入行右侧、行外，空输入时也占位。
     final goButton = find.byType(SearchGoButton);
     expect(goButton, findsOneWidget);
     final goBounds = tester.getRect(goButton);
-    expect(goBounds.left, greaterThan(fieldBounds.right));
+    expect(goBounds.left - fieldBounds.right, 10);
     expect(goBounds.center.dy, closeTo(fieldBounds.center.dy, 1));
+
+    tester.view.padding = FakeViewPadding.zero;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(field).bottom,
+      screen.height - 300 - kMiniBarBottomGap,
+    );
+    expect(tester.getRect(goButton).bottom, tester.getRect(field).bottom);
+    expect(tester.getRect(field).size, fieldBounds.size);
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    tester.view.viewPadding = FakeViewPadding.zero;
+    tester.view.physicalSize = const Size(800, 360);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(field).height, 42);
+    expect(tester.getRect(field).bottom, 360 - kMiniBarBottomGap);
   });
 
   testWidgets('search error exposes retry action', (tester) async {
@@ -234,8 +270,14 @@ void main() {
     expect(find.byTooltip('Favorite'), findsOneWidget);
     expect(find.byTooltip('More'), findsOneWidget);
 
-    final coverCenter = tester.getRect(find.byType(SongArtwork).first).center.dy;
-    final textCenter = tester.getRect(find.byType(KoyzeCoverAlignedText).first).center.dy;
+    final coverCenter = tester
+        .getRect(find.byType(SongArtwork).first)
+        .center
+        .dy;
+    final textCenter = tester
+        .getRect(find.byType(KoyzeCoverAlignedText).first)
+        .center
+        .dy;
     expect(
       textCenter,
       closeTo(coverCenter, 4),
@@ -382,12 +424,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 统一 chrome：标题栏在，搜索框占标题位。
+    // 标题栏只占一行，搜索框悬浮在滚动内容上。
     final appBar = tester.getRect(find.byType(AppBar));
     expect(appBar.top, 0, reason: '背板要盖住状态栏');
     expect(
       find.ancestor(of: find.byType(TextField), matching: find.byType(AppBar)),
-      findsOneWidget,
+      findsNothing,
     );
 
     // 首屏：第一个分组标题落在栏下，不被栏压住。
@@ -410,6 +452,15 @@ void main() {
       scrolled.top,
       lessThan(appBar.bottom),
       reason: '滚动内容要穿过标题栏，玻璃才有东西可采',
+    );
+    final list = tester.state<ScrollableState>(
+      find.ancestor(of: find.text('热歌20'), matching: find.byType(Scrollable)),
+    );
+    list.position.jumpTo(list.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('热歌20')).bottom,
+      lessThan(tester.getRect(find.byType(SearchFieldBar)).top),
     );
   });
 
@@ -718,6 +769,83 @@ void main() {
   });
 
   // 下拉只负责阅读；翻页必须显式点「加载更多」，一次一页（20 条）。
+  testWidgets('歌名过滤覆盖本地与在线歌曲，整页隐藏后仍能翻页，清空无需重新搜索', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService.forTesting(
+      await SharedPreferences.getInstance(),
+    );
+    final pages = <int>[];
+    MusicItem song(String title, {String source = 'tx'}) => MusicItem(
+      id: title,
+      name: title,
+      singer: 'Live Band',
+      album: 'Remix',
+      source: source,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        searchHiddenKeywordsProvider.overrideWith(
+          () => SearchHiddenKeywordsNotifier(storage: () async => storage),
+        ),
+        searchStateProvider.overrideWith(
+          () => SearchNotifier(
+            (query, source, page) async {
+              pages.add(page);
+              if (page == 1) {
+                return List.generate(20, (i) => song('Song $i (LIVE)'));
+              }
+              return [song('Original'), song('Song (Remix)')];
+            },
+            () => 'tx',
+            (query, limit) async => [song('Song 伴奏', source: 'local')],
+          ),
+        ),
+        hotSearchProvider.overrideWith((ref) async => const []),
+        currentMusicProvider.overrideWithValue(null),
+        allSearchSourcesProvider.overrideWith(
+          (ref) => [SearchSourceItem(id: 'tx', name: 'QQ')],
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final filter = container.read(searchHiddenKeywordsProvider.notifier);
+    await filter.save('live，伴奏,remix');
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'Song');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('21 songs hidden by your search preferences'),
+      findsOneWidget,
+    );
+    expect(find.byType(KoyzeSongTile), findsNothing);
+    expect(pages, [1]);
+    await tester.tap(find.text('Load more'));
+    await tester.pumpAndSettle();
+    expect(find.text('Original'), findsOneWidget);
+    expect(find.text('Load more'), findsNothing);
+    expect(
+      container.read(visibleSearchSongsProvider).items.single.name,
+      'Original',
+    );
+    await filter.save('');
+    await tester.pumpAndSettle();
+    expect(container.read(visibleSearchSongsProvider).items, hasLength(22));
+    expect(
+      container.read(visibleSearchSongsProvider).localMatches.single.name,
+      'Song 伴奏',
+    );
+    expect(pages, [1, 2]);
+  });
+
   testWidgets('下滑不加载更多，点按钮才翻下一页', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 852);
@@ -919,10 +1047,7 @@ void main() {
     expect(tester.getSize(trigger).width, lessThanOrEqualTo(140));
     // 默认「全网」带地球图标。
     expect(
-      find.descendant(
-        of: trigger,
-        matching: find.byIcon(Icons.public_rounded),
-      ),
+      find.descendant(of: trigger, matching: find.byIcon(Icons.public_rounded)),
       findsOneWidget,
     );
 
@@ -944,11 +1069,17 @@ void main() {
 
     // 内置源（本地、收藏）同样带有清晰矢量图标。
     expect(
-      find.descendant(of: menuSurface, matching: find.byIcon(Icons.folder_rounded)),
+      find.descendant(
+        of: menuSurface,
+        matching: find.byIcon(Icons.folder_rounded),
+      ),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: menuSurface, matching: find.byIcon(Icons.favorite_rounded)),
+      find.descendant(
+        of: menuSurface,
+        matching: find.byIcon(Icons.favorite_rounded),
+      ),
       findsOneWidget,
     );
 

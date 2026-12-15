@@ -102,7 +102,7 @@ void main() {
     await open('Audio quality');
     expect(find.text('Default search source'), findsNothing);
     await open('Language');
-    await open('Download quality');
+    await open('Download settings');
   });
 
   testWidgets('quality picker keeps the selected option and updates state', (
@@ -180,6 +180,7 @@ void main() {
     for (final route in [
       '/stats',
       '/download',
+      '/download-folder',
       '/local-music',
       '/custom-source',
       '/ai-assistant',
@@ -202,8 +203,7 @@ void main() {
     expect(source, isNot(contains('重复歌曲')));
     expect(source, isNot(contains('/duplicates')));
     // 这两项有更贴切的入口，设置页里不再重复放一份：音源检测在音源卡片上，
-    // AI 歌单已并入 AI 助手。AI 设置则随新的「AI」分区回到设置页——入口多一个
-    // 不碍事，找不到配置在哪才碍事。
+    // AI 歌单已并入 AI 助手。
     for (final retired in ['/source-check', '/ai-playlist']) {
       expect(
         source,

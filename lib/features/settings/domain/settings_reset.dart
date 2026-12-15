@@ -37,6 +37,7 @@ const List<String> kResettablePreferenceKeys = <String>[
   'auto_resume_playback',
   'android_floating_player',
   'default_search_platform',
+  'search_hidden_keywords',
   'equalizer_settings_v1',
   // 下载
   'download_quality',

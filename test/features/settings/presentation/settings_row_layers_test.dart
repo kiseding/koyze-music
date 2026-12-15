@@ -57,10 +57,10 @@ void main() {
       reason: '整卡一层会把 700pt 高的内容压进同一个图层，栅格缓存装不下',
     );
 
-    // 行本身仍然各有一层：滚动时位移由合成器完成，内容不重画。
+    // 账号卡只有一行，取首个多行分区验证子项的独立图层。
     expect(
       find.descendant(
-        of: find.byType(SettingsSectionCard).first,
+        of: find.widgetWithText(SettingsSectionCard, 'Library & sources'),
         matching: find.byType(RepaintBoundary),
       ),
       findsAtLeastNWidgets(3),

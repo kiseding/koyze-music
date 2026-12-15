@@ -122,6 +122,132 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settings;
 
+  /// No description provided for @accountAndSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Account & sync'**
+  String get accountAndSync;
+
+  /// No description provided for @sourceManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage sources'**
+  String get sourceManagement;
+
+  /// No description provided for @searchPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Search preferences'**
+  String get searchPreferences;
+
+  /// No description provided for @searchFilterKeywords.
+  ///
+  /// In en, this message translates to:
+  /// **'Song title filter'**
+  String get searchFilterKeywords;
+
+  /// No description provided for @searchFilterHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide songs whose titles contain any of these keywords, ignoring case. Separate keywords with commas or new lines. Leave blank to show all songs.'**
+  String get searchFilterHelp;
+
+  /// No description provided for @searchFilterExample.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Live, Instrumental, Remix'**
+  String get searchFilterExample;
+
+  /// No description provided for @searchSongsFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song hidden by your search preferences} other{{count} songs hidden by your search preferences}}'**
+  String searchSongsFiltered(int count);
+
+  /// No description provided for @showDesktopLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Show desktop lyrics'**
+  String get showDesktopLyrics;
+
+  /// No description provided for @playbackAndSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback & sound'**
+  String get playbackAndSound;
+
+  /// No description provided for @soundEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound effects'**
+  String get soundEffects;
+
+  /// No description provided for @appearanceAndPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance & player'**
+  String get appearanceAndPlayer;
+
+  /// No description provided for @fullScreenPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Full-screen player'**
+  String get fullScreenPlayer;
+
+  /// No description provided for @screenAndLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen & layout'**
+  String get screenAndLayout;
+
+  /// No description provided for @downloadsAndCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads & cache'**
+  String get downloadsAndCache;
+
+  /// No description provided for @downloadPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Download settings'**
+  String get downloadPreferences;
+
+  /// No description provided for @cacheManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage cache'**
+  String get cacheManagement;
+
+  /// No description provided for @dataAndPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Data & privacy'**
+  String get dataAndPrivacy;
+
+  /// No description provided for @backupAndRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup & restore'**
+  String get backupAndRestore;
+
+  /// No description provided for @aiAndAutomation.
+  ///
+  /// In en, this message translates to:
+  /// **'AI & automation'**
+  String get aiAndAutomation;
+
+  /// No description provided for @diagnosticInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostic information'**
+  String get diagnosticInfo;
+
+  /// No description provided for @projectOnGitHub.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub project'**
+  String get projectOnGitHub;
+
   /// No description provided for @sync.
   ///
   /// In en, this message translates to:
@@ -2897,7 +3023,7 @@ abstract class AppLocalizations {
   /// No description provided for @scrapeNoPlatforms.
   ///
   /// In en, this message translates to:
-  /// **'No music platform available. Import one in Settings → Platform APIs first.'**
+  /// **'No music platform available. Import one in Settings → Manage sources → Platform APIs first.'**
   String get scrapeNoPlatforms;
 
   /// No description provided for @importAudioFiles.
@@ -3035,7 +3161,7 @@ abstract class AppLocalizations {
   /// No description provided for @skipStepHint.
   ///
   /// In en, this message translates to:
-  /// **'You can still play locally. Add an account later in Settings → Sync.'**
+  /// **'You can still play locally. Add an account later in Settings → Cloud account.'**
   String get skipStepHint;
 
   /// No description provided for @fillServerLogin.

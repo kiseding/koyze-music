@@ -76,7 +76,7 @@ void main() {
     // 版本号只在 lib/core/app_version.dart 里写一次（具体数值与 pubspec 的
     // 一致性由 test/core/app_version_test.dart 钉住），设置页引用常量而不是
     // 再硬编码一份字符串，否则发版时两处会不同步。
-    expect(settings, contains('name: s.version, value: kAppVersionLabel'));
+    expect(settings, contains('kAppVersionLabel'));
     expect(settings, isNot(contains(RegExp(r"value: 'v[0-9]+\\.[0-9]+"))));
     // Copy moved to ARB in the l10n migration. Assert the pair exists in the
     // ARB source of truth instead of grepping the facade for a ternary.

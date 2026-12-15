@@ -21,6 +21,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
+  String get accountAndSync => 'Account & sync';
+
+  @override
+  String get sourceManagement => 'Manage sources';
+
+  @override
+  String get searchPreferences => 'Search preferences';
+
+  @override
+  String get searchFilterKeywords => 'Song title filter';
+
+  @override
+  String get searchFilterHelp =>
+      'Hide songs whose titles contain any of these keywords, ignoring case. Separate keywords with commas or new lines. Leave blank to show all songs.';
+
+  @override
+  String get searchFilterExample => 'e.g. Live, Instrumental, Remix';
+
+  @override
+  String searchSongsFiltered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs hidden by your search preferences',
+      one: '1 song hidden by your search preferences',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get showDesktopLyrics => 'Show desktop lyrics';
+
+  @override
+  String get playbackAndSound => 'Playback & sound';
+
+  @override
+  String get soundEffects => 'Sound effects';
+
+  @override
+  String get appearanceAndPlayer => 'Appearance & player';
+
+  @override
+  String get fullScreenPlayer => 'Full-screen player';
+
+  @override
+  String get screenAndLayout => 'Screen & layout';
+
+  @override
+  String get downloadsAndCache => 'Downloads & cache';
+
+  @override
+  String get downloadPreferences => 'Download settings';
+
+  @override
+  String get cacheManagement => 'Manage cache';
+
+  @override
+  String get dataAndPrivacy => 'Data & privacy';
+
+  @override
+  String get backupAndRestore => 'Backup & restore';
+
+  @override
+  String get aiAndAutomation => 'AI & automation';
+
+  @override
+  String get diagnosticInfo => 'Diagnostic information';
+
+  @override
+  String get projectOnGitHub => 'GitHub project';
+
+  @override
   String get sync => 'Sync';
 
   @override
@@ -1489,7 +1561,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scrapeNoPlatforms =>
-      'No music platform available. Import one in Settings → Platform APIs first.';
+      'No music platform available. Import one in Settings → Manage sources → Platform APIs first.';
 
   @override
   String get importAudioFiles => 'Import audio files';
@@ -1577,7 +1649,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skipStepHint =>
-      'You can still play locally. Add an account later in Settings → Sync.';
+      'You can still play locally. Add an account later in Settings → Cloud account.';
 
   @override
   String get fillServerLogin => 'Enter the server, username, and password';

@@ -40,6 +40,28 @@ class LiquidGlassSurface extends StatelessWidget {
     this.keepBlurWhileScrolling = false,
   });
 
+  /// 迷你控制栏和底部搜索框共用的材质，形状由各自的尺寸决定。
+  factory LiquidGlassSurface.controlBar(
+    BuildContext context, {
+    required BorderRadius borderRadius,
+    required Widget child,
+    required bool floating,
+    GlassQuality quality = GlassQuality.premium,
+  }) => LiquidGlassSurface(
+    borderRadius: borderRadius,
+    blur: GlassEffectConfig.controlBarBlur,
+    saturation: GlassEffectConfig.controlBarSaturation,
+    tint: AppGlass.tintBase(context, style: AppGlassStyle.bar),
+    keepBlurWhileScrolling: true,
+    quality: quality,
+    boxShadow: AppGlass.shadowFor(
+      context,
+      style: AppGlassStyle.bar,
+      emphasized: floating,
+    ),
+    child: child,
+  );
+
   final Widget child;
   final BorderRadius borderRadius;
   final double blur;
@@ -76,6 +98,7 @@ class LiquidGlassSurface extends StatelessWidget {
       listenable: Listenable.merge([
         GlassEffectConfig.surfaceOpacityListenable,
         GlassEffectConfig.surfaceBlurListenable,
+        GlassEffectConfig.liquidGlassListenable,
         if (!keepBlurWhileScrolling) GlassScrollActivity.listenable,
       ]),
       builder: (context, _) => _buildSurface(context),
