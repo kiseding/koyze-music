@@ -82,7 +82,7 @@ void main() {
 
     for (final (index, labels) in [
       (1, ['音源管理', '本地音乐设置', '搜索偏好']),
-      (2, ['播放音质', '音效', '播放淡入淡出']),
+      (2, ['播放音质', '均衡器', '播放淡入淡出']),
       (3, ['主题', '界面质感', '全屏播放器', '屏幕与布局']),
       (4, ['歌词显示', '锁屏歌词']),
       (5, ['下载设置', '缓存管理']),
@@ -99,6 +99,8 @@ void main() {
     }
     for (final label in [
       'AI 与自动化',
+      '音效',
+      '诊断信息',
       '智能歌单',
       '自定义源',
       '平台接口',
@@ -138,13 +140,11 @@ void main() {
     expect(find.text('已接入 0 个平台'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('诊断信息'));
-    await tester.pumpAndSettle();
     expect(find.text('实时诊断日志').hitTestable(), findsOneWidget);
     expect(find.text('设备 UUID'), findsNothing);
   });
 
-  testWidgets('音效保留均衡器，频谱样式随播放器开关实时显隐', (tester) async {
+  testWidgets('均衡器直接显示在设置列表，频谱样式随播放器开关实时显隐', (tester) async {
     tester.view.physicalSize = const Size(390, 6000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -180,14 +180,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('音效'));
-    await tester.pumpAndSettle();
-    // 背后的音效分组也以「均衡器」作副标题，只检查弹层里能点的入口。
     expect(find.text('均衡器').hitTestable(), findsOneWidget);
     expect(find.text('响度归一化'), findsNothing);
     expect(find.text('实时频谱'), findsNothing);
-    await tester.tap(find.byIcon(Icons.close_rounded));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('全屏播放器'));
     await tester.pumpAndSettle();
     final before = container.read(playerSpectrumProvider).enabled;
