@@ -32,6 +32,8 @@ Koyze 使用 Flutter 构建，把在线音乐平台的**元数据**（搜索、�
 
 前往 [Releases](https://github.com/kiseding/koyze-music/releases) 获取当前版本 `v0.1.3` 的构建产物：
 
+`v0.1.3` 已于 12 月 16 日重新构建，修复切歌时进度条回跳的问题。已安装首版 `0.1.3` 的 Android 用户请下载完整 APK 覆盖安装，应用内不会提示同版本更新。
+
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
 | Android | `Koyze-0.1.3-arm64-v8a.apk`<br>`Koyze-0.1.3-armeabi-v7a.apk`<br>`Koyze-0.1.3-x86_64.apk` | 按 ABI 拆分，已签名；0.1.2 可在应用内检查更新。手动升级请下载对应架构的完整 APK，`.kzd` 差分包不能直接安装 |

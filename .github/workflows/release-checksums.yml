@@ -126,9 +126,12 @@ jobs:
         run: |
           set -euo pipefail
           expected="android harmonyos ios linux macos windows"
+          # 同一 tag 重新发版时，旧分片也在 Release 里。只认本次提交之后上传的分片。
+          since="$(git log -1 --format=%ct)"
           deadline=$(( $(date +%s) + 1500 ))   # 最多等 25 分钟
           while :; do
-            assets="$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+            assets="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" 2>/dev/null |
+              jq -r --argjson since "$since" '.assets[] | select(.state == "uploaded" and (.created_at | fromdateiso8601) >= $since) | .name' || true)"
             missing=""
             for p in $expected; do
               printf '%s\n' "$assets" | grep -qx "SHA256SUMS.$p.txt" || missing="$missing $p"
@@ -263,7 +266,7 @@ jobs:
           gh release upload "$TAG" SHA256SUMS.txt
           echo "已发布 $TAG/SHA256SUMS.txt"
 
-      - name: Fill empty release notes from the tagged changelog
+      - name: Publish new or prepended release notes from the tagged changelog
         if: steps.resolve.outputs.skip != 'true' && github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -272,11 +275,13 @@ jobs:
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
           body="$(gh release view "$TAG" --json body --jq '.body // ""')"
-          [[ -z "$body" ]] || exit 0
           awk -v heading="[${TAG#v}]" '
             /^## / { if (found) exit; found = ($2 == heading); next }
             found { print }
           ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          # 重发时允许在原说明前追加修复记录，保留发布页上手动编辑过的内容。
+          notes="$(cat "$RUNNER_TEMP/notes.md")"
+          [[ "$notes" != "$body" && "$notes" == *"$body" ]] || exit 0
           if grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
             gh release edit "$TAG" --title "Koyze $TAG" --notes-file "$RUNNER_TEMP/notes.md"
           fi
