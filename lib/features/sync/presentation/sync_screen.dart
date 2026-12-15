@@ -10,6 +10,7 @@ import '../../../core/widgets/root_shell_layout.dart';
 import '../../cloud/presentation/cloud_provider.dart';
 import '../../cloud/domain/cloud_api_client.dart';
 import '../../settings/presentation/settings_section_card.dart';
+import 'admin_users_sheet.dart';
 import 'cloud_sync_provider.dart';
 import 'sync_server_field.dart';
 import '../../../core/widgets/fx_icon_button.dart';
@@ -667,7 +668,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
           Icons.chevron_right_rounded,
           color: AppColors.mutedText(context),
         ),
-        onTap: _openAdminUsers,
+        onTap: _busy ? null : _openAdminUsers,
       ),
     );
   }
@@ -783,222 +784,29 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   Future<void> _openAdminUsers() async {
     setState(() => _busy = true);
     try {
-      final users = await _api.adminListUsers();
+      final api = _api;
+      final users = await api.adminListUsers();
       if (!mounted) return;
-      await showKoyzeSheet(
+      final message = await showKoyzeSheet<String>(
         context: context,
         isScrollControlled: true,
-        builder: (ctx) {
-          return SafeArea(
-            top: false,
-            child: SizedBox(
-              height: MediaQuery.of(ctx).size.height * 0.7,
-              child: Column(
-                children: [
-                  const KoyzeSheetGrabber(),
-                  KoyzeSheetTitle(
-                    title: S.of(context).userList,
-                    onClose: () => Navigator.pop(ctx),
-                  ),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      itemCount: users.length,
-                      itemBuilder: (_, i) {
-                        final u = users[i];
-                        final role = u['role']?.toString() ?? 'user';
-                        return ListTile(
-                          leading: CircleAvatar(
-                            radius: 18,
-                            backgroundColor: role == 'admin'
-                                ? AppColors.accentOf(
-                                    context,
-                                  ).withValues(alpha: 0.2)
-                                : AppColors.fill(context),
-                            child: Icon(
-                              role == 'admin'
-                                  ? Icons.admin_panel_settings_rounded
-                                  : Icons.person_rounded,
-                              size: 20,
-                              color: role == 'admin'
-                                  ? AppColors.accentOf(context)
-                                  : AppColors.mutedText(context),
-                            ),
-                          ),
-                          title: Text(
-                            '${u['username']}',
-                            style: TextStyle(
-                              color: AppColors.onScaffold(context),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            role == 'admin'
-                                ? S.of(context).adminUser('${u['id']}')
-                                : S.of(context).normalUser('${u['id']}'),
-                            style: TextStyle(
-                              color: AppColors.mutedText(context),
-                              fontSize: 12,
-                            ),
-                          ),
-                          trailing: FxIconButton(
-                            tooltip: S
-                                .of(context)
-                                .deleteUser('${u['username']}'),
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              color: AppColors.error,
-                              size: 20,
-                            ),
-                            onPressed: () async {
-                              try {
-                                await _api.adminDeleteUser(
-                                  int.parse(u['id'].toString()),
-                                );
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                if (!mounted) return;
-                                setState(
-                                  () => _message = S
-                                      .of(context)
-                                      .deletedUser('${u['username']}'),
-                                );
-                              } catch (e) {
-                                if (!mounted) return;
-                                setState(
-                                  () => _message =
-                                      '${S.of(context).deleteFailed}: $e',
-                                );
-                              }
-                            },
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 46,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        onPressed: () async {
-                        final u = TextEditingController();
-                        final p = TextEditingController();
-                        final userFocus = FocusNode();
-                        final passFocus = FocusNode();
-                        final credentials =
-                            await showKoyzeDialog<List<String>>(
-                              context: ctx,
-                              builder: (d) {
-                                return KoyzeDialog(
-                                  backgroundColor: AppColors.dialogBg(context),
-                                  title: Text(
-                                    S.of(context).newUser,
-                                    style: TextStyle(
-                                      color: AppColors.onScaffold(context),
-                                    ),
-                                  ),
-                                  content: SingleChildScrollView(
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        TextField(
-                                          controller: u,
-                                          focusNode: userFocus,
-                                          textInputAction: TextInputAction.next,
-                                          onSubmitted: (_) =>
-                                              passFocus.requestFocus(),
-                                          style: TextStyle(
-                                            color: AppColors.onScaffold(
-                                              context,
-                                            ),
-                                          ),
-                                          decoration: InputDecoration(
-                                            labelText: S.of(context).username,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        TextField(
-                                          controller: p,
-                                          focusNode: passFocus,
-                                          textInputAction: TextInputAction.done,
-                                          onSubmitted: (_) => Navigator.pop(d, [
-                                            u.text.trim(),
-                                            p.text,
-                                          ]),
-                                          obscureText: true,
-                                          style: TextStyle(
-                                            color: AppColors.onScaffold(
-                                              context,
-                                            ),
-                                          ),
-                                          decoration: InputDecoration(
-                                            labelText: S.of(context).password,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(d),
-                                      child: Text(S.of(context).cancel),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () => Navigator.pop(d, [
-                                        u.text.trim(),
-                                        p.text,
-                                      ]),
-                                      child: Text(S.of(context).create),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ).whenComplete(() {
-                              u.dispose();
-                              p.dispose();
-                              userFocus.dispose();
-                              passFocus.dispose();
-                            });
-                        if (credentials != null) {
-                          try {
-                            await _api.adminCreateUser(
-                              credentials[0],
-                              credentials[1],
-                            );
-                            if (ctx.mounted) Navigator.pop(ctx);
-                            if (!mounted) return;
-                            setState(
-                              () => _message = S.of(context).userCreated,
-                            );
-                          } catch (e) {
-                            if (!mounted) return;
-                            setState(
-                              () => _message =
-                                  '${S.of(context).createFailed}: $e',
-                            );
-                          }
-                        }
-                      },
-                        child: Text(S.of(context).newUser),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+        builder: (_) => AdminUsersSheet(
+          users: users,
+          onCreate: api.adminCreateUser,
+          onDelete: api.adminDeleteUser,
+        ),
       );
+      if (!mounted || message == null) return;
+      setState(() {
+        _message = message;
+        _messageIsError = false;
+      });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _message = S.of(context).usersLoadFailed(e));
+      setState(() {
+        _message = S.of(context).usersLoadFailed(e);
+        _messageIsError = true;
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }

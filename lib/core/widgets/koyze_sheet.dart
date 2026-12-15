@@ -211,7 +211,8 @@ class KoyzeSheetAction extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  /// 只有尾部按钮可操作的展示行传 null，避免整行误触。
+  final VoidCallback? onTap;
   final String? subtitle;
 
   /// 图标色块的主色，默认取强调色。
