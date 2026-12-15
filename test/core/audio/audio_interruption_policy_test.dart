@@ -907,6 +907,95 @@ void main() {
     }
   });
 
+  test('下一首加载时和刚起播时都不回显上一首的位置', () async {
+    final player = _InterruptionAudioPlayer();
+    final handler = LxAudioHandler(player: player, useSilenceKeepalive: false);
+    addTearDown(handler.dispose);
+    await handler.setPlaylist([_item('A'), _item('B')]);
+    const outgoing = Duration(seconds: 42);
+    await player.seek(outgoing);
+    final notifier = PositionNotifier(handler);
+    addTearDown(notifier.dispose);
+    expect(notifier.value, outgoing);
+    final positions = <Duration>[];
+    notifier.addListener(positions.add);
+    final system = <Duration>[];
+    final subscription = handler.playbackState.listen(
+      (state) => system.add(state.updatePosition),
+    );
+    addTearDown(subscription.cancel);
+    final gate = _Gate();
+    player.gateNextSourceInstall(gate);
+    final next = handler.skipToNext();
+    await gate.started.future;
+    await pumpEventQueue();
+    try {
+      expect(handler.mediaItem.value?.id, 'B');
+      expect(handler.playbackState.value.playing, isTrue);
+      expect(notifier.value, Duration.zero);
+      // 模拟旧文件还留在引擎里，锁屏会话则一直对外宣告正在播放。
+      player._events.add(PlaybackEvent(processingState: ProcessingState.ready));
+      await pumpEventQueue();
+    } finally {
+      gate.release.complete();
+      await next;
+    }
+
+    // 引擎可能先报 0，又补发上一首的 time-pos，才回到新歌的开头。
+    for (final sample in const [
+      Duration.zero,
+      outgoing,
+      Duration.zero,
+      Duration(milliseconds: 400),
+    ]) {
+      await player.seek(sample);
+      player._events.add(PlaybackEvent(processingState: ProcessingState.ready));
+      await pumpEventQueue();
+    }
+    expect(positions, [Duration.zero, const Duration(milliseconds: 400)]);
+    expect(system, contains(Duration.zero));
+    expect(
+      system.skipWhile((p) => p != Duration.zero),
+      isNot(contains(outgoing)),
+    );
+    expect(system.last, const Duration(milliseconds: 400));
+
+    // 马上手动跳到同一时间，仍应生效。
+    await handler.seek(outgoing);
+    await pumpEventQueue();
+    expect(notifier.value, outgoing);
+    expect(handler.playbackState.value.updatePosition, outgoing);
+  });
+
+  test('连续两项是同一首时，自动连播也隔离静音源与上一项进度', () async {
+    final player = _InterruptionAudioPlayer();
+    final handler = LxAudioHandler(player: player, useSilenceKeepalive: true);
+    addTearDown(handler.dispose);
+    await handler.setPlaylist([_item('A'), _item('A')]);
+    await player.seek(const Duration(minutes: 3));
+    final notifier = PositionNotifier(handler);
+    addTearDown(notifier.dispose);
+    final gate = _Gate();
+    player.gateNextSourceInstall(gate);
+    final next = handler.skipToNext(seamless: true);
+    await gate.started.future;
+    try {
+      expect(handler.currentQueueIndex, 1);
+      expect(player.audioSource, isA<SilenceAudioSource>());
+      await player.seek(const Duration(seconds: 5));
+      notifier.setAppBackgrounded(true);
+      notifier.setAppBackgrounded(false);
+      await pumpEventQueue();
+      expect(notifier.value, Duration.zero);
+    } finally {
+      gate.release.complete();
+      await next;
+    }
+    await player.seek(const Duration(milliseconds: 300));
+    await pumpEventQueue();
+    expect(notifier.value, const Duration(milliseconds: 300));
+  });
+
   test('output route recovery keeps the player and preserves progress', () async {
     var playerCreations = 0;
     final handler = LxAudioHandler(playerFactory: () {

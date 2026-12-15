@@ -1026,6 +1026,12 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   int? get activePlaybackOccurrenceId => _activeOccurrenceId;
 
+  /// 切歌时队列可能已公布下一项，但还没向引擎发起对应的装源请求。
+  Duration get playbackPosition =>
+      _commands.desiredSourceOccurrenceId == _activeOccurrenceId
+      ? _commands.playbackPosition
+      : Duration.zero;
+
   /// A selected queue entry may be displayed while the engine still holds
   /// the previous source or the temporary audio used during a transition.
   bool get hasInstalledPositionSource =>
@@ -2208,8 +2214,10 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         },
         processingState: processingState,
         playing: playing,
-        updatePosition: positionOverride ?? _player.position,
-        bufferedPosition: _player.bufferedPosition,
+        updatePosition: positionOverride ?? playbackPosition,
+        bufferedPosition: hasInstalledPositionSource
+            ? _player.bufferedPosition
+            : Duration.zero,
         speed: _player.speed,
         queueIndex: currentQueueIndex,
         repeatMode: _repeatMode,
@@ -4123,6 +4131,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final safeIndex = initialIndex.clamp(0, items.length - 1);
     _currentIndex = safeIndex;
     _activeItemId = items[safeIndex].id;
+    _activeOccurrenceId = _occurrenceIdAt(safeIndex);
     mediaItem.add(items[safeIndex]);
     if (playWhenReady) {
       unawaited(_commands.clearPreservingPauseOwners());

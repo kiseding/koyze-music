@@ -4,6 +4,7 @@ import '../logging/app_log.dart';
 import 'package:flutter/foundation.dart';
 
 import 'playback_engine.dart';
+import 'track_start_gate.dart';
 
 typedef PlaybackMutationError =
     void Function(String operation, Object error, StackTrace stackTrace);
@@ -115,6 +116,12 @@ class PlaybackCommandCoordinator {
   bool get installedSourceIsAuthoritative =>
       _installedSourceToken != null &&
       _installedSourceToken == _desiredSource?.token;
+  Duration get playbackPosition =>
+      _desiredSource?.progress.resolve(
+        _player.position,
+        sourceInstalled: installedSourceIsAuthoritative,
+      ) ??
+      _player.position;
   int get intentRevision => _intentRevision;
   int get interruptionDepth => _interruptionDepth;
   bool get interruptionActive => _interruptionDepth > 0;
@@ -131,7 +138,10 @@ class PlaybackCommandCoordinator {
     _desiredSource = _DesiredSource(
       token: token,
       occurrenceId: occurrenceId,
-      position: position,
+      progress: TrackStartGate(
+        initialPosition: position,
+        previousPosition: _desiredSource == null ? null : _player.position,
+      ),
     );
     _failedSourceToken = null;
     _failedSourceCommit = null;
@@ -621,7 +631,7 @@ class PlaybackCommandCoordinator {
           final duration = await _player
               .setAudioSource(
                 desiredSource.source!,
-                initialPosition: desiredSource.position,
+                initialPosition: desiredSource.progress.initialPosition,
               )
               .timeout(_sourceLoadTimeout);
           if (duration != null && duration < minimumResolvedAudioDuration) {
@@ -667,6 +677,7 @@ class PlaybackCommandCoordinator {
         final position = _desiredSeek!;
         final seekRevision = _seekRevision;
         try {
+          desiredSource?.progress.allowSeek();
           await _player.seek(position);
           _appliedSeekRevision = seekRevision;
         } catch (error, stackTrace) {
@@ -812,12 +823,12 @@ enum _PlayEndReason { preservingPause, pause, stop, completed, unknown }
 class _DesiredSource {
   final int token;
   final int occurrenceId;
-  final Duration position;
+  final TrackStartGate progress;
   EngineAudioSource? source;
 
   _DesiredSource({
     required this.token,
     required this.occurrenceId,
-    required this.position,
+    required this.progress,
   });
 }

@@ -238,7 +238,7 @@ class LockScreenSyncService {
   }
 
   int _positionMs() {
-    final position = _handler.engine.position;
+    final position = _handler.playbackPosition;
     final duration = _handler.engine.duration;
     if (duration != null && duration > Duration.zero && position > duration) {
       return duration.inMilliseconds;

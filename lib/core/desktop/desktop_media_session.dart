@@ -62,7 +62,7 @@ final class AudioHandlerMediaSource implements DesktopMediaSource {
   PlaybackState? get currentState => _handler.playbackState.value;
 
   @override
-  Duration get position => _handler.engine.position;
+  Duration get position => _handler.playbackPosition;
 
   @override
   Duration? get duration =>

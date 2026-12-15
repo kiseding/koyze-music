@@ -262,7 +262,7 @@ final playbackStateProvider = StreamProvider<PlaybackState>((ref) {
   return audioHandler.playbackState;
 });
 
-// 实时进度：用 Timer 轮询 just_audio 的 position（比 StreamProvider 更可靠）
+// 进度、时间和歌词共用当前装源请求的播放位置。
 final playerPositionProvider = NotifierProvider<PositionNotifier, Duration>(
   PositionNotifier.new,
 );
@@ -358,75 +358,7 @@ final playModeProvider = Provider<PlayMode>((ref) {
   return state == null ? PlayMode.sequential : playModeFromPlaybackState(state);
 });
 
-/// 切歌瞬间的引擎位置闸门。
-///
-/// 换歌时播放器并不会立刻把 `position` 归零：mpv 的 `time-pos` 要等新文件
-/// 装载完成才变成 0，这中间的几百毫秒里它仍然报告上一首的位置。如果进度条
-/// 照单全收，时间轴就会「愣在原地」，然后突然跳回开头。
-///
-/// 闸门只做一件事：换歌后先挡住明显属于上一首的读数，等到有一个「新曲目
-/// 才可能出现的」小位置再放行。挡住期间由 [PositionNotifier] 自己把进度
-/// 发布成 0，所以视觉上是立刻回到开头的。
-class TrackStartGate {
-  TrackStartGate({
-    this.window = const Duration(seconds: 2),
-    DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
-
-  /// 换歌后仍然可信的位置上限。新曲目从 0 起播，超过这个数的读数只能来自
-  /// 上一首的残留；设成 2 秒是给「起播就已经在 1 秒多」的慢速音源留余量。
-  final Duration window;
-
-  final DateTime Function() _clock;
-
-  bool _awaiting = false;
-
-  /// 装源后开始计时的时刻：过了 [window] 还没等到小位置就放行，见 [accepts]。
-  DateTime? _sourceInstalledAt;
-
-  /// 是否正在等新曲目的第一个可信位置。
-  bool get awaiting => _awaiting;
-
-  /// 换歌：开始挡。
-  void arm() {
-    _awaiting = true;
-    _sourceInstalledAt = null;
-  }
-
-  /// 引擎上报的位置是否可以采信。放行时自动结束等待。
-  ///
-  /// 装源后最多再等 [window]：如果这期间引擎位置始终没落回新曲开头，说明
-  /// 「超过 2 秒」不是上一首的残留，而是新曲自己的播放已经走过去了（切歌
-  /// 卡顿、界面被长任务拖住时，第一次采信往往已经晚了）。继续挡下去只会让
-  /// 进度条永远停在 0——表现就是「有声音，但进度条不动」。宁可放行一帧旧
-  /// 位置，也不能把时间轴锁死。
-  ///
-  /// 还有一条更糟的路径：队列里早先入队的歌在导入音源 / 换源后重播时，
-  /// 有时源一直没被标成 authoritative（`sourceInstalled` 永远为 false），
-  /// 而引擎其实已经正常出声。这种情况下同样会「有声音但进度条不动」，所以
-  /// 只要 [playing] 为真且过了 [window]，也放行。
-  bool accepts(
-    Duration position, {
-    required bool sourceInstalled,
-    bool playing = false,
-  }) {
-    if (!_awaiting) return true;
-    final now = _clock();
-    final installedAt = _sourceInstalledAt ??= now;
-    if (sourceInstalled && position <= window) {
-      _awaiting = false;
-      return true;
-    }
-    if (now.difference(installedAt) >= window && (sourceInstalled || playing)) {
-      _awaiting = false;
-      return true;
-    }
-    return false;
-  }
-}
-
-/// 播放位置唯一真相：just_audio position + seek 不连续事件。
-/// 进度条 / 时间 / 歌词全部只读这里，禁止各自维护另一套时钟。
+/// 引擎事件只触发采样。进度条、歌词与系统媒体会话都读同一个曲目位置。
 class PositionNotifier extends BuildlessNotifier<Duration>
     implements ScrubPosition {
   /// The handler is injected by tests. Provider-hosted instances pass nothing
@@ -447,10 +379,7 @@ class PositionNotifier extends BuildlessNotifier<Duration>
   StreamSubscription<void>? _discSub;
   StreamSubscription<MediaItem?>? _itemSub;
   StreamSubscription<PlaybackState>? _stateSub;
-  final TrackStartGate _trackStartGate = TrackStartGate();
   LxAudioHandler? _handler;
-  String? _activeItemId;
-  int? _activeOccurrenceId;
   bool _frozen = false;
   bool _trackingStarted = false;
   bool _backgrounded = false;
@@ -481,14 +410,11 @@ class PositionNotifier extends BuildlessNotifier<Duration>
     if (_trackingStarted) return;
     _trackingStarted = true;
     _handler = handler;
-    _activeItemId = handler.mediaItem.value?.id;
-    _activeOccurrenceId = handler.activePlaybackOccurrenceId;
-    if (_activeItemId != null && !handler.hasInstalledPositionSource) {
-      _trackStartGate.arm();
-    }
     _bindPlayer(handler.engine);
     _playerSub = handler.playerStream.listen(_bindPlayer);
-    _itemSub = handler.mediaItem.listen((_) => _syncTrack());
+    _itemSub = handler.mediaItem.listen(
+      (_) => _samplePosition(immediate: true),
+    );
 
     // 兜底轮询，覆盖部分 iOS 场景下 positionStream 间歇停更。
     // 只在真正播放时跑：暂停/停止时位置本来就不动，每 100ms 醒一次纯属空转
@@ -519,56 +445,20 @@ class PositionNotifier extends BuildlessNotifier<Duration>
     if (_isPlaying) {
       _syncPolling(true);
     }
-    if (!backgrounded && mounted && !_frozen) {
-      final p = _player?.position;
-      if (p != null && _acceptEnginePosition(p)) {
-        update(p);
-      }
-    }
+    if (!backgrounded) _samplePosition(immediate: true);
   }
 
-  void _pollPosition(_) {
-    if (!mounted || _frozen) return;
-    final player = _player;
-    if (player == null) return;
-    final p = player.position;
-    if (!_acceptEnginePosition(p)) return;
+  void _pollPosition(_) => _samplePosition();
+
+  void _samplePosition({bool immediate = false}) {
+    final handler = _handler;
+    if (!mounted || _frozen || handler == null) return;
+    final position = handler.playbackPosition;
+    // 切歌和跳转立即更新。普通播放前台约 5.5Hz，后台约 1Hz。
     final minDeltaMs = _backgrounded ? 900 : 180;
-    if ((p - value).inMilliseconds.abs() >= minDeltaMs) update(p);
-  }
-
-  /// 换歌：立刻把进度发布成 0，并挡住引擎残留的旧位置。
-  ///
-  /// 不做这件事的后果是进度条停在上一首的位置上，等新文件装载完成后再跳回
-  /// 开头——用户看到的就是「切歌后时间轴没有第一时间归零」。
-  void _syncTrack() {
-    final handler = _handler;
-    if (!mounted || handler == null) return;
-    final id = handler.mediaItem.value?.id;
-    final occurrenceId = handler.activePlaybackOccurrenceId;
-    if (id == null ||
-        (id == _activeItemId && occurrenceId == _activeOccurrenceId)) {
-      return;
+    if (immediate || (position - value).inMilliseconds.abs() >= minDeltaMs) {
+      update(position);
     }
-    final hadTrack = _activeItemId != null;
-    _activeItemId = id;
-    _activeOccurrenceId = occurrenceId;
-    // 首次装载可能带有会话恢复位置。
-    if (!hadTrack) return;
-    _trackStartGate.arm();
-    if (!_frozen) update(Duration.zero);
-  }
-
-  bool _acceptEnginePosition(Duration position) {
-    _syncTrack();
-    final handler = _handler;
-    return _trackStartGate.accepts(
-      position,
-      sourceInstalled: handler?.hasInstalledPositionSource ?? false,
-      // 引擎已出声却始终没被标成 authoritative 时，也必须能放行，
-      // 否则时间轴会永远停在 0（有声音但进度条不动）。
-      playing: handler?.playbackState.value.playing ?? false,
-    );
   }
 
   void _bindPlayer(PlaybackEngine player) {
@@ -585,37 +475,14 @@ class PositionNotifier extends BuildlessNotifier<Duration>
     if (oldDiscontinuitySubscription != null) {
       unawaited(oldDiscontinuitySubscription.cancel());
     }
-    if (!_frozen && _acceptEnginePosition(player.position)) {
-      update(player.position);
-    }
+    _samplePosition(immediate: true);
     _posSub = player.positionStream.listen((_) {
-      if (!mounted ||
-          _frozen ||
-          bindingGeneration != _playerBindingGeneration) {
-        return;
-      }
-      // Read the current snapshot. A queued callback can carry a sample from
-      // before the new source was installed.
-      final position = player.position;
-      if (!_acceptEnginePosition(position)) return;
-      // 前台按 ~5.5Hz（180ms）发布，后台压低至 1Hz（900ms）；逐字 KTV 由
-      // 本地 Ticker 插值推进，无需 30Hz 驱动全树 Riverpod 监听者。
-      final minDeltaMs = _backgrounded ? 900 : 180;
-      if ((position - value).inMilliseconds.abs() >= minDeltaMs) {
-        update(position);
-      }
+      if (bindingGeneration == _playerBindingGeneration) _samplePosition();
     });
     _discSub = player.positionDiscontinuityStream.listen((_) {
-      if (!mounted ||
-          _frozen ||
-          bindingGeneration != _playerBindingGeneration) {
-        return;
+      if (bindingGeneration == _playerBindingGeneration) {
+        _samplePosition(immediate: true);
       }
-      // 切歌瞬间 playing 的翻转也会走到这里，那时 `player.position` 还是
-      // 上一首的读数；闸门挡住它，否则进度条会被这一下重新拉回去。
-      final position = player.position;
-      if (!_acceptEnginePosition(position)) return;
-      update(position);
     });
   }
 
@@ -634,19 +501,6 @@ class PositionNotifier extends BuildlessNotifier<Duration>
   @override
   void unfreeze(Duration position) {
     _frozen = false;
-    _syncTrack();
-    if (_trackStartGate.awaiting) {
-      final current = _player?.position ?? Duration.zero;
-      update(_acceptEnginePosition(current) ? current : Duration.zero);
-      return;
-    }
-    update(position);
-  }
-
-  void jumpTo(Duration position) {
-    if (_frozen) return;
-    _syncTrack();
-    if (_trackStartGate.awaiting) return;
     update(position);
   }
 
@@ -1392,7 +1246,7 @@ class _HandlerScrubPlayback implements ScrubPlayback {
   bool get playing => _handler?.engine.playing ?? false;
 
   @override
-  Duration get position => _handler?.engine.position ?? _position.position;
+  Duration get position => _handler?.playbackPosition ?? _position.position;
 
   @override
   int get sourceGeneration => _handler?.sourceGeneration ?? 0;
