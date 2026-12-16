@@ -748,8 +748,6 @@ class PlatformApi {
   final PlatformApiArtwork? artwork;
 
   /// Map LX script field names to paths in the original song response.
-  /// Without a `lyric` call, `lrcUrl` and optional `trcUrl` also point to
-  /// HTTPS lyric files in the song metadata or its `songDetail` row.
   final Map<String, String> scriptFields;
 
   /// Search term for the optional playback health check.

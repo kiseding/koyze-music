@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -7,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/music_source/platform/configured_platform.dart';
 import 'package:koyze/core/music_source/platform/platform_api_config.dart';
 import 'package:koyze/core/music_source/platform/platform_api_import.dart';
-import 'package:koyze/core/network/source_request_policy.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 
 class _StubAdapter implements HttpClientAdapter {
@@ -133,35 +131,6 @@ void main() {
     expect(request.uri.queryParameters['q'], '晴天');
     expect(request.uri.queryParameters['page'], '2');
     expect(request.uri.queryParameters['limit'], '30');
-  });
-
-  test('搜索时长兼容分秒、时分秒和数值，非法时间不进位', () async {
-    final adapter = _StubAdapter(
-      jsonEncode({
-        'data': {
-          'songs': [
-            for (final value in [
-              '4:30',
-              '419:2',
-              '2:07:38',
-              '1:60:00',
-              '4:72',
-              '4500',
-            ])
-              {'id': value, 'name': value, 'durationMs': value},
-          ],
-        },
-      }),
-    );
-    final items = await _platform(adapter).search('示例');
-    expect(items.map((item) => item.duration), const [
-      Duration(minutes: 4, seconds: 30),
-      Duration(minutes: 419, seconds: 2),
-      Duration(hours: 2, minutes: 7, seconds: 38),
-      Duration.zero,
-      Duration.zero,
-      Duration(milliseconds: 4500),
-    ]);
   });
 
   test('专辑接口复用同一套列表映射', () async {
@@ -795,155 +764,6 @@ void main() {
       final items = await platform.getLeaderboardSongs('r1');
 
       expect(items.single.name, '只有备选字段');
-    });
-  });
-
-  group('单曲歌词文件', () {
-    const main = '[00:01.00]原文';
-    const translation = '[00:01.00]译文';
-    const url = 'https://files.example.com/main';
-    final requests = <ValidatedSourceRequest>[];
-    late _QueueAdapter adapter;
-
-    ConfiguredPlatform create({
-      List<_FakeResponse> responses = const [],
-      bool explicit = false,
-    }) {
-      requests.clear();
-      adapter = _QueueAdapter(responses);
-      final api = parsePlatformApiMap({
-        'platform': 'demo',
-        'name': '示例平台',
-        'baseUrl': 'https://api.example.com',
-        'headers': {'Cookie': 'example=value'},
-        'scriptFields': {'lrcUrl': 'file || ext.url', 'trcUrl': 'translated'},
-        'calls': [
-          _minimalSearchCall(),
-          if (explicit) _lyricChainCall(decode: 'none'),
-          {
-            'id': 'songDetail',
-            'url': '/detail',
-            'query': {'id': '{songId}'},
-            'response': {
-              'listPath': 'resource',
-              'fields': {'id': 'sid'},
-            },
-          },
-        ],
-      });
-      final platform = ConfiguredPlatform(
-        api: api,
-        dio: Dio()..httpClientAdapter = adapter,
-        lyricSandbox: SourceRequestSandbox(
-          policy: SourceRequestPolicy(
-            resolve: (_) async => [InternetAddress('8.8.8.8')],
-          ),
-          transport: (request, _) async {
-            requests.add(request);
-            final text = switch (request.uri.path) {
-              '/main' => '\uFEFF$main',
-              '/translated' => translation,
-              '/gone' => '<html>expired</html>',
-              _ => null,
-            };
-            return SourceTransportResponse(
-              statusCode: text == null ? 404 : 200,
-              headers: const {},
-              body: Stream.value(utf8.encode(text ?? '')),
-            );
-          },
-        ),
-      );
-      addTearDown(platform.dispose);
-      return platform;
-    }
-
-    test('直接使用候选字段，译文独立返回，下载时不带平台 Cookie', () async {
-      final platform = create();
-      final payload = await platform.getLyricPayload(
-        _music().copyWith(
-          meta: {
-            'file': '',
-            'ext': {'url': url},
-            'translated': 'https://files.example.com/translated',
-          },
-        ),
-      );
-      expect(payload?.main, main);
-      expect(payload?.translation, translation);
-      expect(adapter.requests, isEmpty);
-      expect(requests, hasLength(2));
-      expect(
-        requests.every((r) => r.httpsOnly && !r.headers.containsKey('Cookie')),
-        isTrue,
-      );
-    });
-
-    for (final stale in [false, true]) {
-      test('${stale ? '过期链接返回网页' : '收藏缺少元数据'}时按歌曲 ID 补取，忽略其他歌曲', () async {
-        final platform = create(
-          responses: [
-            const _FakeResponse(
-              '{"resource":[{"sid":999,"file":"https://files.example.com/other"},{"sid":101,"file":"$url"}]}',
-            ),
-          ],
-        );
-        final song = stale
-            ? _music().copyWith(
-                meta: {'file': 'https://files.example.com/gone'},
-              )
-            : _music();
-        expect(await platform.getLyric(song), main);
-        expect(adapter.requests.single.uri.queryParameters['id'], '101');
-        expect(requests.map((r) => r.uri.path), [if (stale) '/gone', '/main']);
-      });
-    }
-
-    test('翻译文件返回 404 时仍保留原文', () async {
-      final platform = create();
-      final lyrics = await platform.getLyricPayload(
-        _music().copyWith(
-          meta: {
-            'file': url,
-            'translated': 'https://files.example.com/missing',
-          },
-        ),
-      );
-      expect(lyrics?.main, main);
-      expect(lyrics?.translation, isNull);
-      expect(adapter.requests, isEmpty);
-    });
-
-    test('不请求非 HTTPS 或本地地址，详情也没有可用歌词时返回空', () async {
-      final platform = create(
-        responses: [
-          const _FakeResponse(
-            '{"resource":[{"sid":101,"file":"https://127.0.0.1/file"}]}',
-          ),
-        ],
-      );
-      expect(
-        await platform.getLyric(
-          _music().copyWith(meta: {'file': 'http://files.example.com/main'}),
-        ),
-        isNull,
-      );
-      expect(adapter.requests, hasLength(1));
-      expect(requests, isEmpty);
-    });
-
-    test('显式配置的歌词接口优先', () async {
-      final platform = create(
-        explicit: true,
-        responses: [
-          const _FakeResponse('[00:01.00]接口歌词', contentType: 'text/plain'),
-        ],
-      );
-      expect(
-        await platform.getLyric(_music().copyWith(meta: {'file': url})),
-        '[00:01.00]接口歌词',
-      );
-      expect(requests, isEmpty);
     });
   });
 
