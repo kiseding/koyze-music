@@ -11,6 +11,8 @@ import 'package:koyze/core/player_route_progress.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/core/theme/cover_palette_provider.dart';
 import 'package:koyze/core/widgets/artwork_image.dart';
+import 'package:koyze/core/widgets/song_artwork.dart';
+import 'package:koyze/features/home/presentation/widgets/mini_bar.dart';
 import 'package:koyze/features/lyric/domain/lyric.dart';
 import 'package:koyze/features/lyric/presentation/lyric_provider.dart';
 import 'package:koyze/features/lyric/presentation/lyric_view.dart';
@@ -19,7 +21,9 @@ import 'package:koyze/features/player/domain/player_service.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/features/player/presentation/player_screen.dart';
 import 'package:koyze/features/player/presentation/widgets/cover_transition.dart';
+import 'package:koyze/features/player/presentation/widgets/mini_player.dart';
 import 'package:koyze/features/player/presentation/widgets/player_cover_frame.dart';
+import 'package:koyze/features/player/presentation/widgets/player_cover_image.dart';
 import 'package:koyze/features/settings/presentation/settings_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,6 +52,8 @@ void main() {
     StorageService? storage,
     StateProvider<MusicItem>? track,
     PlayerService? service,
+    bool withMini = false,
+    ArtworkFill? fill,
   }) {
     final music = MusicItem(
       id: 't1',
@@ -58,6 +64,7 @@ void main() {
     );
     return ProviderScope(
       overrides: [
+        if (fill != null) artworkFillProvider.overrideWithValue(fill),
         if (storage != null)
           playerCoverStyleProvider.overrideWith(
             () => PlayerCoverStyleNotifier(storage: () async => storage),
@@ -106,12 +113,28 @@ void main() {
           ),
           scaffoldBackgroundColor: Colors.white,
         ),
-        home: const Scaffold(
+        home: Scaffold(
           body: Stack(
             fit: StackFit.expand,
             children: [
-              ColoredBox(color: Color(0xFFB8D4FF)),
-              PlayerScreen(),
+              const ColoredBox(color: Color(0xFFB8D4FF)),
+              if (withMini)
+                Builder(
+                  builder: (context) {
+                    final floating =
+                        MediaQuery.orientationOf(context) ==
+                        Orientation.landscape;
+                    final bar = KoyzeMiniBarMetrics.of(
+                      context,
+                      floating: floating,
+                    );
+                    return Positioned.fromRect(
+                      rect: bar.barRect,
+                      child: MiniPlayer(floating: floating),
+                    );
+                  },
+                ),
+              const PlayerScreen(),
             ],
           ),
         ),
@@ -126,6 +149,76 @@ void main() {
       await tester.pump();
     }
   }
+
+  // 用受控的解码结果模拟慢图，两个分辨率分别供封面与背景使用。
+  Future<void> cacheCover(String url, Future<void> ready) async {
+    for (final width in [160, kPlayerArtworkDecodeWidth]) {
+      final provider = ResizeImage.resizeIfNeeded(
+        width,
+        null,
+        ArtworkNetworkImage(url),
+      );
+      final key = await provider.obtainKey(ImageConfiguration.empty);
+      imageCache.putIfAbsent(
+        key,
+        () => OneFrameImageStreamCompleter(
+          ready.then((_) {
+            final recorder = ui.PictureRecorder();
+            Canvas(recorder).drawColor(Colors.blue, BlendMode.src);
+            final picture = recorder.endRecording();
+            final image = picture.toImageSync(8, 8);
+            picture.dispose();
+            return ImageInfo(image: image);
+          }),
+        ),
+      );
+      addTearDown(() => imageCache.evict(key));
+    }
+  }
+
+  testWidgets('迷你栏补图只请求一次，展开和收起都忽略上一首迟到的封面', (tester) async {
+    final first = MusicItem(
+      id: 'a',
+      name: 'A',
+      singer: 'Singer',
+      source: 'local',
+    );
+    final track = StateProvider<MusicItem>((_) => first);
+    final pending = Completer<String?>();
+    const url = 'https://example.com/resolved.jpg';
+    await cacheCover(url, Future<void>.value());
+    final requests = <String>[];
+    final fill = ArtworkFill((song) async {
+      requests.add(song.id);
+      if (song == first) return pending.future;
+      return url;
+    });
+    await tester.pumpWidget(harness(track: track, withMini: true, fill: fill));
+    await tester.pump();
+    final mini = find.byType(MiniPlayer);
+    final container = ProviderScope.containerOf(
+      tester.element(mini),
+      listen: false,
+    );
+    container.read(track.notifier).state = first.copyWith(id: 'b', name: 'B');
+    await tester.pumpAndSettle();
+    final covers = find.descendant(
+      of: find.byType(PlayerCoverFrame),
+      matching: find.byType(ArtworkImage),
+    );
+    for (final t in [0.0, 0.5, 1.0, 0.5, 0.0]) {
+      if (t == 1) pending.complete('https://example.com/late.jpg');
+      playerRouteProgress.value = t;
+      await tester.pump();
+      await tester.pump();
+      expect(covers, findsNWidgets(t == 0.5 ? 3 : 2));
+      for (final cover in tester.widgetList<ArtworkImage>(covers)) {
+        expect(cover.url, url);
+        expect(cover.cacheWidth, kPlayerArtworkDecodeWidth);
+      }
+    }
+    expect(requests, ['a', 'b']);
+  });
 
   testWidgets('新封面就绪才开始转场，快速切回后丢弃迟到的图片', (tester) async {
     tester.view.devicePixelRatio = 1;
@@ -145,33 +238,9 @@ void main() {
       artwork: 'https://example.com/b.jpg',
     );
     final track = StateProvider<MusicItem>((_) => first);
-    // 用受控的解码结果模拟慢图，两个分辨率分别供正文与背景使用。
     final slow = Completer<void>();
-    for (final song in [first, second]) {
-      for (final width in [160, kPlayerArtworkDecodeWidth]) {
-        final provider = ResizeImage.resizeIfNeeded(
-          width,
-          null,
-          ArtworkNetworkImage(song.artwork!),
-        );
-        final key = await provider.obtainKey(ImageConfiguration.empty);
-        final ready = song == second ? slow.future : Future<void>.value();
-        imageCache.putIfAbsent(
-          key,
-          () => OneFrameImageStreamCompleter(
-            ready.then((_) {
-              final recorder = ui.PictureRecorder();
-              Canvas(recorder).drawColor(Colors.blue, BlendMode.src);
-              final picture = recorder.endRecording();
-              final image = picture.toImageSync(8, 8);
-              picture.dispose();
-              return ImageInfo(image: image);
-            }),
-          ),
-        );
-        addTearDown(() => imageCache.evict(key));
-      }
-    }
+    await cacheCover(first.artwork!, Future<void>.value());
+    await cacheCover(second.artwork!, slow.future);
     playerRouteProgress.value = 1;
     late StateController<MusicItem> music;
     SharedPreferences.setMockInitialValues({});
@@ -202,6 +271,15 @@ void main() {
     music.state = second;
     await tester.pump();
     expect(covers(), [first.artwork]);
+    final flight = find.byKey(const ValueKey('full-player-flight-artwork'));
+    playerRouteProgress.value = 0.7;
+    await tester.pump();
+    final inFlight = find.descendant(
+      of: flight,
+      matching: find.byType(ArtworkImage),
+    );
+    expect(tester.widget<ArtworkImage>(inFlight).url, first.artwork);
+    playerRouteProgress.value = 1;
     music.state = first;
     await tester.pump();
     slow.complete();
@@ -218,6 +296,24 @@ void main() {
     expect(transition.animation.value, inExclusiveRange(0, 1));
     expect(covers(), [first.artwork, second.artwork]);
     expect(tester.getRect(frame), original);
+    playerRouteProgress.value = 0.65;
+    await tester.pump(const Duration(milliseconds: 16));
+    final flyingTransition = tester.widget<CoverTransitionView>(
+      find.descendant(of: flight, matching: find.byType(CoverTransitionView)),
+    );
+    expect(flyingTransition.animation, same(transition.animation));
+    expect(tester.widgetList<ArtworkImage>(inFlight).map((w) => w.url), [
+      first.artwork,
+      second.artwork,
+    ]);
+    playerRouteProgress.value = 1;
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(
+      tester
+          .widget<CoverTransitionView>(find.byType(CoverTransitionView))
+          .animation,
+      same(transition.animation),
+    );
     await tester.pumpAndSettle();
     expect(covers(), [second.artwork]);
     expect(find.byType(CoverTransitionView), findsNothing);
@@ -244,44 +340,114 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('唱片盒与叠放相片在展开时保留方形内页，收起时还原迷你栏尺寸', (tester) async {
-    const image = ValueKey('cover-image');
-    for (final style in [
-      PlayerCoverStyle.cdCase,
-      PlayerCoverStyle.photoStack,
-    ]) {
-      var previous = 0.0;
-      for (final progress in [1.0, 0.5, 0.0]) {
-        await tester.pumpWidget(
-          ProviderScope(
-            child: Center(
-              child: SizedBox.square(
-                dimension: 300,
-                child: PlayerCoverFrame(
-                  previewStyle: style,
-                  progress: progress,
-                  child: const ColoredBox(key: image, color: Colors.blue),
-                ),
-              ),
-            ),
-          ),
-        );
-        final frame = tester.getRect(find.byType(PlayerCoverFrame));
-        final rect = tester.getRect(find.byKey(image));
-        expect(rect.width, closeTo(rect.height, 0.01));
-        expect(rect.width, greaterThan(previous));
-        expect(rect.center.dy, closeTo(frame.center.dy, 0.01));
-        if (progress == 0) {
-          expect(rect, frame);
-        } else if (style == PlayerCoverStyle.cdCase) {
-          expect(rect.center.dx, greaterThan(frame.center.dx));
-        } else {
-          expect(rect.center.dx, closeTo(frame.center.dx, 0.01));
-        }
-        previous = rect.width;
+  for (final size in [const Size(390, 844), const Size(844, 390)]) {
+    testWidgets('六种封面的外框与内图在真实迷你栏、拖动和全屏间连续衔接 $size', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService.forTesting(
+        await SharedPreferences.getInstance(),
+      );
+      playerRouteProgress.value = 1;
+      await tester.pumpWidget(harness(storage: storage, withMini: true));
+      await settleSnapshot(tester);
+      final body = find.byKey(const ValueKey('full-player-artwork-reveal'));
+      final mini = find.byType(MiniPlayer);
+      final flight = find.byKey(const ValueKey('full-player-flight-artwork'));
+      final provider = ProviderScope.containerOf(
+        tester.element(body),
+        listen: false,
+      );
+      final floating = size.width > size.height;
+      Finder frame(Finder root) =>
+          find.descendant(of: root, matching: find.byType(PlayerCoverFrame));
+      Rect image(Finder root) => tester.getRect(
+        find.descendant(of: root, matching: find.byType(PlayerCoverImage)),
+      );
+      double radius(Finder root) {
+        final clip = find
+            .descendant(of: frame(root), matching: find.byType(ClipRRect))
+            .first;
+        return (tester.widget<ClipRRect>(clip).borderRadius as BorderRadius)
+            .topLeft
+            .x;
       }
-    }
-  });
+
+      void expectAligned(Rect actual, Rect expected) {
+        expect((actual.topLeft - expected.topLeft).distance, lessThan(0.02));
+        expect(
+          (actual.bottomRight - expected.bottomRight).distance,
+          lessThan(0.02),
+        );
+      }
+
+      for (final style in PlayerCoverStyle.values) {
+        await provider.read(playerCoverStyleProvider.notifier).setStyle(style);
+        playerRouteProgress.value = 0;
+        await tester.pump();
+        final small = tester.getRect(frame(mini));
+        final large = tester.getRect(frame(body));
+        expect(small.width, floating ? 62 : 50);
+        expect(small.center.dy, tester.getCenter(mini).dy);
+        expect(small.left - tester.getTopLeft(mini).dx, floating ? 10 : 8);
+        expect(frame(flight), findsNothing);
+        if (style == PlayerCoverStyle.floating) {
+          expect(radius(mini), floating ? 17 : 13);
+        }
+        if (style == PlayerCoverStyle.vinyl) {
+          expect(image(mini).width, greaterThan(small.width * 0.75));
+        }
+        if (style != PlayerCoverStyle.floating &&
+            style != PlayerCoverStyle.circle) {
+          expect(image(mini).width, lessThan(small.width));
+        }
+        Rect? halfway;
+        for (final t in [0.00001, 0.5, 0.99999, 0.5, 0.00001]) {
+          playerRouteProgress.value = t;
+          await tester.pump();
+          expect(tester.widget<Opacity>(body).opacity, 0);
+          expect(
+            tester
+                .widget<Opacity>(
+                  find
+                      .ancestor(of: frame(mini), matching: find.byType(Opacity))
+                      .first,
+                )
+                .opacity,
+            0,
+          );
+          final rect = tester.getRect(frame(flight));
+          final inner = image(flight);
+          expectAligned(rect, Rect.lerp(small, large, t)!);
+          expect(inner.width, closeTo(inner.height, 0.01));
+          expect(inner.center.dy, closeTo(rect.center.dy, 0.01));
+          if (style == PlayerCoverStyle.cdCase) {
+            expect(inner.center.dx, greaterThan(rect.center.dx));
+          } else {
+            expect(inner.center.dx, closeTo(rect.center.dx, 0.01));
+          }
+          if (style == PlayerCoverStyle.circle ||
+              style == PlayerCoverStyle.vinyl) {
+            expect(radius(flight), closeTo(rect.width / 2, 0.01));
+          }
+          if (t == 0.5) {
+            halfway ??= inner;
+            expectAligned(inner, halfway);
+          } else {
+            final endpoint = t < 0.5 ? mini : body;
+            expectAligned(inner, image(endpoint));
+            expect(radius(flight), closeTo(radius(endpoint), 0.01));
+          }
+        }
+        playerRouteProgress.value = 1;
+        await tester.pump();
+        expect(tester.widget<Opacity>(body).opacity, 1);
+        expect(frame(flight), findsNothing);
+      }
+    });
+  }
 
   testWidgets('大封面只用淡黑阴影，切换圆形后各布局和转场都沿用同一外形', (tester) async {
     SharedPreferences.setMockInitialValues({});

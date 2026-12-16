@@ -74,25 +74,11 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
       isWeb: kIsWeb,
       forceLandscape: ref.watch(landscapeShellProvider),
     );
-    // `padding` can exclude an overlaid system bar on edge-to-edge platforms.
-    // Keep the existing iOS layout, while using the larger stable inset when
-    // Flutter reports one through `viewPadding`.
-    final bottomInset = media.padding.bottom > media.viewPadding.bottom
-        ? media.padding.bottom
-        : media.viewPadding.bottom;
-    // 竖屏底部只有一条迷你播放条，几何与播放页 morph 共用同一份数字。
-    final miniBar = KoyzeMiniBarMetrics(
-      screen: media.size,
-      bottomInset: bottomInset,
+    final miniBar = KoyzeMiniBarMetrics.of(
+      context,
+      floating: usesSideNavigation,
     );
-    final trailingInset = media.padding.right > media.viewPadding.right
-        ? media.padding.right
-        : media.viewPadding.right;
-    // Landscape content must clear the rounded screen corner, not only the
-    // reported inset. Pages add their own small padding inside this gutter.
-    final contentRightInset = usesSideNavigation
-        ? (trailingInset > 20 ? trailingInset : 20.0)
-        : 0.0;
+    final contentRightInset = miniBar.contentRightInset;
     // 竖屏顶部有一根毛玻璃标题栏，它自己吃掉状态栏高度；横屏/桌面走侧栏时
     // 那根栏不画，页面只按「没有标题栏」留十来点间距——于是右上角的搜索框
     // 直接顶到状态栏下沿，读起来像内容压在了系统栏上。这里把状态栏安全区
@@ -107,17 +93,6 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
             systemTopInset: topInset,
           )
         : 0.0;
-    // The side rail is outside this navigator, and the media size already
-    // excludes it. Do not reserve the rail width a second time.
-    const sideRailWidth = 0.0;
-    // 横屏/桌面没有底部导航：迷你播放条仍是一张完整卡片；竖屏是横跨
-    // 内容区的一条玻璃栏。
-    final miniHeight = usesSideNavigation
-        ? kMiniBarFloatingHeight
-        : kMiniBarHeight;
-    final miniBottom = usesSideNavigation
-        ? bottomInset + kMiniBarBottomGap
-        : miniBar.bottom;
     final selectedIndex = navigationShell.currentIndex;
     if (rootBranchIndex.value != selectedIndex) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -130,17 +105,8 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
         ref.watch(miniPlayerSettingsProvider.select((s) => s.hideIdle)) &&
         ref.watch(currentMusicProvider.select((song) => song == null));
     final chromeBottom = hideMini
-        ? bottomInset
-        : usesSideNavigation
-        ? miniBottom + miniHeight + 8.0
+        ? miniBar.bottomInset
         : miniBar.contentObstruction;
-    final pageWidth = media.size.width - sideRailWidth - contentRightInset;
-    final ultraWide = isUltraWideCockpitOf(context);
-    final miniInset = miniPlayerSideInset(
-      pageWidth: pageWidth,
-      usesSideNavigation: usesSideNavigation,
-      ultraWide: ultraWide,
-    );
 
     void onBranchTap(int index) {
       if (widget.onBranchTap != null) {
@@ -233,11 +199,9 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
         ),
         if (!hideMini)
           Positioned(
-            left: usesSideNavigation ? miniInset : kMiniBarSideMargin,
-            right: usesSideNavigation
-                ? contentRightInset + miniInset
-                : kMiniBarSideMargin,
-            bottom: miniBottom,
+            left: miniBar.sideMargin,
+            right: contentRightInset + miniBar.sideMargin,
+            bottom: miniBar.bottom,
             child: MiniPlayer(floating: usesSideNavigation, alwaysShow: true),
           ),
       ],

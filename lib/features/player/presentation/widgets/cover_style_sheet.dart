@@ -6,8 +6,8 @@ import '../../../../core/widgets/artwork_image.dart';
 import '../../../../core/widgets/koyze_sheet.dart';
 import '../../../../l10n/app_strings.dart';
 import '../../../settings/presentation/settings_provider.dart';
-import '../player_provider.dart';
 import 'player_cover_frame.dart';
+import 'player_cover_image.dart';
 
 String coverStyleLabel(S s, PlayerCoverStyle style) => switch (style) {
   PlayerCoverStyle.floating => s.playerCoverFloating,
@@ -30,7 +30,7 @@ class _CoverStyleSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = S.of(context);
     final current = ref.watch(playerCoverStyleProvider);
-    final url = ref.watch(currentMusicProvider.select((song) => song?.artwork));
+    final url = ref.watch(playerArtworkUrlProvider);
     const fallback = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(

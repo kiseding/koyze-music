@@ -7,9 +7,9 @@ import '../../../../core/widgets/artwork_image.dart';
 import '../../../../core/widgets/koyze_sheet.dart';
 import '../../../../l10n/app_strings.dart';
 import '../../../settings/presentation/settings_provider.dart';
-import '../player_provider.dart';
 import 'cover_transition.dart';
 import 'player_cover_frame.dart';
+import 'player_cover_image.dart';
 
 String coverTransitionLabel(S s, CoverTransition transition) =>
     switch (transition) {
@@ -73,9 +73,7 @@ class _CoverTransitionSheetState extends ConsumerState<_CoverTransitionSheet>
     final accent = AppColors.accentOf(context);
     final effect =
         _previewEffect ?? ref.watch<CoverTransition>(coverTransitionProvider);
-    final url = ref.watch(
-      currentMusicProvider.select((music) => music?.artwork),
-    );
+    final url = ref.watch(playerArtworkUrlProvider);
     const fallback = _SampleArt(
       colors: [Color(0xFFF3AF86), Color(0xFFAE537F), Color(0xFF482561)],
       icon: Icons.wb_sunny_rounded,
@@ -96,6 +94,7 @@ class _CoverTransitionSheetState extends ConsumerState<_CoverTransitionSheet>
     final preview = GestureDetector(
       onTap: () => _preview(effect),
       child: PlayerCoverFrame(
+        previewStyle: ref.watch(playerCoverStyleProvider),
         child: CoverTransitionView(
           animation: _controller,
           effect: effect,

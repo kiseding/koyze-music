@@ -68,6 +68,7 @@ import '../../../core/widgets/koyze_swipe_action_tile.dart';
 import '../../../core/motion/motion_tokens.dart';
 import 'widgets/cover_transition.dart';
 import 'widgets/player_cover_frame.dart';
+import 'widgets/player_cover_image.dart';
 import 'widgets/player_progress_bar.dart';
 import 'widgets/player_spectrum_strip.dart';
 import 'widgets/player_volume_button.dart';
@@ -503,16 +504,36 @@ class _PlayerProgress extends ConsumerWidget {
   }
 }
 
+/// 正文和飞行层读取同一对图片、同一个切歌进度。切歌途中下拉或回弹时，
+/// 不会跳过正在播放的动画，也不会提前显示一张尚未解码的新图。
+class _PlayerArtworkScope extends InheritedWidget {
+  const _PlayerArtworkScope({required this.image, required super.child});
+
+  final Widget image;
+
+  @override
+  bool updateShouldNotify(_PlayerArtworkScope oldWidget) =>
+      image != oldWidget.image;
+}
+
+class _PlayerArtwork extends StatelessWidget {
+  const _PlayerArtwork();
+
+  @override
+  Widget build(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PlayerArtworkScope>()!.image;
+}
+
 class _FullPlayerArtworkSwitcher extends ConsumerStatefulWidget {
   const _FullPlayerArtworkSwitcher({
     required this.artwork,
     required this.backwards,
-    required this.fallback,
+    required this.child,
   });
 
   final String? artwork;
   final bool backwards;
-  final Widget Function() fallback;
+  final Widget child;
 
   @override
   ConsumerState<_FullPlayerArtworkSwitcher> createState() =>
@@ -586,19 +607,6 @@ class _FullPlayerArtworkSwitcherState
     });
   }
 
-  Widget _artworkWidget(String? artwork) {
-    if (artwork == null || artwork.isEmpty) return widget.fallback();
-    return ArtworkImage(
-      artwork,
-      // 与飞行封面同一解码宽度，交接时不会换一张更糊或更锐的图。
-      cacheWidth: kPlayerArtworkDecodeWidth,
-      fit: BoxFit.cover,
-      // 这张封面就是展开动效的主角，而且已经预热过：押后只会让转场空一块。
-      deferDuringEntrance: false,
-      errorBuilder: (_, __, ___) => widget.fallback(),
-    );
-  }
-
   @override
   void dispose() {
     _controller.dispose();
@@ -608,14 +616,18 @@ class _FullPlayerArtworkSwitcherState
   @override
   Widget build(BuildContext context) {
     final effect = ref.watch(coverTransitionProvider);
-    final current = _artworkWidget(_current);
-    if (!_controller.isAnimating) return current;
-    return CoverTransitionView(
-      animation: _controller,
-      effect: effect,
-      backwards: _backwards,
-      previous: _artworkWidget(_previous),
-      current: current,
+    final current = PlayerCoverImage(_current);
+    return _PlayerArtworkScope(
+      image: _controller.isAnimating
+          ? CoverTransitionView(
+              animation: _controller,
+              effect: effect,
+              backwards: _backwards,
+              previous: PlayerCoverImage(_previous),
+              current: current,
+            )
+          : current,
+      child: widget.child,
     );
   }
 }
@@ -663,19 +675,6 @@ double _densityLerp(double tight, double loose, double density) =>
 const kFullPlayerArtworkSwitchDuration = Duration(milliseconds: 380);
 const kFullPlayerTrackSwitchDuration = Duration(milliseconds: 400);
 const kFullPlayerTrackSwitchReverseDuration = Duration(milliseconds: 280);
-
-Rect _miniArtworkRect(Rect miniRect) {
-  // 迷你栏两种高度：78（悬浮卡片，横屏/桌面）与 66（竖屏玻璃栏）。
-  final floating = miniRect.height > 70;
-  final cover = floating ? kMiniBarFloatingArtworkSize : kMiniBarArtworkSize;
-  final left = floating ? kMiniBarFloatingPaddingLeft : kMiniBarPaddingLeft;
-  return Rect.fromLTWH(
-    miniRect.left + left,
-    miniRect.top + (miniRect.height - cover) / 2,
-    cover,
-    cover,
-  );
-}
 
 bool _isCockpitLandscape(
   BuildContext context, {
@@ -811,7 +810,7 @@ Rect _fullArtworkRect(
   // 封面是正方形：宽高都取「宽预算 / 高预算」里的小者，和真实布局
   // [_buildArtwork] 用的是同一个函数，morph 覆盖层才不会和正文错位。
   final side = _portraitArtworkSide(contentWidth, available);
-  final left = media.padding.left + _portraitPlayerContentInset;
+  final left = media.padding.left + (contentWidth - side) / 2;
   final top = safeTop + appBarHeight + topGap + ((available - side) / 2);
   return Rect.fromLTWH(
     left,
@@ -906,16 +905,12 @@ class _RouteArtworkMorphOverlay extends StatelessWidget {
     super.key,
     required this.rect,
     required this.progress,
-    required this.closing,
-    required this.artwork,
-    required this.fallback,
+    required this.floatingMini,
   });
 
   final Rect rect;
   final double progress;
-  final bool closing;
-  final String? artwork;
-  final Widget Function() fallback;
+  final bool floatingMini;
 
   @override
   Widget build(BuildContext context) {
@@ -924,21 +919,14 @@ class _RouteArtworkMorphOverlay extends StatelessWidget {
     if (progress <= 0 || progress >= 1.0) {
       return const SizedBox.shrink();
     }
-    final Widget child = artwork != null && artwork!.isNotEmpty
-        ? ArtworkImage(
-            artwork!,
-            // 矩形每帧都在变。若按当前宽度重新解码，封面会一帧一张图，看起来一直在闪。
-            cacheWidth: kPlayerArtworkDecodeWidth,
-            fit: BoxFit.cover,
-            // 飞行封面跟着手指/动效走，必须立刻有图。
-            deferDuringEntrance: false,
-            errorBuilder: (_, __, ___) => fallback(),
-          )
-        : fallback();
     return Positioned.fromRect(
       rect: rect,
       child: IgnorePointer(
-        child: PlayerCoverFrame(progress: progress, child: child),
+        child: PlayerCoverFrame(
+          progress: progress,
+          floatingMini: floatingMini,
+          child: const _PlayerArtwork(),
+        ),
       ),
     );
   }
@@ -1391,6 +1379,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       );
     }
 
+    final artwork = ref.watch(playerArtworkUrlProvider);
     final duration = ref.watch(durationProvider).value ?? currentMusic.duration;
     // 这几项在正文构建时被直接读取；缓存正文必须把它们计入签名，
     // 否则频谱开关/音质变化不会刷新正文。
@@ -1444,10 +1433,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final usesSideNavigation = shouldUseSideNavigation(
       size: Size(screenW, screenH),
       orientation: MediaQuery.orientationOf(context),
-      platform: Theme.of(context).platform,
+      platform: defaultTargetPlatform,
       isWeb: kIsWeb,
       forceLandscape: forceLandscape,
     );
+    final miniBar = KoyzeMiniBarMetrics.of(
+      context,
+      floating: usesSideNavigation,
+    );
+    final miniRect = miniBar.barRect;
+    final miniArtworkRect = miniBar.artworkRect;
     final dismissThreshold = screenH * 0.4; // 超过 2/5 关闭
     _dragDistance = screenH * 0.42; // 拖动跟手 morph 的满程距离
 
@@ -1459,59 +1454,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // 读取真实布局几何（上一帧已布局），morph 覆盖层终点与页面内容
         // 严格一致，展开/收起全程无跳变；未布局（首帧）时回退估算值。
         _recordMorphTargets();
-        final media = MediaQuery.of(context);
-        final bottomInset = media.padding.bottom > media.viewPadding.bottom
-            ? media.padding.bottom
-            : media.viewPadding.bottom;
-        final bottomSpacing = bottomInset == 0 ? 2.0 : 0.0;
-        final textScale = media.textScaler.scale(1).clamp(1.0, 2.0);
-        final navHeight =
-            36.0 + (textScale - 1) * 20 + bottomInset + bottomSpacing;
-        // 收起目标必须与壳层实际摆放的迷你栏完全一致：竖屏是 66 高的玻璃
-        // 栏，横屏/桌面是 78 高的悬浮卡。这里曾固定按 66 算，桌面和横屏下
-        // 打开播放器时飞行封面比真实封面小一圈、还低 12px，头几帧再弹回
-        // 原位，肉眼就是"打开前闪一下"。
-        final miniHeight = usesSideNavigation
-            ? kMiniBarFloatingHeight
-            : kMiniBarHeight;
-        const miniGap = 11.0;
-        final bottomClearance = bottomInset == 0 ? 11.0 : 0.0;
-        final trailingInset = media.padding.right > media.viewPadding.right
-            ? media.padding.right
-            : media.viewPadding.right;
-        final contentRightInset = usesSideNavigation
-            ? (trailingInset > 20 ? trailingInset : 20.0)
-            : 0.0;
-        // 横屏迷你栏没有底栏，底部与侧边栏保持相同的安全区留白。
-        final miniBottom = usesSideNavigation
-            ? bottomInset + kMiniBarBottomGap
-            : bottomInset == 0
-            ? navHeight + 16 + bottomClearance + miniGap
-            : navHeight + miniGap;
-        final pageWidth = screenW - contentRightInset;
-        final ultraWide = isUltraWideCockpitOf(context);
-        final miniInset = miniPlayerSideInset(
-          pageWidth: pageWidth,
-          usesSideNavigation: usesSideNavigation,
-          ultraWide: ultraWide,
-        );
-        final miniWidth = (screenW - contentRightInset - miniInset * 2).clamp(
-          0.0,
-          screenW,
-        );
-        // 竖屏收起目标是底部迷你播放条；横屏是浮动迷你卡片。
-        final miniBar = KoyzeMiniBarMetrics(
-          screen: Size(screenW, screenH),
-          bottomInset: bottomInset,
-        );
-        final miniRect = usesSideNavigation
-            ? Rect.fromLTWH(
-                miniInset,
-                screenH - miniBottom - miniHeight,
-                miniWidth,
-                miniHeight,
-              )
-            : miniBar.barRect;
         final fullRect = Offset.zero & Size(screenW, screenH);
         final portraitLyrics = _currentPage == 1 && !landscape;
         final lyricCollapsing =
@@ -1531,9 +1473,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             : Rect.fromCenter(center: miniRect.center, width: 210, height: 18);
         final collapseTarget = lyricCollapsing ? lyricCollapseRect : miniRect;
         final currentRect = Rect.lerp(collapseTarget, fullRect, progress)!;
-        final miniArtworkRect = usesSideNavigation
-            ? _miniArtworkRect(miniRect)
-            : miniBar.artworkRect;
         // 记录值再校验一次：旋屏/分屏之后旧的屏幕坐标就失效了，此时退回
         // 按当前尺寸估算的矩形，避免封面从屏幕外起飞或落到屏幕外。
         final measuredArtwork = _artworkRect;
@@ -1638,7 +1577,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         final dualPaneStage = studioLandscape || cockpitLandscape;
         final bodySignature = (
           currentMusic,
-          currentMusic.artwork,
+          artwork,
           playerService,
           isPlaying,
           playMode,
@@ -1670,6 +1609,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             : _cachedBody = _buildPlayerBody(
                 context,
                 currentMusic,
+                artwork,
                 playerService,
                 isPlaying,
                 playMode,
@@ -1818,9 +1758,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 key: const ValueKey('full-player-flight-artwork'),
                 rect: artworkMorphRect,
                 progress: progress,
-                closing: closing,
-                artwork: currentMusic.artwork,
-                fallback: _defaultArtwork,
+                floatingMini: usesSideNavigation,
               )
             else if (!lyricCollapsing &&
                 miniButtons.contains(MiniControl.playPause))
@@ -1834,15 +1772,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         );
       },
     );
-    return Theme.of(context).brightness == Brightness.dark
-        ? DarkSystemBars(child: playerContent)
-        : playerContent;
+    return _FullPlayerArtworkSwitcher(
+      artwork: artwork,
+      backwards: _coverBackwards,
+      child: Theme.of(context).brightness == Brightness.dark
+          ? DarkSystemBars(child: playerContent)
+          : playerContent,
+    );
   }
 
   /// 播放器主体（含拖拽收起手势）。
   Widget _buildPlayerBody(
     BuildContext context,
     dynamic currentMusic,
+    String? artwork,
     dynamic playerService,
     bool isPlaying,
     dynamic playMode,
@@ -1862,9 +1805,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            IgnorePointer(
-              child: _PlayerCoverBackdrop(artwork: currentMusic.artwork),
-            ),
+            IgnorePointer(child: _PlayerCoverBackdrop(artwork: artwork)),
             SafeArea(
               minimum: landscape
                   ? EdgeInsets.only(
@@ -2052,10 +1993,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                         setState(() => _currentPage = index),
                                     allowImplicitScrolling: false,
                                     children: [
-                                      _buildArtwork(
-                                        currentMusic.artwork,
-                                        fill: true,
-                                      ),
+                                      _buildArtwork(fill: true),
                                       const Padding(
                                         padding: EdgeInsets.fromLTRB(
                                           8,
@@ -2093,11 +2031,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                 Column(
                                   children: [
                                     const SizedBox(height: 12),
-                                    Expanded(
-                                      child: _buildArtwork(
-                                        currentMusic.artwork,
-                                      ),
-                                    ),
+                                    Expanded(child: _buildArtwork()),
                                     _buildNowPlayingDetails(
                                       currentMusic: currentMusic,
                                       playerService: playerService,
@@ -2497,22 +2431,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: ValueListenableBuilder<double>(
-                    valueListenable: playerRouteProgress,
-                    builder: (context, progress, _) {
-                      final routeReveal = progress >= 1 ? 1.0 : 0.0;
-                      return Opacity(
-                        key: const ValueKey('full-player-artwork-reveal'),
-                        opacity: routeReveal,
-                        child: SizedBox.square(
-                          dimension: artSide,
-                          child: _coverFrame(currentMusic.artwork),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+                Center(child: _coverFrame(artSide)),
                 SizedBox(width: gap),
                 Expanded(
                   flex: narrowCockpit ? 6 : 5,
@@ -2679,22 +2598,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            ValueListenableBuilder<double>(
-                              valueListenable: playerRouteProgress,
-                              builder: (context, progress, _) {
-                                final routeReveal = progress >= 1 ? 1.0 : 0.0;
-                                return Opacity(
-                                  key: const ValueKey(
-                                    'full-player-artwork-reveal',
-                                  ),
-                                  opacity: routeReveal,
-                                  child: SizedBox.square(
-                                    dimension: side,
-                                    child: _coverFrame(currentMusic.artwork),
-                                  ),
-                                );
-                              },
-                            ),
+                            _coverFrame(side),
                             const SizedBox(height: 16),
                             _buildSongInfo(
                               currentMusic,
@@ -2914,16 +2818,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
-  Widget _coverFrame(String? artwork) => PlayerCoverFrame(
-    key: _artworkKey,
-    child: _FullPlayerArtworkSwitcher(
-      artwork: artwork,
-      backwards: _coverBackwards,
-      fallback: _defaultArtwork,
+  // 所有布局都在抵达终点后才显示正文封面，避免快照里再出现一张静止的封面。
+  Widget _coverFrame(double side) => ValueListenableBuilder<double>(
+    valueListenable: playerRouteProgress,
+    builder: (_, progress, child) => Opacity(
+      key: const ValueKey('full-player-artwork-reveal'),
+      opacity: progress >= 1 ? 1 : 0,
+      child: child,
+    ),
+    child: SizedBox.square(
+      dimension: side,
+      child: PlayerCoverFrame(key: _artworkKey, child: const _PlayerArtwork()),
     ),
   );
 
-  Widget _buildArtwork(String? artwork, {bool fill = false}) {
+  Widget _buildArtwork({bool fill = false}) {
     // 竖屏与歌名行同宽；横屏留出边距，封面约为可铺区域的 90%。
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -2946,43 +2855,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             constraints.maxHeight,
           );
         }
-        // 横屏沿用原有的完整正文动画；竖屏由独立飞行封面负责路由过渡。
-        return ValueListenableBuilder<double>(
-          valueListenable: playerRouteProgress,
-          builder: (context, progress, _) {
-            final routeReveal = fill || progress >= 1 ? 1.0 : 0.0;
-            return Opacity(
-              key: const ValueKey('full-player-artwork-reveal'),
-              opacity: routeReveal,
-              child: Center(
-                child: Pressable(
-                  semanticLabel: S.of(context).openLyrics,
-                  onTap: _openLyricsPage,
-                  child: Container(
-                    width: side,
-                    height: side,
-                    margin: EdgeInsets.symmetric(
-                      horizontal: fill ? 8 : _portraitPlayerContentInset,
-                    ),
-                    child: _coverFrame(artwork),
-                  ),
-                ),
+        return Center(
+          child: Pressable(
+            semanticLabel: S.of(context).openLyrics,
+            onTap: _openLyricsPage,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: fill ? 8 : _portraitPlayerContentInset,
               ),
-            );
-          },
+              child: _coverFrame(side),
+            ),
+          ),
         );
       },
-    );
-  }
-
-  Widget _defaultArtwork() {
-    return Container(
-      color: AppColors.cardAlt(context),
-      child: Icon(
-        Icons.music_note,
-        color: AppColors.mutedText(context),
-        size: 80,
-      ),
     );
   }
 

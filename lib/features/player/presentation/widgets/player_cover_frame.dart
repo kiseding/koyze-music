@@ -3,21 +3,22 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/motion/motion_tokens.dart';
 import '../../../settings/presentation/settings_provider.dart';
 
-/// 正文、转场和样式预览共用同一外框。外框始终占满原有封面矩形，
-/// 相框和唱片的留边向内绘制，避免改变播放器布局和转场落点。
+/// 迷你栏、飞行封面、正文共用同一外框。进度 0 和 1 分别是两端的真实样式。
+/// 装饰向内绘制，始终保持封面占位和图片宽高比。
 class PlayerCoverFrame extends ConsumerWidget {
   const PlayerCoverFrame({
     super.key,
     required this.child,
     this.progress = 1,
+    this.floatingMini = false,
     this.previewStyle,
-  });
+  }) : assert(progress >= 0 && progress <= 1);
 
   final Widget child;
   final double progress;
+  final bool floatingMini;
   final PlayerCoverStyle? previewStyle;
 
   @override
@@ -28,19 +29,23 @@ class PlayerCoverFrame extends ConsumerWidget {
       builder: (context, constraints) {
         final side = constraints.biggest.shortestSide;
         final scale = (side / 300).clamp(0.0, 1.0);
-        final t = MotionCurve.iosSpring.transform(progress);
+        // 外框矩形已经跟随路由曲线。装饰使用相同的进度，反向拖动也能原路返回。
+        double blend(double mini, double full) =>
+            lerpDouble(mini, full, progress)!;
         final radius = switch (style) {
-          PlayerCoverStyle.floating => previewStyle == null ? 22.0 : 22 * scale,
-          PlayerCoverStyle.cdCase => side * 0.018,
-          PlayerCoverStyle.photoStack => side * 0.035,
+          PlayerCoverStyle.floating => blend(
+            floatingMini ? 17 : 13,
+            previewStyle == null ? 22 : 22 * scale,
+          ),
+          PlayerCoverStyle.cdCase => blend(3, side * 0.018),
+          PlayerCoverStyle.photoStack => blend(4, side * 0.035),
           PlayerCoverStyle.circle || PlayerCoverStyle.vinyl => side / 2,
-          PlayerCoverStyle.framed => side * 0.04,
+          PlayerCoverStyle.framed => blend(6, side * 0.04),
         };
-        // 迷你栏一端固定为 10dp 圆角，边框随展开进度出现。
-        final corners = BorderRadius.circular(lerpDouble(10, radius, t)!);
-        final lift = scale * t;
+        final corners = BorderRadius.circular(radius);
+        final lift = scale * progress;
         final shadow = BoxShadow(
-          color: Colors.black.withValues(alpha: 0.08 * t),
+          color: Colors.black.withValues(alpha: 0.08 * progress),
           blurRadius: 14 * lift,
           spreadRadius: -2 * lift,
           offset: Offset(0, 4 * lift),
@@ -48,29 +53,33 @@ class PlayerCoverFrame extends ConsumerWidget {
         Widget content = child;
         if (style == PlayerCoverStyle.photoStack) {
           // 两张背纸反向错开，只让最上层加载歌曲图片。旋转时四角留在原矩形内。
+          final spread = blend(0.68, 1);
           final paper = BoxDecoration(
             color: const Color(0xFFFCFBF8),
             borderRadius: corners,
-            border: Border.all(color: Colors.black.withValues(alpha: 0.08 * t)),
+            border: Border.all(
+              color: Colors.black.withValues(alpha: 0.08),
+              width: blend(0.5, 1),
+            ),
             boxShadow: [shadow],
           );
           return Padding(
-            padding: EdgeInsets.all(side * 0.065 * t),
+            padding: EdgeInsets.all(side * 0.065 * spread),
             child: Stack(
               alignment: Alignment.center,
               fit: StackFit.expand,
               children: [
                 for (final angle in [-0.15, 0.12])
                   Transform.rotate(
-                    angle: angle * t,
+                    angle: angle * spread,
                     child: DecoratedBox(decoration: paper),
                   ),
                 DecoratedBox(
                   decoration: paper,
                   child: Padding(
-                    padding: EdgeInsets.all(side * 0.017 * t),
+                    padding: EdgeInsets.all(side * blend(0.023, 0.017)),
                     child: ClipRRect(
-                      borderRadius: corners * (1 - 0.45 * t),
+                      borderRadius: corners * 0.55,
                       child: child,
                     ),
                   ),
@@ -80,11 +89,11 @@ class PlayerCoverFrame extends ConsumerWidget {
           );
         } else if (style == PlayerCoverStyle.cdCase) {
           // 盒脊占左侧空间，上下等量留边，保留完整的方形内页。
-          final inset = side * t;
+          final inset = side * blend(0.8, 1);
           content = ColoredBox(
             color: const Color(0x70C6C9CB),
             child: CustomPaint(
-              foregroundPainter: _CdCasePainter(t),
+              foregroundPainter: _CdCasePainter(progress),
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
                   inset * 0.08,
@@ -100,19 +109,19 @@ class PlayerCoverFrame extends ConsumerWidget {
           content = ColoredBox(
             color: const Color(0xFFFAFAF9),
             child: Padding(
-              padding: EdgeInsets.all(side * 0.05 * t),
-              child: content,
+              padding: EdgeInsets.all(side * blend(0.036, 0.05)),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(blend(4, 0)),
+                child: content,
+              ),
             ),
           );
         } else if (style == PlayerCoverStyle.vinyl) {
           content = CustomPaint(
             painter: const _VinylPainter(),
             child: Padding(
-              padding: EdgeInsets.all(side * 0.17 * t),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(side * 0.34 * t),
-                child: content,
-              ),
+              padding: EdgeInsets.all(side * blend(0.105, 0.17)),
+              child: ClipOval(child: content),
             ),
           );
         }
@@ -133,19 +142,19 @@ class _CdCasePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final side = size.shortestSide;
-    if (side == 0 || progress == 0) return;
+    if (side == 0) return;
     final bounds = Offset.zero & size;
-    final spine = Rect.fromLTWH(0, 0, side * 0.07 * progress, size.height);
-    final light = Colors.white.withValues(alpha: 0.58 * progress);
-    final dark = Colors.black.withValues(alpha: 0.42 * progress);
+    final spine = Rect.fromLTWH(
+      0,
+      0,
+      side * 0.07 * lerpDouble(0.8, 1, progress)!,
+      size.height,
+    );
+    final light = Colors.white.withValues(alpha: 0.58);
+    final dark = Colors.black.withValues(alpha: 0.42);
     final paint = Paint();
     paint.shader = LinearGradient(
-      colors: [
-        light,
-        dark,
-        Colors.black.withValues(alpha: 0.72 * progress),
-        light,
-      ],
+      colors: [light, dark, Colors.black.withValues(alpha: 0.72), light],
       stops: const [0, 0.12, 0.9, 1],
     ).createShader(spine);
     canvas.drawRect(spine, paint);

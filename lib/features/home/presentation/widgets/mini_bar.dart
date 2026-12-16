@@ -1,4 +1,8 @@
+import 'dart:math' show max;
+
 import 'package:flutter/widgets.dart';
+
+import '../../../../core/widgets/root_shell_layout.dart';
 
 /// 底部迷你播放条（v3.0.7 样式）的几何。
 ///
@@ -39,44 +43,83 @@ double miniControlExtent(double barWidth, bool floating, int count) {
 }
 
 class KoyzeMiniBarMetrics {
-  KoyzeMiniBarMetrics({required this.screen, required this.bottomInset});
+  KoyzeMiniBarMetrics({
+    required this.screen,
+    required this.bottomInset,
+    this.floating = false,
+    this.contentRightInset = 0,
+    this.sideMargin = kMiniBarSideMargin,
+  });
+
+  /// 主壳与播放器用同一份安全区和内容宽度。侧栏在外层，不能再扣一次。
+  factory KoyzeMiniBarMetrics.of(
+    BuildContext context, {
+    required bool floating,
+  }) {
+    final media = MediaQuery.of(context);
+    final right = floating
+        ? max(20.0, max(media.padding.right, media.viewPadding.right))
+        : 0.0;
+    return KoyzeMiniBarMetrics(
+      screen: media.size,
+      bottomInset: max(media.padding.bottom, media.viewPadding.bottom),
+      floating: floating,
+      contentRightInset: right,
+      sideMargin: floating
+          ? miniPlayerSideInset(
+              pageWidth: media.size.width - right,
+              usesSideNavigation: true,
+              ultraWide: isUltraWideCockpitOf(context),
+            )
+          : kMiniBarSideMargin,
+    );
+  }
 
   final Size screen;
   final double bottomInset;
 
-  double get sideMargin => kMiniBarSideMargin;
+  final bool floating;
+  final double contentRightInset;
+  final double sideMargin;
 
-  double get width =>
-      (screen.width - kMiniBarSideMargin * 2).clamp(0.0, screen.width);
+  double get height => floating ? kMiniBarFloatingHeight : kMiniBarHeight;
+
+  double get width => (screen.width - contentRightInset - sideMargin * 2).clamp(
+    0.0,
+    screen.width,
+  );
 
   /// 玻璃卡底边距屏幕底边。
   double get bottom => bottomInset + kMiniBarBottomGap;
 
-  Rect get barRect => Rect.fromLTWH(
-    kMiniBarSideMargin,
-    screen.height - bottom - kMiniBarHeight,
-    width,
-    kMiniBarHeight,
-  );
+  Rect get barRect =>
+      Rect.fromLTWH(sideMargin, screen.height - bottom - height, width, height);
 
   /// 卡片左侧的封面方块。
-  Rect get artworkRect => Rect.fromLTWH(
-    barRect.left + kMiniBarPaddingLeft,
-    barRect.top + (kMiniBarHeight - kMiniBarArtworkSize) / 2,
-    kMiniBarArtworkSize,
-    kMiniBarArtworkSize,
-  );
+  Rect get artworkRect {
+    final side = floating ? kMiniBarFloatingArtworkSize : kMiniBarArtworkSize;
+    final left = floating ? kMiniBarFloatingPaddingLeft : kMiniBarPaddingLeft;
+    return Rect.fromLTWH(
+      barRect.left + left,
+      barRect.center.dy - side / 2,
+      side,
+      side,
+    );
+  }
 
   /// 播放键：右侧控件区居中那一格。
   Rect get playRect => Rect.fromCenter(
     center: Offset(
-      barRect.right - kMiniBarPaddingRight - kMiniBarControlsWidth / 2,
+      barRect.right -
+          kMiniBarPaddingRight -
+          (floating ? kMiniBarFloatingControlsWidth : kMiniBarControlsWidth) /
+              2,
       barRect.center.dy,
     ),
-    width: 38,
-    height: 38,
+    width: floating ? kMiniBarFloatingPlaySize : 38,
+    height: floating ? kMiniBarFloatingPlaySize : 38,
   );
 
   /// 页面内容需要让出的底部高度。
-  double get contentObstruction => bottom + kMiniBarHeight + 6;
+  double get contentObstruction => bottom + height + (floating ? 8 : 6);
 }

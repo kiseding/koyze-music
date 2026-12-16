@@ -8,12 +8,10 @@ import '../../../../core/player_route_progress.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/effect_policy.dart';
-import '../../../../core/widgets/artwork_image.dart';
 import '../../../../core/widgets/favorite_button.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/pressable.dart';
 import '../../../../core/widgets/root_shell_layout.dart';
-import '../../../../core/widgets/song_artwork.dart';
 import '../../../../router/app_router.dart';
 import '../../../../core/widgets/play_pulse_button.dart';
 import '../player_provider.dart';
@@ -22,6 +20,8 @@ import '../../../settings/presentation/settings_provider.dart'
     show miniPlayerSettingsProvider, MiniSubtitle, MiniControl;
 import '../../../lyric/presentation/lyric_provider.dart';
 import '../../../home/presentation/widgets/mini_bar.dart';
+import 'player_cover_frame.dart';
+import 'player_cover_image.dart';
 
 class _MiniLyricText extends ConsumerWidget {
   final bool hasSong;
@@ -176,31 +176,6 @@ class MiniPlayer extends ConsumerStatefulWidget {
 class _MiniPlayerState extends ConsumerState<MiniPlayer> {
   double _dx = 0, _dy = 0;
 
-  /// 已按播放器档位预热过封面的地址。
-  String? _prewarmedArtwork;
-
-  /// 迷你栏是打开全屏播放器的主入口，播放器里的飞行封面按 1080 解码。
-  /// 在这一档提前预热，点开时封面已经解码好，不会先空一两帧再弹出来。
-  void _prewarmPlayerArtwork(String? artwork) {
-    if (artwork == null || artwork.isEmpty || artwork == _prewarmedArtwork) {
-      return;
-    }
-    _prewarmedArtwork = artwork;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _prewarmedArtwork != artwork) return;
-      precacheImage(
-        ResizeImage.resizeIfNeeded(
-          kPlayerArtworkDecodeWidth,
-          null,
-          ArtworkNetworkImage(artwork),
-        ),
-        context,
-      ).catchError((Object _) {
-        // 预热失败不影响迷你栏；打开播放器时会走正常的按需加载。
-      });
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final currentMusic = ref.watch(currentMusicProvider);
@@ -208,7 +183,6 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
     final buttons = settings.controls;
     final isPlaying = ref.watch(isPlayingProvider);
     final playerService = ref.watch(playerServiceProvider);
-    _prewarmPlayerArtwork(currentMusic?.artwork);
 
     if (currentMusic == null && (!widget.alwaysShow || settings.hideIdle)) {
       return const SizedBox.shrink();
@@ -227,7 +201,6 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
 
     final titleColor = AppColors.onScaffold(context);
     final subColor = AppColors.secondaryText(context);
-    final surface = AppColors.fill2(context);
 
     final title = currentMusic?.name ?? S.of(context).notPlaying;
     final fallbackSubtitle = currentMusic?.singer ?? S.of(context).noLyrics;
@@ -390,75 +363,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                                 borderRadius: BorderRadius.circular(16),
                                 child: Row(
                                   children: [
-                                    Container(
-                                      width: widget.floating
-                                          ? kMiniBarFloatingArtworkSize
-                                          : kMiniBarArtworkSize,
-                                      height: widget.floating
-                                          ? kMiniBarFloatingArtworkSize
-                                          : kMiniBarArtworkSize,
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(
-                                          widget.floating ? 17 : 13,
-                                        ),
-                                        color: surface,
-                                        border: Border.all(
-                                          color: AppColors.hairline(context),
-                                          width: 0.6,
-                                        ),
-                                      ),
-                                      clipBehavior: Clip.antiAlias,
-                                      child: ValueListenableBuilder<double>(
-                                        valueListenable: playerRouteProgress,
-                                        builder: (context, progress, child) {
-                                          final hideCover =
-                                              progress > 0 && progress < 1;
-                                          return Opacity(
-                                            opacity: hideCover ? 0 : 1,
-                                            child: child,
-                                          );
-                                        },
-                                        child: AnimatedSwitcher(
-                                          duration: motionDuration(
-                                            context,
-                                            MotionDuration.normal,
-                                          ),
-                                          switchInCurve: MotionCurve.easeOut,
-                                          switchOutCurve: MotionCurve.easeIn,
-                                          transitionBuilder:
-                                              (child, animation) {
-                                                return FadeTransition(
-                                                  opacity: animation,
-                                                  child: ScaleTransition(
-                                                    scale: Tween<double>(
-                                                      begin: 0.90,
-                                                      end: 1,
-                                                    ).animate(animation),
-                                                    child: child,
-                                                  ),
-                                                );
-                                              },
-                                          child: KeyedSubtree(
-                                            key: ValueKey(currentMusic?.id),
-                                            child: currentMusic == null
-                                                ? Icon(
-                                                    Icons.music_note_rounded,
-                                                    color: subColor,
-                                                    size: 25,
-                                                  )
-                                                : SongArtwork(
-                                                    currentMusic,
-                                                    fit: BoxFit.cover,
-                                                    placeholder: Icon(
-                                                      Icons.music_note_rounded,
-                                                      color: subColor,
-                                                      size: 25,
-                                                    ),
-                                                  ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
+                                    _MiniCover(floating: widget.floating),
                                     const SizedBox(width: 11),
                                     Expanded(
                                       child: Column(
@@ -536,6 +441,47 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                   ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniCover extends ConsumerWidget {
+  const _MiniCover({required this.floating});
+
+  final bool floating;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final url = ref.watch(playerArtworkUrlProvider);
+    return SizedBox.square(
+      dimension: floating ? kMiniBarFloatingArtworkSize : kMiniBarArtworkSize,
+      child: ValueListenableBuilder<double>(
+        valueListenable: playerRouteProgress,
+        // 连同相框和唱片一起交给飞行层，原位不留空框。
+        builder: (_, progress, child) =>
+            Opacity(opacity: progress > 0 ? 0 : 1, child: child),
+        child: PlayerCoverFrame(
+          progress: 0,
+          floatingMini: floating,
+          child: AnimatedSwitcher(
+            duration: playerRouteProgress.value > 0
+                ? Duration.zero
+                : motionDuration(context, MotionDuration.normal),
+            switchInCurve: MotionCurve.easeOut,
+            switchOutCurve: MotionCurve.easeIn,
+            layoutBuilder: (current, previous) =>
+                Stack(fit: StackFit.expand, children: [...previous, ?current]),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.90, end: 1).animate(animation),
+                child: child,
+              ),
+            ),
+            child: PlayerCoverImage(url, key: ValueKey(url)),
           ),
         ),
       ),
