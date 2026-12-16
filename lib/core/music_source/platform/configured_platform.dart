@@ -17,6 +17,7 @@ import 'platform_api_config.dart';
 import 'platform_api_http.dart';
 import 'platform_api_json.dart';
 import 'platform_artwork.dart';
+import 'platform_lyric_files.dart';
 import 'platform_playlist_import.dart';
 import 'qrc_decoder.dart';
 
@@ -39,12 +40,18 @@ class _SentCall {
 }
 
 class ConfiguredPlatform extends MusicPlatform {
-  ConfiguredPlatform({required this.api, Dio? dio}) {
+  ConfiguredPlatform({
+    required this.api,
+    Dio? dio,
+    SourceRequestSandbox? lyricSandbox,
+  }) {
     _dio = dio ?? createDio();
+    _lyricFiles = PlatformLyricFiles(api, _dio, sandbox: lyricSandbox);
   }
 
   final PlatformApi api;
   late final Dio _dio;
+  late final PlatformLyricFiles _lyricFiles;
 
   @override
   String get id => api.platformId;
@@ -301,7 +308,14 @@ class ConfiguredPlatform extends MusicPlatform {
   Future<LyricPayload?> getLyricPayload(MusicItem music) async {
     try {
       final sent = await _send('lyric', _songValues(music));
-      if (sent == null) return null;
+      if (sent == null) {
+        final lyrics = await _lyricFiles.load(
+          music.meta,
+          () => _lyricDetail(music),
+        );
+        if (lyrics != null) clearFailure();
+        return lyrics;
+      }
       final mapping = sent.responseMap;
       final call = sent.call;
       final data = sent.response.data;
@@ -341,40 +355,24 @@ class ConfiguredPlatform extends MusicPlatform {
 
   @override
   Future<String?> getLyric(MusicItem music) async {
-    try {
-      final sent = await _send('lyric', _songValues(music));
-      if (sent == null) return null;
-      final mapping = sent.responseMap;
-      final call = sent.call;
-      final data = sent.response.data;
-      final String text;
-      if (mapping == null) {
-        text = _textOf(data, call);
-      } else if (mapping.lyricLines != null) {
-        text = _lrcFromLines(data, mapping.lyricLines!);
-      } else {
-        final payload = _decodePayload(data, call);
-        final lyric = _textOf(
-          _mappedPayload(payload, mapping, 'lyric'),
-          call,
-          decode: mapping.decodeFor('lyric'),
-        );
-        final translation = _textOf(
-          _mappedPayload(payload, mapping, 'translation'),
-          call,
-          decode: mapping.decodeFor('translation'),
-        );
-        text = [
-          if (lyric.isNotEmpty) lyric,
-          if (translation.isNotEmpty) translation,
-        ].join('\n');
-      }
-      clearFailure();
-      return text.isEmpty ? null : text;
-    } catch (error) {
-      noteFailure('lyric', error);
-      return null;
+    final payload = await getLyricPayload(music);
+    if (payload == null) return null;
+    return [
+      if (payload.main.isNotEmpty) payload.main,
+      if (payload.hasExtras) payload.translation!,
+    ].join('\n');
+  }
+
+  // 专辑曲目和旧收藏可能没有歌词链接。只接受与当前歌曲匹配的详情。
+  Future<Map?> _lyricDetail(MusicItem music) async {
+    final sent = await _send('songDetail', _songValues(music));
+    final map = sent?.responseMap;
+    if (sent == null || map == null) return null;
+    final payload = _decodePayload(sent.response.data, sent.call);
+    for (final row in readPlatformApiList(payload, map.listPath)) {
+      if (row is Map && _mapped(row, map, 'id') == music.id) return row;
     }
+    return null;
   }
 
   /// 把「逐行数组」形式的歌词拼成 LRC。
@@ -1081,7 +1079,23 @@ class ConfiguredPlatform extends MusicPlatform {
     );
   }
 
+  // 部分列表以 m:ss 或 h:mm:ss 返回时长，而详情接口仍返回数值秒数。
+  static final _clockDuration = RegExp(
+    r'^(?:(\d{1,6}):)?(\d{1,6}):([0-5]?\d)$',
+  );
+
   static Duration _durationOf(Object? value, String unit) {
+    if (value is String && value.contains(':')) {
+      final match = _clockDuration.firstMatch(value.trim());
+      if (match == null) return Duration.zero;
+      final minutes = int.parse(match[2]!);
+      if (match[1] != null && minutes >= 60) return Duration.zero;
+      return Duration(
+        hours: int.parse(match[1] ?? '0'),
+        minutes: minutes,
+        seconds: int.parse(match[3]!),
+      );
+    }
     final numeric = switch (value) {
       null => null,
       final num number => number.toDouble(),
