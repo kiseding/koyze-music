@@ -21,6 +21,7 @@ import '../../../core/theme/platform_colors.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/auto_text_input.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
+import '../../../core/widgets/koyze_menu.dart';
 import '../../../core/widgets/koyze_modal.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/koyze_sheet.dart';
@@ -49,8 +50,9 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
   /// 正在按原链接重新下载配置的平台 id（「更新」按钮的转圈状态）。
   String? _updatingPlatformId;
 
-  /// 标题栏「刷新」正在逐个检查所有已导入平台的更新地址。
-  bool _refreshingAll = false;
+  bool _refreshing = false;
+
+  bool get _fetching => _refreshing || _updatingPlatformId != null;
 
   List<PlatformApi> _apisOf(List<ImportedPlatform> imported) {
     final injected = widget.apis;
@@ -141,11 +143,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
     }
   }
 
-  /// 一份配置可以只带一个平台，也可以带一包平台。
-  ///
-  /// 落盘前一律先过 [_confirmPlatforms]：把这份配置里的平台列出来给用户勾选，
-  /// 不勾选的平台不导入。单平台配置（以及「换 API」）也走这一步——它同样
-  /// 需要用户看清即将装进来的是哪个平台。
+  /// 文件导入和链接导入共用同一个勾选窗口。
   Future<PlatformApiInstallBundle?> _installWithConfirm(
     String json, {
     required String source,
@@ -173,6 +171,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
     String origin = '',
     String url = '',
     String? expectedPlatformId,
+    bool preferNew = false,
   }) async {
     // 「换 API」只有目标平台一个，不弹勾选——入口本身已经把范围说到那一
     // 个平台了，再让用户勾一次只是重复确认。
@@ -181,12 +180,13 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
       selected = [parsed.single.platformId];
     } else {
       if (!mounted) return null;
-      selected = await _confirmPlatforms(parsed);
+      selected = await _confirmPlatforms(parsed, preferNew: preferNew);
       if (selected == null || selected.isEmpty) return null;
     }
     if (!mounted) return null;
-    return _install(
+    return installPlatformApisJson(
       json,
+      importedStore: ref.read(importedPlatformStoreProvider),
       source: source,
       origin: origin,
       url: url,
@@ -195,18 +195,23 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
     );
   }
 
-  /// 导入前的居中确认弹窗：逐平台勾选并可用拖动排序，默认全选。
+  /// 导入前的居中确认弹窗：逐平台勾选并可用拖动排序。
   ///
   /// 返回 null 表示用户取消；否则返回勾选平台 id 的**有序**列表——这个顺序
   /// 会写进导入平台表，搜索来源与榜单平台都按它排列。平台已经在导入表里时
   /// 在平台名右侧额外标注「替换现有」，避免用户以为会多装一份。
-  Future<List<String>?> _confirmPlatforms(List<PlatformApi> apis) {
+  Future<List<String>?> _confirmPlatforms(
+    List<PlatformApi> apis, {
+    required bool preferNew,
+  }) {
     final s = S.of(context);
     final known = {
       for (final item in ImportedPlatformRegistry.platforms) item.id,
     };
     final ordered = List<PlatformApi>.of(apis);
     final picked = <String>{for (final api in apis) api.platformId};
+    // 刷新时优先补装，避免覆盖已编辑的配置。全是已导入平台时仍可直接更新。
+    if (preferNew && !known.containsAll(picked)) picked.removeAll(known);
     late StateSetter setDialogState;
 
     return showKoyzeDialog<List<String>>(
@@ -341,77 +346,74 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
     );
   }
 
-  /// 一份配置可以只带一个平台，也可以带一包平台。
-  Future<PlatformApiInstallBundle> _install(
-    String json, {
-    required String source,
-    String origin = '',
-    String url = '',
-    String? expectedPlatformId,
-    List<String>? platformIds,
-  }) {
-    return installPlatformApisJson(
-      json,
-      importedStore: ref.read(importedPlatformStoreProvider),
-      source: source,
-      origin: origin,
-      url: url,
-      expectedPlatformId: expectedPlatformId,
-      platformIds: platformIds,
-    );
-  }
-
   void _afterInstall(PlatformApiInstallBundle bundle) {
     final s = S.of(context);
-    setState(() {
-      _selectedId = bundle.last.platformId;
-      _expanded.clear();
-    });
     final item = bundle.last;
-    showAppNotification(
+    _selectInstalled(
+      item.platformId,
       !bundle.isSingle
           ? s.platformApiImportMany(bundle.count)
           : item.replaced
           ? s.platformApiImportUpdated(item.name)
           : s.platformApiImportOk(item.name),
-      type: AppNotificationType.success,
     );
   }
 
-  /// 按平台记下的更新地址（配置的 configUrl，或导入链接）重新下载配置，
-  /// 走一遍常规导入流程。
-  ///
-  /// 取回来的配置里只要包含这个平台，就直接替换它——哪怕地址是整包也
-  /// 只更新当前这一家；不包含时走勾选确认，避免悄悄装进别的平台。
-  Future<void> _updateFromLink(ImportedPlatform entry) async {
-    final s = S.of(context);
-    setState(() => _updatingPlatformId = entry.id);
+  void _selectInstalled(String id, String message) {
+    setState(() {
+      _selectedId = id;
+      _expanded.clear();
+    });
+    showAppNotification(message, type: AppNotificationType.success);
+  }
+
+  Future<String> _fetchSavedLink(String url, ImportedPlatform? target) async {
+    setState(() {
+      _refreshing = target == null;
+      _updatingPlatformId = target?.id;
+    });
     try {
-      final json = await ref
-          .read(platformApiImportSourceProvider)
-          .fetch(entry.url);
-      if (!mounted) return;
+      return await ref.read(platformApiImportSourceProvider).fetch(url);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _refreshing = false;
+          _updatingPlatformId = null;
+        });
+      }
+    }
+  }
+
+  /// 标题栏重新打开整份配置；平台卡的「更新」只替换点选的平台。
+  Future<void> _loadSavedLink(String url, {ImportedPlatform? target}) async {
+    if (_fetching) return;
+    final s = S.of(context);
+    try {
+      final json = await _fetchSavedLink(url, target);
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
       final parsed = _parseForImport(json, null);
       if (parsed == null) return;
-      final host = Uri.tryParse(entry.url)?.host ?? entry.origin;
-      final containsSelf = parsed.any((api) => api.platformId == entry.id);
-      // 更新地址是平台包时，只替换点「更新」的那一个平台；包里带着别家
-      // 新平台也不能悄悄装进来。真正的合集/别的平台仍走勾选确认。
-      final outcome = containsSelf
-          ? await _install(
-              json,
-              source: 'link',
-              origin: host,
-              url: entry.url,
-              platformIds: [entry.id],
-            )
-          : await _commitImport(
-              json,
-              parsed,
-              source: 'link',
-              origin: host,
-              url: entry.url,
-            );
+      if (target != null) {
+        final next = parsed
+            .where((api) => api.platformId == target.id)
+            .firstOrNull;
+        if (next != null) {
+          // 保留原始合集链接，后续仍能从标题栏补装其他平台。
+          await ref.read(importedPlatformStoreProvider).update(target, next);
+          if (!mounted) return;
+          final name = next.shortName.isEmpty ? next.name : next.shortName;
+          _selectInstalled(target.id, s.platformApiImportUpdated(name));
+          return;
+        }
+      }
+      final outcome = await _commitImport(
+        json,
+        parsed,
+        source: 'link',
+        origin: Uri.parse(url).host,
+        url: url,
+        preferNew: target == null,
+      );
       if (!mounted || outcome == null) return;
       _afterInstall(outcome);
     } catch (error) {
@@ -420,68 +422,84 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
         s.platformApiImportFailed(_reasonOf(error)),
         type: AppNotificationType.error,
       );
-    } finally {
-      if (mounted) setState(() => _updatingPlatformId = null);
     }
   }
 
-  /// 标题栏刷新：逐个按平台记下的更新地址重新下载，只替换对应的那一份。
-  ///
-  /// 与单平台「更新」不同，这里不弹勾选确认——批量操作里逐个弹窗会打断
-  /// 用户；更新地址里不含该平台时直接记为失败，绝不把别家平台悄悄装进来。
-  Future<void> _refreshAllFromLinks() async {
-    if (_refreshingAll) return;
+  Widget _refreshButton(List<ImportedPlatform> imported) {
     final s = S.of(context);
-    final targets = [
-      for (final item in ref.read(importedPlatformsProvider))
-        if (item.url.isNotEmpty) item,
-    ];
-    if (targets.isEmpty) {
-      showAppNotification(
-        s.platformApiRefreshNoLinks,
-        type: AppNotificationType.info,
-      );
-      return;
+    final links = <String, List<String>>{};
+    for (final item in imported) {
+      final url = item.importUrl.trim();
+      if (url.isEmpty) continue;
+      final api = item.api;
+      (links[url] ??= []).add(api.shortName.isEmpty ? api.name : api.shortName);
     }
-    setState(() => _refreshingAll = true);
-    final store = ref.read(importedPlatformStoreProvider);
-    final source = ref.read(platformApiImportSourceProvider);
-    var refreshed = 0;
-    var failed = 0;
+    const icon = Icon(Icons.refresh_rounded);
+    if (links.length > 1 && !_refreshing) {
+      return KoyzePopupMenuButton<String>(
+        icon: icon,
+        tooltip: s.platformApiRefresh,
+        enabled: !_fetching,
+        constraints: const BoxConstraints(minWidth: 264),
+        itemBuilder: (context) => [
+          for (final entry in links.entries) _linkMenuItem(context, entry),
+        ],
+        onSelected: _loadSavedLink,
+      );
+    }
+    return IconButton(
+      icon: _refreshing
+          ? SizedBox.square(
+              dimension: 19,
+              child: AppLoadingIndicator(
+                strokeWidth: 2,
+                color: AppColors.accentOf(context),
+              ),
+            )
+          : icon,
+      tooltip: s.platformApiRefresh,
+      onPressed: _fetching
+          ? null
+          : () {
+              if (links.isEmpty) {
+                showAppNotification(s.platformApiRefreshNoLinks);
+                return;
+              }
+              _loadSavedLink(links.keys.single);
+            },
+    );
+  }
+
+  PopupMenuItem<String> _linkMenuItem(
+    BuildContext context,
+    MapEntry<String, List<String>> entry,
+  ) {
+    // 展示解码后的文件名，查询参数只用于请求。域名和平台名用于区分同名配置。
+    final uri = Uri.tryParse(entry.key);
+    final host = uri?.host ?? '';
+    String? fileName;
     try {
-      for (final entry in targets) {
-        try {
-          final json = await source.fetch(entry.url);
-          final parsed = parsePlatformApisForImport(json);
-          if (!parsed.any((api) => api.platformId == entry.id)) {
-            failed++;
-            continue;
-          }
-          await installPlatformApisJson(
-            json,
-            importedStore: store,
-            source: 'link',
-            origin: Uri.tryParse(entry.url)?.host ?? entry.origin,
-            url: entry.url,
-            platformIds: [entry.id],
-          );
-          refreshed++;
-        } catch (_) {
-          failed++;
-        }
-      }
-      if (!mounted) return;
-      showAppNotification(
-        s.platformApiRefreshSummary(targets.length, refreshed, failed),
-        type: failed == 0
-            ? AppNotificationType.success
-            : refreshed == 0
-            ? AppNotificationType.error
-            : AppNotificationType.warning,
-      );
-    } finally {
-      if (mounted) setState(() => _refreshingAll = false);
+      fileName = uri?.pathSegments.where((part) => part.isNotEmpty).lastOrNull;
+    } on FormatException {
+      // 非 UTF-8 路径也可以按域名识别。
     }
+    final names = entry.value.join(S.of(context).en ? ', ' : '、');
+    return PopupMenuItem<String>(
+      value: entry.key,
+      child: ListTile(
+        title: Text(
+          fileName ?? (host.isEmpty ? names : host),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          fileName == null ? names : '$host · $names',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, color: AppColors.mutedText(context)),
+        ),
+      ),
+    );
   }
 
   @override
@@ -546,40 +564,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
               tooltip: s.platformApiImport,
               onPressed: _showImportSheet,
             ),
-          if (imported.isNotEmpty)
-            IconButton(
-              icon: _refreshingAll
-                  ? SizedBox(
-                      width: 19,
-                      height: 19,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          AppColors.accentOf(context),
-                        ),
-                      ),
-                    )
-                  : Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        const Icon(Icons.refresh_rounded),
-                        Positioned(
-                          right: 1,
-                          top: 2,
-                          child: Container(
-                            width: 5,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: AppColors.accentOf(context),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-              tooltip: s.platformApiRefreshAll,
-              onPressed: _refreshingAll ? null : _refreshAllFromLinks,
-            ),
+          if (imported.isNotEmpty) _refreshButton(imported),
         ],
       ),
       extendBodyBehindAppBar: true,
@@ -613,8 +598,12 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
               onReplace: editable ? () => _showImportSheet(target: api) : null,
               // 链接导入或配置里声明了 configUrl 的平台记着更新地址，
               // 可以一键「更新」。
-              onUpdate: importedEntry != null && importedEntry.url.isNotEmpty
-                  ? () => _updateFromLink(importedEntry)
+              onUpdate:
+                  !_fetching &&
+                      importedEntry != null &&
+                      importedEntry.url.isNotEmpty
+                  ? () =>
+                        _loadSavedLink(importedEntry.url, target: importedEntry)
                   : null,
               updating: _updatingPlatformId == api.platformId,
               onExport: () => _exportAsJson(api),
@@ -953,7 +942,8 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                       : () async {
                           final clipboard = await readClipboard();
                           if (!dialogContext.mounted) return;
-                          if (clipboard.status == ClipboardReadStatus.cancelled) {
+                          if (clipboard.status ==
+                              ClipboardReadStatus.cancelled) {
                             return;
                           }
                           if (clipboard.status == ClipboardReadStatus.denied) {

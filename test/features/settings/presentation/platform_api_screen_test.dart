@@ -8,6 +8,7 @@ import 'package:koyze/core/music_source/platform/imported_platform_store.dart';
 import 'package:koyze/core/music_source/platform/platform_api_import.dart';
 import 'package:koyze/core/music_source/platform/platform_api_import_source.dart';
 import 'package:koyze/core/storage/storage_service.dart';
+import 'package:koyze/core/widgets/app_notification.dart';
 import 'package:koyze/features/settings/presentation/imported_platform_provider.dart';
 import 'package:koyze/features/settings/presentation/platform_api_screen.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
@@ -17,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _StubImportSource extends PlatformApiImportSource {
   _StubImportSource(this.payload) : super(dio: Dio());
 
-  final String payload;
+  String payload;
   final List<String> fetched = <String>[];
 
   @override
@@ -84,11 +85,7 @@ void main() {
       reason: '列表应覆盖到屏幕下缘，SafeArea 不裁底部',
     );
     final padding = tester.widget<ListView>(list).padding! as EdgeInsets;
-    expect(
-      padding.bottom,
-      74,
-      reason: '尾部留白 = 40 + 34pt 安全区，最后一张卡不被底缘压住',
-    );
+    expect(padding.bottom, 74, reason: '尾部留白 = 40 + 34pt 安全区，最后一张卡不被底缘压住');
   });
 
   testWidgets('导入的平台会出现在列表里，并可以删除', (tester) async {
@@ -225,17 +222,40 @@ void main() {
     expect(find.text('这是一条不该出现在平台卡上的备注'), findsNothing);
   });
 
-  testWidgets('标题栏刷新按更新链接逐个同步已导入平台', (tester) async {
+  Future<void> showRefreshScreen(
+    WidgetTester tester,
+    ImportedPlatformStore store,
+    _StubImportSource source,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          importedPlatformStoreProvider.overrideWithValue(store),
+          platformApiImportSourceProvider.overrideWithValue(source),
+        ],
+        child: const MaterialApp(
+          locale: Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AppNotificationHost(child: PlatformApiScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('标题栏按文件名选择链接，只拉取选中项，确认后才补装勾选的平台', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final storage = StorageService.forTesting(
       await SharedPreferences.getInstance(),
     );
     final store = ImportedPlatformStore(storage: () async => storage);
+    const bundle = 'https://cfg.example.com/%E5%90%88%E9%9B%86.json?key=hidden';
     await store.importApi(
       parsePlatformApiMap(_platformJson('migu', '咪咕音乐', '咪咕')),
       source: 'link',
       origin: 'cfg.example.com',
-      url: 'https://cfg.example.com/migu.json',
+      url: bundle,
     );
     await store.importApi(
       parsePlatformApiMap(_platformJson('ne', '网易云音乐', '网易')),
@@ -247,38 +267,150 @@ void main() {
       jsonEncode({
         'platforms': [
           _platformJson('migu', '咪咕音乐（新）', '咪咕'),
-          _platformJson('ne', '网易云音乐（新）', '网易'),
+          _platformJson('kuwo', '酷我音乐', '酷我'),
+          _platformJson('kg', '酷狗音乐', '酷狗'),
         ],
       }),
     );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          importedPlatformStoreProvider.overrideWithValue(store),
-          platformApiImportSourceProvider.overrideWithValue(source),
-        ],
-        child: const MaterialApp(
-          locale: Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: PlatformApiScreen(),
+    await showRefreshScreen(tester, store, source);
+    final refresh = find.byTooltip('从已保存的链接刷新平台');
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(source.fetched, isEmpty);
+    expect(find.text('合集.json'), findsOneWidget);
+    expect(find.text('ne.json'), findsOneWidget);
+    expect(find.textContaining('hidden'), findsNothing);
+
+    await tester.tap(find.text('合集.json'));
+    await tester.pumpAndSettle();
+    expect(source.fetched, [bundle]);
+    expect(find.text('确认导入平台'), findsOneWidget);
+    expect(find.text('替换现有'), findsOneWidget);
+    expect(find.text('已选 2 个'), findsOneWidget);
+    expect(ImportedPlatformRegistry.platforms, hasLength(2));
+    await tester.tap(find.widgetWithText(CheckboxListTile, '酷狗'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('导入 1 个'));
+    await tester.pumpAndSettle();
+    expect(ImportedPlatformRegistry.get('migu')!.api.name, '咪咕音乐');
+    expect(ImportedPlatformRegistry.get('ne')!.api.name, '网易云音乐');
+    expect(ImportedPlatformRegistry.get('kuwo')!.url, bundle);
+    expect(ImportedPlatformRegistry.contains('kg'), isFalse);
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(find.text('合集.json'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 350));
+    await tester.pumpAndSettle();
+    expect(source.fetched, [bundle]);
+  });
+
+  testWidgets('同名链接按来源区分，单平台也弹窗，取消后不写盘', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final storage = StorageService.forTesting(
+      await SharedPreferences.getInstance(),
+    );
+    final store = ImportedPlatformStore(storage: () async => storage);
+    for (final id in ['a1', 'b2']) {
+      await store.importApi(
+        parsePlatformApiMap(_platformJson(id, '平台$id', id)),
+        source: 'link',
+        url: 'https://$id.example.com/platform.json',
+      );
+    }
+    final before = storage.getString(ImportedPlatformStore.storageKey);
+    final source = _StubImportSource(
+      jsonEncode(_platformJson('b2', '新名称', 'B')),
+    );
+    await showRefreshScreen(tester, store, source);
+    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('platform.json'), findsNWidgets(2));
+    await tester.tap(find.textContaining('b2.example.com'));
+    await tester.pumpAndSettle();
+    expect(source.fetched, ['https://b2.example.com/platform.json']);
+    expect(find.text('导入 1 个'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(storage.getString(ImportedPlatformStore.storageKey), before);
+    expect(ImportedPlatformRegistry.get('b2')!.api.name, '平台b2');
+  });
+
+  testWidgets('单平台更新保留原始合集链接，重启后共享链接只拉取一次', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final storage = StorageService.forTesting(
+      await SharedPreferences.getInstance(),
+    );
+    final store = ImportedPlatformStore(storage: () async => storage);
+    const bundle = 'https://example.com/bundle.json';
+    const single = 'https://cfg.example.com/migu.json';
+    await store.importBatch(
+      [
+        parsePlatformApiMap(
+          _platformJson('migu', '咪咕音乐', '咪咕')..['configUrl'] = single,
         ),
+        parsePlatformApiMap(_platformJson('ne', '网易云音乐', '网易')),
+      ],
+      source: 'link',
+      url: bundle,
+    );
+    final source = _StubImportSource(
+      jsonEncode(_platformJson('migu', '咪咕音乐（新）', '咪咕')),
+    );
+    await showRefreshScreen(tester, store, source);
+    await tester.tap(find.text('更新'));
+    await tester.pumpAndSettle();
+    expect(source.fetched, [single]);
+    ImportedPlatformRegistry.hydrate(
+      decodeImportedPlatforms(
+        storage.getString(ImportedPlatformStore.storageKey),
       ),
     );
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('从链接更新已导入的平台'));
-    await tester.pumpAndSettle();
-
-    expect(source.fetched, [
-      'https://cfg.example.com/migu.json',
-      'https://cfg.example.com/ne.json',
-    ]);
     expect(ImportedPlatformRegistry.get('migu')!.api.name, '咪咕音乐（新）');
-    expect(ImportedPlatformRegistry.get('ne')!.api.name, '网易云音乐（新）');
-    // 只同步已导入的两家，没有借整包地址多装别家。
-    expect(ImportedPlatformRegistry.platforms, hasLength(2));
+    expect(ImportedPlatformRegistry.get('migu')!.url, single);
+    source.payload = jsonEncode(_platformJson('kuwo', '酷我音乐', '酷我'));
+    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.pumpAndSettle();
+    expect(source.fetched, [single, bundle]);
+    expect(find.widgetWithText(CheckboxListTile, '酷我'), findsOneWidget);
+    await tester.tap(find.text('导入 1 个'));
+    await tester.pumpAndSettle();
+    expect(ImportedPlatformRegistry.get('kuwo')!.url, bundle);
+  });
+
+  testWidgets('无链接时给出提示，加入带 configUrl 的文件后可以刷新并重试', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final storage = StorageService.forTesting(
+      await SharedPreferences.getInstance(),
+    );
+    final store = ImportedPlatformStore(storage: () async => storage);
+    final api = _platformJson('migu', '咪咕音乐', '咪咕');
+    await store.importApi(parsePlatformApiMap(api), source: 'file');
+    final source = _StubImportSource('invalid');
+    await showRefreshScreen(tester, store, source);
+    final refresh = find.byIcon(Icons.refresh_rounded);
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(find.text('还没有保存的平台链接'), findsOneWidget);
+    expect(source.fetched, isEmpty);
+    const url = 'https://example.com/migu.json';
+    await store.importApi(
+      parsePlatformApiMap(api..['configUrl'] = url),
+      source: 'file',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(find.text('确认导入平台'), findsNothing);
+    expect(ImportedPlatformRegistry.get('migu')!.api.name, '咪咕音乐');
+    source.payload = jsonEncode(api..['name'] = '新名称');
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(source.fetched, [url, url]);
+    await tester.tap(find.text('导入 1 个'));
+    await tester.pumpAndSettle();
+    expect(ImportedPlatformRegistry.get('migu')!.api.name, '新名称');
   });
 
   testWidgets('文件导入但配置声明了 configUrl 时也能一键更新', (tester) async {

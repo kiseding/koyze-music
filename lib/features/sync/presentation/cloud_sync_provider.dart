@@ -275,7 +275,8 @@ final class CloudSyncNotifier extends BuildlessNotifier<CloudSyncState> {
   static Map<String, String> _platformSignature(
     List<ImportedPlatform> platforms,
   ) => {
-    for (final item in platforms) item.id: jsonEncode([item.url, item.api.toJson()]),
+    for (final item in platforms)
+      item.id: jsonEncode([item.url, item.importUrl, item.api.toJson()]),
   };
 
   void sessionChanged(bool loggedIn, {bool loaded = true}) {

@@ -4082,16 +4082,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get platformApiRefreshAll =>
-      'Update imported platforms from their links';
+  String get platformApiRefresh => 'Refresh platforms from a saved link';
 
   @override
-  String get platformApiRefreshNoLinks => 'No platform has an update link';
-
-  @override
-  String platformApiRefreshSummary(int total, int updated, int failed) {
-    return 'Checked $total platforms: $updated synced, $failed failed';
-  }
+  String get platformApiRefreshNoLinks => 'No saved platform links';
 
   @override
   String get platformApiConfirmTitle => 'Confirm platform import';

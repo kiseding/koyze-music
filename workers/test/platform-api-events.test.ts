@@ -21,7 +21,10 @@ describe('platform api event payloads', () => {
         get: async (key: string) => state.get(key),
       },
     } as unknown as Env;
-    const payload = { api, source: 'link', url: 'https://example.org/bundle.json', origin: 'example.org' };
+    const payload = {
+      api, source: 'link', url: 'https://cfg.example.org/migu.json',
+      importUrl: 'https://example.org/bundle.json', origin: 'example.org',
+    };
     await appendSyncEvents(env, 7, [{
       eventId: 'link_1', deviceId: 'dev', localUserId: 'local', eventType: 'platform_api.upsert',
       entityId: 'migu', payload, createdAt: 1,

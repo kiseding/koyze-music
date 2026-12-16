@@ -214,8 +214,9 @@ final class SyncPhase1Service {
     'api': platform.api.toJson(),
     'source': platform.source,
     if (platform.url.isNotEmpty) 'url': platform.url,
+    if (platform.importUrl != platform.url) 'importUrl': platform.importUrl,
     if (platform.source == 'link')
-      'origin': Uri.tryParse(platform.url)?.host ?? '',
+      'origin': Uri.tryParse(platform.importUrl)?.host ?? '',
   };
 
   Future<void> recordPlatformRemoval(String id) async {

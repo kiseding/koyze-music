@@ -126,23 +126,26 @@ void main() {
     expect(event.payload['importedAt'], '2026-05-01T00:00:00.000Z');
   });
 
-  test('链接平台同步后可在另一台设备继续使用原地址更新', () async {
+  test('链接平台同步后可在另一台设备分别刷新合集和更新单个平台', () async {
     final store = newStore();
     final service = newService(platforms: store);
     final recorded = <SyncEvent>[];
     service.onLocalEventRecorded = recorded.add;
-    const url = 'https://example.com/bundle.json';
+    const url = 'https://cfg.example.com/migu.json';
+    const bundle = 'https://example.com/bundle.json';
     await service.recordPlatform(
       ImportedPlatform(
         api: _api('migu'),
         importedAt: DateTime.utc(2026),
         source: 'link',
         url: url,
+        importUrl: bundle,
       ),
     );
     await service.applyPulledEvents([recorded.single.toJson()]);
     final entry = ImportedPlatformRegistry.get('migu')!;
     expect(entry.url, url);
+    expect(entry.importUrl, bundle);
     expect(entry.origin, 'example.com');
     expect(entry.source, 'link');
   });

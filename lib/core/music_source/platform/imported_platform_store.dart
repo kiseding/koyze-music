@@ -21,7 +21,8 @@ class ImportedPlatform {
     this.source = 'file',
     this.origin = '',
     this.url = '',
-  });
+    String? importUrl,
+  }) : importUrl = importUrl ?? url;
 
   final PlatformApi api;
   final DateTime importedAt;
@@ -36,6 +37,10 @@ class ImportedPlatform {
   /// 平台列表里的「更新」按钮按它重新下载配置；文件导入且没有声明时就为空。
   final String url;
 
+  /// 标题栏刷新使用原始导入链接，避免单平台的 configUrl 覆盖合集地址。
+  /// 文件导入和旧记录只有更新地址时，仍可从该地址重新选择平台。
+  final String importUrl;
+
   String get id => api.platformId;
 
   Map<String, dynamic> toJson() => {
@@ -44,6 +49,7 @@ class ImportedPlatform {
     'source': source,
     if (origin.isNotEmpty) 'origin': origin,
     if (url.isNotEmpty) 'url': url,
+    if (importUrl != url) 'importUrl': importUrl,
   };
 
   /// 存储里的单条记录。字段不全或校验不过时返回 null，由调用方跳过。
@@ -62,12 +68,16 @@ class ImportedPlatform {
           ? (raw['url'] as String).trim()
           : '';
       final url = storedUrl.isNotEmpty ? storedUrl : api.configUrl;
+      final importUrl = raw['importUrl'] is String
+          ? (raw['importUrl'] as String).trim()
+          : '';
       return ImportedPlatform(
         api: api,
         importedAt: importedAt,
         source: source,
         origin: origin,
         url: url,
+        importUrl: importUrl.isEmpty ? null : importUrl,
       );
     } on PlatformApiImportException catch (error) {
       debugPrint('[imported-platform] 跳过一条无效记录: ${error.message}');
@@ -215,9 +225,8 @@ class ImportedPlatformStore {
         importedAt: importedAt,
         source: source,
         origin: origin,
-        // 配置里显式声明的更新地址更精确（能单平台更新）；只有它缺席时
-        // 才沿用这次导入用的链接（平台包链接会更新整包）。
         url: api.configUrl.isNotEmpty ? api.configUrl : url,
+        importUrl: source == 'link' && url.isNotEmpty ? url : null,
       );
       outcomes.add(
         ImportedPlatformOutcome(
@@ -289,6 +298,7 @@ class ImportedPlatformStore {
                 url: api.configUrl.isNotEmpty
                     ? api.configUrl
                     : original.url,
+                importUrl: original.source == 'link' ? original.importUrl : null,
               )
             else
               item,
@@ -351,7 +361,9 @@ class ImportedPlatformStore {
     for (final item in b) {
       final local = byId[item.id];
       if (local == null) return false;
-      if (local.url != item.url || !_samePlatformApi(local.api, item.api)) {
+      if (local.url != item.url ||
+          local.importUrl != item.importUrl ||
+          !_samePlatformApi(local.api, item.api)) {
         return false;
       }
     }

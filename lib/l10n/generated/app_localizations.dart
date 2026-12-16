@@ -7274,23 +7274,17 @@ abstract class AppLocalizations {
   /// **'Updated {name}'**
   String platformApiImportUpdated(String name);
 
-  /// No description provided for @platformApiRefreshAll.
+  /// No description provided for @platformApiRefresh.
   ///
   /// In en, this message translates to:
-  /// **'Update imported platforms from their links'**
-  String get platformApiRefreshAll;
+  /// **'Refresh platforms from a saved link'**
+  String get platformApiRefresh;
 
   /// No description provided for @platformApiRefreshNoLinks.
   ///
   /// In en, this message translates to:
-  /// **'No platform has an update link'**
+  /// **'No saved platform links'**
   String get platformApiRefreshNoLinks;
-
-  /// No description provided for @platformApiRefreshSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'Checked {total} platforms: {updated} synced, {failed} failed'**
-  String platformApiRefreshSummary(int total, int updated, int failed);
 
   /// No description provided for @platformApiConfirmTitle.
   ///

@@ -1408,10 +1408,8 @@ class S {
   String platformApiImportOk(String name) => _l10n.platformApiImportOk(name);
   String platformApiImportUpdated(String name) =>
       _l10n.platformApiImportUpdated(name);
-  String get platformApiRefreshAll => _l10n.platformApiRefreshAll;
+  String get platformApiRefresh => _l10n.platformApiRefresh;
   String get platformApiRefreshNoLinks => _l10n.platformApiRefreshNoLinks;
-  String platformApiRefreshSummary(int total, int updated, int failed) =>
-      _l10n.platformApiRefreshSummary(total, updated, failed);
   String platformApiImportReplaced(String name) =>
       _l10n.platformApiImportReplaced(name);
 
@@ -1421,10 +1419,10 @@ class S {
 
   /// 导入弹层里的补充说明：一份配置可以带多个平台。
   String get platformApiImportBundleHint => en
-      ? 'One file can bundle several platforms; they are imported together.'
-      : '一份配置可以带多个平台，会一次全部导入。';
+      ? 'If a file contains multiple platforms, you can choose which ones to import.'
+      : '一份配置可以包含多个平台，导入前可勾选需要的平台。';
 
-  // 导入前的确认弹窗：逐平台勾选，默认全选。
+  // 导入前的确认弹窗：逐平台勾选。
   String get platformApiConfirmTitle => _l10n.platformApiConfirmTitle;
   String platformApiConfirmBody(int count) =>
       _l10n.platformApiConfirmBody(count);

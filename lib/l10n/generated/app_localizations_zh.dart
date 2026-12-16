@@ -3931,15 +3931,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get platformApiRefreshAll => '从链接更新已导入的平台';
+  String get platformApiRefresh => '从已保存的链接刷新平台';
 
   @override
-  String get platformApiRefreshNoLinks => '没有记录更新链接的平台';
-
-  @override
-  String platformApiRefreshSummary(int total, int updated, int failed) {
-    return '已检查 $total 个平台：$updated 个已同步，$failed 个失败';
-  }
+  String get platformApiRefreshNoLinks => '还没有保存的平台链接';
 
   @override
   String get platformApiConfirmTitle => '确认导入平台';

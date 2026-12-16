@@ -2095,22 +2095,8 @@
     }
   },
   "platformApiImportUpdated": "Updated {name}",
-  "platformApiRefreshAll": "Update imported platforms from their links",
-  "platformApiRefreshNoLinks": "No platform has an update link",
-  "platformApiRefreshSummary": "Checked {total} platforms: {updated} synced, {failed} failed",
-  "@platformApiRefreshSummary": {
-    "placeholders": {
-      "total": {
-        "type": "int"
-      },
-      "updated": {
-        "type": "int"
-      },
-      "failed": {
-        "type": "int"
-      }
-    }
-  },
+  "platformApiRefresh": "Refresh platforms from a saved link",
+  "platformApiRefreshNoLinks": "No saved platform links",
   "platformApiConfirmTitle": "Confirm platform import",
   "platformApiConfirmBody": "About to import {count} platforms. Make sure your source scripts support them. Unchecked platforms will be skipped.",
   "platformApiConfirmAll": "Select all",

@@ -267,6 +267,7 @@ async function applySyncEvent(
       importedAt: String(event.payload.importedAt ?? ''),
       source: event.payload.source === 'link' ? 'link' : 'file',
       ...(typeof event.payload.url === 'string' ? { url: event.payload.url } : {}),
+      ...(typeof event.payload.importUrl === 'string' ? { importUrl: event.payload.importUrl } : {}),
       ...(typeof event.payload.origin === 'string' ? { origin: event.payload.origin } : {}),
     };
     const next = platforms.filter((item) => platformIdOf(item) !== event.entityId);
