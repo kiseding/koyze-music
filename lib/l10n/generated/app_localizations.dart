@@ -194,6 +194,96 @@ abstract class AppLocalizations {
   /// **'Full-screen player'**
   String get fullScreenPlayer;
 
+  /// No description provided for @playerCoverStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover style'**
+  String get playerCoverStyle;
+
+  /// No description provided for @playerCoverFloating.
+  ///
+  /// In en, this message translates to:
+  /// **'Floating'**
+  String get playerCoverFloating;
+
+  /// No description provided for @playerCoverCdCase.
+  ///
+  /// In en, this message translates to:
+  /// **'CD case'**
+  String get playerCoverCdCase;
+
+  /// No description provided for @playerCoverPhotoStack.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo stack'**
+  String get playerCoverPhotoStack;
+
+  /// No description provided for @playerCoverCircle.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle'**
+  String get playerCoverCircle;
+
+  /// No description provided for @playerCoverFramed.
+  ///
+  /// In en, this message translates to:
+  /// **'White frame'**
+  String get playerCoverFramed;
+
+  /// No description provided for @playerCoverVinyl.
+  ///
+  /// In en, this message translates to:
+  /// **'Vinyl'**
+  String get playerCoverVinyl;
+
+  /// No description provided for @coverTransition.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover transition'**
+  String get coverTransition;
+
+  /// No description provided for @coverTransitionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to preview and save. Tap again to replay.'**
+  String get coverTransitionHint;
+
+  /// No description provided for @coverTransitionZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft zoom'**
+  String get coverTransitionZoom;
+
+  /// No description provided for @coverTransitionSlide.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide'**
+  String get coverTransitionSlide;
+
+  /// No description provided for @coverTransitionRise.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide up'**
+  String get coverTransitionRise;
+
+  /// No description provided for @coverTransitionIris.
+  ///
+  /// In en, this message translates to:
+  /// **'Iris'**
+  String get coverTransitionIris;
+
+  /// No description provided for @coverTransitionSpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Spin fade'**
+  String get coverTransitionSpin;
+
+  /// No description provided for @coverTransitionNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant'**
+  String get coverTransitionNone;
+
   /// No description provided for @miniPlayer.
   ///
   /// In en, this message translates to:

@@ -58,6 +58,35 @@ void main() {
 
   const bridge = SyncSettingBridge();
 
+  test('切歌动效独立同步，不改变封面样式', () async {
+    final recorded = <String, String>{};
+    bridge.wire(ref(), (key, value) => recorded[key] = value);
+    const key = 'player_cover_transition';
+    for (final effect in CoverTransition.values.reversed) {
+      expect(await bridge.apply(ref(), key, effect.name), isTrue);
+      expect(recorded[key], effect.name);
+      expect(container.read(coverTransitionProvider), effect);
+    }
+    expect(await bridge.apply(ref(), key, 'bad'), isFalse);
+    expect((await _storage()).getString(key), 'zoom');
+    expect(recorded.containsKey('player_cover_style'), isFalse);
+  });
+
+  test('封面样式可双向同步，未知样式不会覆盖本地选择', () async {
+    final recorded = <String, String>{};
+    bridge.wire(ref(), (key, value) => recorded[key] = value);
+    const key = 'player_cover_style';
+    for (final style in PlayerCoverStyle.values.reversed) {
+      await container.read(playerCoverStyleProvider.notifier).setStyle(style);
+      expect(recorded[key], style.name);
+      expect(await bridge.apply(ref(), key, style.name), isTrue);
+    }
+    expect(await bridge.apply(ref(), key, 'vinyl'), isTrue);
+    expect(await bridge.apply(ref(), key, 'unknown'), isFalse);
+    expect(container.read(playerCoverStyleProvider), PlayerCoverStyle.vinyl);
+    expect((await _storage()).getString(key), 'vinyl');
+  });
+
   test('逐字效果和迷你播放器双向同步，焦点恢复只在本机保存', () async {
     final recorded = <String, String>{};
     bridge.wire(ref(), (key, value) => recorded[key] = value);

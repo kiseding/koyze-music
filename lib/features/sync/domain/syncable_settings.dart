@@ -169,6 +169,25 @@ const List<SyncableSetting> kSyncableSettings = <SyncableSetting>[
     kind: SyncSettingKind.toggle,
   ),
   SyncableSetting(
+    key: 'player_cover_style',
+    label: '播放页封面样式',
+    kind: SyncSettingKind.choice,
+    allowedValues: {
+      'floating',
+      'cdCase',
+      'photoStack',
+      'circle',
+      'framed',
+      'vinyl',
+    },
+  ),
+  SyncableSetting(
+    key: 'player_cover_transition',
+    label: '切歌封面动效',
+    kind: SyncSettingKind.choice,
+    allowedValues: {'zoom', 'slide', 'rise', 'iris', 'spin', 'none'},
+  ),
+  SyncableSetting(
     key: 'player_backdrop_blur',
     label: '播放页背景虚化',
     kind: SyncSettingKind.number,

@@ -67,6 +67,8 @@ final class SyncSettingBridge {
     raw(glassOpacityProvider, 'glass_surface_opacity', _encodeDouble);
     raw(glassBlurProvider, 'glass_surface_blur', _encodeDouble);
     toggle(liquidGlassProvider, 'liquid_glass_enabled', (v) => v);
+    raw(playerCoverStyleProvider, 'player_cover_style', (v) => v.name);
+    raw(coverTransitionProvider, 'player_cover_transition', (v) => v.name);
     raw(playerBackdropBlurProvider, 'player_backdrop_blur', _encodeDouble);
     raw(playerBackdropScrimProvider, 'player_backdrop_scrim', _encodeDouble);
     toggle(flowingBackdropProvider, 'player_flowing_backdrop', (v) => v);
@@ -203,6 +205,14 @@ final class SyncSettingBridge {
         await ref.read(glassBlurProvider.notifier).commitBlur(parsed);
       case 'liquid_glass_enabled':
         ref.read(liquidGlassProvider.notifier).setEnabled(value == 'true');
+      case 'player_cover_style':
+        await ref
+            .read(playerCoverStyleProvider.notifier)
+            .setStyle(PlayerCoverStyle.values.byName(value));
+      case 'player_cover_transition':
+        await ref
+            .read(coverTransitionProvider.notifier)
+            .setTransition(CoverTransition.values.byName(value));
       case 'player_backdrop_blur':
         final parsed = double.tryParse(value);
         if (parsed == null) return false;

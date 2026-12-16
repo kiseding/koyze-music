@@ -36,6 +36,8 @@ import '../../playlist/presentation/playlist_provider.dart';
 import '../../player/platform/android_floating_player.dart';
 import '../../player/domain/player_backdrop.dart';
 import '../../player/presentation/player_backdrop_sheet.dart';
+import '../../player/presentation/widgets/cover_style_sheet.dart';
+import '../../player/presentation/widgets/cover_transition_sheet.dart';
 import '../../player/presentation/widgets/spectrum_style_sheet.dart';
 import '../../updates/domain/hot_update_service.dart';
 import '../../updates/presentation/hot_update_provider.dart';
@@ -849,10 +851,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: s.fullScreenPlayer,
             icon: Icons.album_rounded,
             tone: toneAppearance,
-            keywords: [if (spectrumSupported) s.playerSpectrumStyle],
+            keywords: [
+              s.playerCoverStyle,
+              s.coverTransition,
+              if (spectrumSupported) s.playerSpectrumStyle,
+            ],
             entries: (scope) {
               final spectrum = scope.watch(playerSpectrumProvider);
               return [
+                SettingsEntry(
+                  title: s.playerCoverStyle,
+                  subtitle: coverStyleLabel(
+                    s,
+                    scope.watch(playerCoverStyleProvider),
+                  ),
+                  icon: Icons.photo_album_outlined,
+                  iconTone: toneAppearance,
+                  keywords: const [
+                    '封面',
+                    '唱片',
+                    '黑胶',
+                    'CD',
+                    '叠放',
+                    '相片',
+                    'photo',
+                    '相框',
+                    'cover',
+                    'vinyl',
+                    'artwork',
+                  ],
+                  onTap: () => showCoverStyleSheet(context),
+                ),
+                SettingsEntry(
+                  title: s.coverTransition,
+                  subtitle: coverTransitionLabel(
+                    s,
+                    scope.watch(coverTransitionProvider),
+                  ),
+                  icon: Icons.animation_rounded,
+                  iconTone: toneAppearance,
+                  keywords: const [
+                    '切歌',
+                    '封面',
+                    '动效',
+                    '转场',
+                    '动画',
+                    '切换',
+                    'cover',
+                    'transition',
+                    'animation',
+                  ],
+                  onTap: () => showCoverTransitionSheet(context),
+                ),
                 SettingsEntry(
                   title: s.playerBackdrop,
                   subtitle:
@@ -1703,6 +1753,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         precacheCountProvider,
         defaultSearchPlatformProvider,
         searchHiddenKeywordsProvider,
+        playerCoverStyleProvider,
+        coverTransitionProvider,
         playerBackdropBlurProvider,
         miniPlayerSettingsProvider,
         playerBackdropScrimProvider,
@@ -1931,6 +1983,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // 这里让每个内存持有者重新读一遍，避免界面留着旧值。
           for (final provider in <ProviderOrFamily>[
             accentColorProvider,
+            playerCoverStyleProvider,
+            coverTransitionProvider,
             playerBackdropBlurProvider,
             miniPlayerSettingsProvider,
             playerBackdropScrimProvider,

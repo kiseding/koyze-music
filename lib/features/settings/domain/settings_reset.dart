@@ -15,6 +15,8 @@ const List<String> kResettablePreferenceKeys = <String>[
   'player_backdrop_blur',
   'player_backdrop_scrim',
   'player_flowing_backdrop',
+  'player_cover_style',
+  'player_cover_transition',
   'mini_player_v1',
   // 通用
   'force_landscape',

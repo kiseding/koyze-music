@@ -66,6 +66,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fullScreenPlayer => 'Full-screen player';
 
   @override
+  String get playerCoverStyle => 'Cover style';
+
+  @override
+  String get playerCoverFloating => 'Floating';
+
+  @override
+  String get playerCoverCdCase => 'CD case';
+
+  @override
+  String get playerCoverPhotoStack => 'Photo stack';
+
+  @override
+  String get playerCoverCircle => 'Circle';
+
+  @override
+  String get playerCoverFramed => 'White frame';
+
+  @override
+  String get playerCoverVinyl => 'Vinyl';
+
+  @override
+  String get coverTransition => 'Cover transition';
+
+  @override
+  String get coverTransitionHint =>
+      'Tap to preview and save. Tap again to replay.';
+
+  @override
+  String get coverTransitionZoom => 'Soft zoom';
+
+  @override
+  String get coverTransitionSlide => 'Slide';
+
+  @override
+  String get coverTransitionRise => 'Slide up';
+
+  @override
+  String get coverTransitionIris => 'Iris';
+
+  @override
+  String get coverTransitionSpin => 'Spin fade';
+
+  @override
+  String get coverTransitionNone => 'Instant';
+
+  @override
   String get miniPlayer => 'Mini player';
 
   @override

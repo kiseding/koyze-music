@@ -59,6 +59,51 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fullScreenPlayer => '全屏播放器';
 
   @override
+  String get playerCoverStyle => '封面样式';
+
+  @override
+  String get playerCoverFloating => '轻盈悬浮';
+
+  @override
+  String get playerCoverCdCase => 'CD 唱片盒';
+
+  @override
+  String get playerCoverPhotoStack => '叠放相片';
+
+  @override
+  String get playerCoverCircle => '纯圆';
+
+  @override
+  String get playerCoverFramed => '白边相框';
+
+  @override
+  String get playerCoverVinyl => '黑胶唱片';
+
+  @override
+  String get coverTransition => '切歌封面动效';
+
+  @override
+  String get coverTransitionHint => '点选即可预览并保存，再点一次重播';
+
+  @override
+  String get coverTransitionZoom => '柔和推近';
+
+  @override
+  String get coverTransitionSlide => '横向滑动';
+
+  @override
+  String get coverTransitionRise => '上滑覆盖';
+
+  @override
+  String get coverTransitionIris => '圆形展开';
+
+  @override
+  String get coverTransitionSpin => '旋转叠化';
+
+  @override
+  String get coverTransitionNone => '直接切换';
+
+  @override
   String get miniPlayer => '迷你播放器';
 
   @override

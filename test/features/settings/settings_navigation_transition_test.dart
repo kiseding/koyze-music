@@ -10,6 +10,8 @@ import 'package:koyze/core/theme/app_tokens.dart';
 import 'package:koyze/core/widgets/koyze_sheet.dart';
 import 'package:koyze/features/equalizer/presentation/equalizer_provider.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
+import 'package:koyze/features/player/presentation/widgets/cover_transition.dart';
+import 'package:koyze/features/player/presentation/widgets/player_cover_frame.dart';
 import 'package:koyze/features/settings/presentation/settings_provider.dart';
 import 'package:koyze/features/settings/presentation/settings_screen.dart';
 
@@ -21,6 +23,129 @@ void _setViewport(WidgetTester tester, Size size) {
 }
 
 void main() {
+  Future<({StorageService storage, ProviderContainer container})>
+  openPlayerSettings(WidgetTester tester) async {
+    _setViewport(tester, const Size(390, 844));
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService.forTesting(
+      await SharedPreferences.getInstance(),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        currentMusicProvider.overrideWithValue(null),
+        equalizerBridgeProvider.overrideWithValue(
+          const UnsupportedEqualizerBridge(),
+        ),
+        equalizerStorageProvider.overrideWithValue(() async => storage),
+        sleepTimerProvider.overrideWith(() => SleepTimerNotifier(() async {})),
+        playerCoverStyleProvider.overrideWith(
+          () => PlayerCoverStyleNotifier(storage: () async => storage),
+        ),
+        coverTransitionProvider.overrideWith(
+          () => CoverTransitionNotifier(storage: () async => storage),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final group = find.text('Full-screen player');
+    await tester.scrollUntilVisible(group, 200);
+    await tester.pumpAndSettle();
+    await tester.tap(group);
+    await tester.pumpAndSettle();
+    return (storage: storage, container: container);
+  }
+
+  testWidgets('切歌动效点选即预览，重复点击重播，关闭后保留选项', (tester) async {
+    final (:storage, :container) = await openPlayerSettings(tester);
+    expect(find.text('Soft zoom'), findsOneWidget);
+    await tester.tap(find.text('Cover transition'));
+    await tester.pumpAndSettle();
+    final view = find.byType(CoverTransitionView);
+    final frame = tester.getRect(find.byType(PlayerCoverFrame));
+    for (final label in [
+      'Soft zoom',
+      'Slide',
+      'Slide',
+      'Slide up',
+      'Iris',
+      'Spin fade',
+      'Instant',
+    ]) {
+      await tester.tap(find.text(label));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 180));
+      final preview = tester.widget<CoverTransitionView>(view);
+      expect(tester.getRect(find.byType(PlayerCoverFrame)), frame);
+      if (label == 'Instant') {
+        expect(preview.animation.value, 1);
+      } else {
+        expect(preview.animation.value, inExclusiveRange(0, 1));
+        expect(
+          find.descendant(of: view, matching: find.byType(Icon)),
+          findsNWidgets(2),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: view, matching: find.byType(Icon)),
+        findsOneWidget,
+      );
+    }
+    tester.view.physicalSize = const Size(844, 390);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Iris'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(storage.getString('player_cover_transition'), 'iris');
+    container.invalidate(coverTransitionProvider);
+    await tester.pumpAndSettle();
+    expect(container.read(coverTransitionProvider), CoverTransition.iris);
+    expect(container.read(playerCoverStyleProvider), PlayerCoverStyle.floating);
+  });
+
+  testWidgets('全屏播放器可预览六种封面样式，无歌曲时也能选择并保存', (tester) async {
+    final (:storage, :container) = await openPlayerSettings(tester);
+    expect(find.text('Floating'), findsOneWidget);
+    await tester.tap(find.text('Cover style'));
+    await tester.pumpAndSettle();
+    final previews = find.byType(PlayerCoverFrame);
+    expect(previews, findsNWidgets(6));
+    expect(find.text('CD case'), findsOneWidget);
+    expect(find.text('Photo stack'), findsOneWidget);
+    for (final size in [
+      const Size(390, 844),
+      const Size(320, 600),
+      const Size(844, 390),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      for (final element in previews.evaluate()) {
+        expect(element.size!.width, element.size!.height);
+      }
+      expect(tester.takeException(), isNull);
+    }
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Photo stack'));
+    await tester.pumpAndSettle();
+    expect(previews, findsNothing);
+    expect(storage.getString('player_cover_style'), 'photoStack');
+    container.invalidate(playerCoverStyleProvider);
+    await tester.pumpAndSettle();
+    expect(
+      container.read(playerCoverStyleProvider),
+      PlayerCoverStyle.photoStack,
+    );
+  });
+
   testWidgets('setting pickers use one floating glass dialog rail', (
     tester,
   ) async {

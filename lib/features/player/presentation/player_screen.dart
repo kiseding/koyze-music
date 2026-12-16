@@ -45,6 +45,7 @@ import '../../download/presentation/download_provider.dart';
 import '../../settings/presentation/settings_provider.dart'
     show
         flowingBackdropProvider,
+        coverTransitionProvider,
         miniPlayerSettingsProvider,
         MiniControl,
         playerBackdropBlurProvider,
@@ -65,11 +66,12 @@ import '../../home/presentation/widgets/mini_bar.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/koyze_swipe_action_tile.dart';
 import '../../../core/motion/motion_tokens.dart';
+import 'widgets/cover_transition.dart';
+import 'widgets/player_cover_frame.dart';
 import 'widgets/player_progress_bar.dart';
 import 'widgets/player_spectrum_strip.dart';
 import 'widgets/player_volume_button.dart';
 import '../../../core/widgets/loading_widget.dart';
-import '../../../core/logging/app_log.dart';
 import '../../../core/logging/ohos_hilog.dart';
 
 /// RenderOpacity 会把透明度量化到 8 位 alpha；低于 1/255 会被当成 0 并
@@ -501,50 +503,50 @@ class _PlayerProgress extends ConsumerWidget {
   }
 }
 
-class _FullPlayerArtworkSwitcher extends StatefulWidget {
+class _FullPlayerArtworkSwitcher extends ConsumerStatefulWidget {
   const _FullPlayerArtworkSwitcher({
     required this.artwork,
-    required this.songId,
+    required this.backwards,
     required this.fallback,
   });
 
   final String? artwork;
-  final String? songId;
+  final bool backwards;
   final Widget Function() fallback;
 
   @override
-  State<_FullPlayerArtworkSwitcher> createState() =>
+  ConsumerState<_FullPlayerArtworkSwitcher> createState() =>
       _FullPlayerArtworkSwitcherState();
 }
 
-class _FullPlayerArtworkSwitcherState extends State<_FullPlayerArtworkSwitcher>
+class _FullPlayerArtworkSwitcherState
+    extends ConsumerState<_FullPlayerArtworkSwitcher>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: kFullPlayerArtworkSwitchDuration,
     value: 1,
   );
-  late Widget _current = _artworkWidget(widget.artwork);
-  Widget? _previous;
-  String? _currentKey;
-  String? _pendingKey;
+  String? _current;
+  String? _previous;
+  bool _backwards = false;
+  int _request = 0;
 
   @override
   void initState() {
     super.initState();
-    _currentKey = _keyFor(widget.songId, widget.artwork);
+    _current = widget.artwork;
   }
 
   @override
   void didUpdateWidget(covariant _FullPlayerArtworkSwitcher oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final nextKey = _keyFor(widget.songId, widget.artwork);
-    if (nextKey == _currentKey || nextKey == _pendingKey) return;
-    _prepareAndSwitch(nextKey, widget.artwork);
+    if (widget.artwork == oldWidget.artwork) return;
+    // A → B → A 时即使 A 仍在显示，也要取消尚在解码的 B。
+    final request = ++_request;
+    if (widget.artwork != _current) _prepareAndSwitch(request, widget.artwork);
   }
 
-  Future<void> _prepareAndSwitch(String nextKey, String? artwork) async {
-    _pendingKey = nextKey;
+  Future<void> _prepareAndSwitch(int request, String? artwork) async {
     if (artwork != null && artwork.isNotEmpty) {
       // 必须预热「按 1080 解码」那一档：直接预热原始 provider 命中的是
       // 另一个缓存条目，切歌时封面仍会空白一两帧再淡入。
@@ -553,33 +555,36 @@ class _FullPlayerArtworkSwitcherState extends State<_FullPlayerArtworkSwitcher>
         null,
         ArtworkNetworkImage(artwork),
       );
-      try {
-        await precacheImage(provider, context);
-      } catch (error) {
-        AppLog.instance.record(
-          'player',
-          'artwork load failed: $error',
-          level: AppLogLevel.warning,
-        );
-        // Fall back to the default artwork, but keep the old cover visible until
-        // the fallback transition starts. This avoids a blank flash on load fail.
-      }
+      await precacheImage(
+        provider,
+        context,
+        onError: (_, __) => artwork = null,
+      );
     }
-    if (!mounted || _pendingKey != nextKey) return;
+    if (!mounted || _request != request || _current == artwork) return;
+    final effect = ref.read(coverTransitionProvider);
+    final duration = motionDuration(
+      context,
+      CoverTransitionView.duration(effect),
+    );
     setState(() {
-      _previous = _current;
-      _current = _artworkWidget(artwork);
-      _currentKey = nextKey;
-      _pendingKey = null;
-      _controller.value = 0;
+      // 连切时从占画面更多的那张衔接，最多保留两张图。
+      if (!_controller.isAnimating || _controller.value >= 0.5) {
+        _previous = _current;
+      }
+      _current = artwork;
+      _backwards = widget.backwards;
+      if (duration == Duration.zero || _previous == _current) {
+        _controller.value = 1;
+        _previous = null;
+      } else {
+        _controller.duration = duration;
+        _controller.forward(from: 0).whenComplete(() {
+          if (mounted) setState(() => _previous = null);
+        });
+      }
     });
-    await _controller.forward();
-    if (!mounted || _currentKey != nextKey) return;
-    setState(() => _previous = null);
   }
-
-  String _keyFor(String? songId, String? artwork) =>
-      songId ?? artwork ?? 'empty';
 
   Widget _artworkWidget(String? artwork) {
     if (artwork == null || artwork.isEmpty) return widget.fallback();
@@ -602,34 +607,15 @@ class _FullPlayerArtworkSwitcherState extends State<_FullPlayerArtworkSwitcher>
 
   @override
   Widget build(BuildContext context) {
-    final reduced = reduceMotion(context);
-    if (reduced) return _current;
-    final curved = CurvedAnimation(
-      parent: _controller,
-      curve: MotionCurve.iosSpring,
-    );
-    return ColoredBox(
-      color: AppColors.cardAlt(context),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (_previous != null)
-            FadeTransition(
-              opacity: ReverseAnimation(curved),
-              child: Transform.scale(scale: 1.015, child: _previous),
-            ),
-          SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 0.045),
-              end: Offset.zero,
-            ).animate(curved),
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 1.025, end: 1).animate(curved),
-              child: _current,
-            ),
-          ),
-        ],
-      ),
+    final effect = ref.watch(coverTransitionProvider);
+    final current = _artworkWidget(_current);
+    if (!_controller.isAnimating) return current;
+    return CoverTransitionView(
+      animation: _controller,
+      effect: effect,
+      backwards: _backwards,
+      previous: _artworkWidget(_previous),
+      current: current,
     );
   }
 }
@@ -938,12 +924,6 @@ class _RouteArtworkMorphOverlay extends StatelessWidget {
     if (progress <= 0 || progress >= 1.0) {
       return const SizedBox.shrink();
     }
-    final radius = lerpDouble(
-      10,
-      22,
-      MotionCurve.iosSpring.transform(progress),
-    )!;
-    final shadowT = ((progress - 0.2) / 0.8).clamp(0.0, 1.0);
     final Widget child = artwork != null && artwork!.isNotEmpty
         ? ArtworkImage(
             artwork!,
@@ -958,22 +938,7 @@ class _RouteArtworkMorphOverlay extends StatelessWidget {
     return Positioned.fromRect(
       rect: rect,
       child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withAlpha((42 * shadowT).round()),
-                blurRadius: 20 * shadowT,
-                offset: Offset(0, 10 * shadowT),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius),
-            child: child,
-          ),
-        ),
+        child: PlayerCoverFrame(progress: progress, child: child),
       ),
     );
   }
@@ -1048,6 +1013,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     with TickerProviderStateMixin {
   late PageController _pageController;
   int _currentPage = 0;
+  Object? _previousRequest;
+  bool _coverBackwards = false;
   late bool _seeking;
 
   /// 手指按住期间的预览比例（0..1）。
@@ -1374,7 +1341,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // 意义；而位置冻结一旦因为异常路径没解开，新曲目的进度就完全不刷新
     // （表现是「切歌也不好使」）。这里做最后一道兜底。
     ref.listen(currentMusicProvider, (previous, next) {
-      if (previous?.id == next?.id) return;
+      if (previous?.identityKey == next?.identityKey) return;
+      _coverBackwards = _previousRequest != null;
+      _previousRequest = null;
       if (_seeking || _dragOperation != null) {
         _cancelActiveScrub();
         if (mounted) setState(() => _seeking = false);
@@ -1669,6 +1638,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         final dualPaneStage = studioLandscape || cockpitLandscape;
         final bodySignature = (
           currentMusic,
+          currentMusic.artwork,
           playerService,
           isPlaying,
           playMode,
@@ -1893,10 +1863,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           fit: StackFit.expand,
           children: [
             IgnorePointer(
-              child: _PlayerCoverBackdrop(
-                artwork: currentMusic.artwork,
-                songId: currentMusic.id,
-              ),
+              child: _PlayerCoverBackdrop(artwork: currentMusic.artwork),
             ),
             SafeArea(
               minimum: landscape
@@ -2087,7 +2054,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                     children: [
                                       _buildArtwork(
                                         currentMusic.artwork,
-                                        songId: currentMusic.id,
                                         fill: true,
                                       ),
                                       const Padding(
@@ -2130,7 +2096,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                     Expanded(
                                       child: _buildArtwork(
                                         currentMusic.artwork,
-                                        songId: currentMusic.id,
                                       ),
                                     ),
                                     _buildNowPlayingDetails(
@@ -2505,7 +2470,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     required double chromeFade,
   }) {
     final isDark = AppColors.isDark(context);
-    final accent = AppColors.accentOf(context);
     final spectrum = ref.watch(playerSpectrumProvider);
     final spectrumEnabled =
         spectrum.enabled && ref.watch(playerSpectrumSupportedProvider);
@@ -2541,44 +2505,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       return Opacity(
                         key: const ValueKey('full-player-artwork-reveal'),
                         opacity: routeReveal,
-                        child: Container(
-                          width: artSide,
-                          height: artSide,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(22),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(
-                                  alpha: isDark ? 0.34 : 0.14,
-                                ),
-                                blurRadius: 22,
-                                offset: const Offset(0, 10),
-                              ),
-                              BoxShadow(
-                                color:
-                                    (ref
-                                                .watch(coverPaletteProvider)
-                                                .valueOrNull
-                                                ?.secondary ??
-                                            accent)
-                                        .withValues(
-                                          alpha: isDark ? 0.24 : 0.14,
-                                        ),
-                                blurRadius: 34,
-                                spreadRadius: -4,
-                                offset: const Offset(0, 14),
-                              ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            key: _artworkKey,
-                            borderRadius: BorderRadius.circular(22),
-                            child: _FullPlayerArtworkSwitcher(
-                              artwork: currentMusic.artwork,
-                              songId: currentMusic.id,
-                              fallback: _defaultArtwork,
-                            ),
-                          ),
+                        child: SizedBox.square(
+                          dimension: artSide,
+                          child: _coverFrame(currentMusic.artwork),
                         ),
                       );
                     },
@@ -2719,7 +2648,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     required double chromeFade,
   }) {
     final isDark = AppColors.isDark(context);
-    final accent = AppColors.accentOf(context);
     final spectrum = ref.watch(playerSpectrumProvider);
     final spectrumEnabled =
         spectrum.enabled && ref.watch(playerSpectrumSupportedProvider);
@@ -2760,46 +2688,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                     'full-player-artwork-reveal',
                                   ),
                                   opacity: routeReveal,
-                                  child: Container(
-                                    width: side,
-                                    height: side,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(22),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: isDark ? 0.34 : 0.14,
-                                          ),
-                                          blurRadius: 22,
-                                          offset: const Offset(0, 10),
-                                        ),
-                                        BoxShadow(
-                                          color:
-                                              (ref
-                                                          .watch(
-                                                            coverPaletteProvider,
-                                                          )
-                                                          .valueOrNull
-                                                          ?.secondary ??
-                                                      accent)
-                                                  .withValues(
-                                                    alpha: isDark ? 0.24 : 0.14,
-                                                  ),
-                                          blurRadius: 34,
-                                          spreadRadius: -4,
-                                          offset: const Offset(0, 14),
-                                        ),
-                                      ],
-                                    ),
-                                    child: ClipRRect(
-                                      key: _artworkKey,
-                                      borderRadius: BorderRadius.circular(22),
-                                      child: _FullPlayerArtworkSwitcher(
-                                        artwork: currentMusic.artwork,
-                                        songId: currentMusic.id,
-                                        fallback: _defaultArtwork,
-                                      ),
-                                    ),
+                                  child: SizedBox.square(
+                                    dimension: side,
+                                    child: _coverFrame(currentMusic.artwork),
                                   ),
                                 );
                               },
@@ -3023,7 +2914,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
-  Widget _buildArtwork(String? artwork, {String? songId, bool fill = false}) {
+  Widget _coverFrame(String? artwork) => PlayerCoverFrame(
+    key: _artworkKey,
+    child: _FullPlayerArtworkSwitcher(
+      artwork: artwork,
+      backwards: _coverBackwards,
+      fallback: _defaultArtwork,
+    ),
+  );
+
+  Widget _buildArtwork(String? artwork, {bool fill = false}) {
     // 竖屏与歌名行同宽；横屏留出边距，封面约为可铺区域的 90%。
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -3064,44 +2964,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     margin: EdgeInsets.symmetric(
                       horizontal: fill ? 8 : _portraitPlayerContentInset,
                     ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: AppColors.isDark(context) ? 0.34 : 0.14,
-                          ),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                        // 融入封面双色氛围弥散光晕，增强大封面漂浮纵深感。
-                        BoxShadow(
-                          color:
-                              (ref
-                                          .watch(coverPaletteProvider)
-                                          .valueOrNull
-                                          ?.secondary ??
-                                      AppColors.accentOf(context))
-                                  .withValues(
-                                    alpha: AppColors.isDark(context)
-                                        ? 0.24
-                                        : 0.14,
-                                  ),
-                          blurRadius: 34,
-                          spreadRadius: -4,
-                          offset: const Offset(0, 14),
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      key: _artworkKey,
-                      borderRadius: BorderRadius.circular(22),
-                      child: _FullPlayerArtworkSwitcher(
-                        artwork: artwork,
-                        songId: songId,
-                        fallback: _defaultArtwork,
-                      ),
-                    ),
+                    child: _coverFrame(artwork),
                   ),
                 ),
               ),
@@ -3578,7 +3441,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           ),
           Pressable(
             semanticLabel: S.of(context).previous,
-            onTap: playerService.previous,
+            onTap: () async {
+              final request = _previousRequest = Object();
+              try {
+                await playerService.previous();
+              } finally {
+                // 歌曲变更可能到下一帧才通知。等播放器读完这一帧，再清掉
+                // 队首没有上一首时未消费的方向，避免影响下次自动切歌。
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (_previousRequest == request) _previousRequest = null;
+                });
+                WidgetsBinding.instance.scheduleFrame();
+              }
+            },
             child: Padding(
               padding: EdgeInsets.all(spacious ? 12 : 8),
               child: Icon(
@@ -3597,7 +3472,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           ),
           Pressable(
             semanticLabel: S.of(context).next,
-            onTap: playerService.next,
+            onTap: () async {
+              _previousRequest = null;
+              await playerService.next();
+            },
             child: Padding(
               padding: EdgeInsets.all(spacious ? 12 : 8),
               child: Icon(
@@ -4867,13 +4745,10 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
   }
 }
 
-/// 播放器展开动画中的交错淡入：progress 超过 [delay] 后开始淡入。
-/// 封面/歌名/歌词/进度/按钮各自延迟，形成"各元素有自己的动作"的层次感。
 class _PlayerCoverBackdrop extends ConsumerStatefulWidget {
-  const _PlayerCoverBackdrop({required this.artwork, required this.songId});
+  const _PlayerCoverBackdrop({required this.artwork});
 
   final String? artwork;
-  final String? songId;
 
   @override
   ConsumerState<_PlayerCoverBackdrop> createState() =>
@@ -4890,52 +4765,41 @@ class _PlayerCoverBackdropState extends ConsumerState<_PlayerCoverBackdrop>
 
   /// 存的是封面地址而不是已经建好的 Widget：模糊档位可能在下一次构建前
   /// 就被拖动改变，缓存 Widget 会把旧的 sigma 一起锁在里面。
-  late String? _currentArtwork = widget.artwork;
+  String? _currentArtwork;
   String? _previousArtwork;
-  String? _currentKey;
-  String? _pendingKey;
+  int _request = 0;
 
   @override
   void initState() {
     super.initState();
-    _currentKey = widget.songId ?? widget.artwork ?? 'empty';
+    _currentArtwork = widget.artwork;
   }
 
   @override
   void didUpdateWidget(covariant _PlayerCoverBackdrop oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final nextKey = widget.songId ?? widget.artwork ?? 'empty';
-    if (nextKey == _currentKey || nextKey == _pendingKey) return;
-    _switchTo(nextKey, widget.artwork);
+    if (oldWidget.artwork == widget.artwork) return;
+    final request = ++_request;
+    if (widget.artwork != _currentArtwork) _switchTo(request, widget.artwork);
   }
 
-  Future<void> _switchTo(String nextKey, String? artwork) async {
-    _pendingKey = nextKey;
+  Future<void> _switchTo(int request, String? artwork) async {
     if (artwork != null && artwork.isNotEmpty) {
-      try {
-        // 与 PlayerBackdropArtwork 的 160px 解码档位保持一致，避免整图双解码。
-        await precacheImage(
-          ResizeImage.resizeIfNeeded(160, null, ArtworkNetworkImage(artwork)),
-          context,
-        );
-      } catch (error) {
-        AppLog.instance.record(
-          'player.artwork',
-          'precaching artwork $artwork failed: $error',
-          level: AppLogLevel.info,
-        );
-      }
+      // 与 PlayerBackdropArtwork 的 160px 解码档位保持一致，避免整图双解码。
+      await precacheImage(
+        ResizeImage.resizeIfNeeded(160, null, ArtworkNetworkImage(artwork)),
+        context,
+        onError: (_, __) => artwork = null,
+      );
     }
-    if (!mounted || _pendingKey != nextKey) return;
+    if (!mounted || _request != request || _currentArtwork == artwork) return;
     setState(() {
       _previousArtwork = _currentArtwork;
       _currentArtwork = artwork;
-      _currentKey = nextKey;
-      _pendingKey = null;
       _controller.value = 0;
     });
     await _controller.forward();
-    if (!mounted || _currentKey != nextKey) return;
+    if (!mounted) return;
     setState(() => _previousArtwork = null);
   }
 

@@ -120,6 +120,48 @@ abstract class _PersistedSettingNotifier<T> extends Notifier<T> {
   }
 }
 
+enum PlayerCoverStyle { floating, cdCase, photoStack, circle, framed, vinyl }
+
+enum CoverTransition { zoom, slide, rise, iris, spin, none }
+
+class CoverTransitionNotifier
+    extends _PersistedSettingNotifier<CoverTransition> {
+  CoverTransitionNotifier({StorageLoader? storage})
+    : super(CoverTransition.zoom, storage: storage);
+
+  static const storageKey = 'player_cover_transition';
+
+  @override
+  CoverTransition? readFrom(StorageService storage) =>
+      CoverTransition.values.asNameMap()[storage.getString(storageKey)];
+
+  Future<void> setTransition(CoverTransition transition) async {
+    await persist(
+      transition,
+      (storage) => storage.setString(storageKey, transition.name),
+    );
+  }
+}
+
+class PlayerCoverStyleNotifier
+    extends _PersistedSettingNotifier<PlayerCoverStyle> {
+  PlayerCoverStyleNotifier({StorageLoader? storage})
+    : super(PlayerCoverStyle.floating, storage: storage);
+
+  static const storageKey = 'player_cover_style';
+
+  @override
+  PlayerCoverStyle? readFrom(StorageService storage) =>
+      PlayerCoverStyle.values.asNameMap()[storage.getString(storageKey)];
+
+  Future<void> setStyle(PlayerCoverStyle style) async {
+    await persist(
+      style,
+      (storage) => storage.setString(storageKey, style.name),
+    );
+  }
+}
+
 class MiniPlayerSettingsNotifier
     extends _PersistedSettingNotifier<MiniPlayerSettings> {
   MiniPlayerSettingsNotifier({StorageLoader? storage})
