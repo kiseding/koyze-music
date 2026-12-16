@@ -278,10 +278,23 @@ void main() {
       );
     });
 
+    // 榜单的平台筛选条跟随页面底色，吸顶和回顶由 leaderboard_platform_chips_test 覆盖。
+    testWidgets('独立页面标题栏使用公共栏基色', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme(),
+          home: const Scaffold(appBar: KoyzePageAppBar(title: '榜单详情')),
+        ),
+      );
+      final backdrop = find.byType(GradientAppBarBackground);
+      expect(
+        tester.widget<GradientAppBarBackground>(backdrop).background,
+        koyzeAppBarBackground(tester.element(backdrop)),
+      );
+    });
+
     for (final entry in <String, String>{
       '界面质感预览': 'lib/features/settings/presentation/glass_effect_sheet.dart',
-      '榜单平台吸顶栏':
-          'lib/features/leaderboard/presentation/leaderboard_screen.dart',
       '非根壳层标题栏': 'lib/core/widgets/frosted_tab_header.dart',
     }.entries) {
       test('${entry.key} 使用公共栏基色', () {
