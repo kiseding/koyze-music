@@ -24,22 +24,22 @@ Koyze 使用 Flutter 构建，把在线音乐平台的**元数据**（搜索、�
 
 ## 界面预览
 
-下图为早期版本在 HarmonyOS 7.0 x86_64 模拟器上的首页实拍（浅色主题），未做裁剪或合成，仅用于展示信息架构。当前 `v0.1.4` 已重做搜索、榜单、平台接口与播放器，实际界面以安装版本为准。
+下图为早期版本在 HarmonyOS 7.0 x86_64 模拟器上的首页实拍（浅色主题），未做裁剪或合成，仅用于展示信息架构。当前版本已重做搜索、榜单、平台接口与播放器，实际界面以安装版本为准。
 
 <p align="center"><img src="docs/screenshots/01-home.png" width="176" alt="首页"></p>
 
 ## 下载
 
-前往 [Releases](https://github.com/kiseding/koyze-music/releases) 获取当前版本 `v0.1.4` 的构建产物。安装后可在「设置 → 关于 → 检查更新」查看本版完整更新说明。
+前往 [Releases](https://github.com/kiseding/koyze-music/releases) 获取当前版本 `v0.1.5` 的构建产物。安装后可在「设置 → 关于 → 检查更新」查看本版完整更新说明。
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | `Koyze-0.1.4-arm64-v8a.apk`<br>`Koyze-0.1.4-armeabi-v7a.apk`<br>`Koyze-0.1.4-x86_64.apk` | 按 ABI 拆分，已签名；0.1.2 和 0.1.3 可在应用内检查更新。手动升级请下载对应架构的完整 APK，`.kzd` 差分包不能直接安装 |
+| Android | `Koyze-0.1.5-arm64-v8a.apk`<br>`Koyze-0.1.5-armeabi-v7a.apk`<br>`Koyze-0.1.5-x86_64.apk` | 按 ABI 拆分，已签名；旧版用户可在应用内检查更新。手动升级请下载对应架构的完整 APK，`.kzd` 差分包不能直接安装 |
 | Windows | `Koyze-Windows-x64.zip` | 免安装压缩包，解压后运行 `Koyze.exe` |
 | macOS | `Koyze-macOS.zip` | 未签名 `Koyze.app`，首次打开需在“隐私与安全性”中放行 |
 | Linux | `Koyze-Linux-x64.tar.gz` | 便携包，解压后运行 `koyze` |
 | iOS | `Koyze-Apple-ID-Sideload.ipa` | 未签名，需自行用 Apple ID 侧载；不含小组件与 Live Activity 扩展 |
-| HarmonyOS | `Koyze-0.1.4-ohos-arm64.hap`<br>`Koyze-0.1.4-ohos-x64.hap` | 已用发布证书签名，可直接 `hdc install`；真机用 arm64，x86_64 模拟器用 x64 |
+| HarmonyOS | `Koyze-0.1.5-ohos-arm64.hap`<br>`Koyze-0.1.5-ohos-x64.hap` | 已用发布证书签名，可直接 `hdc install`；真机用 arm64，x86_64 模拟器用 x64 |
 | Web | 源码自带 `webapp/` | 见下方 [Web](#web) 构建章节，自行编译托管 |
 | 校验 | `SHA256SUMS.txt`<br>`SHA256SUMS.<平台>.txt` | 全部产物的 SHA-256；另附按平台拆分的校验文件（android / ios / macos / windows / linux / harmonyos） |
 
@@ -76,6 +76,7 @@ Koyze 使用 Flutter 构建，把在线音乐平台的**元数据**（搜索、�
 
 - 基于 `libmpv` 与 `audio_service`，支持后台播放、媒体通知和系统媒体控制。
 - 支持顺序播放、随机播放、单曲循环、播放队列、进度拖动与前后 10 秒跳转。
+- 迷你播放器与全屏播放器共用封面样式，可在设置中预览并选择六种封面样式和六种切歌效果。
 - 自动预取后续歌曲并保存播放会话，可按设置在下次启动时恢复。
 - 支持 LRC、逐字歌词、翻译歌词、腾讯 QRC 与网易 YRC，逐字歌词可显示 KTV 填充效果；歌词文字可设置靠左、居中或靠右，并可调整模糊、字号与时间偏移，导入 TTF/OTF 自定义字体。Android、iOS 和 HarmonyOS 开启锁屏歌词后，系统媒体卡片的歌手栏会收到当前歌词行，实际显示取决于系统卡片样式和锁屏隐私设置。
 - 内置均衡器，提供预设与自定义频段调节；另有交叉馈送、响度均衡、播放淡入淡出、跳过开头静音、播放速度与实时频谱。均衡器由 libmpv 的音频滤镜链实现，在所有使用该引擎的原生平台可用。
