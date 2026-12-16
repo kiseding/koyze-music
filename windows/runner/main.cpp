@@ -99,6 +99,8 @@ Win32Window::Size DefaultWindowSize() {
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // 重启时等旧进程释放单实例互斥量和播放资源，再初始化 Flutter。
+  if (!WaitForPatchRestart(command_line)) return EXIT_FAILURE;
   HANDLE instance_mutex =
       CreateMutexW(nullptr, FALSE, L"Local\\KoyzeSingleInstance");
   if (instance_mutex && GetLastError() == ERROR_ALREADY_EXISTS) {

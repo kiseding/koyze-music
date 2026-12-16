@@ -3599,7 +3599,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get termsEntrySubtitle => '';
 
   @override
-  String get termsUpdated => 'Last updated: November 2026';
+  String get termsUpdated => 'Last updated: December 2026';
 
   @override
   String get termsPreamble =>
@@ -3639,7 +3639,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get termsSection5Body =>
-      'Playback history, playlists, settings and caches are stored on your device by default and are deleted when the App is uninstalled. The App does not collect personal information about what you play, and does not upload it to servers controlled by the developer.\n\nWhere you choose to enable cloud sync or sign in to a related service, the data necessary for that sync is uploaded to the corresponding service, and is used only to the extent the sync feature requires. The App’s backup and export functions let you keep your own copy of that data.';
+      'Playback history, playlists, settings and caches are stored on your device by default and are deleted when the App is uninstalled. The App does not collect personal information about what you play, and does not upload it to servers controlled by the developer.\n\nWhere you choose to enable cloud sync or sign in to a related service, the data necessary for that sync is uploaded to the corresponding service, and is used only to the extent the sync feature requires. The App’s backup and export functions let you keep your own copy of that data.\n\nAndroid, iOS, Windows, macOS and Linux builds that support in-app patches contact Shorebird at startup and during manual update checks. Patch checks and installation reports include a random anonymous installation ID, app and patch versions, platform and CPU architecture. They do not include your playback history or playlists.';
 
   @override
   String get termsSection6Title => '6. Disclaimer';
@@ -3714,6 +3714,68 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateIgnoreVersion => 'Skip this version';
+
+  @override
+  String get hotUpdateTitle => 'In-app patch';
+
+  @override
+  String hotUpdatePatch(Object number) {
+    return 'Patch $number';
+  }
+
+  @override
+  String get hotUpdateAvailable =>
+      'A patch is available for this version. Download it and restart Koyze to apply it without reinstalling the app.';
+
+  @override
+  String get hotUpdateDownload => 'Download patch';
+
+  @override
+  String get hotUpdateDownloading =>
+      'Downloading and verifying the patch. You can close this dialog.';
+
+  @override
+  String get hotUpdateReady => 'Patch ready';
+
+  @override
+  String get hotUpdateRollback => 'Patch withdrawn';
+
+  @override
+  String get hotUpdateRestartHint =>
+      'Changes take effect the next time Koyze starts. Restarting now stops playback.';
+
+  @override
+  String get hotUpdateIosRestartHint =>
+      'Changes take effect the next time Koyze starts. To apply them now, open the App Switcher, swipe up on Koyze, then reopen it. Closing the app stops playback.';
+
+  @override
+  String get hotUpdateRestartBusy =>
+      'Wait for music downloads or cloud sync to finish before restarting.';
+
+  @override
+  String get hotUpdateNoPatch => 'No new patch found';
+
+  @override
+  String get hotUpdateRestart => 'Restart now';
+
+  @override
+  String get hotUpdateLater => 'Later';
+
+  @override
+  String get hotUpdateRestartFailed =>
+      'Could not restart automatically. Quit Koyze completely and reopen it.';
+
+  @override
+  String get hotUpdateCheckFailed => 'Could not check for patches.';
+
+  @override
+  String get hotUpdateDownloadFailed =>
+      'The patch could not be installed. You can keep using this version.';
+
+  @override
+  String hotUpdateReleaseNotes(Object version) {
+    return '$version release notes';
+  }
 
   @override
   String get updateCheckFailed => 'Could not check for updates';

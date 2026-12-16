@@ -1,0 +1,88 @@
+name: Publish Shorebird patch
+run-name: Patch ${{ inputs.base_version }} (${{ inputs.platform }}, ${{ inputs.track }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_version:
+        description: '已发布的基线，填写 pubspec 的 x.y.z+构建号（Android 不加 ABI 偏移）'
+        type: string
+        required: true
+      platform:
+        description: '目标平台（Android 包含全部三种架构）'
+        type: choice
+        options: [all, android, ios, windows, macos, linux]
+        default: all
+        required: true
+      track:
+        description: 'staging 用于测试，stable 发布给用户'
+        type: choice
+        options: [staging, stable]
+        default: staging
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: patch-${{ inputs.base_version }}
+  cancel-in-progress: false
+
+jobs:
+  patch:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platform == 'all' && '["android","ios","windows","macos","linux"]' || format('["{0}"]', inputs.platform)) }}
+    runs-on: ${{ matrix.platform == 'windows' && 'windows-2022' || (matrix.platform == 'ios' || matrix.platform == 'macos') && 'macos-15-intel' || 'ubuntu-latest' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Prepare Android build
+        if: matrix.platform == 'android'
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp android/init.gradle "$HOME/.gradle/init.d/gcs-maven-central.gradle"
+      - name: Install Linux desktop build dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libsecret-1-dev libjsoncpp-dev
+      - uses: shorebirdtech/setup-shorebird@2735756df02d15fa193960618e941c3d2f22d867 # v1.5.0
+        with:
+          shorebird-version: '1.6.157'
+          flutter-version: '3.44.9'
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+      - name: Install CocoaPods dependencies
+        if: matrix.platform == 'ios'
+        working-directory: ios
+        run: pod install
+      - name: Configure Android release signing
+        if: matrix.platform == 'android'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: bash .github/scripts/configure_android_signing.sh
+      - name: Publish patches for the selected base
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          SHOREBIRD_APP_ID: ${{ vars.SHOREBIRD_APP_ID }}
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          BASE_VERSION: ${{ inputs.base_version }}
+          TRACK: ${{ inputs.track }}
+        run: bash .github/scripts/shorebird.sh patch "$PLATFORM"
+      - name: Clean up Android release signing material
+        if: always() && matrix.platform == 'android'
+        run: rm -f android/app/release.jks android/key.properties

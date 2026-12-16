@@ -37,6 +37,8 @@ import '../../player/platform/android_floating_player.dart';
 import '../../player/domain/player_backdrop.dart';
 import '../../player/presentation/player_backdrop_sheet.dart';
 import '../../player/presentation/widgets/spectrum_style_sheet.dart';
+import '../../updates/domain/hot_update_service.dart';
+import '../../updates/presentation/hot_update_provider.dart';
 import '../../updates/presentation/update_sheet.dart';
 import '../../updates/domain/update_service.dart';
 import '../../player/presentation/player_provider.dart';
@@ -410,6 +412,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final glassBlur = ref.watch(glassBlurProvider);
     final followsCover = ref.watch(coverThemedAccentProvider);
     final spectrumSupported = ref.watch(playerSpectrumSupportedProvider);
+    final patch = ref.watch(hotUpdateProvider);
 
     const toneSources = Color(0xFF38BDF8);
     const toneDownloads = Color(0xFF06B6D4);
@@ -1267,8 +1270,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         entries: [
           SettingsEntry(
             title: s.checkUpdates,
+            subtitle: switch (patch.phase) {
+              HotUpdatePhase.ready => s.hotUpdateReady,
+              HotUpdatePhase.rollback => s.hotUpdateRollback,
+              HotUpdatePhase.available => s.hotUpdateTitle,
+              HotUpdatePhase.downloading => s.hotUpdateDownloading,
+              HotUpdatePhase.downloadFailed => s.hotUpdateDownloadFailed,
+              _ => '',
+            },
             trailing: Text(
-              kAppVersionLabel,
+              [
+                kAppVersionLabel,
+                if (patch.current case final number?) s.hotUpdatePatch(number),
+              ].join(' · '),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: settingsRowSubtitleStyle(AppColors.secondaryText(context)),
@@ -1283,6 +1297,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               '版本',
               'version',
               '新版本',
+              '热更新',
+              '补丁',
+              'patch',
             ],
             onTap: () => showUpdateSheet(context),
           ),

@@ -6455,7 +6455,7 @@ abstract class AppLocalizations {
   /// No description provided for @termsUpdated.
   ///
   /// In en, this message translates to:
-  /// **'Last updated: November 2026'**
+  /// **'Last updated: December 2026'**
   String get termsUpdated;
 
   /// No description provided for @termsPreamble.
@@ -6521,7 +6521,7 @@ abstract class AppLocalizations {
   /// No description provided for @termsSection5Body.
   ///
   /// In en, this message translates to:
-  /// **'Playback history, playlists, settings and caches are stored on your device by default and are deleted when the App is uninstalled. The App does not collect personal information about what you play, and does not upload it to servers controlled by the developer.\n\nWhere you choose to enable cloud sync or sign in to a related service, the data necessary for that sync is uploaded to the corresponding service, and is used only to the extent the sync feature requires. The App’s backup and export functions let you keep your own copy of that data.'**
+  /// **'Playback history, playlists, settings and caches are stored on your device by default and are deleted when the App is uninstalled. The App does not collect personal information about what you play, and does not upload it to servers controlled by the developer.\n\nWhere you choose to enable cloud sync or sign in to a related service, the data necessary for that sync is uploaded to the corresponding service, and is used only to the extent the sync feature requires. The App’s backup and export functions let you keep your own copy of that data.\n\nAndroid, iOS, Windows, macOS and Linux builds that support in-app patches contact Shorebird at startup and during manual update checks. Patch checks and installation reports include a random anonymous installation ID, app and patch versions, platform and CPU architecture. They do not include your playback history or playlists.'**
   String get termsSection5Body;
 
   /// No description provided for @termsSection6Title.
@@ -6649,6 +6649,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skip this version'**
   String get updateIgnoreVersion;
+
+  /// No description provided for @hotUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app patch'**
+  String get hotUpdateTitle;
+
+  /// No description provided for @hotUpdatePatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Patch {number}'**
+  String hotUpdatePatch(Object number);
+
+  /// No description provided for @hotUpdateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'A patch is available for this version. Download it and restart Koyze to apply it without reinstalling the app.'**
+  String get hotUpdateAvailable;
+
+  /// No description provided for @hotUpdateDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download patch'**
+  String get hotUpdateDownload;
+
+  /// No description provided for @hotUpdateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading and verifying the patch. You can close this dialog.'**
+  String get hotUpdateDownloading;
+
+  /// No description provided for @hotUpdateReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Patch ready'**
+  String get hotUpdateReady;
+
+  /// No description provided for @hotUpdateRollback.
+  ///
+  /// In en, this message translates to:
+  /// **'Patch withdrawn'**
+  String get hotUpdateRollback;
+
+  /// No description provided for @hotUpdateRestartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes take effect the next time Koyze starts. Restarting now stops playback.'**
+  String get hotUpdateRestartHint;
+
+  /// No description provided for @hotUpdateIosRestartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes take effect the next time Koyze starts. To apply them now, open the App Switcher, swipe up on Koyze, then reopen it. Closing the app stops playback.'**
+  String get hotUpdateIosRestartHint;
+
+  /// No description provided for @hotUpdateRestartBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for music downloads or cloud sync to finish before restarting.'**
+  String get hotUpdateRestartBusy;
+
+  /// No description provided for @hotUpdateNoPatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No new patch found'**
+  String get hotUpdateNoPatch;
+
+  /// No description provided for @hotUpdateRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart now'**
+  String get hotUpdateRestart;
+
+  /// No description provided for @hotUpdateLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get hotUpdateLater;
+
+  /// No description provided for @hotUpdateRestartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restart automatically. Quit Koyze completely and reopen it.'**
+  String get hotUpdateRestartFailed;
+
+  /// No description provided for @hotUpdateCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check for patches.'**
+  String get hotUpdateCheckFailed;
+
+  /// No description provided for @hotUpdateDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The patch could not be installed. You can keep using this version.'**
+  String get hotUpdateDownloadFailed;
+
+  /// No description provided for @hotUpdateReleaseNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'{version} release notes'**
+  String hotUpdateReleaseNotes(Object version);
 
   /// No description provided for @updateCheckFailed.
   ///

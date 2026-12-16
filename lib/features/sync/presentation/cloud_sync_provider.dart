@@ -140,6 +140,13 @@ final class CloudSyncNotifier extends BuildlessNotifier<CloudSyncState> {
   Timer? _periodic;
   Timer? _retry;
   Future<void>? _running;
+
+  // fullResync 不改变界面阶段，重启前也要等它和远端数据写入完成。
+  bool get isSyncing =>
+      _running != null ||
+      _applyingRemote ||
+      value.phase == CloudSyncPhase.syncing;
+
   bool _dirty = false;
   bool _uploadOnlyDirty = false;
   bool _foreground = true;

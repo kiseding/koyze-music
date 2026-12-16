@@ -10,8 +10,11 @@ import '../../../core/platform/app_clipboard.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/koyze_modal.dart';
 import '../../../l10n/app_strings.dart';
+import '../domain/hot_update_service.dart';
 import '../domain/source_updates.dart';
 import '../domain/update_service.dart';
+import 'hot_update_dialog.dart';
+import 'hot_update_provider.dart';
 import 'release_notes.dart';
 
 final updateServiceProvider = Provider<UpdateService>((ref) => UpdateService());
@@ -47,13 +50,22 @@ Future<void> openProject(BuildContext context, {String? tag}) async {
 }
 
 bool _showing = false;
-Future<void> showUpdateSheet(BuildContext context, {AppUpdate? update}) async {
+bool get updateSheetShowing => _showing;
+int _shownCount = 0;
+int get updateSheetShownCount => _shownCount;
+
+Future<void> showUpdateSheet(
+  BuildContext context, {
+  AppUpdate? update,
+  bool checked = false,
+}) async {
   if (_showing) return;
   _showing = true;
+  _shownCount++;
   try {
     await showKoyzeDialog<void>(
       context: context,
-      builder: (_) => UpdateSheet(update: update),
+      builder: (_) => UpdateSheet(update: update, checked: checked),
     );
   } finally {
     _showing = false;
@@ -61,8 +73,9 @@ Future<void> showUpdateSheet(BuildContext context, {AppUpdate? update}) async {
 }
 
 class UpdateSheet extends ConsumerStatefulWidget {
-  const UpdateSheet({super.key, this.update});
+  const UpdateSheet({super.key, this.update, this.checked = false});
   final AppUpdate? update;
+  final bool checked;
 
   @override
   ConsumerState<UpdateSheet> createState() => _UpdateSheetState();
@@ -81,7 +94,12 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
   void initState() {
     super.initState();
     _update = widget.update;
-    if (_update == null) _check();
+    final patch = ref.read(hotUpdateProvider);
+    if (_update == null &&
+        !widget.checked &&
+        patch.phase != HotUpdatePhase.downloading) {
+      _check();
+    }
   }
 
   @override
@@ -94,14 +112,21 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
     setState(() {
       _checking = true;
       _failed = false;
+      _update = null;
     });
+    final patch = ref.read(hotUpdateProvider.notifier).check();
     try {
-      _update = await ref
+      final release = ref
           .read(updateServiceProvider)
           .check(includeCurrent: true);
+      // 已下载的补丁可以离线生效，避免 GitHub 超时一直挡着重启操作。
+      _update = await (ref.read(hotUpdateProvider).needsRestart
+          ? release.timeout(const Duration(seconds: 3))
+          : release);
     } catch (_) {
       _failed = true;
     } finally {
+      if (_update == null || _update!.isCurrent) await patch;
       if (mounted) setState(() => _checking = false);
     }
   }
@@ -160,6 +185,16 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final update = _update;
+    final patch = ref.watch(hotUpdateProvider);
+    final hasNewRelease = update != null && !update.isCurrent;
+    if (!_checking && !hasNewRelease && patch.actionable) {
+      return HotUpdateDialog(patch: patch, release: update);
+    }
+    final patchFailed =
+        !hasNewRelease && patch.phase == HotUpdatePhase.checkFailed;
+    final latest = patch.phase == HotUpdatePhase.current
+        ? s.hotUpdateNoPatch
+        : s.updateLatest;
     final progress = _progress;
     final bytes = update?.delta?.size ?? update?.sizeBytes ?? 0;
     final secondaryStyle = TextButton.styleFrom(
@@ -170,23 +205,32 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
       scrollable: true,
       maxWidth: 500,
       title: Text(
-        update == null
+        _checking || update == null || patchFailed
             ? s.checkUpdates
             : update.isCurrent
-            ? s.updateLatest
+            ? latest
             : s.updateAvailable(update.tag),
       ),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(s.checkUpdatesSubtitle(kAppVersion)),
+          Text(
+            [
+              s.checkUpdatesSubtitle(kAppVersion),
+              if (patch.current case final current?) s.hotUpdatePatch(current),
+            ].join(' · '),
+          ),
           const SizedBox(height: 14),
+          if (patchFailed && !_checking) Text(s.hotUpdateCheckFailed),
           if (_checking)
             const LinearProgressIndicator()
-          else if (update == null)
-            Text(_failed ? s.updateCheckFailed : s.updateLatest)
-          else ...[
+          else if (update == null) ...[
+            if (_failed)
+              Text(s.updateCheckFailed)
+            else if (!patchFailed)
+              Text(latest),
+          ] else ...[
             Text(
               s.updateNotes,
               style: const TextStyle(fontWeight: FontWeight.bold),
@@ -233,7 +277,7 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
             onPressed: _ignoring ? null : () => _ignoreVersion(update),
             child: Text(s.updateIgnoreVersion),
           ),
-        if (update == null && _failed)
+        if (!_checking && ((update == null && _failed) || patchFailed))
           TextButton(onPressed: _check, child: Text(s.retry)),
         if (update != null && progress == null)
           FilledButton(

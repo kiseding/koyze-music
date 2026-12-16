@@ -1,0 +1,24 @@
+name: Build Shorebird baseline
+description: Build a release locally, leaving publication until the platform package passes its checks
+inputs:
+  platform:
+    description: Shorebird release target
+    required: true
+  app-id:
+    description: Shorebird app ID
+    required: true
+  token:
+    description: Shorebird publishing token
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: shorebirdtech/setup-shorebird@2735756df02d15fa193960618e941c3d2f22d867 # v1.5.0
+      with:
+        shorebird-version: '1.6.157'
+    - shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+        SHOREBIRD_APP_ID: ${{ inputs.app-id }}
+        SHOREBIRD_TOKEN: ${{ inputs.token }}
+      run: bash .github/scripts/shorebird.sh release "$PLATFORM"

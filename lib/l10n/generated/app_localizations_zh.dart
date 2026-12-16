@@ -3478,7 +3478,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get termsEntrySubtitle => '';
 
   @override
-  String get termsUpdated => '最后更新：2026 年 11 月';
+  String get termsUpdated => '最后更新：2026 年 12 月';
 
   @override
   String get termsPreamble =>
@@ -3517,7 +3517,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get termsSection5Body =>
-      '本应用的播放记录、歌单、设置与缓存默认保存在用户设备本地，卸载本应用时一并删除。本应用不收集与播放内容相关的个人信息，也不将其上传至开发者控制的服务器。\n\n用户主动启用云同步或登录相关服务时，为实现同步所必需的数据会上传至相应服务，其使用范围以同步功能本身为限。用户可通过应用内提供的备份与导出功能，自行留存数据副本。';
+      '本应用的播放记录、歌单、设置与缓存默认保存在用户设备本地，卸载本应用时一并删除。本应用不收集与播放内容相关的个人信息，也不将其上传至开发者控制的服务器。\n\n用户主动启用云同步或登录相关服务时，为实现同步所必需的数据会上传至相应服务，其使用范围以同步功能本身为限。用户可通过应用内提供的备份与导出功能，自行留存数据副本。\n\n支持热更新的 Android、iOS、Windows、macOS 和 Linux 版本在启动和手动检查更新时会连接 Shorebird。检查补丁和报告安装结果时会发送随机生成的匿名安装标识、应用与补丁版本、平台和处理器架构等信息，不包含播放记录或歌单。';
 
   @override
   String get termsSection6Title => '六、免责声明';
@@ -3588,6 +3588,63 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateIgnoreVersion => '忽略本次';
+
+  @override
+  String get hotUpdateTitle => '应用内热更新';
+
+  @override
+  String hotUpdatePatch(Object number) {
+    return '补丁 $number';
+  }
+
+  @override
+  String get hotUpdateAvailable =>
+      '当前版本有新的界面或功能补丁。下载后重新启动 Koyze 即可生效，无需重新安装应用。';
+
+  @override
+  String get hotUpdateDownload => '下载补丁';
+
+  @override
+  String get hotUpdateDownloading => '正在下载并校验补丁，关闭弹窗后会继续。';
+
+  @override
+  String get hotUpdateReady => '补丁已就绪';
+
+  @override
+  String get hotUpdateRollback => '当前补丁已撤回';
+
+  @override
+  String get hotUpdateRestartHint => '下次完整启动 Koyze 时生效。立即重启会停止播放。';
+
+  @override
+  String get hotUpdateIosRestartHint =>
+      '下次完整启动 Koyze 时生效。要立即应用，请打开 App 切换器，上滑关闭 Koyze，再重新打开。关闭应用会停止播放。';
+
+  @override
+  String get hotUpdateRestartBusy => '请等歌曲下载或云同步完成后再重启。';
+
+  @override
+  String get hotUpdateNoPatch => '未发现新的补丁';
+
+  @override
+  String get hotUpdateRestart => '立即重启';
+
+  @override
+  String get hotUpdateLater => '稍后';
+
+  @override
+  String get hotUpdateRestartFailed => '无法自动重启，请完全退出 Koyze 后重新打开。';
+
+  @override
+  String get hotUpdateCheckFailed => '暂时无法检查热更新。';
+
+  @override
+  String get hotUpdateDownloadFailed => '补丁未能安装，当前版本仍可使用。';
+
+  @override
+  String hotUpdateReleaseNotes(Object version) {
+    return '$version 发行说明';
+  }
 
   @override
   String get updateCheckFailed => '暂时无法检查更新';

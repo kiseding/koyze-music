@@ -30,6 +30,30 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    let windowChannel = FlutterMethodChannel(
+      name: "koyze/window", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    windowChannel.setMethodCallHandler { call, result in
+      guard call.method == "restartForPatch" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      // 默认打开会唤回当前窗口。确认启动了另一个进程后再退出。
+      let configuration = NSWorkspace.OpenConfiguration()
+      configuration.createsNewApplicationInstance = true
+      NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) {
+        application, error in
+        DispatchQueue.main.async {
+          guard error == nil, let application = application,
+                application.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+            result(false)
+            return
+          }
+          result(true)
+          NSApp.terminate(nil)
+        }
+      }
+    }
+
     super.awakeFromNib()
   }
 

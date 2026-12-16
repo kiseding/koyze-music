@@ -238,6 +238,24 @@ class S {
   String updateAvailable(String v) => _l10n.updateAvailable(v);
   String get updateLatest => _l10n.updateLatest;
   String get updateIgnoreVersion => _l10n.updateIgnoreVersion;
+  String get hotUpdateTitle => _l10n.hotUpdateTitle;
+  String hotUpdatePatch(int number) => _l10n.hotUpdatePatch(number);
+  String get hotUpdateAvailable => _l10n.hotUpdateAvailable;
+  String get hotUpdateDownload => _l10n.hotUpdateDownload;
+  String get hotUpdateDownloading => _l10n.hotUpdateDownloading;
+  String get hotUpdateReady => _l10n.hotUpdateReady;
+  String get hotUpdateRollback => _l10n.hotUpdateRollback;
+  String get hotUpdateRestartHint => _l10n.hotUpdateRestartHint;
+  String get hotUpdateIosRestartHint => _l10n.hotUpdateIosRestartHint;
+  String get hotUpdateRestartBusy => _l10n.hotUpdateRestartBusy;
+  String get hotUpdateNoPatch => _l10n.hotUpdateNoPatch;
+  String get hotUpdateRestart => _l10n.hotUpdateRestart;
+  String get hotUpdateLater => _l10n.hotUpdateLater;
+  String get hotUpdateRestartFailed => _l10n.hotUpdateRestartFailed;
+  String get hotUpdateCheckFailed => _l10n.hotUpdateCheckFailed;
+  String get hotUpdateDownloadFailed => _l10n.hotUpdateDownloadFailed;
+  String hotUpdateReleaseNotes(String version) =>
+      _l10n.hotUpdateReleaseNotes(version);
   String get updateCheckFailed => _l10n.updateCheckFailed;
   String get updateDownloadInstall => _l10n.updateDownloadInstall;
   String updateDownloading(int p) => _l10n.updateDownloading(p);

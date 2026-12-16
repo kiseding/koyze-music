@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import com.jakewharton.processphoenix.ProcessPhoenix
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -84,6 +85,12 @@ class MainActivity : AudioServiceActivity() {
                         "abi" to Build.SUPPORTED_ABIS.firstOrNull { it in listOf("arm64-v8a", "armeabi-v7a", "x86_64") },
                         "basePath" to applicationInfo.sourceDir
                     ))
+                    // 后台音频服务可在 Activity 销毁后继续运行。补丁需要整个进程重启。
+                    "restartForPatch" -> result.success(
+                        !isFinishing && !isDestroyed && hasWindowFocus() && runCatching {
+                            ProcessPhoenix.triggerRebirth(this, MainActivity::class.java)
+                        }.isSuccess
+                    )
                     "openProject" -> {
                         val url = call.argument<String>("url").orEmpty()
                         result.success(url.startsWith("https://github.com/kiseding/koyze-music") &&

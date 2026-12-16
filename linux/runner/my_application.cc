@@ -1,6 +1,7 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#include <unistd.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
@@ -101,6 +102,21 @@ static void set_application_icon(GtkWindow* window) {
   gtk_window_set_default_icon_from_file(icon_path, nullptr);
 }
 
+static void on_window_method_call(FlMethodChannel*, FlMethodCall* call,
+                                  gpointer) {
+  if (g_strcmp0(fl_method_call_get_name(call), "restartForPatch") != 0) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  // 替换进程映像，让 Flutter 和 MPRIS 完整重建。成功时不会返回旧引擎。
+  g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
+  if (executable != nullptr) {
+    execl(executable, executable, static_cast<char*>(nullptr));
+  }
+  g_autoptr(FlValue) failed = fl_value_new_bool(FALSE);
+  fl_method_call_respond_success(call, failed, nullptr);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -163,6 +179,12 @@ static void my_application_activate(GApplication* application) {
   FlEngine* engine = fl_view_get_engine(view);
   if (engine != nullptr) {
     g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+    g_autoptr(FlMethodChannel) window_channel = fl_method_channel_new(
+        fl_engine_get_binary_messenger(engine), "koyze/window",
+        FL_METHOD_CODEC(codec));
+    fl_method_channel_set_method_call_handler(
+        window_channel, on_window_method_call, nullptr, nullptr);
+
     FlMethodChannel* media_channel = fl_method_channel_new(
         fl_engine_get_binary_messenger(engine), "koyze/desktop_media",
         FL_METHOD_CODEC(codec));

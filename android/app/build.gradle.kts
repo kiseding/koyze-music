@@ -46,6 +46,13 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // 单 ABI 的 Shorebird 包也要过滤插件自带的其他架构原生库。
+        providers.gradleProperty("koyzeShorebirdAbi").orNull?.let { abi ->
+            ndk {
+                abiFilters.clear()
+                abiFilters.add(abi)
+            }
+        }
     }
 
     signingConfigs {
@@ -84,4 +91,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("com.jakewharton:process-phoenix:3.0.0")
 }

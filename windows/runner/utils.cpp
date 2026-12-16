@@ -5,7 +5,46 @@
 #include <stdio.h>
 #include <windows.h>
 
+#include <cwchar>
 #include <iostream>
+
+namespace {
+constexpr wchar_t kRestartPrefix[] = L"--koyze-restart-after=";
+}
+
+bool StartPatchRestart() {
+  // 直接启动当前 exe，保留便携版所在目录和含空格的 Unicode 路径。
+  constexpr DWORD capacity = 32768;
+  std::wstring path(capacity, L'\0');
+  const DWORD length = GetModuleFileNameW(nullptr, path.data(), capacity);
+  if (length == 0 || length >= capacity) return false;
+  path.resize(length);
+  std::wstring command = L"\"" + path + L"\" " + kRestartPrefix +
+                         std::to_wstring(GetCurrentProcessId());
+  STARTUPINFOW startup{};
+  startup.cb = static_cast<DWORD>(sizeof(startup));
+  PROCESS_INFORMATION process{};
+  if (!CreateProcessW(path.c_str(), command.data(), nullptr, nullptr, FALSE,
+                      0, nullptr, nullptr, &startup, &process)) {
+    return false;
+  }
+  CloseHandle(process.hThread);
+  CloseHandle(process.hProcess);
+  return true;
+}
+
+bool WaitForPatchRestart(const wchar_t* command_line) {
+  const size_t length = std::wcslen(kRestartPrefix);
+  if (std::wcsncmp(command_line, kRestartPrefix, length) != 0) return true;
+  wchar_t* end = nullptr;
+  const DWORD pid = std::wcstoul(command_line + length, &end, 10);
+  if (pid == 0 || *end != L'\0' || pid == GetCurrentProcessId()) return false;
+  HANDLE previous = OpenProcess(SYNCHRONIZE, FALSE, pid);
+  if (!previous) return GetLastError() == ERROR_INVALID_PARAMETER;
+  const DWORD status = WaitForSingleObject(previous, 30000);
+  CloseHandle(previous);
+  return status == WAIT_OBJECT_0;
+}
 
 void CreateAndAttachConsole() {
   if (::AllocConsole()) {
@@ -33,6 +72,9 @@ std::vector<std::string> GetCommandLineArguments() {
 
   // Skip the first argument as it's the binary name.
   for (int i = 1; i < argc; i++) {
+    if (std::wcsncmp(argv[i], kRestartPrefix, std::wcslen(kRestartPrefix)) == 0) {
+      continue;
+    }
     command_line_arguments.push_back(Utf8FromUtf16(argv[i]));
   }
 

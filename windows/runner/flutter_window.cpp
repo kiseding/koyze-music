@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "utils.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -40,6 +41,10 @@ bool FlutterWindow::OnCreate() {
         } else if (call.method_name() == "exitApplication") {
           result->Success();
           ExitApplication();
+        } else if (call.method_name() == "restartForPatch") {
+          const bool started = StartPatchRestart();
+          result->Success(flutter::EncodableValue(started));
+          if (started) ExitApplication();
         } else if (call.method_name() == "startDragging") {
           ReleaseCapture();
           SendMessage(GetHandle(), WM_NCLBUTTONDOWN, HTCAPTION, 0);

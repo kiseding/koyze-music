@@ -31,7 +31,9 @@ jobs:
     # 原因同 build-macos.yml：arm64 池无容量时改走 x64 池。iOS 设备目标
     # 恒为 arm64，构建主机的架构不影响产出的 IPA。
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
-    timeout-minutes: 60
+    timeout-minutes: 90
+    env:
+      SHOREBIRD_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SHOREBIRD_APP_ID != '' && !inputs.probe }}
 
     steps:
       - name: Check out repository
@@ -48,9 +50,7 @@ jobs:
             echo "::error::pubspec.yaml does not declare a version"
             exit 1
           fi
-          IFS=. read -r ref_major ref_minor _ <<< "$ref_version"
-          IFS=. read -r pubspec_major pubspec_minor _ <<< "${pubspec_version%%+*}"
-          if [ "$ref_major.$ref_minor" != "$pubspec_major.$pubspec_minor" ]; then
+          if [ "$ref_version" != "${pubspec_version%%+*}" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match pubspec version $pubspec_version; bump pubspec.yaml before tagging"
             exit 1
           fi
@@ -111,6 +111,7 @@ jobs:
           done
 
       - name: Build unsigned iOS app
+        if: env.SHOREBIRD_RELEASE != 'true'
         env:
           # 探针包走和正式包完全相同的编译路径（--release），只多一个编译期
           # 常量，这样量到的帧耗时才代表真实体验。dart-define 用 env 展开：
@@ -118,16 +119,29 @@ jobs:
           PROBE_DEFINE: ${{ inputs.probe && '--dart-define=KOYZE_PROBE=true' || '' }}
         run: flutter build ios --release --no-codesign $PROBE_DEFINE
 
+      - name: Build Shorebird release
+        if: env.SHOREBIRD_RELEASE == 'true'
+        uses: ./.github/actions/shorebird-release
+        with:
+          platform: ios
+          app-id: ${{ vars.SHOREBIRD_APP_ID }}
+          token: ${{ secrets.SHOREBIRD_TOKEN }}
+
       - name: Package and validate Apple ID sideload IPA
+        shell: bash
         run: |
           set -euo pipefail
-          test -d build/ios/iphoneos/Runner.app
-          test -f build/ios/iphoneos/Runner.app/PrivacyInfo.xcprivacy
-          plutil -lint build/ios/iphoneos/Runner.app/PrivacyInfo.xcprivacy
+          if [[ "$SHOREBIRD_RELEASE" == true ]]; then
+            source_app="${IOS_APP:?Missing Shorebird xcarchive}"
+          else
+            source_app=build/ios/iphoneos/Runner.app
+          fi
+          test -d "$source_app"
+          plutil -lint "$source_app/PrivacyInfo.xcprivacy"
           rm -rf build/ios/ipa-sideload
           mkdir -p build/ios/ipa-sideload/Payload
           app=build/ios/ipa-sideload/Payload/Runner.app
-          ditto build/ios/iphoneos/Runner.app "$app"
+          ditto "$source_app" "$app"
           commit="$(git rev-parse HEAD)"
           test "$commit" = "$GITHUB_SHA"
           /usr/libexec/PlistBuddy -c "Add :KoyzeSourceCommit string $commit" "$app/Info.plist"
@@ -144,6 +158,34 @@ jobs:
           unzip -Z1 build/ios/Koyze-Apple-ID-Sideload.ipa | grep -qx 'Payload/Runner.app/Info.plist'
           unzip -Z1 build/ios/Koyze-Apple-ID-Sideload.ipa | grep -qx 'Payload/Runner.app/PrivacyInfo.xcprivacy'
           ! unzip -Z1 build/ios/Koyze-Apple-ID-Sideload.ipa | grep -q '/PlugIns/'
+
+      # --no-codesign 的基线不能由 shorebird preview 安装。测试副本仅修改
+      # SDK 的频道字段，沿用同一份 Dart 二进制，在签名前制作，不放入 Release。
+      - name: Prepare staging IPA for manual signing
+        if: env.SHOREBIRD_RELEASE == 'true'
+        working-directory: build/ios/ipa-sideload
+        run: |
+          set -euo pipefail
+          config=Payload/Runner.app/Frameworks/App.framework/flutter_assets/shorebird.yaml
+          test -s "$config"
+          printf '\nchannel: staging\n' >> "$config"
+          ditto -c -k --sequesterRsrc --keepParent Payload "$RUNNER_TEMP/Koyze-staging.ipa"
+          unzip -t "$RUNNER_TEMP/Koyze-staging.ipa"
+
+      - name: Upload staging IPA for testing
+        if: env.SHOREBIRD_RELEASE == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Koyze-iOS-staging-${{ github.sha }}
+          path: ${{ runner.temp }}/Koyze-staging.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish verified Shorebird baseline
+        if: env.SHOREBIRD_RELEASE == 'true'
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: shorebird release --upload-from build/shorebird
 
       - name: Upload Apple ID sideload IPA
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -164,7 +206,7 @@ jobs:
       # 分片必须和产物一起上传。这里不能只写 .ipa —— 漏掉分片，汇总
       # workflow 会一直等不到 SHA256SUMS.ios.txt，白等 25 分钟才超时失败。
       - name: Upload iOS IPA to Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && !inputs.probe
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ github.ref_name }}

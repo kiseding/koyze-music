@@ -19,6 +19,8 @@ class PlaybackSessionStore {
   String? _lastContextJson;
   Future<void> _pendingWrite = Future<void>.value();
 
+  Future<void> get persistenceIdle => _pendingWrite;
+
   Future<PlaybackSession?> load() async {
     try {
       final storage = await _load();

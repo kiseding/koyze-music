@@ -30,7 +30,7 @@ Koyze 使用 Flutter 构建，把在线音乐平台的**元数据**（搜索、�
 
 ## 下载
 
-前往 [Releases](https://github.com/kiseding/koyze-music/releases) 获取当前版本 `v0.1.4` 的构建产物。安装后可在「设置 → 检查更新」查看本版完整更新说明。
+前往 [Releases](https://github.com/kiseding/koyze-music/releases) 获取当前版本 `v0.1.4` 的构建产物。安装后可在「设置 → 关于 → 检查更新」查看本版完整更新说明。
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
@@ -218,6 +218,32 @@ keyPassword=your-key-password
 ```bash
 flutter build apk --release --split-per-abi
 ```
+
+### 应用内热更新
+
+Android、iOS、Windows、macOS 和 Linux **首次都要安装一次启用 Shorebird 的完整版本**。已发布的 `v0.1.4` 和普通 Flutter 构建仍使用原有的 GitHub 整包更新。之后，Koyze 在启动时和「设置 → 关于 → 检查更新」中检查当前版本的补丁。有新正式版时优先提示正式版。
+
+点击「下载补丁」后，应用会在后台下载并校验签名。关闭弹窗可以继续听歌，下载完成不会打断播放。补丁在下次完整启动时生效，切到后台再回来不会生效。重启后可在「检查更新」旁查看当前补丁编号。
+
+| 平台 | 如何应用补丁 |
+| --- | --- |
+| Android、Windows、macOS、Linux | 选「稍后」或「立即重启」。立即重启会停止播放，需先等歌曲下载和云同步完成。Windows 缩到托盘仍在运行，手动重启时请彻底退出。 |
+| iOS（含个人 Apple ID 侧载） | 在 App 切换器里上滑关闭 Koyze，再重新打开。自签时保留原版本号、构建号和 `shorebird.yaml`。补丁不会延长签名有效期，免费 Apple ID 的[描述文件仍需每 7 天续签](https://developer.apple.com/support/compare-memberships/)。 |
+
+Flutter 界面和 Dart 功能可通过补丁更新，无需系统安装器。原生播放器、插件原生代码、系统权限、Flutter 引擎和当前基线不支持的资源变动仍需新版完整安装包。Android 的 `.kzd` 用于还原完整 APK，安装步骤与整包升级相同。HarmonyOS 继续使用 HAP，Web 部署后刷新页面即可。
+
+**维护者配置**
+
+1. 打开 [Shorebird 控制台](https://console.shorebird.dev)，选择所属组织。如果显示 **0 apps**，请先[安装 CLI](https://docs.shorebird.dev/getting-started/)，运行 `shorebird login`，将项目的 `pubspec.yaml` 复制到空的临时目录，在该目录运行 [`shorebird init --display-name Koyze`](https://docs.shorebird.dev/code-push/initialize/)。生成的 `shorebird.yaml` 里的 `app_id` 就是五个平台共用的应用 ID。如果已有 Koyze，直接点进应用，复制网址中 `/apps/` 后的那一段，或运行 `shorebird apps list` 查看 Koyze 所在行的第一列。`/orgs/` 后面的数字是组织编号。
+2. 在 GitHub 仓库 **Settings → Secrets and variables → Actions** 中，选 **Variables → New repository variable**，名称填 `SHOREBIRD_APP_ID`，值填应用 ID。再选 **Secrets → New repository secret**，名称填 `SHOREBIRD_TOKEN`，值填有发布权限的 [Shorebird API 密钥](https://console.shorebird.dev/account/api-keys)。工作流直接读取仓库级配置。Android 沿用已有发布签名。CI 临时生成 `shorebird.yaml`，关闭自动下载，启用托管签名与严格验证，构建结束后恢复项目文件。
+3. 递增版本和构建号，推送匹配 `pubspec.yaml` 的 `vX.Y.Z` 标签。五个平台会校验基线并上传编译产物到 Shorebird，再按原格式分发到 GitHub Releases。未配置 App ID 时使用普通 Flutter 构建。已配置 App ID 但缺少密钥时构建会报错。
+4. 基于已发布的代码制作补丁，保持版本和构建号一致。在 Actions 手动运行 [Publish Shorebird patch](.github/workflows/patch.yml)，选择分支和目标平台（`all` 或单个平台）。`base_version` 一律填 `pubspec.yaml` 的 `X.Y.Z+N`。Android 的 `armeabi-v7a`、`arm64-v8a`、`x86_64` 分别自动加上 `1000`、`2000`、`4000` 的构建号偏移。其余平台使用原始版本。
+5. 默认发到 `staging`。Android 和桌面端可在相应宿主机上运行 `shorebird preview --platform <平台> --track staging --app-id <应用ID> --release-version <实际基线版本>`，Android 需计入对应架构的偏移。iOS 从该标签的 [iOS 构建任务](.github/workflows/build-ios.yml) 下载 `Koyze-iOS-staging-<提交号>`，自行签名其中的 `Koyze-staging.ipa`。这个测试包只保留在 Actions 中 30 天，正式发布的 IPA 仍使用 `stable`。
+6. 在测试设备上检查补丁、下载、完全重启并核对补丁编号，然后在 Shorebird 控制台将对应基线和平台的补丁推广到 `stable`。工作流也可直接选择 `stable`。撤回时核对各平台及 Android 的三个基线，客户端检查到撤回后会提示重启。详见 [Shorebird 测试与发布说明](https://docs.shorebird.dev/code-push/guides/staging-patches/)。
+
+补丁由 Shorebird 托管和分发，无需自建服务器或部署 Koyze 云同步。[免费 Hobby 计划](https://shorebird.dev/pricing/)每月包含 5,000 次成功安装，五个平台共享额度。[达到上限](https://docs.shorebird.dev/code-push/troubleshooting/#what-your-users-get-at-the-install-limit)后，设备保留当前补丁，等额度恢复再接收更新或撤回。GitHub 整包更新仍可使用。
+
+macOS 热更新构建保留 Intel 与 Apple Silicon 两种架构。当前 Flutter 3.44.9 需要 `com.apple.security.cs.allow-unsigned-executable-memory` 和网络客户端权限，脚本会核对应用的实际权限。发布后请保留原始签名，重新签名可能导致该版本的补丁无法安装，见 [Shorebird #3223](https://github.com/shorebirdtech/shorebird/issues/3223)。
 
 ### Windows
 
@@ -517,6 +543,7 @@ npm run validate
 | `build-macos.yml` | macOS | `Koyze-macOS.zip` |
 | `build-linux.yml` | Linux | `Koyze-Linux-x64.tar.gz` |
 | `build-ios.yml` | iOS | `Koyze-Apple-ID-Sideload.ipa` |
+| `patch.yml` | 手动发布热更新 | Android、iOS、Windows、macOS、Linux，可选 `staging` 或 `stable` |
 | `build-harmonyos-online.yml` | HarmonyOS | `Koyze-<版本>-ohos-arm64.hap`、`Koyze-<版本>-ohos-x64.hap` |
 | `build-web-docker.yml` | Web | Docker 镜像构建与容器冒烟测试 |
 | `release-checksums.yml` | 发布校验 | 各平台 `SHA256SUMS.<平台>.txt` 汇总为 `SHA256SUMS.txt` |
@@ -539,6 +566,7 @@ bash .github/scripts/check_md_links.sh
 
 - 本地歌单、搜索历史、播放记录、下载记录、曲库索引、导入的平台配置、自定义音源定义、NAS 凭据与多数设置默认保存在设备上。
 - 云同步是可选能力，不会代理搜索请求、播放地址、歌词或媒体文件。
+- 启用了热更新的 Android、iOS、Windows、macOS 和 Linux 版本会访问 `api.shorebird.dev` 和 `cdn.shorebird.cloud`。补丁检查和安装报告包含匿名安装标识、应用与补丁版本、平台和处理器架构，不包含歌单或播放记录。
 - JSON 备份可能包含歌单、平台配置、自定义音源、播放历史与设置，分享前请检查其中是否有不希望公开的信息。
 - 清除缓存不会等同于删除下载；退出云账号也不会自动删除本地曲库和歌单。
 
