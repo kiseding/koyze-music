@@ -4,11 +4,61 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/features/updates/domain/apk_delta.dart';
 import 'package:koyze/features/updates/domain/update_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../tool/build_apk_delta.dart' as generator;
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    StorageService.resetInstanceForTesting();
+  });
+
+  test('已忽略版本在 API 和限流跳转两条路径均不再请求订阅或变更日志', () async {
+    final dio = Dio();
+    var limited = false;
+    final calls = <String>[];
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          calls.add(options.method);
+          if (options.method == 'HEAD') {
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 302,
+                headers: Headers.fromMap({
+                  'location': ['$projectUrl/releases/tag/v1.2.3'],
+                }),
+              ),
+            );
+          } else if (limited) {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                response: Response(requestOptions: options, statusCode: 429),
+              ),
+            );
+          } else {
+            handler.resolve(
+              Response(requestOptions: options, data: {'tag_name': 'V1.2.3'}),
+            );
+          }
+        },
+      ),
+    );
+    final updater = UpdateService(dio: dio, currentVersion: '1.2.2');
+    await updater.ignoreVersion(updater.parseRelease({'tag_name': 'v1.2.3'})!);
+    expect(await updater.check(), isNull);
+    expect(calls, ['GET']);
+    limited = true;
+    calls.clear();
+    expect(await updater.check(), isNull);
+    expect(calls, ['GET', 'HEAD']);
+  });
+
   test('发布说明为空或只是占位文案时，只补读对应标签的变更日志', () async {
     for (final body in [null, '   ', '版本升级', 'Koyze v1.2.3']) {
       final dio = Dio();

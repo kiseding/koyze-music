@@ -6188,24 +6188,6 @@ abstract class AppLocalizations {
   /// **'Recolour the app from the current cover'**
   String get accentFollowsCoverSubtitle;
 
-  /// No description provided for @heartMode.
-  ///
-  /// In en, this message translates to:
-  /// **'Radio'**
-  String get heartMode;
-
-  /// No description provided for @heartModeAdded.
-  ///
-  /// In en, this message translates to:
-  /// **'Added {n} similar songs'**
-  String heartModeAdded(Object n);
-
-  /// No description provided for @heartModeEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No similar songs found'**
-  String get heartModeEmpty;
-
   /// No description provided for @lyricEntrance.
   ///
   /// In en, this message translates to:
@@ -6661,6 +6643,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You are on the latest version'**
   String get updateLatest;
+
+  /// No description provided for @updateIgnoreVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip this version'**
+  String get updateIgnoreVersion;
 
   /// No description provided for @updateCheckFailed.
   ///

@@ -11,6 +11,7 @@ import 'package:xml/xml.dart';
 
 import '../../../core/app_version.dart';
 import '../../../core/network/app_http_client.dart';
+import '../../../core/storage/storage_service.dart';
 import 'apk_delta.dart';
 
 const projectUrl = 'https://github.com/kiseding/koyze-music';
@@ -59,11 +60,13 @@ class AppUpdate {
 class UpdateService {
   UpdateService({
     Dio? dio,
+    StorageLoader? storage,
     this.cacheDirectory = getTemporaryDirectory,
     this.owner = 'kiseding',
     this.repo = 'koyze-music',
     this.currentVersion = kAppVersion,
-  }) : _dio =
+  }) : _storage = storage ?? (() => StorageService.instance),
+       _dio =
            dio ??
            AppHttpClient.create(
              options: BaseOptions(
@@ -77,6 +80,8 @@ class UpdateService {
            );
 
   final Dio _dio;
+  final StorageLoader _storage;
+  static const _ignoredVersionKey = 'ignored_app_update_version';
   final Future<Directory> Function() cacheDirectory;
   final String owner;
   final String repo;
@@ -86,7 +91,13 @@ class UpdateService {
     'koyze/android_file_access',
   );
 
-  /// 启动检查只返回新版本。手动检查还可查看已安装版本的发行说明。
+  Future<void> ignoreVersion(AppUpdate update) async {
+    if (update.isCurrent) return;
+    final storage = await _storage();
+    await storage.setString(_ignoredVersionKey, update.version);
+  }
+
+  /// 启动时只提醒未忽略的新版本。手动检查可查看已忽略或已安装的版本。
   Future<AppUpdate?> check({bool includeCurrent = false}) async {
     Map<String, dynamic>? device;
     if (Platform.isAndroid) {
@@ -94,6 +105,7 @@ class UpdateService {
     }
     final abi = device?['abi'] as String?;
     final map = await _latestRelease(abi, includeCurrent: includeCurrent);
+    if (map == null) return null;
     return parseRelease(
       map,
       includeCurrent: includeCurrent,
@@ -102,7 +114,20 @@ class UpdateService {
     );
   }
 
-  Future<Map> _latestRelease(
+  // 两条获取路径都在补读说明和探测安装包之前过滤，避免忽略的版本拖慢启动检查。
+  Future<_ReleaseTarget?> _checkTarget(Map release, bool includeCurrent) async {
+    final target = _target(release, includeCurrent: includeCurrent);
+    if (target == null || includeCurrent) return target;
+    try {
+      final storage = await _storage();
+      if (storage.getString(_ignoredVersionKey) == target.version) return null;
+    } catch (_) {
+      // 本地偏好不可读时仍应提示可用更新。
+    }
+    return target;
+  }
+
+  Future<Map?> _latestRelease(
     String? abi, {
     required bool includeCurrent,
   }) async {
@@ -113,8 +138,9 @@ class UpdateService {
       final body = response.data;
       final release = body is String ? jsonDecode(body) : body;
       if (release is! Map) throw const FormatException('Invalid release');
-      final target = _target(release, includeCurrent: includeCurrent);
-      if (target != null && _notes(release, target.tag).isEmpty) {
+      final target = await _checkTarget(release, includeCurrent);
+      if (target == null) return null;
+      if (_notes(release, target.tag).isEmpty) {
         return {...release, 'body': await _taggedNotes(target)};
       }
       return release;
@@ -129,7 +155,7 @@ class UpdateService {
 
   // 共享网络可能耗尽 GitHub API 的匿名额度。以 latest 的跳转为准，
   // 不能直接用订阅里的第一条，它也可能是预发布版。
-  Future<Map<String, dynamic>> _publicRelease(
+  Future<Map<String, dynamic>?> _publicRelease(
     String? abi, {
     required bool includeCurrent,
   }) async {
@@ -149,8 +175,8 @@ class UpdateService {
       throw const FormatException('Invalid release redirect');
     }
     final release = <String, dynamic>{'tag_name': tag};
-    final target = _target(release, includeCurrent: includeCurrent);
-    if (target == null) return release;
+    final target = await _checkTarget(release, includeCurrent);
+    if (target == null) return null;
     try {
       final feed = await _dio.get<String>(
         '$root.atom',

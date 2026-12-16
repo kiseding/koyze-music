@@ -335,10 +335,6 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
             pinned: true,
             delegate: _PlatformTabsHeader(
               topInset: topInset,
-              // 不再往上叠进顶栏：两块磨砂共用一条边界，顶栏底边那道
-              // 折射亮线就不会横切在胶囊条上方（原来 6 点是这条接缝光带的
-              // 直接来源）。条子贴住顶栏底缘，上下留白统一成 8。
-              tabOverlap: 0,
               platforms: platforms,
               counts: counts,
               names: names,
@@ -1766,6 +1762,7 @@ Widget _platformTabsGrid(
 }) {
   const maxPerRow = 4;
   const spacing = 6.0;
+  final showIcons = platforms.any(icons.containsKey);
   final rowCount = (platforms.length + maxPerRow - 1) ~/ maxPerRow;
   // 均分：前 extra 行多摊一颗。5 → 3+2，7 → 4+3，8 → 4+4。
   final base = platforms.length ~/ rowCount;
@@ -1796,6 +1793,7 @@ Widget _platformTabsGrid(
                           key: ValueKey('platform-tab-$platform'),
                           platform: platform,
                           label: names[platform] ?? platform,
+                          showIcon: showIcons,
                           iconUrl: icons[platform] ?? '',
                           fullName: fullNames[platform] ?? '',
                           count: counts[platform] ?? 0,
@@ -1828,6 +1826,7 @@ class _PlatformTab extends StatelessWidget {
     super.key,
     required this.platform,
     required this.label,
+    required this.showIcon,
     required this.count,
     required this.selected,
     required this.onTap,
@@ -1841,10 +1840,11 @@ class _PlatformTab extends StatelessWidget {
   /// 短名（[MusicPlatform.shortName]）。有图标时与图标搭配展示。
   final String label;
 
-  /// 配置里的图标地址；为空时胶囊文字回退到 [fullName]。
+  /// 一组平台使用相同排版，避免某个平台缺图时名称和数量错位。
+  final bool showIcon;
   final String iconUrl;
 
-  /// 平台全名。没有图标时用它撑宽胶囊——宽底上只放两个字的短名太空。
+  /// 平台全名。整组都没有图标时用它撑宽胶囊。
   final String fullName;
   final int count;
   final bool selected;
@@ -1865,15 +1865,14 @@ class _PlatformTab extends StatelessWidget {
     final isDark = AppColors.isDark(context);
     final fill = platformBrandFill(platform);
     final hue = platformBrandHue(platform);
-    // 胶囊内容「图标优先」：有图标画图标 + 短名；没图标才上全名撑版面
-    // ——宽底胶囊上只放两个字的短名显得空。全名也缺时退回短名。
-    final hasIcon = iconUrl.isNotEmpty;
-    final text = hasIcon || fullName.isEmpty ? label : fullName;
+    final text = showIcon || fullName.isEmpty ? label : fullName;
+    final iconSize = dense ? 14.0 : 16.0;
     final tint = fill.withValues(alpha: GlassEffectConfig.surfaceAlpha);
     final onTint = _textOnTint(context, tint);
 
     return Pressable(
       borderRadius: BorderRadius.circular(999),
+      semanticLabel: fullName.isEmpty ? label : fullName,
       selected: selected,
       onTap: onTap,
       child: AnimatedContainer(
@@ -1917,7 +1916,7 @@ class _PlatformTab extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: hue.withValues(alpha: 0.32),
+                          color: hue.withValues(alpha: 0.75),
                           width: 1,
                         ),
                       ),
@@ -1935,8 +1934,18 @@ class _PlatformTab extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (hasIcon) ...[
-                          PlatformIcon(url: iconUrl, size: dense ? 14 : 16),
+                        if (showIcon) ...[
+                          PlatformIcon(
+                            url: iconUrl,
+                            size: iconSize,
+                            fallback: Icon(
+                              Icons.music_note_rounded,
+                              size: iconSize,
+                              color: selected
+                                  ? onTint
+                                  : platformBrandColor(context, platform),
+                            ),
+                          ),
                           const SizedBox(width: 5),
                         ],
                         Text(
@@ -2008,16 +2017,10 @@ class _PlatformTab extends StatelessWidget {
 /// 直接贴视口顶会被状态栏和「榜单」标题压住。那一段留白保持透明，标题栏
 /// 的磨砂才照得到从背后滚过的内容（画成实色会把磨砂毁掉）。
 ///
-/// 整行（含磨砂背景）再上移 [_tabOverlap] 与 Tab 栏底缘重叠，消掉两栏之间
-/// 的接缝；药丸本身仍在行内留出上间距，不贴 Tab 栏。可见的上间距与底部
-/// 间距相等，药丸在露出的整行里居中。
-///
-/// 胶囊条的背景复用顶部 tab 栏的磨砂玻璃，滚动内容穿过时仍能保持文字可读；
-/// 上方标题栏留白不加第二层玻璃，避免和根壳层的磨砂重复采样。
+/// 列表在顶部时让胶囊直接落在页面上。只有内容经过胶囊下方时才加背板。
 class _PlatformTabsHeader extends SliverPersistentHeaderDelegate {
   const _PlatformTabsHeader({
     required this.topInset,
-    required this.tabOverlap,
     required this.platforms,
     required this.counts,
     required this.names,
@@ -2028,7 +2031,6 @@ class _PlatformTabsHeader extends SliverPersistentHeaderDelegate {
   });
 
   final double topInset;
-  final double tabOverlap;
   final List<String> platforms;
   final Map<String, int> counts;
   final Map<String, String> names;
@@ -2047,8 +2049,7 @@ class _PlatformTabsHeader extends SliverPersistentHeaderDelegate {
       _rowCount * _stripHeight + (_rowCount - 1) * _rowSpacing;
 
   @override
-  double get minExtent =>
-      topInset - tabOverlap + _tabsHeight + _stripPadding.vertical;
+  double get minExtent => topInset + _tabsHeight + _stripPadding.vertical;
 
   @override
   double get maxExtent => minExtent;
@@ -2061,20 +2062,32 @@ class _PlatformTabsHeader extends SliverPersistentHeaderDelegate {
   ) {
     return Column(
       children: [
-        SizedBox(height: topInset - tabOverlap),
+        SizedBox(height: topInset),
         SizedBox(
+          key: const ValueKey('leaderboard-platform-strip'),
           height: _tabsHeight + _stripPadding.vertical,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              GradientAppBarBackground(
-                background: koyzeAppBarBackground(context),
-                // 首屏下方的封面也在模糊采样范围内。只在列表滚入栏下后采样，
-                // 回顶时恢复页面底色，避免封面加载或切换平台时串色。
-                solidBehind: shrinkOffset <= 0,
-                liquidBottomEdge: false,
-                child: const SizedBox.expand(),
-              ),
+              if (shrinkOffset > 0)
+                ListenableBuilder(
+                  listenable: GlassEffectConfig.surfaceBlurListenable,
+                  builder: (context, _) {
+                    final canvas = Theme.of(context).scaffoldBackgroundColor;
+                    // 不模糊时彻底挡住榜单文字；模糊时压低封面明暗对平台名的影响。
+                    if (!GlassEffectConfig.userBlurEnabled) {
+                      return ColoredBox(color: canvas);
+                    }
+                    return GradientAppBarBackground(
+                      background: canvas,
+                      liquidBottomEdge: false,
+                      child: ColoredBox(
+                        color: canvas.withValues(alpha: 0.76),
+                        child: const SizedBox.expand(),
+                      ),
+                    );
+                  },
+                ),
               Padding(
                 padding: _stripPadding,
                 child: _platformTabsGrid(
@@ -2098,7 +2111,6 @@ class _PlatformTabsHeader extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(covariant _PlatformTabsHeader old) {
     return old.topInset != topInset ||
-        old.tabOverlap != tabOverlap ||
         old.selected != selected ||
         !listEquals(old.platforms, platforms) ||
         !mapEquals(old.counts, counts) ||

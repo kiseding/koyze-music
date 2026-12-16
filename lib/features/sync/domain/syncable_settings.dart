@@ -268,6 +268,8 @@ const List<SyncableSetting> kSyncableSettings = <SyncableSetting>[
 const Set<String> kLocalOnlySettingKeys = <String>{
   // 深/浅色是使用场景偏好（白天浅色、夜里深色），不该被另一台设备改掉。
   'theme_mode',
+  // 各设备的安装版本和升级时机可能不同。
+  'ignored_app_update_version',
   // 下载目录是设备路径。
   'download_directory',
   // 悬浮窗、强制横屏、性能精简、车机模式都描述「这台设备长什么样」。

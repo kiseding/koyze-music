@@ -3344,17 +3344,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accentFollowsCoverSubtitle => '每首歌从封面提取一套配色';
 
   @override
-  String get heartMode => '心动模式';
-
-  @override
-  String heartModeAdded(Object n) {
-    return '已加入 $n 首相似歌曲';
-  }
-
-  @override
-  String get heartModeEmpty => '没找到相似歌曲';
-
-  @override
   String get lyricEntrance => '入场动画';
 
   @override
@@ -3596,6 +3585,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateLatest => '已经是最新版本';
+
+  @override
+  String get updateIgnoreVersion => '忽略本次';
 
   @override
   String get updateCheckFailed => '暂时无法检查更新';

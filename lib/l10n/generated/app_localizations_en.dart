@@ -3461,17 +3461,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Recolour the app from the current cover';
 
   @override
-  String get heartMode => 'Radio';
-
-  @override
-  String heartModeAdded(Object n) {
-    return 'Added $n similar songs';
-  }
-
-  @override
-  String get heartModeEmpty => 'No similar songs found';
-
-  @override
   String get lyricEntrance => 'Entrance';
 
   @override
@@ -3722,6 +3711,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateLatest => 'You are on the latest version';
+
+  @override
+  String get updateIgnoreVersion => 'Skip this version';
 
   @override
   String get updateCheckFailed => 'Could not check for updates';

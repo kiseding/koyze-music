@@ -9,7 +9,7 @@
 //   4. 胶囊吸顶，滚到底也还在（随时能切）；
 //   5. 选中那颗是品牌色的玻璃面：浓度跟着「界面不透明度」，未选中的没有底；
 //   6. 行数均分撑满（五家 → 3+2），单平台不画药丸条、两家一行对分；
-//   7. 胶囊内容图标优先，没图标才用全名撑版面。
+//   7. 图标加载失败或部分平台未配置图标时用音符补位；全组无图才用全名。
 //
 // 静态榜单通过测试平台和导入配置提供，不发网络请求。
 import 'dart:convert';
@@ -28,6 +28,7 @@ import 'package:koyze/core/theme/glass_config.dart';
 import 'package:koyze/core/theme/platform_colors.dart';
 import 'package:koyze/core/widgets/frosted_tab_header.dart';
 import 'package:koyze/core/widgets/gradient_bar_backgrounds.dart';
+import 'package:koyze/core/widgets/platform_icon.dart';
 import 'package:koyze/core/widgets/root_shell_layout.dart';
 import 'package:koyze/features/leaderboard/presentation/leaderboard_provider.dart';
 import 'package:koyze/features/leaderboard/presentation/leaderboard_screen.dart';
@@ -178,6 +179,7 @@ void main() {
     expect(find.text('音乐乙'), findsOneWidget);
     expect(find.text('音乐丙'), findsOneWidget);
     expect(find.text('音乐丁'), findsOneWidget);
+    expect(find.byType(PlatformIcon), findsNothing);
   });
 
   testWidgets('只有一个平台时不画药丸条', (tester) async {
@@ -211,9 +213,7 @@ void main() {
       ],
     );
 
-    final first = tester.getRect(
-      find.byKey(const ValueKey('platform-tab-tx')),
-    );
+    final first = tester.getRect(find.byKey(const ValueKey('platform-tab-tx')));
     final second = tester.getRect(
       find.byKey(const ValueKey('platform-tab-kw')),
     );
@@ -225,7 +225,7 @@ void main() {
     expect(second.right - first.left, closeTo(viewWidth - 40, 0.01));
   });
 
-  testWidgets('有图标的平台：胶囊画图标 + 短名，全名让位', (tester) async {
+  testWidgets('有图标时统一显示图标和短名，网络图失败、无地址时用相同尺寸的音符补位', (tester) async {
     addTearDown(ImportedPlatformRegistry.clearForTesting);
     final storage = StorageService.forTesting(
       await SharedPreferences.getInstance(),
@@ -278,6 +278,18 @@ void main() {
       find.descendant(of: pill, matching: find.byType(Image)),
       findsOneWidget,
     );
+    final missing = find.byKey(const ValueKey('platform-tab-kg'));
+    for (final tab in [pill, missing]) {
+      final note = find.descendant(
+        of: tab,
+        matching: find.byIcon(Icons.music_note_rounded),
+      );
+      expect(note, findsOneWidget);
+      expect(tester.getSize(note), const Size.square(16));
+    }
+    await tester.tap(missing);
+    await tester.pumpAndSettle();
+    expect(find.text('酷狗测试榜'), findsOneWidget);
   });
 
   testWidgets('导入任意配置平台后按声明显示榜单；删除后移除标签', (tester) async {
@@ -643,7 +655,8 @@ void main() {
     final tabBottom =
         tester.getTopLeft(find.byType(CustomScrollView)).dy +
         FrostedTabHeader.extent(context);
-    final strip = find.descendant(
+    final strip = find.byKey(const ValueKey('leaderboard-platform-strip'));
+    final backdrop = find.descendant(
       of: header,
       matching: find.byType(GradientAppBarBackground),
     );
@@ -651,6 +664,7 @@ void main() {
       of: strip,
       matching: find.byType(BackdropFilter),
     );
+    expect(backdrop, findsNothing, reason: '首屏不应额外铺一整条染色背景');
     expect(filters, findsNothing, reason: '首屏不应采样下方正在加载的榜单卡片');
     await tester.tap(find.text('音乐乙'));
     await tester.pumpAndSettle();
@@ -670,6 +684,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(position.pixels, 80);
+    final frost = tester.widget<GradientAppBarBackground>(backdrop);
+    expect(frost.background, Theme.of(context).scaffoldBackgroundColor);
+    expect(frost.liquidBottomEdge, isFalse, reason: '筛选条不能再画第二条液态底缘');
+    expect(tester.getRect(backdrop), tester.getRect(strip));
+    expect(
+      tester.getRect(find.byWidget(frost.child!)),
+      stripRect,
+      reason: '遮罩要覆盖整条平台栏，否则封面会影响文字对比度',
+    );
     expect(filters, findsOneWidget, reason: '卡片经过平台栏下方时仍需磨砂');
     expect(pill, findsOneWidget, reason: '胶囊被滚走了');
     final pinnedStrip = tester.getRect(strip);
@@ -689,13 +712,27 @@ void main() {
       closeTo(8, 0.01),
       reason: '吸顶后药丸仍应在行内居中',
     );
+    GlassEffectConfig.setSurfaceBlur(0);
+    await tester.pumpAndSettle();
+    expect(filters, findsNothing);
+    final canvas = Theme.of(context).scaffoldBackgroundColor;
+    final backing = find.descendant(
+      of: strip,
+      matching: find.byWidgetPredicate(
+        (w) => w is ColoredBox && w.color == canvas,
+      ),
+    );
+    expect(tester.getRect(backing), stripRect, reason: '关闭虚化时不能让榜单文字透过平台栏');
     position.jumpTo(0);
     await tester.pumpAndSettle();
+    expect(backing, findsNothing);
+    expect(backdrop, findsNothing);
     expect(filters, findsNothing);
     expect(tester.getRect(pill), pillRect);
   });
 
-  testWidgets('胶囊条使用 tab 栏同款玻璃背景，未选中胶囊透明但保留边缘', (tester) async {
+  testWidgets('顶部胶囊条不额外染色，未选中胶囊透明但保留边缘', (tester) async {
+    GlassEffectConfig.setSurfaceOpacity(0.8);
     await pumpLeaderboard(tester);
 
     Color? tintOf(String platform) {
@@ -728,13 +765,10 @@ void main() {
       );
     }
 
-    final headerFinder = find.descendant(
-      of: find.byType(SliverPersistentHeader),
-      matching: find.byType(GradientAppBarBackground),
+    final strip = tester.getRect(
+      find.byKey(const ValueKey('leaderboard-platform-strip')),
     );
-    expect(headerFinder, findsOneWidget, reason: '吸顶胶囊条应使用与顶部 tab 栏相同的磨砂背景');
-    final header = tester.widget<GradientAppBarBackground>(headerFinder);
-    final strip = tester.getRect(headerFinder);
+    expect(find.byType(GradientAppBarBackground), findsNothing);
     for (final platform in ['tx', 'kw', 'wy', 'kg']) {
       final pill = tester.getRect(
         find.byKey(ValueKey('platform-tab-$platform')),
@@ -742,8 +776,6 @@ void main() {
       expect(pill.top - strip.top, 8, reason: '行内上留白 8，与下留白一致');
       expect(pill.height, 34);
     }
-    expect(header.background, isNotNull);
-    expect(header.liquidBottomEdge, isFalse, reason: '筛选条不能再画第二条液态底缘');
   });
 
   testWidgets('调低不透明度，胶囊跟着变淡', (tester) async {

@@ -71,6 +71,7 @@ class UpdateSheet extends ConsumerStatefulWidget {
 class _UpdateSheetState extends ConsumerState<UpdateSheet> {
   AppUpdate? _update;
   bool _checking = false;
+  bool _ignoring = false;
   bool _failed = false;
   String? _path;
   double? _progress;
@@ -102,6 +103,25 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
       _failed = true;
     } finally {
       if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  Future<void> _ignoreVersion(AppUpdate update) async {
+    if (_ignoring || _progress != null) return;
+    setState(() => _ignoring = true);
+    try {
+      await ref.read(updateServiceProvider).ignoreVersion(update);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _ignoring = false);
+      showAppNotification(
+        S.of(context).saveFailed,
+        type: AppNotificationType.error,
+      );
+      return;
+    }
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context);
     }
   }
 
@@ -142,6 +162,10 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
     final update = _update;
     final progress = _progress;
     final bytes = update?.delta?.size ?? update?.sizeBytes ?? 0;
+    final secondaryStyle = TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+      minimumSize: const Size(48, 38),
+    );
     return KoyzeDialog(
       scrollable: true,
       maxWidth: 500,
@@ -199,14 +223,23 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          style: secondaryStyle,
+          onPressed: _ignoring ? null : () => Navigator.pop(context),
           child: Text(progress == null ? s.close : s.cancel),
         ),
+        if (update != null && !update.isCurrent && progress == null)
+          TextButton(
+            style: secondaryStyle,
+            onPressed: _ignoring ? null : () => _ignoreVersion(update),
+            child: Text(s.updateIgnoreVersion),
+          ),
         if (update == null && _failed)
           TextButton(onPressed: _check, child: Text(s.retry)),
         if (update != null && progress == null)
           FilledButton(
-            onPressed: update.hasAsset
+            onPressed: _ignoring
+                ? null
+                : update.hasAsset
                 ? _install
                 : () => openProject(context, tag: update.tag),
             child: Text(

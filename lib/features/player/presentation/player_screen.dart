@@ -35,7 +35,6 @@ import '../domain/player_backdrop.dart';
 import '../domain/player_service.dart';
 import 'player_backdrop_surface.dart';
 import 'player_provider.dart';
-import '../../recommend/presentation/recommendation_provider.dart';
 import '../../song_info/presentation/song_info_sheet.dart';
 import 'scrub_session.dart';
 import '../../playlist/presentation/playlist_provider.dart';
@@ -4052,10 +4051,8 @@ class _PlaybackQueueSheet extends ConsumerStatefulWidget {
 
 class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
   final _swipes = KoyzeSwipeController();
-  bool _heartModeBusy = false;
 
-  /// 长按任意一首进入编辑模式：面板不换一层，标题、列表原地变成可拖拽
-  /// 的样子。这样长按就是入口，不再需要标题栏里那颗「编辑」按钮。
+  /// 点击标题栏的编辑按钮或长按歌曲，原地切换到可拖拽的列表。
   bool _editing = false;
   List<MediaItem> _editItems = const [];
   int _editCurrentIndex = -1;
@@ -4551,13 +4548,10 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
     return _buildShortQueue(context, currentIndex);
   }
 
-  /// 列表态标题：和其它选项面板同一套 [KoyzeSheetTitle]，心动模式贴着标题，
-  /// 右侧补充显式编辑入口（不再只靠隐式长按触发）。
   Widget _buildQueueHeader(BuildContext context, int count) {
     final s = S.of(context);
     return KoyzeSheetTitle(
       title: s.queueTitle(count),
-      titleAction: _heartModeButton(context),
       action: count > 0
           ? FxIconButton(
               tooltip: s.queueEditTitle,
@@ -4704,70 +4698,6 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
         ],
       ),
     );
-  }
-
-  Widget _heartModeButton(BuildContext context) {
-    final isDark = AppColors.isDark(context);
-    final accent = AppColors.accentOf(context);
-    final accentText = AppColors.accentTextOf(context);
-    return Tooltip(
-      message: S.of(context).heartMode,
-      child: TextButton.icon(
-        onPressed: _heartModeBusy ? null : _startHeartMode,
-        icon: _heartModeBusy
-            ? SizedBox(
-                width: 15,
-                height: 15,
-                child: AppLoadingIndicator(strokeWidth: 2, color: accentText),
-              )
-            : Icon(Icons.favorite_border_rounded, size: 16, color: accentText),
-        label: Text(S.of(context).heartMode),
-        style: TextButton.styleFrom(
-          foregroundColor: accentText,
-          backgroundColor: accent.withValues(alpha: isDark ? 0.16 : 0.11),
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          minimumSize: const Size(0, 34),
-          shape: const StadiumBorder(),
-          textStyle: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 以当前歌曲为种子，把一批「同歌手 / 同专辑」的歌追加到队列尾部。
-  ///
-  /// 选择追加而不是替换：用户在放到一半时点心动，期待的是"这首别停，后面
-  /// 接着来"，替换队列会把当前这首直接掐掉。
-  Future<void> _startHeartMode() async {
-    final music = ref.read(currentMusicProvider);
-    if (music == null) return;
-    final s = S.of(context);
-    final player = ref.read(playerServiceProvider);
-    final existing = {
-      for (final item in player.queue)
-        (item.extras?['identityKey'] as String?) ?? item.id,
-    };
-    setState(() => _heartModeBusy = true);
-    try {
-      final songs = await ref
-          .read(heartModeServiceProvider)
-          .buildRadio(music, exclude: existing);
-      if (!mounted) return;
-      if (songs.isEmpty) {
-        showAppNotification(s.heartModeEmpty);
-        return;
-      }
-      await player.enqueueSongs(songs);
-      showAppNotification(
-        s.heartModeAdded(songs.length),
-        type: AppNotificationType.success,
-      );
-    } finally {
-      if (mounted) setState(() => _heartModeBusy = false);
-    }
   }
 
   Widget _buildShortQueue(

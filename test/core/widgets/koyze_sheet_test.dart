@@ -277,8 +277,7 @@ void main() {
   testWidgets('title action hugs the title instead of the right edge', (
     tester,
   ) async {
-    // 播放列表的「心动模式」跟着标题走：标题短的时候也不能被推到面板最右，
-    // 最右边那颗位置永远留给关闭键。
+    // 标题短时附加控件也跟着标题走，最右边留给关闭键。
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

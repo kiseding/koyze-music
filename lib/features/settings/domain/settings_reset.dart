@@ -21,6 +21,7 @@ const List<String> kResettablePreferenceKeys = <String>[
   'landscape_ui_scale',
   'simplify_effects',
   'car_mode_preference',
+  'ignored_app_update_version',
   // 播放
   'audio_quality',
   'playback_volume',

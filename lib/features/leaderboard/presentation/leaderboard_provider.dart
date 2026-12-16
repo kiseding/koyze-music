@@ -26,8 +26,7 @@ final platformDisplayNamesProvider = Provider<Map<String, String>>((ref) {
 
 /// 平台 id → 图标地址。只收有图标的平台。
 ///
-/// 胶囊宽排版后「图标优先」：有图标画图标，没图标的回退全名（见
-/// leaderboard_screen 的 _PlatformTab），所以这里故意不给无图标的平台塞空串。
+/// 整组都没图标时使用纯文字排版，所以不给无图标的平台塞空串。
 final platformIconsProvider = Provider<Map<String, String>>((ref) {
   final manager = ref.watch(platformManagerProvider);
   return {

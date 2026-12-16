@@ -323,7 +323,7 @@ class KoyzeSheetTitle extends StatelessWidget {
   /// 需要自己刷新的副标题（例如倒计时），优先于 [subtitle]。
   final Widget? subtitleWidget;
 
-  /// 紧贴标题右侧的小控件（例如播放列表的"心动模式"）。
+  /// 紧贴标题右侧的小控件。
   ///
   /// 和 [action] 的区别是位置：这一颗跟标题走，标题短的时候也不会被推到
   /// 面板最右边；[action] 永远贴右，和关闭键排在一起。

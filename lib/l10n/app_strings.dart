@@ -177,9 +177,6 @@ class S {
   String get lyricOffsetReset => _l10n.lyricOffsetReset;
   String get accentFollowsCover => _l10n.accentFollowsCover;
   String get accentFollowsCoverSubtitle => _l10n.accentFollowsCoverSubtitle;
-  String get heartMode => _l10n.heartMode;
-  String heartModeAdded(int n) => _l10n.heartModeAdded(n);
-  String get heartModeEmpty => _l10n.heartModeEmpty;
   String get lyricEntrance => _l10n.lyricEntrance;
   String get lyricWordMode => _l10n.lyricWordMode;
   String get lyricWordOff => _l10n.lyricWordOff;
@@ -240,6 +237,7 @@ class S {
   String checkUpdatesSubtitle(String v) => _l10n.checkUpdatesSubtitle(v);
   String updateAvailable(String v) => _l10n.updateAvailable(v);
   String get updateLatest => _l10n.updateLatest;
+  String get updateIgnoreVersion => _l10n.updateIgnoreVersion;
   String get updateCheckFailed => _l10n.updateCheckFailed;
   String get updateDownloadInstall => _l10n.updateDownloadInstall;
   String updateDownloading(int p) => _l10n.updateDownloading(p);
