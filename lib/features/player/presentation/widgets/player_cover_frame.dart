@@ -37,10 +37,10 @@ class PlayerCoverFrame extends ConsumerWidget {
             floatingMini ? 17 : 13,
             previewStyle == null ? 22 : 22 * scale,
           ),
-          PlayerCoverStyle.cdCase => blend(3, side * 0.018),
-          PlayerCoverStyle.photoStack => blend(4, side * 0.035),
+          PlayerCoverStyle.cdCase => blend(3, side * 0.021),
+          PlayerCoverStyle.photoStack => blend(4, side * 0.03),
           PlayerCoverStyle.circle || PlayerCoverStyle.vinyl => side / 2,
-          PlayerCoverStyle.framed => blend(6, side * 0.04),
+          PlayerCoverStyle.framed => blend(6, side * 0.047),
         };
         final corners = BorderRadius.circular(radius);
         final lift = scale * progress;
@@ -50,77 +50,97 @@ class PlayerCoverFrame extends ConsumerWidget {
           spreadRadius: -2 * lift,
           offset: Offset(0, 4 * lift),
         );
-        Widget content = child;
+        // 小封面只保留材质轮廓，细刻纹随实际绘制尺寸浮现，避免预览里挤成灰线。
+        final detail = ((side - 64) / 132).clamp(0.0, 1.0);
         if (style == PlayerCoverStyle.photoStack) {
-          // 两张背纸反向错开，只让最上层加载歌曲图片。旋转时四角留在原矩形内。
-          final spread = blend(0.68, 1);
-          final paper = BoxDecoration(
-            color: const Color(0xFFFCFBF8),
-            borderRadius: corners,
-            border: Border.all(
-              color: Colors.black.withValues(alpha: 0.08),
-              width: blend(0.5, 1),
-            ),
-            boxShadow: [shadow],
-          );
+          // 两张背片分别露出冷灰、暖灰的印面。只让正片加载图片和播放切歌动画。
+          final spread = blend(0.65, 1);
+          final paperEdge = side * blend(0.025, 0.021);
+          final inner = corners * 0.52;
           return Padding(
-            padding: EdgeInsets.all(side * 0.065 * spread),
+            padding: EdgeInsets.all(side * 0.071 * spread),
             child: Stack(
-              alignment: Alignment.center,
               fit: StackFit.expand,
               children: [
-                for (final angle in [-0.15, 0.12])
+                for (final (angle, start, end) in const [
+                  (-0.155, Color(0xFF8F99A4), Color(0xFFD3D7D9)),
+                  (0.115, Color(0xFFE4DAD1), Color(0xFF9A908A)),
+                ])
                   Transform.rotate(
                     angle: angle * spread,
-                    child: DecoratedBox(decoration: paper),
-                  ),
-                DecoratedBox(
-                  decoration: paper,
-                  child: Padding(
-                    padding: EdgeInsets.all(side * blend(0.023, 0.017)),
-                    child: ClipRRect(
-                      borderRadius: corners * 0.55,
-                      child: child,
+                    child: _PhotoPrint(
+                      corners: corners,
+                      inner: inner,
+                      edge: paperEdge,
+                      shadow: shadow.copyWith(
+                        blurRadius: 6 * lift,
+                        offset: Offset(0, 2 * lift),
+                      ),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [start, end],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
+                _PhotoPrint(
+                  corners: corners,
+                  inner: inner,
+                  edge: paperEdge,
+                  shadow: shadow,
+                  child: child,
                 ),
               ],
             ),
           );
-        } else if (style == PlayerCoverStyle.cdCase) {
+        }
+        Widget content = child;
+        if (style == PlayerCoverStyle.cdCase) {
           // 盒脊占左侧空间，上下等量留边，保留完整的方形内页。
-          final inset = side * blend(0.8, 1);
-          content = ColoredBox(
-            color: const Color(0x70C6C9CB),
+          final rim = side * blend(0.018, 0.021);
+          final spine = side * blend(0.047, 0.064);
+          final inset = EdgeInsets.fromLTRB(
+            rim + spine,
+            rim + spine / 2,
+            rim,
+            rim + spine / 2,
+          );
+          content = DecoratedBox(
+            decoration: const BoxDecoration(gradient: _CdCasePainter.acrylic),
             child: CustomPaint(
-              foregroundPainter: _CdCasePainter(progress),
+              foregroundPainter: _CdCasePainter(inset, radius, detail),
               child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  inset * 0.08,
-                  inset * 0.05,
-                  inset * 0.02,
-                  inset * 0.05,
+                padding: inset,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(side * 0.005),
+                  child: child,
                 ),
-                child: ClipRect(child: child),
               ),
             ),
           );
         } else if (style == PlayerCoverStyle.framed) {
-          content = ColoredBox(
-            color: const Color(0xFFFAFAF9),
+          final edge = side * blend(0.043, 0.055);
+          final innerRadius = blend(3.8, side * 0.014);
+          content = CustomPaint(
+            painter: _MatPainter(radius, edge, innerRadius),
             child: Padding(
-              padding: EdgeInsets.all(side * blend(0.036, 0.05)),
+              padding: EdgeInsets.all(edge),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(blend(4, 0)),
+                borderRadius: BorderRadius.circular(innerRadius),
                 child: content,
               ),
             ),
           );
         } else if (style == PlayerCoverStyle.vinyl) {
+          final band = side * blend(0.105, 0.17);
           content = CustomPaint(
-            painter: const _VinylPainter(),
+            painter: _VinylPainter(band, detail),
             child: Padding(
-              padding: EdgeInsets.all(side * blend(0.105, 0.17)),
+              padding: EdgeInsets.all(band),
               child: ClipOval(child: content),
             ),
           );
@@ -134,98 +154,292 @@ class PlayerCoverFrame extends ConsumerWidget {
   }
 }
 
-class _CdCasePainter extends CustomPainter {
-  const _CdCasePainter(this.progress);
+/// 相纸上沿偏亮、下沿露出一线纸芯，三张使用同一裁切半径。
+class _PhotoPrint extends StatelessWidget {
+  const _PhotoPrint({
+    required this.corners,
+    required this.inner,
+    required this.edge,
+    required this.shadow,
+    required this.child,
+  });
 
-  final double progress;
+  final BorderRadius corners;
+  final BorderRadius inner;
+  final double edge;
+  final BoxShadow shadow;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Colors.white, Color(0xFFFBFAF6), Color(0xFFEDEBE6)],
+      ),
+      borderRadius: corners,
+      border: Border.all(color: const Color(0x18000000), width: 0.55),
+      boxShadow: [shadow],
+    ),
+    child: Padding(
+      padding: EdgeInsets.all(edge),
+      child: ClipRRect(borderRadius: inner, child: child),
+    ),
+  );
+}
+
+/// 暖白卡纸的内切斜面：光从左上来，内沿上方较暗、下方较亮。
+class _MatPainter extends CustomPainter {
+  const _MatPainter(this.radius, this.edge, this.innerRadius);
+
+  final double radius;
+  final double edge;
+  final double innerRadius;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final side = size.shortestSide;
-    if (side == 0) return;
+    if (size.isEmpty) return;
     final bounds = Offset.zero & size;
-    final spine = Rect.fromLTWH(
-      0,
-      0,
-      side * 0.07 * lerpDouble(0.8, 1, progress)!,
-      size.height,
+    final outer = RRect.fromRectAndRadius(bounds, Radius.circular(radius));
+    final opening = RRect.fromRectAndRadius(
+      bounds.deflate(edge),
+      Radius.circular(innerRadius),
     );
-    final light = Colors.white.withValues(alpha: 0.58);
-    final dark = Colors.black.withValues(alpha: 0.42);
-    final paint = Paint();
-    paint.shader = LinearGradient(
-      colors: [light, dark, Colors.black.withValues(alpha: 0.72), light],
-      stops: const [0, 0.12, 0.9, 1],
-    ).createShader(spine);
-    canvas.drawRect(spine, paint);
-    paint
-      ..shader = null
-      ..color = Colors.white.withValues(alpha: 0.28 * progress)
-      ..strokeWidth = side * 0.0025;
-    for (var i = 2; i <= 8; i++) {
-      final x = spine.width * i / 10;
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-    }
-    // 盒盖的斜向反光和内外边线均为中性色。
-    paint.color = Colors.white;
-    paint.shader = LinearGradient(
+    final bevel = edge * 0.15;
+    const paper = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Colors.white, Color(0xFFFBFAF7), Color(0xFFF1F0EC)],
+    );
+    const cut = LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        Colors.transparent,
-        Colors.white.withValues(alpha: 0.13 * progress),
-        Colors.transparent,
-        Colors.white.withValues(alpha: 0.07 * progress),
+        Color(0xFFC6C4BE),
+        Color(0xFFE1DFD9),
+        Colors.white,
+        Colors.white,
       ],
-      stops: const [0.12, 0.32, 0.325, 1],
-    ).createShader(bounds);
-    canvas.drawRect(bounds, paint);
+      stops: [0, 0.46, 0.58, 1],
+    );
+    final paint = Paint()..shader = paper.createShader(bounds);
+    canvas.drawRRect(outer, paint);
+    canvas.drawRRect(
+      opening.inflate(bevel),
+      paint..shader = cut.createShader(bounds),
+    );
     paint
       ..shader = null
       ..style = PaintingStyle.stroke
-      ..strokeWidth = side * 0.005
-      ..color = light;
+      ..strokeWidth = (edge * 0.08).clamp(0.45, 0.9)
+      ..color = const Color(0x19000000);
+    canvas.drawRRect(outer.deflate(paint.strokeWidth / 2), paint);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        bounds.deflate(side * 0.004),
-        Radius.circular(side * 0.014),
-      ),
-      paint,
+      opening.inflate(bevel),
+      paint..color = const Color(0x10000000),
     );
-    paint
-      ..strokeWidth = side * 0.003
-      ..color = dark;
-    canvas.drawRect(bounds.deflate(side * 0.012), paint);
   }
 
   @override
-  bool shouldRepaint(_CdCasePainter oldDelegate) =>
-      progress != oldDelegate.progress;
+  bool shouldRepaint(_MatPainter old) =>
+      radius != old.radius ||
+      edge != old.edge ||
+      innerRadius != old.innerRadius;
+}
+
+/// 刻纹盒脊、嵌片卡扣和透明盒盖。所有细节由内页的真实边界定位。
+class _CdCasePainter extends CustomPainter {
+  const _CdCasePainter(this.inset, this.radius, this.detail);
+
+  static const acrylic = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Color(0xDBE6EBED),
+      Color(0xB5A3ACB1),
+      Color(0xCFE7EAEB),
+      Color(0xC48B949B),
+    ],
+    stops: [0, 0.38, 0.77, 1],
+  );
+
+  final EdgeInsets inset;
+  final double radius;
+  final double detail;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final bounds = Offset.zero & size;
+    final side = size.shortestSide;
+    final page = inset.deflateRect(bounds);
+    final rim = inset.right;
+    final spine = Rect.fromLTRB(
+      rim * 0.42,
+      rim * 0.52,
+      page.left - rim * 0.36,
+      size.height - rim * 0.52,
+    );
+    const ridgedPlastic = LinearGradient(
+      colors: [
+        Color(0xFF99A0A4),
+        Color(0xFF33383C),
+        Color(0xFF16191E),
+        Color(0xFF44494E),
+        Color(0xFF131619),
+      ],
+      stops: [0, 0.1, 0.42, 0.88, 1],
+    );
+    final paint = Paint()..shader = ridgedPlastic.createShader(spine);
+    canvas.drawRect(spine, paint);
+    final shell = RRect.fromRectAndRadius(bounds, Radius.circular(radius));
+    paint
+      ..shader = null
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = rim * 0.32
+      ..color = const Color(0x660D141A);
+    canvas.drawRRect(shell.deflate(rim * 0.16), paint);
+    canvas.drawRRect(
+      shell.deflate(rim * 0.46),
+      paint..color = const Color(0xBFFFFFFF),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(page, Radius.circular(side * 0.005)),
+      paint
+        ..strokeWidth = rim * 0.24
+        ..color = const Color(0x60000000),
+    );
+    if (detail == 0) return;
+    paint
+      ..color = Colors.white.withValues(alpha: 0.26 * detail)
+      ..strokeWidth = side * 0.0023;
+    for (var i = 1; i <= 9; i++) {
+      final x = spine.left + spine.width * i / 10;
+      canvas.drawLine(Offset(x, spine.top), Offset(x, spine.bottom), paint);
+    }
+    // 盒盖上下各两处透明卡扣，只在内页边缘露出一小截。
+    for (final x in [
+      page.left + page.width * 0.18,
+      page.right - page.width * 0.18,
+    ]) {
+      for (final y in [page.top, page.bottom]) {
+        final tab = RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(x, y),
+            width: side * 0.086,
+            height: rim * 1.1,
+          ),
+          Radius.circular(rim * 0.3),
+        );
+        canvas.drawRRect(
+          tab,
+          paint
+            ..style = PaintingStyle.fill
+            ..color = Colors.white.withValues(alpha: 0.23 * detail),
+        );
+        canvas.drawRRect(
+          tab,
+          paint
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = rim * 0.12
+            ..color = Colors.white.withValues(alpha: 0.64 * detail),
+        );
+      }
+    }
+    const reflection = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Color(0x05FFFFFF),
+        Color(0x20FFFFFF),
+        Color(0x03FFFFFF),
+        Color(0x00FFFFFF),
+        Color(0x0EFFFFFF),
+      ],
+      stops: [0, 0.26, 0.265, 0.71, 1],
+    );
+    canvas.drawRect(
+      bounds,
+      paint
+        ..style = PaintingStyle.fill
+        ..color = Colors.white.withValues(alpha: detail)
+        ..shader = reflection.createShader(bounds),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CdCasePainter old) =>
+      inset != old.inset || radius != old.radius || detail != old.detail;
 }
 
 /// 静态反光与同心刻纹只画在唱片表面，不叠到专辑图片上。
 class _VinylPainter extends CustomPainter {
-  const _VinylPainter();
+  const _VinylPainter(this.band, this.detail);
+
+  final double band;
+  final double detail;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const dark = Color(0xFF141415);
-    const sheen = Color(0xFF454547);
-    const gradient = SweepGradient(
-      colors: [dark, sheen, dark, dark, sheen, dark, dark],
-    );
+    if (size.isEmpty) return;
     final bounds = Offset.zero & size;
-    canvas.drawRect(bounds, Paint()..shader = gradient.createShader(bounds));
+    final center = bounds.center;
     final radius = size.shortestSide / 2;
-    final groove = Paint()
+    final label = radius - band;
+    const black = Color(0xFF0E0F12);
+    const graphite = Color(0xFF292A2F);
+    const glint = Color(0xFF606269);
+    // 两束对向的扇形反光，中间夹一线窄高光，盘面随播放保持静止。
+    const sheen = SweepGradient(
+      transform: GradientRotation(-1.72),
+      colors: [
+        black,
+        graphite,
+        glint,
+        graphite,
+        black,
+        black,
+        graphite,
+        glint,
+        graphite,
+        black,
+        black,
+      ],
+      stops: [0, 0.12, 0.16, 0.19, 0.32, 0.5, 0.62, 0.66, 0.69, 0.82, 1],
+    );
+    final paint = Paint()..shader = sheen.createShader(bounds);
+    canvas.drawCircle(center, radius, paint);
+    final line = (band * 0.02).clamp(0.5, 1.1).clamp(0.0, band / 3);
+    paint
+      ..shader = null
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.6
-      ..color = const Color(0x29FFFFFF);
-    for (var r = radius * 0.68; r < radius; r += 3) {
-      canvas.drawCircle(bounds.center, r, groove);
+      ..strokeWidth = line;
+    canvas.drawCircle(
+      center,
+      radius - line,
+      paint..color = const Color(0x54FFFFFF),
+    );
+    canvas.drawCircle(
+      center,
+      label + line,
+      paint..color = const Color(0x94FFFFFF),
+    );
+    if (detail == 0) return;
+    // 留出光滑的导入槽、退片区和曲间带。线条按盘宽分布，缩放时不会跳圈。
+    for (var i = 0; i < 24; i++) {
+      final r = label + band * (0.13 + i * 0.034);
+      final gap = i == 6 || i == 15 || i == 20;
+      paint
+        ..strokeWidth = band * (gap ? 0.025 : 0.012)
+        ..color = gap
+            ? Colors.black.withValues(alpha: 0.48 * detail)
+            : Colors.white.withValues(alpha: 0.14 * detail);
+      canvas.drawCircle(center, r, paint);
     }
   }
 
   @override
-  bool shouldRepaint(_VinylPainter oldDelegate) => false;
+  bool shouldRepaint(_VinylPainter old) =>
+      band != old.band || detail != old.detail;
 }

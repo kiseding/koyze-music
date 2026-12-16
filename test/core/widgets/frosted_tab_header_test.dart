@@ -295,7 +295,7 @@ void main() {
   });
 
   group('重构后的 Tab 栏右侧胶囊按钮', () {
-    testWidgets('带两字标签时与左侧 Tab 胶囊等高且不新增背景采样', (tester) async {
+    testWidgets('右侧胶囊比 Tab 小一圈，边缘仍能点击且不新增背景采样', (tester) async {
       GlassEffectConfig.setSurfaceBlur(1);
       var tapped = 0;
       await tester.pumpWidget(
@@ -332,7 +332,14 @@ void main() {
       // 顶栏仍保持单次 BackdropFilter 采样，按钮不叠第二层玻璃采样。
       expect(find.byType(BackdropFilter), findsOneWidget);
 
-      await tester.tap(find.text('导入'));
+      final button = find.byType(FrostedHeaderButton);
+      final hit = tester.getRect(button);
+      final pill = tester.getRect(
+        find.descendant(of: button, matching: find.byType(DecoratedBox)),
+      );
+      expect(pill.height, lessThan(hit.height));
+      expect(pill.center, hit.center);
+      await tester.tapAt(Offset(hit.center.dx, (hit.top + pill.top) / 2));
       await tester.pumpAndSettle();
       expect(tapped, 1);
       expect(tester.takeException(), isNull);

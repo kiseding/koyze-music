@@ -133,7 +133,7 @@ class FrostedTabHeader extends StatelessWidget {
                       if (i > 0) const SizedBox(width: 6),
                       SizedBox(
                         height: kRootTabBarHeight,
-                        child: Center(child: actions[i]),
+                        child: Center(child: _TabAction(child: actions[i])),
                       ),
                     ],
                   ],
@@ -213,10 +213,15 @@ class FrostedTabHeader extends StatelessWidget {
   }
 }
 
-/// 根 Tab 栏右侧的液态玻璃伴随胶囊按钮。
-///
-/// 高度与圆角与左侧 [RootTabBar] 选中胶囊保持一致（40pt 胶囊），支持可选的
-/// 两字标签与激活强调态，并随全局不透明度 / 液态玻璃开关实时更新。
+/// 只有与 Tab 并排时才使用轻量外观，横屏搜索行也复用了同一种按钮。
+class _TabAction extends InheritedWidget {
+  const _TabAction({required super.child});
+
+  @override
+  bool updateShouldNotify(_TabAction oldWidget) => false;
+}
+
+/// 右侧辅助动作保留 40pt 热区，底色比选中 Tab 窄一圈。
 /// 不叠第二层 BackdropFilter，避免在顶栏上造成双倍 GPU 背景采样。
 class FrostedHeaderButton extends StatelessWidget {
   const FrostedHeaderButton({
@@ -282,7 +287,10 @@ class FrostedHeaderButton extends StatelessWidget {
     final accent = AppColors.accentOf(context);
     final accentText = AppColors.accentTextOf(context);
     final scheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(kRootTabBarHeight / 2);
+    final compact =
+        context.dependOnInheritedWidgetOfExactType<_TabAction>() != null;
+    final inset = compact ? 3.0 : 0.0;
+    final radius = BorderRadius.circular(kRootTabBarHeight / 2 - inset);
 
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -292,40 +300,35 @@ class FrostedHeaderButton extends StatelessWidget {
       builder: (context, _) {
         final surfaceAlpha = GlassEffectConfig.surfaceAlpha;
 
-        final Color baseFill;
-        if (emphasized) {
-          final tintedBase = Color.alphaBlend(
-            accent.withValues(alpha: isDark ? 0.22 : 0.14),
-            isDark ? scheme.surfaceContainerHigh : Colors.white,
-          );
-          final minAlpha = isDark ? 0.68 : 0.82;
-          baseFill = tintedBase.withValues(
-            alpha: minAlpha + (1 - minAlpha) * surfaceAlpha,
-          );
-        } else {
-          final neutralBase = isDark
-              ? Color.lerp(scheme.surfaceContainerHigh, Colors.white, 0.06)!
-              : Colors.white;
-          final minAlpha = isDark ? 0.46 : 0.70;
-          baseFill = neutralBase.withValues(
-            alpha: minAlpha + (1 - minAlpha) * surfaceAlpha,
-          );
-        }
-
-        final Color fgColor;
-        if (emphasized) {
-          fgColor = accentText;
-        } else {
-          final baseFg = AppColors.onScaffold(
-            context,
-          ).withValues(alpha: isDark ? 0.90 : 0.86);
-          fgColor = dimmed ? baseFg.withValues(alpha: 0.38) : baseFg;
-        }
+        final surface = isDark ? scheme.surfaceContainerHigh : Colors.white;
+        final base = emphasized
+            ? Color.alphaBlend(
+                accent.withValues(alpha: isDark ? 0.22 : 0.14),
+                surface,
+              )
+            : Color.lerp(surface, Colors.white, 0.06)!;
+        final minAlpha = emphasized
+            ? (isDark ? 0.68 : 0.82)
+            : (isDark ? 0.46 : 0.70);
+        final strength = compact ? (emphasized ? 0.9 : 0.68) : 1.0;
+        final baseFill = base.withValues(
+          alpha: (minAlpha + (1 - minAlpha) * surfaceAlpha) * strength,
+        );
+        final foreground = compact
+            ? AppColors.secondaryText(context)
+            : AppColors.onScaffold(
+                context,
+              ).withValues(alpha: isDark ? 0.90 : 0.86);
+        final fgColor = emphasized
+            ? accentText
+            : dimmed
+            ? foreground.withValues(alpha: 0.38)
+            : foreground;
 
         final Widget content;
         if (hasLabel) {
           content = Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 10.5 : 12),
             child: AnimatedSwitcher(
               duration: motionDuration(context, MotionDuration.micro),
               switchInCurve: MotionCurve.easeOut,
@@ -345,7 +348,7 @@ class FrostedHeaderButton extends StatelessWidget {
                 )),
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 17, color: fgColor),
+                  Icon(icon, size: compact ? 16 : 17, color: fgColor),
                   const SizedBox(width: 5),
                   Text(
                     trimmedLabel,
@@ -353,10 +356,12 @@ class FrostedHeaderButton extends StatelessWidget {
                     softWrap: false,
                     style: TextStyle(
                       color: fgColor,
-                      fontSize: 12.5,
+                      fontSize: compact ? 12 : 12.5,
                       height: 1,
                       letterSpacing: 0.15,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: compact && !emphasized
+                          ? FontWeight.w500
+                          : FontWeight.w600,
                     ),
                   ),
                 ],
@@ -365,8 +370,8 @@ class FrostedHeaderButton extends StatelessWidget {
           );
         } else {
           content = SizedBox(
-            width: kRootTabBarHeight,
-            height: kRootTabBarHeight,
+            width: kRootTabBarHeight - 2 * inset,
+            height: kRootTabBarHeight - 2 * inset,
             child: Center(
               child: Icon(icon, color: fgColor, size: iconSize),
             ),
@@ -383,12 +388,18 @@ class FrostedHeaderButton extends StatelessWidget {
           borderRadius: radius,
           child: SizedBox(
             height: kRootTabBarHeight,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: baseFill,
-                borderRadius: radius,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                vertical: inset,
+                horizontal: hasLabel ? inset / 2 : inset,
               ),
-              child: content,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: baseFill,
+                  borderRadius: radius,
+                ),
+                child: content,
+              ),
             ),
           ),
         );
