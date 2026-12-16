@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,17 +12,9 @@ import 'package:koyze/features/equalizer/presentation/equalizer_provider.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/features/settings/presentation/settings_screen.dart';
 
-/// 用**真实设置页**复刻用户现场：设置是 shell 的一个分支 tab，子界面
-/// （条款页）用 `parentNavigatorKey: rootNavigatorKey` push 到根导航器，
-/// 行组件走设置页导航行的真实点击路径（先 await 捕获再 push）。
-///
-/// 用户反馈「设置里子界面退出时的转场没有像快捷功能那样带缩放」。
-/// 简化的结构复现（card_expand_settings_shell_test）里退出 morph 是好的，
-/// 这里把真实页面、真实滚动列表、真实行点击全部挂上，确认退出方向
-/// 同样收拢回行矩形；若这里也绿，说明主路径机制无损，问题只能出在
-/// 特定入口（如设置内搜索）或设备环境。
+/// 设置页在 shell 的分支导航器里，弹窗和独立页面都由根导航器展示。
 void main() {
-  testWidgets('真实设置页的行进入子界面，退出时走卡片 morph', (tester) async {
+  Future<GoRouter> openSettings(WidgetTester tester) async {
     debugResetCardExpandOrigins();
     addTearDown(debugResetCardExpandOrigins);
 
@@ -39,9 +33,7 @@ void main() {
           const UnsupportedEqualizerBridge(),
         ),
         equalizerStorageProvider.overrideWithValue(() async => storage),
-        sleepTimerProvider.overrideWith(
-          () => SleepTimerNotifier(() async {}),
-        ),
+        sleepTimerProvider.overrideWith(() => SleepTimerNotifier(() async {})),
       ],
     );
     addTearDown(container.dispose);
@@ -87,6 +79,15 @@ void main() {
             const Scaffold(body: Center(child: Text('条款页'))),
           ),
         ),
+        for (final path in ['/platform-apis', '/download', '/custom-source'])
+          GoRoute(
+            path: path,
+            parentNavigatorKey: rootNavigatorKey,
+            pageBuilder: (context, state) => expandablePage(
+              state.pageKey,
+              Scaffold(key: ValueKey(path), appBar: AppBar()),
+            ),
+          ),
       ],
     );
     addTearDown(router.dispose);
@@ -102,6 +103,115 @@ void main() {
     // 真实用户的走法：从首页切到设置 tab，再点行。
     router.go('/settings');
     await tester.pumpAndSettle();
+    return router;
+  }
+
+  Future<Finder> openFromSheet(
+    WidgetTester tester,
+    String group,
+    String row,
+    String path,
+  ) async {
+    await tester.scrollUntilVisible(find.text(group), 240);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(group));
+    await tester.pumpAndSettle();
+    final entry = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text(row),
+    );
+    await tester.runAsync(() => tester.tap(entry));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final window = find.byKey(const ValueKey('card-reveal-window'));
+    expect(tester.getSize(window).height, lessThan(844), reason: '入场仍从弹窗行展开');
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    final page = find.byKey(ValueKey(path));
+    expect(tester.getRect(page), const Rect.fromLTWH(0, 0, 390, 844));
+    return page;
+  }
+
+  testWidgets('弹窗进入的页面叠加子页后，点返回仍整页向右滑出', (tester) async {
+    final router = await openSettings(tester);
+    final page = await openFromSheet(
+      tester,
+      'Manage sources',
+      'Platform APIs',
+      '/platform-apis',
+    );
+    unawaited(router.push('/terms'));
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pump();
+    var left = 0.0;
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      final rect = tester.getRect(page);
+      expect(rect.left, greaterThan(left));
+      expect(rect.top, 0);
+      expect(rect.size, const Size(390, 844));
+      left = rect.left;
+    }
+    expect(left, greaterThan(320));
+    await tester.pumpAndSettle();
+    expect(page, findsNothing);
+    expect(find.text('Manage sources'), findsOneWidget);
+  });
+
+  testWidgets('系统返回时弹窗子页从右侧滑出', (tester) async {
+    await openSettings(tester);
+    final page = await openFromSheet(
+      tester,
+      'Manage sources',
+      'Custom sources',
+      '/custom-source',
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
+    final rect = tester.getRect(page);
+    expect(rect.left, inExclusiveRange(0, 390));
+    expect(rect.top, 0);
+    expect(rect.size, const Size(390, 844));
+    await tester.pumpAndSettle();
+    expect(page, findsNothing);
+  });
+
+  testWidgets('弹窗子页侧滑保持原尺寸，短滑后复位，长滑可退出', (tester) async {
+    await openSettings(tester);
+    final page = await openFromSheet(
+      tester,
+      'Download settings',
+      'Download manager',
+      '/download',
+    );
+    final state = tester.state(page);
+    final gesture = await tester.startGesture(const Offset(8, 400));
+    await gesture.moveBy(const Offset(30, 0));
+    await gesture.moveBy(const Offset(35, 0));
+    await tester.pump();
+    final rect = tester.getRect(page);
+    expect(rect.left, inExclusiveRange(0, 85));
+    expect(rect.top, 0);
+    expect(rect.size, const Size(390, 844));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(page), const Rect.fromLTWH(0, 0, 390, 844));
+    expect(tester.state(page), same(state));
+    await tester.dragFrom(const Offset(8, 400), const Offset(220, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.getRect(page).left, greaterThan(200));
+    await tester.pumpAndSettle();
+    expect(page, findsNothing);
+    expect(find.text('Download settings'), findsOneWidget);
+  });
+
+  testWidgets('真实设置页的行进入子界面，退出时走卡片 morph', (tester) async {
+    final router = await openSettings(tester);
 
     // 条款行在设置列表最底部，先滚到它。
     final rowText = find.text('Terms of Use and Disclaimer');
@@ -127,17 +237,11 @@ void main() {
 
     double sourceOpacity() => tester
         .widget<Opacity>(
-          find
-              .ancestor(of: rowText, matching: find.byType(Opacity))
-              .first,
+          find.ancestor(of: rowText, matching: find.byType(Opacity)).first,
         )
         .opacity;
 
-    expect(
-      sourceOpacity(),
-      0,
-      reason: '返回第一帧就应隐藏真实落点行，等 morph 收尾接棒',
-    );
+    expect(sourceOpacity(), 0, reason: '返回第一帧就应隐藏真实落点行，等 morph 收尾接棒');
 
     final transitionWindow = find.byKey(const ValueKey('card-reveal-window'));
     final heights = <double>[];
@@ -149,21 +253,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 8));
     }
 
-    expect(
-      heights,
-      isNotEmpty,
-      reason: '退出转场期间转场窗口必须可见（morph 在跑）',
-    );
+    expect(heights, isNotEmpty, reason: '退出转场期间转场窗口必须可见（morph 在跑）');
     expect(
       heights.first,
       greaterThan(rowRect.height + 50),
       reason: '退出起点应接近全屏高度',
     );
-    expect(
-      heights.last,
-      lessThan(heights.first),
-      reason: '窗口必须一路收拢，不能停在半空',
-    );
+    expect(heights.last, lessThan(heights.first), reason: '窗口必须一路收拢，不能停在半空');
     expect(
       heights.any((h) => h > rowRect.height && h < heights.first - 10),
       isTrue,

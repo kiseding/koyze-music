@@ -15,8 +15,11 @@ import '../core/logging/app_log.dart';
 /// 再 push 二级页；路由的 pageBuilder 通过 [consumeCardExpandRect]
 /// 一次性消费该矩形，transitionsBuilder 据此做「窗口从卡片矩形 lerp
 /// 到全屏，卡片界面元素跟着窗口一起移动；宽度跟着走，高度保持比例」的过渡。
-/// 其他入口进入（未记录矩形）时退化为默认的上滑淡入。
-Rect? _cardExpandRect;
+/// 弹窗里的卡片只用于展开，返回时弹窗已关闭，整页向右滑出。
+/// 没有源矩形的入口默认横向滑入、滑出。
+typedef _ExpandOrigin = ({Rect rect, bool fromPopup});
+
+_ExpandOrigin? _pendingOrigin;
 ui.Image? _cardExpandSnapshot;
 int _cardExpandCaptureGeneration = 0;
 
@@ -24,7 +27,7 @@ int _cardExpandCaptureGeneration = 0;
 /// 一次性的。同一条路由（同一个 [Page.key]）必须记住第一次吃到的源矩形，
 /// 否则从叠在上面的设置页返回后会变成不透明普通页：卡片 morph 没了，
 /// 自绘右滑也没了（[_CardExpandRoute] 并没有 iOS 系统返回手势）。
-final Map<LocalKey, Rect> _expandRectByPage = <LocalKey, Rect>{};
+final Map<LocalKey, _ExpandOrigin> _originByPage = {};
 final Map<LocalKey, ui.Image> _expandSnapshotByPage = <LocalKey, ui.Image>{};
 final Map<LocalKey, int> _expandGenerationByPage = <LocalKey, int>{};
 final Map<LocalKey, GlobalKey> _expandSourceByPage = {};
@@ -34,25 +37,29 @@ LocalKey? _claimedCapturePage;
 
 /// 已经建过一次的页面。改栈时整栈的 pageBuilder 都会重跑，祖先页重跑时
 /// 不能把这次 push 新记录的原点抢走——否则真正被 push 的那一页永远拿不到
-/// 源矩形，只能退化成上滑淡入。层级越深越明显：设置 → 本地音乐 → 文件管理
+/// 源矩形，只能退化成横向滑入。层级越深越明显：设置 → 本地音乐 → 文件管理
 /// 的第三层就是这样。所以只有 [Page.key] 第一次出现才有资格消费。
 final Set<LocalKey> _expandPageSeen = <LocalKey>{};
 
-Rect? _adoptExpandRect(ValueKey<String> pageKey, Rect? explicit) {
-  final rect = explicit ?? _cardExpandRect;
-  if (rect == null) return _expandRectByPage[pageKey];
-  _cardExpandRect = null;
+_ExpandOrigin? _adoptExpandOrigin(ValueKey<String> pageKey, Rect? explicit) {
+  final origin = explicit == null
+      ? _pendingOrigin
+      : (rect: explicit, fromPopup: false);
+  if (origin == null) return _originByPage[pageKey];
+  _pendingOrigin = null;
   _claimedCapturePage = pageKey;
   final generation = _pendingCaptureGeneration;
   if (generation != null) {
     _expandGenerationByPage[pageKey] = generation;
     final sourceKey = _pendingSourceKey;
-    if (sourceKey != null) _expandSourceByPage[pageKey] = sourceKey;
+    if (sourceKey != null && !origin.fromPopup) {
+      _expandSourceByPage[pageKey] = sourceKey;
+    }
     _pendingSourceKey = null;
     _pendingCaptureGeneration = null;
   }
-  _expandRectByPage[pageKey] = rect;
-  return rect;
+  _originByPage[pageKey] = origin;
+  return origin;
 }
 
 ui.Image? _adoptExpandSnapshot(ValueKey<String> pageKey, ui.Image? explicit) {
@@ -69,7 +76,7 @@ ui.Image? _adoptExpandSnapshot(ValueKey<String> pageKey, ui.Image? explicit) {
 
 void _forgetExpandOrigin(LocalKey pageKey) {
   _expandPageSeen.remove(pageKey);
-  _expandRectByPage.remove(pageKey);
+  _originByPage.remove(pageKey);
   _expandSourceByPage.remove(pageKey);
   _expandSnapshotByPage.remove(pageKey)?.dispose();
   _expandGenerationByPage.remove(pageKey);
@@ -86,10 +93,10 @@ void _dropPendingExpandOrigin(LocalKey pageKey) {
   _pendingCaptureGeneration = null;
   _pendingSourceKey = null;
   _claimedCapturePage = null;
-  _cardExpandRect = null;
+  _pendingOrigin = null;
   _cardExpandSnapshot?.dispose();
   _cardExpandSnapshot = null;
-  _expandRectByPage.remove(pageKey);
+  _originByPage.remove(pageKey);
   _expandSourceByPage.remove(pageKey);
   _expandSnapshotByPage.remove(pageKey)?.dispose();
 }
@@ -103,7 +110,8 @@ void debugResetCardExpandOrigins() {
   _pendingCaptureGeneration = null;
   _pendingSourceKey = null;
   _expandSourceByPage.clear();
-  _expandRectByPage.clear();
+  _pendingOrigin = null;
+  _originByPage.clear();
   for (final image in _expandSnapshotByPage.values) {
     image.dispose();
   }
@@ -173,10 +181,14 @@ void captureCardExpandRect(BuildContext context) {
   final box = context.findRenderObject() as RenderBox?;
   if (box != null && box.hasSize && box.attached) {
     final center = box.localToGlobal(box.size.center(Offset.zero));
-    _cardExpandRect = Rect.fromCenter(
-      center: center,
-      width: box.size.width,
-      height: box.size.height,
+    // 必须在点击时判断，push 目标页前弹窗可能已经被 pop。
+    _pendingOrigin = (
+      rect: Rect.fromCenter(
+        center: center,
+        width: box.size.width,
+        height: box.size.height,
+      ),
+      fromPopup: ModalRoute.of(context) is PopupRoute,
     );
   }
 }
@@ -228,8 +240,8 @@ Future<void> captureCardExpandOrigin(BuildContext context) async {
 
 /// 消费并清空展开矩形；pageBuilder 中调用一次。
 Rect? consumeCardExpandRect() {
-  final rect = _cardExpandRect;
-  _cardExpandRect = null;
+  final rect = _pendingOrigin?.rect;
+  _pendingOrigin = null;
   return rect;
 }
 
@@ -338,7 +350,7 @@ class _CardDismissScope extends InheritedWidget {
       oldWidget.session != session;
 }
 
-/// 二级页统一转场：从卡片矩形展开（有矩形时），否则上滑 + 淡入。
+/// 二级页统一转场：有卡片矩形时从卡片展开，否则从右侧滑入。
 /// 页面级动画只允许出现在 PlayerScreen 内部，由 player_expand_test
 /// 文本守卫校验，因此这里不使用标准 Transition 封装组件。
 CustomTransitionPage<Object?> expandablePage(
@@ -352,10 +364,11 @@ CustomTransitionPage<Object?> expandablePage(
   // 只有第一次出现的页面（这次真正被 push 的那一页）才消费原点；
   // 祖先页在改栈时也会重跑 pageBuilder，它们只认自己记住的那一份。
   final firstBuild = _expandPageSeen.add(pageKey);
+  final _ExpandOrigin? origin;
   if (expandFromCard) {
-    expandRect = firstBuild
-        ? _adoptExpandRect(pageKey, expandRect)
-        : _expandRectByPage[pageKey];
+    origin = firstBuild
+        ? _adoptExpandOrigin(pageKey, expandRect)
+        : _originByPage[pageKey];
     expandSnapshot = firstBuild
         ? _adoptExpandSnapshot(pageKey, expandSnapshot)
         : _expandSnapshotByPage[pageKey];
@@ -363,10 +376,11 @@ CustomTransitionPage<Object?> expandablePage(
     // 该页明确不做卡片 morph。仍然要把点击时记下的原点丢掉，
     // 否则这张矩形会残留给下一个真正想从卡片展开的页面。
     if (firstBuild) _dropPendingExpandOrigin(pageKey);
-    expandRect = null;
+    origin = null;
     expandSnapshot = null;
   }
-  final sourceRect = expandRect;
+  final sourceRect = origin?.rect;
+  final slideOut = origin?.fromPopup ?? false;
   final sourceSnapshot = expandSnapshot;
   final expanding = sourceRect != null;
   return _CardExpandPage(
@@ -391,7 +405,7 @@ CustomTransitionPage<Object?> expandablePage(
     ),
     reverseTransitionDuration: effectsDuration(
       Duration(
-        milliseconds: expanding
+        milliseconds: expanding && !slideOut
             ? MotionDuration.normal.inMilliseconds - 100
             : 260,
       ),
@@ -424,6 +438,7 @@ CustomTransitionPage<Object?> expandablePage(
         transition = _CardRevealTransition(
           animation: curved,
           sourceGlobalRect: sourceRect,
+          slideOut: slideOut,
           sourceSnapshot: sourceSnapshot,
           pageKey: pageKey,
           returnSourceKey: _expandSourceByPage[pageKey],
@@ -1162,6 +1177,7 @@ class _CardRevealTransition extends StatefulWidget {
   const _CardRevealTransition({
     required this.animation,
     required this.sourceGlobalRect,
+    required this.slideOut,
     this.sourceSnapshot,
     required this.pageKey,
     this.returnSourceKey,
@@ -1170,6 +1186,7 @@ class _CardRevealTransition extends StatefulWidget {
 
   final Animation<double> animation;
   final Rect sourceGlobalRect;
+  final bool slideOut;
   final ui.Image? sourceSnapshot;
   final LocalKey pageKey;
   final GlobalKey? returnSourceKey;
@@ -1233,51 +1250,32 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
         final offset = current?.offset ?? dismissOffset;
         final locked = current?.locked ?? cardDismissLocked;
         final dragActive = current?.dragActive ?? edgeDragActive;
-        // 跟手时用手指的 dismiss 进度，其余一切情形都听路由动画。
-        //
-        // 分工必须这么切，不能"取两者更大值"：
-        //
-        // · 拖动中（dragActive）：矩形左缘跟着手指，progress 即真相。
-        // · 松手后（settle 阶段）：`_settleTo(targetMorph: 1)` 会把
-        //   progress 一路推到 1，但这段用的是 iosSpring，末段缓出——
-        //   若此时仍认 progress，窗口会在 settle 尾声就塌到源卡片大小，
-        //   之后 `EdgeSwipeDismiss` 才 pop，路由那 240ms 反向动画全被
-        //   吞掉，屏幕冻结一阵再硬切。现场录屏 f836~f842 冻结 7 帧、
-        //   f843 突变就是这么来的。
-        // · 所以松手瞬间就把主导权交回 `1 - animation.value`：settle 负责
-        //   手指的位移归位，路由动画负责形态收拢，两条曲线互不抢权。
-        //
-        // locked（拖拽已完成、只等路由移除）同样不再参与几何。
-        final t = locked
-            ? progress.value.clamp(0.0, 1.0)
-            : dragActive
-            ? progress.value.clamp(0.0, 1.0)
-            : (1 - widget.animation.value).clamp(0.0, 1.0);
-        // 窗口从源卡片矩形 lerp 到全屏：四边各自长到屏幕边。
-        // 卡片界面元素跟着窗口一起移动，宽度按当前窗宽缩放；
-        // 高度用同一比例，避免半宽矮卡被窗高单独压扁。
-        var currentRect = Rect.lerp(sourceRect, targetRect, 1 - t)!;
-        // 跟手：拖动中卡片左缘 = 手指水平位移，手停卡停；
-        // 松手动画（已锁）线性归位到源卡片位置；
-        // 无拖动的正常关闭（返回按钮/系统手势）直接归位到源位置，
-        // 不能再往左缘飞。
-        final fingerX = offset.value;
-        // 只有手指还按在屏幕上才叫"拖动"。松手后（settle / locked）
-        // 矩形左缘由 settle 负责归位，这里的水平覆盖必须停手，
-        // 否则会把已经收窄的窗口又拽回手指位置。
-        final dragging = dragActive && !locked;
+        final gestureDriven = dragActive || locked;
         final dismissing =
-            dragging ||
-            locked ||
+            gestureDriven ||
             progress.value > 0 ||
             widget.animation.status == AnimationStatus.reverse;
-        if (dragging) {
-          currentRect = Rect.fromLTWH(
-            fingerX * (1 - t) + sourceRect.left * t,
-            currentRect.top,
-            currentRect.width,
-            currentRect.height,
-          );
+        // 弹窗已经消失，退场只平移全屏窗口。沿用展开时的子树，取消侧滑时
+        // 页面里的滚动位置、输入焦点等状态也能保留。
+        final sliding = widget.slideOut && dismissing;
+        final double t;
+        final Rect currentRect;
+        if (sliding) {
+          t = 0;
+          final dx = gestureDriven
+              ? offset.value
+              : targetSize.width *
+                    (1 - MotionCurve.easeOut.transform(widget.animation.value));
+          currentRect = targetRect.shift(Offset(dx, 0));
+        } else {
+          t = gestureDriven
+              ? progress.value.clamp(0.0, 1.0)
+              : (1 - widget.animation.value).clamp(0.0, 1.0);
+          // 跟手期间从手指所在位置收拢，最终落回源卡片。
+          final pageRect = dragActive && !locked
+              ? targetRect.shift(Offset(offset.value, 0))
+              : targetRect;
+          currentRect = Rect.lerp(sourceRect, pageRect, 1 - t)!;
         }
         // 有快照时保留到路由结束，和真实落点同帧交接。不按几何容差
         // 提前撤掉快照，否则落点仍隐藏时会空一帧。
@@ -1296,7 +1294,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             (currentRect.top - sourceRect.top).abs() <= landingTolerance &&
             (currentRect.right - sourceRect.right).abs() <= landingTolerance &&
             (currentRect.bottom - sourceRect.bottom).abs() <= landingTolerance;
-        if (dismissing && handoffReady && !returningWithSnapshot) {
+        if (dismissing && !sliding && handoffReady && !returningWithSnapshot) {
           return const SizedBox.shrink();
         }
 
