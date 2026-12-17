@@ -14,7 +14,7 @@ import 'package:koyze/features/settings/presentation/settings_screen.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 
 void main() {
-  testWidgets('设置分区顺序正确，音源管理实时显示接入平台数', (tester) async {
+  testWidgets('平台接口和LX音源依次出现在曲库与音源，平台数实时更新', (tester) async {
     ImportedPlatformRegistry.clearForTesting();
     addTearDown(ImportedPlatformRegistry.clearForTesting);
     tester.view.physicalSize = const Size(390, 6000);
@@ -81,7 +81,7 @@ void main() {
     }
 
     for (final (index, labels) in [
-      (1, ['音源管理', '本地音乐设置', '搜索偏好']),
+      (1, ['平台接口', 'LX音源', 'NAS 音乐服务器', '本地音乐设置', '搜索偏好']),
       (2, ['播放音质', '均衡器', '播放淡入淡出']),
       (3, ['主题', '界面质感', '全屏播放器', '屏幕与布局']),
       (4, ['歌词显示', '锁屏歌词']),
@@ -103,7 +103,7 @@ void main() {
       '诊断信息',
       '智能歌单',
       '自定义源',
-      '平台接口',
+      '音源管理',
       '下载管理',
       '清除缓存',
     ]) {
@@ -114,10 +114,7 @@ void main() {
       tester.getCenter(find.text(kAppVersionLabel)).dy,
       closeTo(tester.getCenter(find.text('检查更新')).dy, 2),
     );
-    await tester.tap(find.text('音源管理'));
-    await tester.pumpAndSettle();
-    expect(find.text('自定义源'), findsOneWidget);
-    expect(find.text('平台接口'), findsOneWidget);
+    expect(find.text('尚未添加音源'), findsOneWidget);
     expect(find.text('已接入 0 个平台'), findsOneWidget);
     ImportedPlatformRegistry.upsert(
       ImportedPlatform(
@@ -138,8 +135,6 @@ void main() {
     ImportedPlatformRegistry.clearForTesting();
     await tester.pumpAndSettle();
     expect(find.text('已接入 0 个平台'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close_rounded));
-    await tester.pumpAndSettle();
     expect(find.text('实时诊断日志').hitTestable(), findsOneWidget);
     expect(find.text('设备 UUID'), findsNothing);
   });

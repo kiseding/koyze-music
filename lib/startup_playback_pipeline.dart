@@ -242,7 +242,7 @@ Future<void> wirePlaybackPipeline({
           if (!container
               .read(musicSourceServiceProvider)
               .hasEnabledCustomSource) {
-            lxHandler.onError?.call('未启用任何音源，请先在「设置 → 音源管理 → 自定义源」导入并启用音源');
+            lxHandler.onError?.call('未启用任何音源，请先在「设置 → LX音源」导入并启用音源');
           }
           return null;
         }

@@ -4,11 +4,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:koyze/core/music_source/platform/imported_platform_store.dart';
 import 'package:koyze/core/music_source/platform/platform_api_import.dart';
 import 'package:koyze/core/music_source/platform/platform_api_import_source.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/core/widgets/app_notification.dart';
+import 'package:koyze/features/custom_source/presentation/custom_source_screen.dart';
 import 'package:koyze/features/settings/presentation/imported_platform_provider.dart';
 import 'package:koyze/features/settings/presentation/platform_api_screen.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
@@ -297,6 +299,8 @@ void main() {
     expect(ImportedPlatformRegistry.get('ne')!.api.name, '网易云音乐');
     expect(ImportedPlatformRegistry.get('kuwo')!.url, bundle);
     expect(ImportedPlatformRegistry.contains('kg'), isFalse);
+    await tester.tap(find.text('稍后'));
+    await tester.pumpAndSettle();
     await tester.tap(refresh);
     await tester.pumpAndSettle();
     expect(find.text('合集.json'), findsOneWidget);
@@ -334,6 +338,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(storage.getString(ImportedPlatformStore.storageKey), before);
     expect(ImportedPlatformRegistry.get('b2')!.api.name, '平台b2');
+    expect(find.text('前往设置'), findsNothing);
   });
 
   testWidgets('单平台更新保留原始合集链接，重启后共享链接只拉取一次', (tester) async {
@@ -587,7 +592,11 @@ void main() {
       api.resolve('search', {'keyword': '周杰伦'}).uri.host,
       'link.example.com',
     );
+    expect(find.text('现在前往「LX音源」设置页导入音源吗？'), findsOneWidget);
+    await tester.tap(find.text('稍后'));
+    await tester.pumpAndSettle();
     // 页面停在刚导入的平台。
+    expect(find.text('前往设置'), findsNothing);
     expect(find.text('酷狗（链接）'), findsOneWidget);
   });
 
@@ -680,6 +689,7 @@ void main() {
     expect(source.fetched, ['https://example.com/kg.json']);
     expect(ImportedPlatformRegistry.get('kg')!.api.name, '酷狗（换了）');
     expect(find.text('酷狗（换了）'), findsOneWidget);
+    expect(find.text('前往设置'), findsNothing);
   });
 
   testWidgets('换 API 时选到别的平台会被拒绝', (tester) async {
@@ -805,7 +815,7 @@ void main() {
     expect(find.text('平台接口'), findsOneWidget);
   });
 
-  testWidgets('导入多个平台时先弹确认弹窗，取消勾选的不导入', (tester) async {
+  testWidgets('多平台勾选导入成功后只问一次，确认进入LX音源设置页', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final storage = StorageService.forTesting(
       await SharedPreferences.getInstance(),
@@ -820,6 +830,16 @@ void main() {
       }),
     );
 
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const PlatformApiScreen()),
+        GoRoute(
+          path: '/custom-source',
+          builder: (_, _) => const CustomSourceScreen(),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -828,11 +848,11 @@ void main() {
           ),
           platformApiImportSourceProvider.overrideWithValue(source),
         ],
-        child: const MaterialApp(
-          locale: Locale('zh'),
+        child: MaterialApp.router(
+          routerConfig: router,
+          locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: PlatformApiScreen(),
         ),
       ),
     );
@@ -875,6 +895,17 @@ void main() {
     expect(ImportedPlatformRegistry.contains('migu'), isTrue);
     expect(ImportedPlatformRegistry.contains('kuwo'), isTrue);
     expect(ImportedPlatformRegistry.contains('ne'), isFalse);
+    expect(find.text('已导入 2 个平台'), findsOneWidget);
+    await tester.tap(find.text('前往设置'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomSourceScreen), findsOneWidget);
+    expect(find.text('LX音源'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(PlatformApiScreen), findsOneWidget);
+    expect(find.text('前往设置'), findsNothing);
   });
 
   testWidgets('一个平台都不勾选时不能确认', (tester) async {

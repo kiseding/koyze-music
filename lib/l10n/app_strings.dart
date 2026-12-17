@@ -56,7 +56,6 @@ class S {
   String get playlists => _l10n.playlists;
   String get settings => _l10n.settings;
   String get accountAndSync => _l10n.accountAndSync;
-  String get sourceManagement => _l10n.sourceManagement;
   String get searchPreferences => _l10n.searchPreferences;
   String get searchFilterKeywords => _l10n.searchFilterKeywords;
   String get searchFilterHelp => _l10n.searchFilterHelp;
@@ -1415,6 +1414,9 @@ class S {
   String platformApiCallsCount(int count) => _l10n.platformApiCallsCount(count);
   String get platformApiCallsSection => _l10n.platformApiCallsSection;
   String get platformApiImport => _l10n.platformApiImport;
+  String get platformApiSourcePrompt => _l10n.platformApiSourcePrompt;
+  String get platformApiOpenSources => _l10n.platformApiOpenSources;
+  String get platformApiSourceLater => _l10n.platformApiSourceLater;
   String get platformApiImportFile => _l10n.platformApiImportFile;
   String get platformApiImportLink => _l10n.platformApiImportLink;
   String get platformApiImportFileHint => _l10n.platformApiImportFileHint;

@@ -24,9 +24,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountAndSync => '账号与同步';
 
   @override
-  String get sourceManagement => '音源管理';
-
-  @override
   String get searchPreferences => '搜索偏好';
 
   @override
@@ -170,7 +167,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudAccount => '云端账号';
 
   @override
-  String get cloudAccountSubtitle => '同步收藏、歌单、设置和自定义源';
+  String get cloudAccountSubtitle => '同步收藏、歌单、设置和LX音源';
 
   @override
   String get advanced => '高级功能';
@@ -182,7 +179,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localLibrarySubtitle => '';
 
   @override
-  String get customSources => '自定义源';
+  String get customSources => 'LX音源';
 
   @override
   String get customSourcesSubtitle => '';
@@ -1586,7 +1583,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scrapeArtworkLyrics => '刮削封面和歌词';
 
   @override
-  String get scrapeNoPlatforms => '还没有可用的音乐平台，先在「设置 → 音源管理 → 平台接口」里导入一个';
+  String get scrapeNoPlatforms => '还没有可用的音乐平台，先在「设置 → 平台接口」里导入一个';
 
   @override
   String get importAudioFiles => '导入音频文件';
@@ -1773,7 +1770,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get userCreated => '已创建用户';
 
   @override
-  String get customSourcesTitle => '自定义源';
+  String get customSourcesTitle => 'LX音源';
 
   @override
   String get importLocalScript => '导入本地脚本';
@@ -1788,7 +1785,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pasteScript => '粘贴脚本';
 
   @override
-  String get noCustomSources => '暂无自定义源';
+  String get noCustomSources => '暂无LX音源';
 
   @override
   String get addCustomSourceHint => '导入并启用音源后才能播放在线歌曲。';
@@ -1800,7 +1797,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importScriptBad => '导入失败，脚本格式错误';
 
   @override
-  String get addCustomSource => '添加自定义源';
+  String get addCustomSource => '添加LX音源';
 
   @override
   String get sourceName => '源名称';
@@ -1812,7 +1809,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get script => '脚本';
 
   @override
-  String get editCustomSource => '编辑自定义源';
+  String get editCustomSource => '编辑LX音源';
 
   @override
   String get httpsLinkRequired => '请输入有效的 HTTPS 链接';
@@ -1847,7 +1844,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clipboard => '剪切板';
 
   @override
-  String get importCustomSource => '导入自定义源';
+  String get importCustomSource => '导入LX音源';
 
   @override
   String get lxScriptHint => '支持 LX Music 格式脚本';
@@ -1859,7 +1856,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importFormatBad => '导入失败，请检查脚本格式';
 
   @override
-  String get exportCustomSource => '导出自定义源';
+  String get exportCustomSource => '导出LX音源';
 
   @override
   String sourceExported(String file) {
@@ -1872,7 +1869,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deleteCustomSource => '删除自定义源';
+  String get deleteCustomSource => '删除LX音源';
 
   @override
   String get logCopied => '日志已复制';
@@ -3947,6 +3944,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get platformApiImport => '导入或替换';
+
+  @override
+  String get platformApiSourcePrompt => '现在前往「LX音源」设置页导入音源吗？';
+
+  @override
+  String get platformApiOpenSources => '前往设置';
+
+  @override
+  String get platformApiSourceLater => '稍后';
 
   @override
   String get platformApiImportFile => '从文件导入';

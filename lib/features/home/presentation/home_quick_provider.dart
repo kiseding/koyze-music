@@ -208,7 +208,7 @@ const homeQuickFeatures = <HomeQuickFeature>[
   ),
   HomeQuickFeature(
     id: 'custom_source',
-    title: '自定义源',
+    title: 'LX音源',
     subtitle: '管理音乐数据源',
     icon: Icons.extension_rounded,
     route: '/custom-source',

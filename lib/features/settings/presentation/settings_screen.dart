@@ -482,53 +482,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       SettingsSectionSpec(
         title: s.libraryAndSources,
         entries: [
-          group(
-            title: s.sourceManagement,
-            icon: Icons.hub_rounded,
-            tone: toneSources,
-            entries: (scope) => [
-              SettingsEntry(
-                title: s.customSources,
-                // 副标题给的是「已经接了几个」，而不是把标题再说一遍。
-                subtitle: switch (scope.watch(customSourcesProvider).length) {
-                  0 => s.customSourcesEmpty,
-                  final count => s.customSourcesCount(count),
-                },
-                icon: Icons.extension_rounded,
-                iconTone: toneSources,
-                keywords: const [
-                  '音源',
-                  'source',
-                  '自定义',
-                  'custom',
-                  '插件',
-                  'plugin',
-                ],
-                onTap: () => context.push('/custom-source'),
-                captureExpandOrigin: true,
-              ),
-              SettingsEntry(
-                title: s.platformApis,
-                subtitle: s.platformApisSubtitle(
-                  scope.watch(importedPlatformsProvider).length,
-                ),
-                icon: Icons.api_rounded,
-                iconTone: toneSources,
-                keywords: const [
-                  '接口',
-                  'api',
-                  '平台',
-                  'platform',
-                  'endpoint',
-                  '请求',
-                  'request',
-                  '响应',
-                  'response',
-                ],
-                onTap: () => context.push('/platform-apis'),
-                captureExpandOrigin: true,
-              ),
+          SettingsEntry(
+            title: s.platformApis,
+            subtitle: s.platformApisSubtitle(
+              ref.watch(importedPlatformsProvider).length,
+            ),
+            icon: Icons.api_rounded,
+            iconTone: toneSources,
+            keywords: const [
+              '接口',
+              'api',
+              '平台',
+              'platform',
+              'endpoint',
+              '请求',
+              'request',
+              '响应',
+              'response',
+              '音源管理',
+              'manage sources',
             ],
+            onTap: () => context.push('/platform-apis'),
+            captureExpandOrigin: true,
+          ),
+          SettingsEntry(
+            title: s.customSources,
+            subtitle: switch (ref.watch(customSourcesProvider).length) {
+              0 => s.customSourcesEmpty,
+              final count => s.customSourcesCount(count),
+            },
+            icon: Icons.extension_rounded,
+            iconTone: toneSources,
+            keywords: const [
+              '音源管理',
+              'manage sources',
+              '音源',
+              'source',
+              '自定义源',
+              'custom sources',
+              '插件',
+              'plugin',
+            ],
+            onTap: () => context.push('/custom-source'),
+            captureExpandOrigin: true,
           ),
           SettingsEntry(
             title: s.nasServer,

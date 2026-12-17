@@ -346,25 +346,49 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
     );
   }
 
-  void _afterInstall(PlatformApiInstallBundle bundle) {
+  Future<void> _afterInstall(PlatformApiInstallBundle bundle) async {
     final s = S.of(context);
     final item = bundle.last;
-    _selectInstalled(
-      item.platformId,
-      !bundle.isSingle
-          ? s.platformApiImportMany(bundle.count)
-          : item.replaced
-          ? s.platformApiImportUpdated(item.name)
-          : s.platformApiImportOk(item.name),
+    _selectInstalled(item.platformId);
+    final message = !bundle.isSingle
+        ? s.platformApiImportMany(bundle.count)
+        : item.replaced
+        ? s.platformApiImportUpdated(item.name)
+        : s.platformApiImportOk(item.name);
+    // 仅替换已有接口时保留原来的成功提示。一次补装多个平台也只询问一次。
+    if (bundle.updatedCount == bundle.count) {
+      showAppNotification(message, type: AppNotificationType.success);
+      return;
+    }
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final openSources = await showKoyzeDialog<bool>(
+      context: context,
+      builder: (dialogContext) => KoyzeDialog(
+        scrollable: true,
+        title: Text(message),
+        content: Text(s.platformApiSourcePrompt),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(s.platformApiSourceLater),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(s.platformApiOpenSources),
+          ),
+        ],
+      ),
     );
+    if (!mounted || openSources != true) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    await context.push<void>(AppRoutes.customSource);
   }
 
-  void _selectInstalled(String id, String message) {
+  void _selectInstalled(String id) {
     setState(() {
       _selectedId = id;
       _expanded.clear();
     });
-    showAppNotification(message, type: AppNotificationType.success);
   }
 
   Future<String> _fetchSavedLink(String url, ImportedPlatform? target) async {
@@ -402,7 +426,11 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
           await ref.read(importedPlatformStoreProvider).update(target, next);
           if (!mounted) return;
           final name = next.shortName.isEmpty ? next.name : next.shortName;
-          _selectInstalled(target.id, s.platformApiImportUpdated(name));
+          _selectInstalled(target.id);
+          showAppNotification(
+            s.platformApiImportUpdated(name),
+            type: AppNotificationType.success,
+          );
           return;
         }
       }
@@ -415,7 +443,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
         preferNew: target == null,
       );
       if (!mounted || outcome == null) return;
-      _afterInstall(outcome);
+      await _afterInstall(outcome);
     } catch (error) {
       if (!mounted) return;
       showAppNotification(
@@ -766,7 +794,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
         expectedPlatformId: expectedPlatformId,
       );
       if (!mounted || outcome == null) return;
-      _afterInstall(outcome);
+      await _afterInstall(outcome);
     } catch (error) {
       if (!mounted) return;
       showAppNotification(
@@ -855,7 +883,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                   expectedPlatformId: expectedPlatformId,
                 );
                 if (!mounted || outcome == null) return;
-                _afterInstall(outcome);
+                await _afterInstall(outcome);
               } catch (error) {
                 if (!dialogContext.mounted) return;
                 setDialogState(() => loading = false);

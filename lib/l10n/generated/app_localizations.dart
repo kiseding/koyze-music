@@ -128,12 +128,6 @@ abstract class AppLocalizations {
   /// **'Account & sync'**
   String get accountAndSync;
 
-  /// No description provided for @sourceManagement.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage sources'**
-  String get sourceManagement;
-
   /// No description provided for @searchPreferences.
   ///
   /// In en, this message translates to:
@@ -419,7 +413,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudAccountSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Sync favorites, playlists, settings, and custom sources'**
+  /// **'Sync favorites, playlists, settings, and LX sources'**
   String get cloudAccountSubtitle;
 
   /// No description provided for @advanced.
@@ -443,7 +437,7 @@ abstract class AppLocalizations {
   /// No description provided for @customSources.
   ///
   /// In en, this message translates to:
-  /// **'Custom sources'**
+  /// **'LX sources'**
   String get customSources;
 
   /// No description provided for @customSourcesSubtitle.
@@ -3179,7 +3173,7 @@ abstract class AppLocalizations {
   /// No description provided for @scrapeNoPlatforms.
   ///
   /// In en, this message translates to:
-  /// **'No music platform available. Import one in Settings → Manage sources → Platform APIs first.'**
+  /// **'No music platform available. Import one in Settings → Platform APIs first.'**
   String get scrapeNoPlatforms;
 
   /// No description provided for @importAudioFiles.
@@ -3527,7 +3521,7 @@ abstract class AppLocalizations {
   /// No description provided for @customSourcesTitle.
   ///
   /// In en, this message translates to:
-  /// **'Custom sources'**
+  /// **'LX sources'**
   String get customSourcesTitle;
 
   /// No description provided for @importLocalScript.
@@ -3557,7 +3551,7 @@ abstract class AppLocalizations {
   /// No description provided for @noCustomSources.
   ///
   /// In en, this message translates to:
-  /// **'No custom sources'**
+  /// **'No LX sources'**
   String get noCustomSources;
 
   /// No description provided for @addCustomSourceHint.
@@ -3581,7 +3575,7 @@ abstract class AppLocalizations {
   /// No description provided for @addCustomSource.
   ///
   /// In en, this message translates to:
-  /// **'Add a custom source'**
+  /// **'Add an LX source'**
   String get addCustomSource;
 
   /// No description provided for @sourceName.
@@ -3605,7 +3599,7 @@ abstract class AppLocalizations {
   /// No description provided for @editCustomSource.
   ///
   /// In en, this message translates to:
-  /// **'Edit custom source'**
+  /// **'Edit LX source'**
   String get editCustomSource;
 
   /// No description provided for @httpsLinkRequired.
@@ -3671,7 +3665,7 @@ abstract class AppLocalizations {
   /// No description provided for @importCustomSource.
   ///
   /// In en, this message translates to:
-  /// **'Import a custom source'**
+  /// **'Import an LX source'**
   String get importCustomSource;
 
   /// No description provided for @lxScriptHint.
@@ -3695,7 +3689,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportCustomSource.
   ///
   /// In en, this message translates to:
-  /// **'Export custom source'**
+  /// **'Export LX source'**
   String get exportCustomSource;
 
   /// No description provided for @sourceExported.
@@ -3713,7 +3707,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteCustomSource.
   ///
   /// In en, this message translates to:
-  /// **'Delete custom source'**
+  /// **'Delete LX source'**
   String get deleteCustomSource;
 
   /// No description provided for @logCopied.
@@ -7321,6 +7315,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import or replace'**
   String get platformApiImport;
+
+  /// No description provided for @platformApiSourcePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Open LX source settings now to import a source?'**
+  String get platformApiSourcePrompt;
+
+  /// No description provided for @platformApiOpenSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get platformApiOpenSources;
+
+  /// No description provided for @platformApiSourceLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get platformApiSourceLater;
 
   /// No description provided for @platformApiImportFile.
   ///

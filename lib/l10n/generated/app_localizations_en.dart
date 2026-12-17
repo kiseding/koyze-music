@@ -24,9 +24,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountAndSync => 'Account & sync';
 
   @override
-  String get sourceManagement => 'Manage sources';
-
-  @override
   String get searchPreferences => 'Search preferences';
 
   @override
@@ -180,7 +177,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudAccountSubtitle =>
-      'Sync favorites, playlists, settings, and custom sources';
+      'Sync favorites, playlists, settings, and LX sources';
 
   @override
   String get advanced => 'Advanced';
@@ -192,7 +189,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localLibrarySubtitle => '';
 
   @override
-  String get customSources => 'Custom sources';
+  String get customSources => 'LX sources';
 
   @override
   String get customSourcesSubtitle => '';
@@ -1642,7 +1639,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scrapeNoPlatforms =>
-      'No music platform available. Import one in Settings → Manage sources → Platform APIs first.';
+      'No music platform available. Import one in Settings → Platform APIs first.';
 
   @override
   String get importAudioFiles => 'Import audio files';
@@ -1843,7 +1840,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get userCreated => 'User created';
 
   @override
-  String get customSourcesTitle => 'Custom sources';
+  String get customSourcesTitle => 'LX sources';
 
   @override
   String get importLocalScript => 'Import a script file';
@@ -1858,7 +1855,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pasteScript => 'Paste a script';
 
   @override
-  String get noCustomSources => 'No custom sources';
+  String get noCustomSources => 'No LX sources';
 
   @override
   String get addCustomSourceHint =>
@@ -1871,7 +1868,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importScriptBad => 'Import failed. The script format is wrong.';
 
   @override
-  String get addCustomSource => 'Add a custom source';
+  String get addCustomSource => 'Add an LX source';
 
   @override
   String get sourceName => 'Name';
@@ -1883,7 +1880,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get script => 'Script';
 
   @override
-  String get editCustomSource => 'Edit custom source';
+  String get editCustomSource => 'Edit LX source';
 
   @override
   String get httpsLinkRequired => 'Enter a valid HTTPS link';
@@ -1920,7 +1917,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clipboard => 'Clipboard';
 
   @override
-  String get importCustomSource => 'Import a custom source';
+  String get importCustomSource => 'Import an LX source';
 
   @override
   String get lxScriptHint => 'LX Music scripts are supported';
@@ -1932,7 +1929,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importFormatBad => 'Import failed. Check the script format.';
 
   @override
-  String get exportCustomSource => 'Export custom source';
+  String get exportCustomSource => 'Export LX source';
 
   @override
   String sourceExported(String file) {
@@ -1945,7 +1942,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deleteCustomSource => 'Delete custom source';
+  String get deleteCustomSource => 'Delete LX source';
 
   @override
   String get logCopied => 'Log copied';
@@ -4098,6 +4095,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get platformApiImport => 'Import or replace';
+
+  @override
+  String get platformApiSourcePrompt =>
+      'Open LX source settings now to import a source?';
+
+  @override
+  String get platformApiOpenSources => 'Open settings';
+
+  @override
+  String get platformApiSourceLater => 'Later';
 
   @override
   String get platformApiImportFile => 'Import from file';

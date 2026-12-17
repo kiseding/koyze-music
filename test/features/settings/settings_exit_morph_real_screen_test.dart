@@ -132,13 +132,29 @@ void main() {
     return page;
   }
 
+  testWidgets('平台接口和LX音源可以直接从设置列表打开并返回', (tester) async {
+    final router = await openSettings(tester);
+    for (final (label, path) in [
+      ('Platform APIs', '/platform-apis'),
+      ('LX sources', '/custom-source'),
+    ]) {
+      await tester.runAsync(() => tester.tap(find.text(label)));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byKey(ValueKey(path)), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text(label).hitTestable(), findsOneWidget);
+    }
+  });
+
   testWidgets('弹窗进入的页面叠加子页后，点返回仍整页向右滑出', (tester) async {
     final router = await openSettings(tester);
     final page = await openFromSheet(
       tester,
-      'Manage sources',
-      'Platform APIs',
-      '/platform-apis',
+      'Download settings',
+      'Download manager',
+      '/download',
     );
     unawaited(router.push('/terms'));
     await tester.pumpAndSettle();
@@ -158,16 +174,16 @@ void main() {
     expect(left, greaterThan(320));
     await tester.pumpAndSettle();
     expect(page, findsNothing);
-    expect(find.text('Manage sources'), findsOneWidget);
+    expect(find.text('Download settings'), findsOneWidget);
   });
 
   testWidgets('系统返回时弹窗子页从右侧滑出', (tester) async {
     await openSettings(tester);
     final page = await openFromSheet(
       tester,
-      'Manage sources',
-      'Custom sources',
-      '/custom-source',
+      'Download settings',
+      'Download manager',
+      '/download',
     );
     await tester.binding.handlePopRoute();
     await tester.pump();
