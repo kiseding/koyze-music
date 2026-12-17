@@ -27,6 +27,7 @@ import 'package:koyze/features/home/presentation/main_scaffold.dart';
 import 'package:koyze/features/lyric/domain/lyric.dart';
 import 'package:koyze/features/lyric/presentation/lyric_provider.dart';
 import 'package:koyze/features/lyric/presentation/lyric_view.dart';
+import 'package:koyze/features/nas/presentation/nas_provider.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/features/player/domain/player_service.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
@@ -217,13 +218,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('横屏歌单页无自建歌单时采用全宽 2+3 对称 Bento 布局且不显示空自定义栏', (tester) async {
+  testWidgets('横屏歌单页按 NAS 连接状态切换 2+2 和 2+3 布局且不显示空自定义栏', (tester) async {
     tester.view.physicalSize = const Size(1280, 480);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
+    final connected = StateProvider<bool>((ref) => false);
     final container = ProviderContainer(
       overrides: [
+        anyNasConnectedProvider.overrideWith((ref) => ref.watch(connected)),
         playlistRepositoryProvider.overrideWithValue(
           _MemoryPlaylistRepository(
             PlaylistSnapshot(schemaVersion: 1, playlists: const []),
@@ -264,14 +267,19 @@ void main() {
       greaterThan(tester.getTopRight(favorites).dx),
     );
 
-    // 第二行 3 卡（本地 + 自建曲库 + 智能歌单）同排等宽分布
+    // 未连接时第二行和第一行的两列对齐。
     final local = find.text(s.localMusic);
     final subsonic = find.text(s.nasLibrary);
     final smart = find.text(s.smartPlaylists);
     expect(local, findsOneWidget);
-    expect(subsonic, findsOneWidget);
+    expect(subsonic, findsNothing);
     expect(smart, findsOneWidget);
     expect(find.text(s.recentPlays), findsNothing);
+    expect(tester.getTopLeft(local).dx, tester.getTopLeft(favorites).dx);
+    expect(tester.getTopLeft(smart).dx, tester.getTopLeft(recommend).dx);
+    container.read(connected.notifier).state = true;
+    await tester.pumpAndSettle();
+    expect(subsonic, findsOneWidget);
     expect(
       tester.getTopLeft(subsonic).dx,
       greaterThan(tester.getTopRight(local).dx),
@@ -287,7 +295,18 @@ void main() {
     expect(find.text(s.importAction), findsOneWidget);
     await tester.tap(smart);
     await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text(s.recentPlays)).dy,
+      greaterThan(tester.getBottomLeft(smart).dy),
+    );
+    container.read(connected.notifier).state = false;
+    await tester.pumpAndSettle();
+    expect(subsonic, findsNothing);
+    expect(find.text(s.recentPlays), findsOneWidget);
+    expect(tester.getTopLeft(smart).dx, tester.getTopLeft(recommend).dx);
     expect(find.text(s.recentPlays).hitTestable(), findsOneWidget);
+    await tester.ensureVisible(find.text(s.smartNeverPlayed));
+    await tester.pumpAndSettle();
     expect(find.text(s.smartNeverPlayed).hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
 

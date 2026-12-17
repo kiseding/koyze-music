@@ -72,6 +72,7 @@ class SubsonicService {
     if (_config.baseUrl.isNotEmpty) {
       _password = await _store.loadPassword(_config.baseUrl);
     }
+    if (_revisionController.isClosed) return;
     _revisionController.add(++_revision);
   }
 

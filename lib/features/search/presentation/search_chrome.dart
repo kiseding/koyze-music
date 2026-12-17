@@ -82,7 +82,9 @@ class _SearchSourceSelectButtonState extends State<SearchSourceSelectButton> {
       );
       if (!mounted) return;
       setState(() => _open = false);
-      if (picked != null && picked != widget.selectedId) {
+      if (picked != null &&
+          picked != widget.selectedId &&
+          widget.sources.any((source) => source.id == picked)) {
         widget.onSelected(picked);
       }
     } finally {

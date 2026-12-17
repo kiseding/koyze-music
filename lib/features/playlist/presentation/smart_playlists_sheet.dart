@@ -29,8 +29,10 @@ Future<void> showSmartPlaylistsSheet(BuildContext context) async {
             title: S.of(sheet).smartPlaylists,
             onClose: () => Navigator.pop(sheet),
           ),
-          const _RecentPlays(),
-          const _LibraryRules(),
+          SmartPlaylistActions(
+            onOpenRecent: () => Navigator.pop(sheet, true),
+            onPlay: () => Navigator.pop(sheet),
+          ),
         ],
       ),
     ),
@@ -43,32 +45,46 @@ Future<void> showSmartPlaylistsSheet(BuildContext context) async {
   }
 }
 
-/// 最近播放包含在线歌曲，不依赖本地曲库的加载结果。
-class _RecentPlays extends ConsumerWidget {
-  const _RecentPlays();
+/// 首页弹窗和歌单页共用四项操作，只有弹窗需要在播放时关闭。
+class SmartPlaylistActions extends ConsumerWidget {
+  const SmartPlaylistActions({
+    super.key,
+    required this.onOpenRecent,
+    this.onPlay,
+  });
+
+  final VoidCallback onOpenRecent;
+  final VoidCallback? onPlay;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = S.of(context);
     ref.watch(playlistRecentRevisionProvider);
     final recent = ref.watch(playlistServiceProvider).recent;
-    return KoyzeSheetAction(
-      icon: Icons.history_rounded,
-      tone: const Color(0xFF3E8BFF),
-      label: s.recentPlays,
-      subtitle: s.songCount(recent?.songCount ?? 0),
-      onTap: () => Navigator.pop(context, true),
-      trailing: IconButton(
-        tooltip: s.playAll,
-        icon: const Icon(Icons.play_circle_fill_rounded, size: 28),
-        color: AppColors.accentOf(context),
-        onPressed: recent == null || recent.songCount == 0
-            ? null
-            : () {
-                unawaited(playSavedPlaylist(ref, recent));
-                Navigator.pop(context);
-              },
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 最近播放包含在线歌曲，不依赖本地曲库的加载结果。
+        KoyzeSheetAction(
+          icon: Icons.history_rounded,
+          tone: const Color(0xFF3E8BFF),
+          label: s.recentPlays,
+          subtitle: s.songCount(recent?.songCount ?? 0),
+          onTap: onOpenRecent,
+          trailing: IconButton(
+            tooltip: s.playAll,
+            icon: const Icon(Icons.play_circle_fill_rounded, size: 28),
+            color: AppColors.accentOf(context),
+            onPressed: recent == null || recent.songCount == 0
+                ? null
+                : () {
+                    unawaited(playSavedPlaylist(ref, recent));
+                    onPlay?.call();
+                  },
+          ),
+        ),
+        _LibraryRules(onPlay: onPlay),
+      ],
     );
   }
 }
@@ -82,7 +98,9 @@ final _librarySongsProvider = FutureProvider.autoDispose<List<MusicItem>>((
 });
 
 class _LibraryRules extends ConsumerWidget {
-  const _LibraryRules();
+  const _LibraryRules({this.onPlay});
+
+  final VoidCallback? onPlay;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -142,7 +160,7 @@ class _LibraryRules extends ConsumerWidget {
                 : () async {
                     unawaited(HapticFeedback.selectionClick());
                     final player = ref.read(playerServiceProvider);
-                    Navigator.pop(context);
+                    onPlay?.call();
                     try {
                       await player.setQueue(
                         list,

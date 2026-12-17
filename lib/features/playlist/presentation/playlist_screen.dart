@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../core/animations/micro_animations.dart';
+import '../../../core/motion/motion_tokens.dart';
 import '../../../core/music_source/platform/imported_platform_store.dart';
 import '../../../core/widgets/platform_icon.dart';
 import '../../../core/widgets/pressable.dart';
@@ -37,7 +38,6 @@ import 'playlist_provider.dart';
 import 'smart_playlists_sheet.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../recommend/presentation/recommendation_provider.dart';
-import '../../nas/domain/nas_kind.dart';
 import '../../nas/presentation/nas_provider.dart';
 import '../../subsonic/presentation/subsonic_provider.dart';
 import '../../../core/widgets/fx_icon_button.dart';
@@ -60,6 +60,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   PlaylistSortMode _sortMode = PlaylistSortMode.recent;
+  bool _smartExpanded = false;
 
   String get _searchQuery => _searchController.text;
 
@@ -278,7 +279,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                             : (innerWidth >= 820
                                   ? 3
                                   : (innerWidth >= 500 ? 2 : 1));
-                        // 1.0x 原生 1920×720 等高宽屏下若无自建歌单，5 张内置卡下方
+                        // 1.0x 原生 1920×720 等高宽屏下若无自建歌单，内置卡下方
                         // 会有约 380pt 空域：就地承接最近/收藏的真实曲目做「快速续播」
                         // 多列卡片，绝不留大片空白，也绝不显示空自定义歌单占位栏。
                         final recent = playlistService.recent;
@@ -352,11 +353,9 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                           itemCount: itemCount,
                           itemBuilder: (context, index) {
                             if (index == 0) {
-                              return _buildLandscapePresetBento(
-                                context,
-                                ref,
+                              return _buildPresetGrid(
                                 playerService,
-                                innerWidth: innerWidth,
+                                landscape: true,
                                 hasCustom: hasCustom,
                                 favorites: favorites,
                                 local: local,
@@ -491,10 +490,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
       final rows = <_PlaylistBodyItem>[];
       for (var i = 0; i < list.length; i += 2) {
         rows.add(
-          _BodyPlaylistPair(
-            list[i],
-            i + 1 < list.length ? list[i + 1] : null,
-          ),
+          _BodyPlaylistPair(list[i], i + 1 < list.length ? list[i + 1] : null),
         );
       }
       return rows;
@@ -561,8 +557,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     final sortActive = _sortMode != PlaylistSortMode.recent;
     return switch (item) {
       _BodyPresetGrid() => _buildPresetGrid(
-        context,
-        ref,
         playerService,
         favorites: favorites,
         local: local,
@@ -731,9 +725,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     final maxSongs = cols * 3;
     final previewSongs = playlist.songs.take(maxSongs).toList(growable: false);
     if (previewSongs.isEmpty) return const SizedBox.shrink();
-    final title = S
-        .of(context)
-        .builtinPlaylistName(playlist.id, playlist.name);
+    final title = S.of(context).builtinPlaylistName(playlist.id, playlist.name);
     final rows = (previewSongs.length / cols).ceil();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -804,121 +796,83 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     );
   }
 
-  /// 横屏/8:3 宽屏全宽 Bento 预设区：
-  /// - 超宽屏（>= 1340pt）且下方有自建歌单时，5 张内置卡单行 5 列一字排开；
-  /// - 常规横屏或无自建歌单时，采用对称的「上 2 主推（收藏/每日推荐）+ 下 3 等宽
-  ///   （本地/自建曲库/智能歌单）」排布，彻底消除空半屏与第 5 张孤卡。
-  Widget _buildLandscapePresetBento(
-    BuildContext context,
-    WidgetRef ref,
-    dynamic playerService, {
-    required double innerWidth,
-    required bool hasCustom,
-    required Playlist? favorites,
-    required Playlist? local,
-  }) {
-    final favCard = _buildFavoritesCard(context, ref, favorites);
-    final recCard = _buildRecommendCard(context, ref, playerService);
-    final locCard = _buildLocalCard(context, ref, local);
-    final subCard = _buildSubsonicCard(context, ref, playerService);
-    final smartCard = _buildSmartPlaylistsCard(context);
-
-    if (hasCustom && innerWidth >= 1340) {
-      return Row(
-        children: [
-          Expanded(child: favCard),
-          const SizedBox(width: 10),
-          Expanded(child: recCard),
-          const SizedBox(width: 10),
-          Expanded(child: locCard),
-          const SizedBox(width: 10),
-          Expanded(child: subCard),
-          const SizedBox(width: 10),
-          Expanded(child: smartCard),
-        ],
-      );
-    }
-
-    if (innerWidth >= 640) {
-      final bentoGap = innerWidth >= 1000 ? 14.0 : 12.0;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: favCard),
-              SizedBox(width: bentoGap),
-              Expanded(child: recCard),
-            ],
-          ),
-          SizedBox(height: bentoGap),
-          Row(
-            children: [
-              Expanded(child: locCard),
-              SizedBox(width: bentoGap),
-              Expanded(child: subCard),
-              SizedBox(width: bentoGap),
-              Expanded(child: smartCard),
-            ],
-          ),
-        ],
-      );
-    }
-
-    return _buildPresetGrid(
-      context,
-      ref,
-      playerService,
-      favorites: favorites,
-      local: local,
-    );
-  }
-
-  /// 五个预设歌单。宽度够放两张时自动两列，窄屏仍是单列。
+  /// 横屏第二行平分剩余卡片，窄屏按一列或两列排。智能歌单始终在末行下方展开。
   Widget _buildPresetGrid(
-    BuildContext context,
-    WidgetRef ref,
     dynamic playerService, {
     required Playlist? favorites,
     required Playlist? local,
+    bool landscape = false,
+    bool hasCustom = false,
   }) {
-    final cards = <Widget>[
-      _buildFavoritesCard(context, ref, favorites),
-      _buildRecommendCard(context, ref, playerService),
-      _buildLocalCard(context, ref, local),
-      _buildSubsonicCard(context, ref, playerService),
-      _buildSmartPlaylistsCard(context),
-    ];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 480 ? 2 : 1;
-        if (columns == 1) {
-          return Column(
-            children: [
-              for (var i = 0; i < cards.length; i++) ...[
-                if (i > 0) const SizedBox(height: 12),
-                cards[i],
-              ],
-            ],
-          );
-        }
-        return Column(
-          children: [
-            for (var i = 0; i < cards.length; i += 2) ...[
-              if (i > 0) const SizedBox(height: 12),
-              Row(
-                // 入口数是奇数，最后一行只剩一张。用 SizedBox.shrink 占住
-                // 右半格会在页面底部留一个 300 宽的黑洞，不如让它铺满。
-                children: [
-                  Expanded(child: cards[i]),
-                  if (i + 1 < cards.length) ...[
-                    const SizedBox(width: 12),
-                    Expanded(child: cards[i + 1]),
-                  ],
+    return Consumer(
+      builder: (context, ref, _) {
+        final cards = <Widget>[
+          _buildFavoritesCard(context, ref, favorites),
+          _buildRecommendCard(context, ref, playerService),
+          _buildLocalCard(context, ref, local),
+          if (ref.watch(anyNasConnectedProvider))
+            _buildSubsonicCard(context, ref),
+          Semantics(
+            expanded: _smartExpanded,
+            child: _buildSmartPlaylistsCard(context),
+          ),
+        ];
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final singleRow = landscape && hasCustom && width >= 1340;
+            final gap = singleRow
+                ? 10.0
+                : (landscape && width >= 1000 ? 14.0 : 12.0);
+            final rows = <List<Widget>>[];
+            if (singleRow) {
+              rows.add(cards);
+            } else if (landscape && width >= 640) {
+              rows.add(cards.sublist(0, 2));
+              rows.add(cards.sublist(2));
+            } else {
+              final columns = width >= 480 ? 2 : 1;
+              for (var i = 0; i < cards.length; i += columns) {
+                rows.add(cards.skip(i).take(columns).toList());
+              }
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final row in rows) ...[
+                  if (row != rows.first) SizedBox(height: gap),
+                  Row(
+                    children: [
+                      for (var i = 0; i < row.length; i++) ...[
+                        if (i > 0) SizedBox(width: gap),
+                        Expanded(child: row[i]),
+                      ],
+                    ],
+                  ),
                 ],
-              ),
-            ],
-          ],
+                AnimatedSize(
+                  alignment: Alignment.topCenter,
+                  duration: motionDuration(context, MotionDuration.normal),
+                  curve: MotionCurve.easeInOut,
+                  child: _smartExpanded
+                      ? Padding(
+                          padding: EdgeInsets.only(top: gap),
+                          child: OrigoChromeSurface(
+                            solidBehind: true,
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: SmartPlaylistActions(
+                              onOpenRecent: () => context.pushNamed(
+                                'playlistDetail',
+                                pathParameters: {'playlistId': 'recent'},
+                              ),
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            );
+          },
         );
       },
     );
@@ -952,16 +906,12 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
       tone: const Color(0xFF2E7D32),
       title: s.smartPlaylists,
       subtitle: s.smartPlaylistsSubtitle,
-      opensSheet: true,
-      onTap: () => showSmartPlaylistsSheet(context),
+      expanded: _smartExpanded,
+      onTap: () => setState(() => _smartExpanded = !_smartExpanded),
     );
   }
 
-  Widget _buildLocalCard(
-    BuildContext context,
-    WidgetRef ref,
-    Playlist? local,
-  ) {
+  Widget _buildLocalCard(BuildContext context, WidgetRef ref, Playlist? local) {
     final songCount = local?.songCount ?? 0;
     return _PresetCard(
       icon: Icons.folder_rounded,
@@ -1005,29 +955,21 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     );
   }
 
-  Widget _buildSubsonicCard(BuildContext context, WidgetRef ref, dynamic _) {
+  Widget _buildSubsonicCard(BuildContext context, WidgetRef ref) {
     final subsonicConnected = ref.watch(subsonicConnectedProvider);
-    final nasConnected = {
-      for (final kind in NasKind.values)
-        kind: ref.watch(nasConnectedProvider(kind)),
-    };
-    final connected =
-        subsonicConnected || nasConnected.values.any((value) => value);
-    final config = ref.watch(subsonicConfigProvider);
+    final host = subsonicConnected
+        ? ref.watch(subsonicConfigProvider).hostLabel
+        : '';
     final songsAsync = subsonicConnected
         ? ref.watch(subsonicLibrarySongsProvider)
         : const AsyncValue<List<MusicItem>>.data([]);
     final songs = songsAsync.valueOrNull ?? const <MusicItem>[];
     final songCount = songs.length;
-    final subtitle = !connected
-        ? S.of(context).nasHosts
-        : subsonicConnected && songsAsync.isLoading
-        ? S.of(context).loadingHost(config.hostLabel)
+    final subtitle = songsAsync.isLoading
+        ? S.of(context).loadingHost(host)
         : songCount > 0
         ? S.of(context).songCount(songCount)
-        : (config.hostLabel.isNotEmpty
-              ? config.hostLabel
-              : S.of(context).nasHosts);
+        : (host.isNotEmpty ? host : S.of(context).nasHosts);
     return _PresetCard(
       icon: Icons.cloud_queue_rounded,
       tone: const Color(0xFF38BDF8),
@@ -1115,8 +1057,12 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                 artworks: _playlistPreviewArtworks(ref, playlist),
                 size: 48,
                 radius: 14,
-                artworkBuilder: (url, size) =>
-                    ArtworkImage(url, width: size, height: size, fit: BoxFit.cover),
+                artworkBuilder: (url, size) => ArtworkImage(
+                  url,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                ),
                 fallback: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -1162,7 +1108,10 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                     Text(
                       S
                           .of(context)
-                          .playlistMeta(playlist.songCount, playlist.description),
+                          .playlistMeta(
+                            playlist.songCount,
+                            playlist.description,
+                          ),
                       style: TextStyle(
                         color: AppColors.secondaryText(context),
                         fontSize: 11.5,
@@ -1909,13 +1858,12 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                       filled: true,
                                       fillColor: fillColor,
                                       alignLabelWithHint: true,
-                                      contentPadding:
-                                          const EdgeInsets.fromLTRB(
-                                            14,
-                                            12,
-                                            10,
-                                            12,
-                                          ),
+                                      contentPadding: const EdgeInsets.fromLTRB(
+                                        14,
+                                        12,
+                                        10,
+                                        12,
+                                      ),
                                       prefixIcon: Padding(
                                         padding: const EdgeInsets.only(
                                           left: 4,
@@ -2397,7 +2345,7 @@ class _PresetCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.opensSheet = false,
+    this.expanded,
     this.onPlay,
   });
 
@@ -2406,7 +2354,7 @@ class _PresetCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final bool opensSheet;
+  final bool? expanded;
 
   /// 为 null 时按钮仍在位（禁用态），避免卡片右侧塌成一块空白。
   final VoidCallback? onPlay;
@@ -2424,7 +2372,8 @@ class _PresetCard extends StatelessWidget {
     return HoverFloat(
       child: Pressable(
         borderRadius: BorderRadius.circular(18),
-        captureExpandRect: !opensSheet,
+        captureExpandRect: expanded == null,
+        semanticLabel: title,
         onTap: onTap,
         // 固定高度：五个入口的副标题长短不一（"3 songs" / "Choose a folder
         // to scan this device"），高度随内容走会让并排两张卡的基线错开。
@@ -2480,13 +2429,17 @@ class _PresetCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                // 弹窗入口只提示展开，避免把规则集合误认为可以直接播放的歌单。
-                if (opensSheet)
-                  SizedBox.square(
-                    dimension: 42,
-                    child: Icon(
-                      Icons.expand_more_rounded,
-                      color: AppColors.mutedText(context),
+                if (expanded != null)
+                  AnimatedRotation(
+                    turns: expanded! ? 0.5 : 0,
+                    duration: motionDuration(context, MotionDuration.normal),
+                    curve: MotionCurve.easeInOut,
+                    child: SizedBox.square(
+                      dimension: 42,
+                      child: Icon(
+                        Icons.expand_more_rounded,
+                        color: AppColors.mutedText(context),
+                      ),
                     ),
                   )
                 else
@@ -2505,7 +2458,9 @@ class _PresetCard extends StatelessWidget {
                       Icons.play_arrow_rounded,
                       color: onPlay == null
                           ? AppColors.mutedText(context).withValues(alpha: 0.45)
-                          : AppColors.onScaffold(context).withValues(alpha: 0.78),
+                          : AppColors.onScaffold(
+                              context,
+                            ).withValues(alpha: 0.78),
                       size: 24,
                     ),
                   ),

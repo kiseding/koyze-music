@@ -71,7 +71,8 @@ final allSearchSourcesProvider = Provider<List<SearchSourceItem>>((ref) {
       ),
     SearchSourceItem(id: 'local', name: '本地'),
     SearchSourceItem(id: 'favorites', name: '收藏'),
-    SearchSourceItem(id: 'subsonic', name: 'NAS'),
+    if (ref.watch(anyNasConnectedProvider))
+      SearchSourceItem(id: 'subsonic', name: 'NAS'),
   ];
 });
 
@@ -129,21 +130,12 @@ class LastSearchSourceNotifier extends Notifier<String> {
 // 默认来源取设置里的 defaultSearchPlatform；未知或已下线的平台归一到「全网」。
 // 未连接 NAS 时不能停在 subsonic，否则搜索会打空源。
 final selectedSourceIdProvider = StateProvider<String>((ref) {
-  void fallbackIfNasGone(bool connected) {
+  ref.listen<bool>(anyNasConnectedProvider, (previous, connected) {
     if (!connected &&
         canonicalSearchPlatform(ref.controller.state) == 'subsonic') {
       ref.controller.state = 'all';
     }
-  }
-
-  ref.listen<bool>(subsonicConnectedProvider, (previous, next) {
-    fallbackIfNasGone(_anyNasConnected(ref));
   });
-  for (final kind in NasKind.values) {
-    ref.listen<bool>(nasConnectedProvider(kind), (previous, next) {
-      fallbackIfNasGone(_anyNasConnected(ref));
-    });
-  }
   final initialDefault = canonicalSearchPlatform(
     ref.watch(defaultSearchPlatformProvider),
   );
@@ -155,10 +147,10 @@ final selectedSourceIdProvider = StateProvider<String>((ref) {
     if (current != initialDefault) return;
     final wanted = canonicalSearchPlatform(next);
     if (wanted == current) return;
-    if (wanted == 'subsonic' && !_anyNasConnected(ref)) return;
+    if (wanted == 'subsonic' && !ref.read(anyNasConnectedProvider)) return;
     ref.controller.state = wanted;
   });
-  if (initialDefault == 'subsonic' && !_anyNasConnected(ref)) {
+  if (initialDefault == 'subsonic' && !ref.read(anyNasConnectedProvider)) {
     return 'all';
   }
   return initialDefault;
@@ -422,14 +414,6 @@ SearchLoader _defaultSearchLoader(Ref ref) {
       type: 'music',
     );
   };
-}
-
-bool _anyNasConnected(Ref ref) {
-  if (ref.read(subsonicConnectedProvider)) return true;
-  for (final kind in NasKind.values) {
-    if (ref.read(nasConnectedProvider(kind))) return true;
-  }
-  return false;
 }
 
 Future<List<MusicItem>> _searchConnectedNas(

@@ -13,6 +13,7 @@ import 'package:koyze/core/widgets/liquid_glass.dart';
 import 'package:koyze/core/widgets/platform_icon.dart';
 import 'package:koyze/core/widgets/song_artwork.dart';
 import 'package:koyze/features/home/presentation/widgets/mini_bar.dart';
+import 'package:koyze/features/nas/presentation/nas_provider.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
@@ -59,6 +60,47 @@ void main() {
     expect(source, contains('12 + _bottomInset'));
     expect(source, contains('bottom: _bottomInset'));
     expect(source, contains('16 + _bottomInset'));
+  });
+
+  testWidgets('搜索下拉随 NAS 连接状态更新，断开后无法选中旧菜单项', (tester) async {
+    final connected = StateProvider<bool>((ref) => false);
+    final container = ProviderContainer(
+      overrides: [
+        anyNasConnectedProvider.overrideWith((ref) => ref.watch(connected)),
+        hotSearchProvider.overrideWith((ref) async => const []),
+        searchStateProvider.overrideWith(
+          () => SearchNotifier((query, sourceId, page) async => const []),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final select = find.byType(SearchSourceSelectButton);
+    await tester.tap(select);
+    await tester.pumpAndSettle();
+    expect(find.text('本地'), findsOneWidget);
+    expect(find.text('NAS'), findsNothing);
+    await tester.tap(find.text('本地'));
+    await tester.pumpAndSettle();
+    container.read(connected.notifier).state = true;
+    await tester.pumpAndSettle();
+    await tester.tap(select);
+    await tester.pumpAndSettle();
+    expect(find.text('NAS'), findsOneWidget);
+    container.read(connected.notifier).state = false;
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('NAS'));
+    await tester.pumpAndSettle();
+    expect(container.read(selectedSourceIdProvider), 'local');
+    await tester.tap(select);
+    await tester.pumpAndSettle();
+    expect(find.text('NAS'), findsNothing);
   });
 
   testWidgets('search screen renders history and hot list', (tester) async {

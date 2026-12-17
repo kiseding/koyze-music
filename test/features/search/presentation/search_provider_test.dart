@@ -2,34 +2,62 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/features/nas/domain/nas_kind.dart';
+import 'package:koyze/features/nas/presentation/nas_provider.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/features/search/presentation/search_provider.dart';
+import 'package:koyze/features/subsonic/presentation/subsonic_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test(
-    'search sources expose a single NAS entry for all self-hosted servers',
-    () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+  test('搜索仅在有乐库连接时显示一个 NAS，最后一个断开后回到全网', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    final subsonic = StateProvider<bool>((ref) => false);
+    final emby = StateProvider<bool>((ref) => false);
+    final container = ProviderContainer(
+      overrides: [
+        subsonicConnectedProvider.overrideWith((ref) => ref.watch(subsonic)),
+        nasConnectedProvider.overrideWith(
+          (ref, kind) => kind == NasKind.emby && ref.watch(emby),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
 
-      // 应用不内置任何平台：来源只有虚拟入口，音乐平台全部靠用户导入。
-      final sources = container.read(allSearchSourcesProvider);
-      expect(sources.map((source) => source.id).toList(), [
-        'all',
-        'local',
-        'favorites',
-        'subsonic',
-      ]);
-      expect(
-        sources.singleWhere((source) => source.id == 'subsonic').name,
-        'NAS',
-      );
-      expect(sources.map((source) => source.name), isNot(contains('Emby')));
-      expect(sources.map((source) => source.name), isNot(contains('Jellyfin')));
-      expect(sources.map((source) => source.name), isNot(contains('Plex')));
-      expect(sources.map((source) => source.name), isNot(contains('群晖')));
-    },
-  );
+    List<String> ids() => container
+        .read(allSearchSourcesProvider)
+        .map((source) => source.id)
+        .toList();
+    expect(ids(), ['all', 'local', 'favorites']);
+    expect(container.read(selectedSourceIdProvider), 'all');
+    container.read(emby.notifier).state = true;
+    expect(ids(), contains('subsonic'));
+    container.read(selectedSourceIdProvider.notifier).state = 'subsonic';
+    container.read(subsonic.notifier).state = true;
+    final sources = container.read(allSearchSourcesProvider);
+    expect(sources.map((source) => source.id).toList(), [
+      'all',
+      'local',
+      'favorites',
+      'subsonic',
+    ]);
+    expect(
+      sources.singleWhere((source) => source.id == 'subsonic').name,
+      'NAS',
+    );
+    expect(sources.map((source) => source.name), isNot(contains('Emby')));
+    expect(sources.map((source) => source.name), isNot(contains('Jellyfin')));
+    expect(sources.map((source) => source.name), isNot(contains('Plex')));
+    expect(sources.map((source) => source.name), isNot(contains('群晖')));
+    container.read(emby.notifier).state = false;
+    expect(ids(), contains('subsonic'));
+    expect(container.read(selectedSourceIdProvider), 'subsonic');
+    container.read(subsonic.notifier).state = false;
+    await container.pump();
+    expect(ids(), isNot(contains('subsonic')));
+    expect(container.read(selectedSourceIdProvider), 'all');
+  });
 
   test('late first-page result cannot overwrite a newer query', () async {
     final first = Completer<List<MusicItem>>();

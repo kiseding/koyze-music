@@ -83,6 +83,7 @@ class NasService {
     if (_config.baseUrl.isNotEmpty) {
       _secrets = await _store.loadSecrets(_config.baseUrl);
     }
+    if (_revisionController.isClosed) return;
     _registerArtworkAuth();
     _revisionController.add(++_revision);
   }

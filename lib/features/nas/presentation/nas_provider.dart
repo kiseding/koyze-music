@@ -8,6 +8,7 @@ import '../../../core/state/buildless_notifier.dart';
 import '../../../core/storage/storage_service.dart';
 import '../../local_music/presentation/scrape_provider.dart';
 import '../../player/domain/music_item.dart';
+import '../../subsonic/presentation/subsonic_provider.dart';
 import '../domain/nas_config.dart';
 import '../domain/nas_kind.dart';
 import '../domain/nas_library_cache.dart';
@@ -107,6 +108,12 @@ final nasConfigProvider = Provider.family<NasConfig, NasKind>((ref, kind) {
 final nasConnectedProvider = Provider.family<bool, NasKind>((ref, kind) {
   ref.watch(nasRevisionProvider(kind));
   return ref.watch(nasServiceProvider(kind)).isConnected;
+});
+
+/// 歌单和搜索共用一个 NAS 入口，任一自建乐库已连接即可显示。
+final anyNasConnectedProvider = Provider<bool>((ref) {
+  if (ref.watch(subsonicConnectedProvider)) return true;
+  return NasKind.values.any((kind) => ref.watch(nasConnectedProvider(kind)));
 });
 
 final nasPlaylistsProvider = FutureProvider.autoDispose
