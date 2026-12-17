@@ -9,7 +9,7 @@
 //   4. 胶囊吸顶，滚到底也还在（随时能切）；
 //   5. 选中那颗是品牌色的玻璃面：浓度跟着「界面不透明度」，未选中的没有底；
 //   6. 行数均分撑满（五家 → 3+2），单平台不画药丸条、两家一行对分；
-//   7. 图标加载失败或部分平台未配置图标时用音符补位；全组无图才用全名。
+//   7. 图标加载失败或部分平台未配置图标时用音符补位；按每颗胶囊的宽度选用长短名。
 //
 // 静态榜单通过测试平台和导入配置提供，不发网络请求。
 import 'dart:convert';
@@ -39,7 +39,13 @@ import 'package:koyze/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _StaticLeaderboardPlatform extends MusicPlatform {
-  _StaticLeaderboardPlatform(this.id, this.displayName, this.categories);
+  _StaticLeaderboardPlatform(
+    this.id,
+    this.displayName,
+    this.categories, {
+    this.abbreviation,
+    this.iconUrl = '',
+  });
 
   @override
   final String id;
@@ -49,6 +55,14 @@ class _StaticLeaderboardPlatform extends MusicPlatform {
 
   @override
   String get name => displayName;
+
+  final String? abbreviation;
+
+  @override
+  String get shortName => abbreviation ?? name;
+
+  @override
+  final String iconUrl;
 
   final List<LeaderboardCategory> categories;
 
@@ -225,7 +239,7 @@ void main() {
     expect(second.right - first.left, closeTo(viewWidth - 40, 0.01));
   });
 
-  testWidgets('有图标时统一显示图标和短名，网络图失败、无地址时用相同尺寸的音符补位', (tester) async {
+  testWidgets('有图标时宽格显示全名，网络图失败、无地址时用相同尺寸的音符补位', (tester) async {
     addTearDown(ImportedPlatformRegistry.clearForTesting);
     final storage = StorageService.forTesting(
       await SharedPreferences.getInstance(),
@@ -264,15 +278,12 @@ void main() {
 
     final pill = find.byKey(const ValueKey('platform-tab-iconic'));
     expect(pill, findsOneWidget);
-    // 图标优先：网络图 + 短名同框，全名不再上胶囊。
+    // 第二行有足够宽度，图标不应强制平台名变短。
     // 测试环境里图片请求必然失败，errorBuilder 兜底，不影响结构断言。
-    expect(
-      find.descendant(of: pill, matching: find.text('图标')),
-      findsOneWidget,
-    );
+    expect(find.descendant(of: pill, matching: find.text('图标')), findsNothing);
     expect(
       find.descendant(of: pill, matching: find.text('有图标音乐')),
-      findsNothing,
+      findsOneWidget,
     );
     expect(
       find.descendant(of: pill, matching: find.byType(Image)),
@@ -290,6 +301,117 @@ void main() {
     await tester.tap(missing);
     await tester.pumpAndSettle();
     expect(find.text('酷狗测试榜'), findsOneWidget);
+  });
+
+  testWidgets('五个平台各按图标、括号数量和左右留白选名，切换时两排等高且名称稳定', (tester) async {
+    await pumpLeaderboard(
+      tester,
+      size: const Size(1200, 2556),
+      staticPlatforms: [
+        for (var i = 0; i < 5; i++)
+          _StaticLeaderboardPlatform(
+            'p$i',
+            '音乐平台$i',
+            [
+              for (var n = 0; n < 12; n++)
+                LeaderboardCategory(
+                  id: 'p$i:$n',
+                  name: '榜单$n',
+                  platform: 'p$i',
+                ),
+            ],
+            abbreviation: '台$i',
+            iconUrl: 'https://img.example.com/p$i.png',
+          ),
+      ],
+    );
+
+    Finder tab(int i) => find.byKey(ValueKey('platform-tab-p$i'));
+    void checkTabs({required bool wide}) {
+      for (var i = 0; i < 5; i++) {
+        final rect = tester.getRect(tab(i));
+        final name = find.descendant(
+          of: tab(i),
+          matching: find.text(wide || i >= 3 ? '音乐平台$i' : '台$i'),
+        );
+        final icon = find.descendant(
+          of: tab(i),
+          matching: find.byType(PlatformIcon),
+        );
+        final count = find.descendant(of: tab(i), matching: find.text('(12)'));
+        expect(rect.height, 34);
+        expect(tester.getSize(icon), const Size.square(16));
+        expect(
+          tester.getRect(icon).left - rect.left,
+          greaterThanOrEqualTo(10 - 0.01),
+        );
+        expect(
+          rect.right - tester.getRect(count).right,
+          greaterThanOrEqualTo(10 - 0.01),
+        );
+        for (final item in [icon, name, count]) {
+          expect(tester.getCenter(item).dy, closeTo(rect.center.dy, 0.01));
+        }
+      }
+    }
+
+    checkTabs(wide: false);
+    await tester.tap(tab(4));
+    await tester.pumpAndSettle();
+    checkTabs(wide: false);
+    tester.view.physicalSize = const Size(1800, 2556);
+    await tester.pumpAndSettle();
+    checkTabs(wide: true);
+
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    await tester.pumpAndSettle();
+    checkTabs(wide: false);
+  });
+
+  testWidgets('窄屏四列保留图标和左右留白，三位数数量和未配置简称的名称也能显示', (tester) async {
+    await pumpLeaderboard(
+      tester,
+      size: const Size(960, 2160),
+      staticPlatforms: [
+        ..._defaultStaticPlatforms().take(3),
+        _StaticLeaderboardPlatform(
+          'long',
+          '示例音乐',
+          [
+            for (var n = 0; n < 100; n++)
+              LeaderboardCategory(
+                id: 'long:$n',
+                name: '榜单$n',
+                platform: 'long',
+              ),
+          ],
+          abbreviation: '示例',
+          iconUrl: 'https://img.example.com/long.png',
+        ),
+      ],
+    );
+    expect(find.text('示例'), findsOneWidget);
+    expect(find.text('音乐甲'), findsOneWidget);
+    expect(find.bySemanticsLabel('示例音乐 (100)'), findsOneWidget);
+    const counts = {'tx': 1, 'kw': 1, 'wy': 2, 'long': 100};
+    for (final entry in counts.entries) {
+      final pill = find.byKey(ValueKey('platform-tab-${entry.key}'));
+      final rect = tester.getRect(pill);
+      final icon = find.descendant(
+        of: pill,
+        matching: find.byType(PlatformIcon),
+      );
+      final count = find.descendant(
+        of: pill,
+        matching: find.text('(${entry.value})'),
+      );
+      expect(rect.height, 34);
+      expect(tester.getRect(icon).size, const Size.square(16));
+      expect(tester.getTopLeft(icon).dx - rect.left, closeTo(10, 0.01));
+      expect(rect.right - tester.getBottomRight(count).dx, closeTo(10, 0.01));
+      expect(tester.getCenter(count).dy, closeTo(rect.center.dy, 0.01));
+    }
   });
 
   testWidgets('导入任意配置平台后按声明显示榜单；删除后移除标签', (tester) async {
@@ -337,10 +459,12 @@ void main() {
       find.descendant(of: pill, matching: find.text('示例音乐')),
       findsOneWidget,
     );
-    expect(find.descendant(of: pill, matching: find.text('2')), findsOneWidget);
+    expect(
+      find.descendant(of: pill, matching: find.text('(2)')),
+      findsOneWidget,
+    );
 
     // 五家平台 → 3+2 均分：前三颗一行、后两颗一行，每行各自撑满宽度。
-    // 没有图标的平台胶囊用全名撑版面，所以这里找的是「示例音乐」。
     final firstRow = [
       for (final platform in ['tx', 'kw', 'wy'])
         tester.getRect(find.byKey(ValueKey('platform-tab-$platform'))),
@@ -489,12 +613,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(pill, findsOneWidget);
-    // 没有图标的平台，胶囊用全名撑版面（短名「汽水」让位）。
+    // 第二行空间充足，短名「汽水」让位。
     expect(
       find.descendant(of: pill, matching: find.text('示例平台')),
       findsOneWidget,
     );
-    expect(find.descendant(of: pill, matching: find.text('4')), findsOneWidget);
+    expect(
+      find.descendant(of: pill, matching: find.text('(4)')),
+      findsOneWidget,
+    );
     await tester.tap(pill);
     await tester.pumpAndSettle();
     for (final name in ['热歌榜', '新歌榜', '欧美榜', '音乐人歌曲榜']) {
@@ -559,7 +686,10 @@ void main() {
     final pill = find.byKey(const ValueKey('platform-tab-qishui'));
     await tester.tap(pill);
     await tester.pumpAndSettle();
-    expect(find.descendant(of: pill, matching: find.text('4')), findsOneWidget);
+    expect(
+      find.descendant(of: pill, matching: find.text('(4)')),
+      findsOneWidget,
+    );
     expect(find.text('过期榜单'), findsNothing);
 
     const hiddenId = 'qishui:7036274230471712007';
@@ -576,7 +706,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.descendant(of: pill, matching: find.text('1')), findsOneWidget);
+    expect(
+      find.descendant(of: pill, matching: find.text('(1)')),
+      findsOneWidget,
+    );
     expect(find.text('新歌榜'), findsOneWidget);
     expect(find.text('热歌榜'), findsNothing, reason: '保留覆盖前的隐藏设置');
     expect(find.text('欧美榜'), findsNothing);
@@ -597,31 +730,29 @@ void main() {
     expect(find.text('热歌榜'), findsWidgets);
     expect(find.text('音乐乙'), findsOneWidget);
 
-    // 「N 个榜单」那两处重复信息已经去掉，数量只留在胶囊的上标里。
+    // 「N 个榜单」那两处重复信息已经去掉，数量只留在胶囊的括号里。
     final duplicated = tester
         .widgetList<Text>(find.byType(Text))
         .where((text) => (text.data ?? '').endsWith('个榜单'));
     expect(duplicated, isEmpty);
   });
 
-  testWidgets('数量写进各自的胶囊', (tester) async {
+  testWidgets('各自的榜单数量用括号标注，与平台名垂直居中', (tester) async {
     await pumpLeaderboard(tester);
 
-    for (final platform in ['tx', 'kw', 'wy', 'kg']) {
-      final pill = find.byKey(ValueKey('platform-tab-$platform'));
-      expect(pill, findsOneWidget, reason: '$platform 少了胶囊');
+    for (final platform in _defaultStaticPlatforms()) {
+      final pill = find.byKey(ValueKey('platform-tab-${platform.id}'));
+      final count = find.descendant(
+        of: pill,
+        matching: find.text('(${platform.categories.length})'),
+      );
       expect(
-        find.descendant(
-          of: pill,
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is Text &&
-                widget.style?.fontWeight == FontWeight.w800 &&
-                int.tryParse(widget.data ?? '') != null,
-          ),
-        ),
-        findsOneWidget,
-        reason: '$platform 的胶囊里没有榜单数量',
+        tester.getCenter(count).dy,
+        closeTo(tester.getCenter(find.text(platform.name)).dy, 0.01),
+      );
+      expect(
+        tester.getCenter(count).dy,
+        closeTo(tester.getCenter(pill).dy, 0.01),
       );
     }
   });
@@ -815,6 +946,10 @@ void main() {
       sideNavigation: true,
     );
 
+    for (final platform in _defaultStaticPlatforms()) {
+      final pill = find.byKey(ValueKey('platform-tab-${platform.id}'));
+      expect(tester.getSize(pill).height, 30);
+    }
     expect(find.text('全部'), findsNothing);
     // 横屏顶部平台药丸已经标明当前平台和榜单数量，药丸下方不再多出一行
     // 「平台名 + N 个榜单」列头，因此四个平台名都只各在药丸里出现一次。

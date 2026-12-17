@@ -81,7 +81,7 @@ void main() {
 
   test('榜单数量写进各自的平台胶囊', () {
     // 以前数量在两处重复：顶部「8 个榜单」摘要、列表里的分组标题。
-    // 现在只有胶囊里那个上标。
+    // 现在只有胶囊里的括号数量。
     expect(source, contains('Map<String, int> _chartCountByPlatform('));
     // 四列网格改成按 platform 取值（每格自己算索引），断言跟着实现走。
     expect(source, contains('count: counts[platform] ?? 0'));

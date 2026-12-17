@@ -142,7 +142,7 @@ void main() {
     expect(find.text('也有歌'), findsOneWidget);
     expect(find.text('空榜'), findsNothing, reason: '拿不到歌曲的榜不该占版面');
     // 胶囊计数只算仍然拿得到歌的榜。
-    expect(find.text('2'), findsOneWidget);
+    expect(find.text('(2)'), findsOneWidget);
   });
 
   testWidgets('一个平台的榜全空时，平台胶囊也消失并落到别的平台', (tester) async {

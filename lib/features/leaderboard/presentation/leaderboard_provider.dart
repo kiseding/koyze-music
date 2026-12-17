@@ -35,7 +35,7 @@ final platformIconsProvider = Provider<Map<String, String>>((ref) {
   };
 });
 
-/// 平台 id → 全名。胶囊没有图标时用全名撑版面。
+/// 平台 id → 全名。榜单胶囊按实际可用宽度选择全名或短名。
 final platformFullNamesProvider = Provider<Map<String, String>>((ref) {
   final manager = ref.watch(platformManagerProvider);
   return {for (final platform in manager.all) platform.id: platform.name};

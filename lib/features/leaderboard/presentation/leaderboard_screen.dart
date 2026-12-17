@@ -1744,7 +1744,7 @@ class _TilePlayButton extends ConsumerWidget {
 /// 3 颗的行比 2 颗的行窄一点，但行行都顶到左右边距，不留空档；边距由
 /// 外层容器给出，胶囊本身不贴屏幕边缘。
 ///
-/// 数量写进胶囊里（`QQ音乐 8`），所以页面不再需要「8 个榜单」那行摘要，
+/// 数量写进胶囊里（`QQ音乐 (8)`），所以页面不再需要「8 个榜单」那行摘要，
 /// 也不再需要在列表里重复一遍分组标题。
 ///
 /// 顶层函数而不是 `_LeaderboardScreenState` 的方法：吸顶头
@@ -1837,19 +1837,21 @@ class _PlatformTab extends StatelessWidget {
 
   final String platform;
 
-  /// 短名（[MusicPlatform.shortName]）。有图标时与图标搭配展示。
+  /// 短名（[MusicPlatform.shortName]）。全名放不下时使用。
   final String label;
 
   /// 一组平台使用相同排版，避免某个平台缺图时名称和数量错位。
   final bool showIcon;
   final String iconUrl;
 
-  /// 平台全名。整组都没有图标时用它撑宽胶囊。
+  /// 平台全名，同时用于无障碍朗读。
   final String fullName;
   final int count;
   final bool selected;
   final VoidCallback onTap;
   final bool dense;
+
+  static const double height = 34;
 
   @override
   Widget build(BuildContext context) {
@@ -1865,31 +1867,30 @@ class _PlatformTab extends StatelessWidget {
     final isDark = AppColors.isDark(context);
     final fill = platformBrandFill(platform);
     final hue = platformBrandHue(platform);
-    final text = showIcon || fullName.isEmpty ? label : fullName;
-    final iconSize = dense ? 14.0 : 16.0;
     final tint = fill.withValues(alpha: GlassEffectConfig.surfaceAlpha);
     final onTint = _textOnTint(context, tint);
+    final name = fullName.isEmpty ? label : fullName;
+    final content = _buildContent(context, name, onTint);
 
     return Pressable(
       borderRadius: BorderRadius.circular(999),
-      semanticLabel: fullName.isEmpty ? label : fullName,
+      semanticLabel: '$name ($count)',
       selected: selected,
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOut,
-        height: dense ? 30 : 34,
+        height: dense ? 30 : height,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          // 未选中仅用极淡中性发丝边框，把视觉焦点留给当前选中的品牌胶囊。
-          border: selected
-              ? null
-              : Border.all(
-                  color: AppColors.cardBorder(
+          // 选中时只变色，不改边框占位，避免切换时可用宽度和文字跟着跳。
+          border: Border.all(
+            color: selected
+                ? hue.withValues(alpha: 0.75)
+                : AppColors.cardBorder(
                     context,
                   ).withValues(alpha: isDark ? 0.55 : 0.75),
-                  width: 0.9,
-                ),
+          ),
           // 光晕用的是品牌原色而不是压深后的填充色：填充色做投影只是一圈
           // 灰影，原色才看得出「这是哪一家」。原色在这里不承担文字对比。
           boxShadow: selected
@@ -1904,91 +1905,91 @@ class _PlatformTab extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(999),
-          child: Stack(
-            children: [
-              // 胶囊已浮在毛玻璃吸顶栏上，直接用柔和染色 + 细边即可，不再嵌套一层
-              // BackdropFilter 引发三层叠加模糊。
-              if (selected) ...[
-                Positioned.fill(child: ColoredBox(color: tint)),
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: hue.withValues(alpha: 0.75),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              Center(
-                child: Padding(
-                  // 呼吸感：内容与胶囊圆弧之间留一点距离；真放不下时
-                  // FittedBox 整颗等比缩，不截断成「QQ Mus…」。
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (showIcon) ...[
-                          PlatformIcon(
-                            url: iconUrl,
-                            size: iconSize,
-                            fallback: Icon(
-                              Icons.music_note_rounded,
-                              size: iconSize,
-                              color: selected
-                                  ? onTint
-                                  : platformBrandColor(context, platform),
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                        ],
-                        Text(
-                          text,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: dense ? 11 : 12.5,
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                            letterSpacing: -0.3,
-                            height: 1.2,
-                            color: selected
-                                ? onTint
-                                : AppColors.secondaryText(context),
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                        // 数量当上标：它是标签的注脚，不该和平台名一样重。
-                        Transform.translate(
-                          offset: const Offset(0, -3),
-                          child: Text(
-                            '$count',
-                            style: TextStyle(
-                              fontSize: dense ? 9 : 9.5,
-                              fontWeight: FontWeight.w800,
-                              height: 1,
-                              letterSpacing: 0,
-                              fontFeatures: AppText.tabular,
-                              color: selected
-                                  ? onTint
-                                  : AppColors.mutedText(context),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          child: selected ? ColoredBox(color: tint, child: content) : content,
         ),
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, String name, Color onTint) {
+    final iconSize = dense ? 14.0 : 16.0;
+    final nameStyle = TextStyle(
+      fontSize: dense ? 11 : 12.5,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.3,
+      height: 1.2,
+      color: selected ? onTint : AppColors.secondaryText(context),
+    );
+    final quantity = '($count)';
+    final countStyle = TextStyle(
+      fontSize: dense ? 10 : 10.5,
+      fontWeight: FontWeight.w500,
+      height: 1.2,
+      letterSpacing: 0,
+      fontFeatures: AppText.tabular,
+      color: selected
+          ? onTint.withValues(alpha: 0.82)
+          : AppColors.mutedText(context),
+    );
+    const gap = 3.0;
+    return Padding(
+      // 加上 1dp 描边，内容与胶囊左右边缘至少各留 10dp。
+      padding: const EdgeInsets.symmetric(horizontal: 9),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (showIcon) ...[
+            PlatformIcon(
+              url: iconUrl,
+              size: iconSize,
+              fallback: Icon(
+                Icons.music_note_rounded,
+                size: iconSize,
+                color: selected
+                    ? onTint
+                    : platformBrandColor(context, platform),
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // Row 已经留好图标和两侧边距，按本格剩余宽度实测全名和括号数量。
+                final fits =
+                    name == label ||
+                    label.isEmpty ||
+                    TextPainter.computeWidth(
+                              text: TextSpan(
+                                style: DefaultTextStyle.of(context).style,
+                                children: [
+                                  TextSpan(text: name, style: nameStyle),
+                                  TextSpan(text: quantity, style: countStyle),
+                                ],
+                              ),
+                              textDirection: Directionality.of(context),
+                              textScaler: MediaQuery.textScalerOf(context),
+                              locale: Localizations.maybeLocaleOf(context),
+                              maxLines: 1,
+                            ) +
+                            gap <=
+                        constraints.maxWidth;
+                // 极窄窗口连简称都容不下时才收缩文字，图标和胶囊保持等高。
+                return FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(fits ? name : label, maxLines: 1, style: nameStyle),
+                      const SizedBox(width: gap),
+                      Text(quantity, maxLines: 1, style: countStyle),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2039,14 +2040,13 @@ class _PlatformTabsHeader extends SliverPersistentHeaderDelegate {
   final String? selected;
   final ValueChanged<String> onSelect;
 
-  static const double _stripHeight = 34;
   static const double _rowSpacing = 6;
   // 与顶栏底缘齐平，上下留白同为 8，药丸在露出的整行里居中。
   static const EdgeInsets _stripPadding = EdgeInsets.fromLTRB(20, 8, 20, 8);
 
   int get _rowCount => (platforms.length + 3) ~/ 4;
   double get _tabsHeight =>
-      _rowCount * _stripHeight + (_rowCount - 1) * _rowSpacing;
+      _rowCount * _PlatformTab.height + (_rowCount - 1) * _rowSpacing;
 
   @override
   double get minExtent => topInset + _tabsHeight + _stripPadding.vertical;
