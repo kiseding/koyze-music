@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
 import 'package:koyze/core/widgets/page_navigation_bar.dart';
@@ -21,9 +21,8 @@ Future<void> _openPicker(WidgetTester tester, {int pageCount = 20}) async {
         padding: EdgeInsets.only(top: 47, bottom: 34),
         viewPadding: EdgeInsets.only(top: 47, bottom: 34),
       ),
-      child: MaterialApp(
-        home: Scaffold(
-          body: Align(
+      child: CupertinoApp(
+        home: CupertinoPageScaffold(child: Align(
             alignment: Alignment.bottomCenter,
             child: PageNavigationBar(
               pageIndex: 0,
@@ -35,7 +34,7 @@ Future<void> _openPicker(WidgetTester tester, {int pageCount = 20}) async {
       ),
     ),
   );
-  await tester.tap(find.byType(TextButton).first);
+  await tester.tap(find.byType(CupertinoButton).first);
   await tester.pumpAndSettle();
 }
 
@@ -44,7 +43,7 @@ void main() {
     await _openPicker(tester);
 
     final block = find
-        .ancestor(of: find.text('1'), matching: find.byType(Material))
+        .ancestor(of: find.text('1'), matching: find.byType(DecoratedBox))
         .first;
     final size = tester.getSize(block);
     // 390 宽的屏幕上下限：块要能舒服点中，但也别撑成大方块
@@ -62,7 +61,7 @@ void main() {
         .descendant(of: find.byType(KoyzeDialog), matching: find.byType(Text))
         .first;
     final firstBlock = find
-        .ancestor(of: find.text('1'), matching: find.byType(Material))
+        .ancestor(of: find.text('1'), matching: find.byType(DecoratedBox))
         .first;
 
     final gap = tester.getRect(firstBlock).top - tester.getRect(title).bottom;
@@ -74,7 +73,7 @@ void main() {
     await _openPicker(tester, pageCount: 23);
 
     final lastBlock = find
-        .ancestor(of: find.text('23'), matching: find.byType(Material))
+        .ancestor(of: find.text('23'), matching: find.byType(DecoratedBox))
         .first;
     // 网格高度按整行算：最后一个页码块要完整落在可视区域内。
     final grid = tester.getRect(find.byType(GridView));
@@ -92,9 +91,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Align(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: Align(
             alignment: Alignment.bottomCenter,
             child: PageNavigationBar(
               pageIndex: 0,
@@ -105,7 +103,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byType(TextButton).first);
+    await tester.tap(find.byType(CupertinoButton).first);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('7'));

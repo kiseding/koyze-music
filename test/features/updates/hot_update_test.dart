@@ -1,6 +1,7 @@
+import 'package:koyze/core/widgets/cupertino_kit.dart';
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -192,7 +193,7 @@ void main() {
           updateServiceProvider.overrideWithValue(releases),
           ...overrides,
         ],
-        child: MaterialApp(
+        child: CupertinoApp(
           navigatorKey: navigator,
           builder: (context, child) => AppNotificationHost(
             child: StartupUpdates(
@@ -203,7 +204,7 @@ void main() {
               },
             ),
           ),
-          home: const Scaffold(body: Text('home')),
+          home: const CupertinoPageScaffold(child: Text('home')),
         ),
       ),
     );
@@ -291,7 +292,7 @@ void main() {
     expect(find.text(s.hotUpdateDownloading), findsOneWidget);
     expect(
       tester
-          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .widget<CupertinoLinearProgress>(find.byType(CupertinoLinearProgress))
           .value,
       isNull,
     );

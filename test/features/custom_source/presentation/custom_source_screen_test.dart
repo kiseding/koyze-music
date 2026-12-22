@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/custom_source/domain/source_script_validation.dart';
@@ -34,7 +34,7 @@ void main() {
               (_) => completion.future,
             ),
           ],
-          child: const MaterialApp(home: CustomSourceScreen()),
+          child: const CupertinoApp(home: CustomSourceScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -42,7 +42,7 @@ void main() {
       await tester.tap(find.byTooltip('Import from a link'));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byType(TextField),
+        find.byType(CupertinoTextField),
         'https://example.com/a.js',
       );
       await tester.tap(find.text('Import'));
@@ -70,14 +70,14 @@ void main() {
             return completion.future;
           }),
         ],
-        child: const MaterialApp(home: CustomSourceScreen()),
+        child: const CupertinoApp(home: CustomSourceScreen()),
       ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Import from a link'));
     await tester.pumpAndSettle();
     const url = 'https://example.com/a.js';
-    await tester.enterText(find.byType(TextField), url);
+    await tester.enterText(find.byType(CupertinoTextField), url);
     await tester.tap(find.text('Import'));
     await tester.pump();
     expect(submitted, url);
@@ -87,7 +87,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 30));
     expect(tester.takeException(), isNull);
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(CupertinoTextField), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -99,7 +99,7 @@ void main() {
         overrides: [
           customSourceServiceProvider.overrideWithValue(_NoopService()),
         ],
-        child: const MaterialApp(home: CustomSourceScreen()),
+        child: const CupertinoApp(home: CustomSourceScreen()),
       ),
     );
     await tester.pumpAndSettle();
@@ -113,7 +113,7 @@ void main() {
             _NoopService(listed: [_linkedSource()]),
           ),
         ],
-        child: const MaterialApp(home: CustomSourceScreen()),
+        child: const CupertinoApp(home: CustomSourceScreen()),
       ),
     );
     await tester.pumpAndSettle();
@@ -131,7 +131,7 @@ void main() {
             _NoopService(listed: [_linkedSource()], onUpdate: updated.add),
           ),
         ],
-        child: const MaterialApp(home: CustomSourceScreen()),
+        child: const CupertinoApp(home: CustomSourceScreen()),
       ),
     );
     await tester.pumpAndSettle();

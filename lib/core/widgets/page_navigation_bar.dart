@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
@@ -75,14 +75,10 @@ class PageNavigationBar extends StatelessWidget {
   }
 
   Widget _buildPageTextButton(BuildContext context) {
-    return TextButton(
+    return CupertinoButton(
       onPressed: enabled ? () => _showPagePickerDialog(context) : null,
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        minimumSize: const Size(48, 48),
-        maximumSize: const Size(double.infinity, 48),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      minimumSize: const Size(48, 48),
       child: Text(
         S.of(context).pagePosition(pageIndex + 1, pageCount),
         style: TextStyle(
@@ -111,7 +107,7 @@ class PageNavigationBar extends StatelessWidget {
             ? () => onPageChanged(pageIndex + (isPrevious ? -1 : 1))
             : null,
         icon: Icon(
-          isPrevious ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+          isPrevious ? CupertinoIcons.chevron_left : CupertinoIcons.chevron_right,
           size: 20,
           color: foreground,
         ),
@@ -125,7 +121,9 @@ class PageNavigationBar extends StatelessWidget {
     final selected = await showKoyzeDialog<int>(
       context: context,
       builder: (context) {
-        final scheme = Theme.of(context).colorScheme;
+        final accent = AppColors.accentOf(context);
+        final fill = AppColors.fill(context);
+        final onSurface = AppColors.onScaffold(context);
         return KoyzeDialog(
           title: Text(S.of(context).choosePage),
           content: LayoutBuilder(
@@ -161,22 +159,22 @@ class PageNavigationBar extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final page = index + 1;
                     final isCurrent = index == pageIndex;
-                    return Material(
-                      color: isCurrent
-                          ? scheme.primary.withValues(alpha: 0.16)
-                          : scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(11),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(11),
-                        onTap: () => Navigator.pop(context, page),
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => Navigator.pop(context, page),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: isCurrent
+                              ? accent.withValues(alpha: 0.16)
+                              : fill,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
                         child: Center(
                           child: Text(
                             '$page',
                             style: TextStyle(
                               fontSize: 15,
-                              color: isCurrent
-                                  ? scheme.primary
-                                  : scheme.onSurface,
+                              color: isCurrent ? accent : onSurface,
                               fontWeight: isCurrent
                                   ? FontWeight.w700
                                   : FontWeight.w500,
@@ -192,7 +190,7 @@ class PageNavigationBar extends StatelessWidget {
             },
           ),
           actions: [
-            TextButton(
+            CupertinoButton(
               onPressed: () => Navigator.pop(context),
               child: Text(S.of(context).cancel),
             ),

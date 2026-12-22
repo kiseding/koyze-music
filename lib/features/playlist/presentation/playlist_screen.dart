@@ -1,5 +1,5 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -127,46 +127,26 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     void openImport() => _showImportDialog(context, ref);
     // 搜索块总高：46 输入框 + 10 上内边距 + 12 下内边距。
     const searchBlockHeight = 68.0;
-    return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: widget.standalone,
-        appBar: widget.standalone
-            ? KoyzePageAppBar(
-                title: s.playlists,
-                actions: [
-                  FxIconButton(
-                    icon: Icon(
-                      Icons.playlist_add_rounded,
-                      color: AppColors.onScaffold(context),
-                    ),
-                    tooltip: s.importPlaylist,
-                    onPressed: openImport,
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: widget.standalone
+          ? KoyzePageAppBar(
+              title: s.playlists,
+              actions: [
+                FxIconButton(
+                  icon: Icon(
+                    CupertinoIcons.text_badge_plus,
+                    color: AppColors.onScaffold(context),
                   ),
-                ],
-              )
-            : null,
-        // 主壳已固定预留底部导航和迷你播放器；键盘直接覆盖它们，避免重复预留空白。
-        resizeToAvoidBottomInset: widget.standalone,
-        // Stack 而不是 Column：**滚动视口必须从屏幕顶开始**，滚起来的内容才会
-        // 从标题栏背后穿过，栏上的磨砂才有东西可糊。
-        //
-        // 早先是 `Column[SizedBox(栏高), Expanded(列表)]`，列表视口被排在栏
-        // 下沿，内容裁在自己的盒子里，永远到不了栏背后——栏背后只剩一块纯色
-        // 页面底，而「模糊一层纯色」和「什么都不做」是同一个像素。于是同一个
-        // 标题栏在设置页能看见磨砂、在这里看不见：设置页的留白写在 ListView
-        // 的 padding 里，视口本来就在顶部。
-        //
-        // 现在留白交给列表的 padding，搜索块浮在它上面保持固定。
-        //
-        // 注意 Stack 的尺寸规则：默认 `StackFit.loose`，尺寸由**非定位子项**
-        // 撑开，`Positioned.fill` 的子项完全不参与。所以这里的列表必须是
-        // 普通子项（ShellContentFrame 里是撑满的 ListView），**不能**包进
-        // Positioned.fill——`RootHeaderPublisher` 只返回 SizedBox.shrink()，
-        // 一旦唯一的撑尺寸子项也变成定位子项，整个 Stack 会塌成 0×0，
-        // 这一页就只剩一片空白。搜索块是要浮起来的，才用 Positioned。
-        body: Builder(
+                  tooltip: s.importPlaylist,
+                  onPressed: openImport,
+                ),
+              ],
+            )
+          : null,
+      // 主壳已固定预留底部导航和迷你播放器；键盘直接覆盖它们，避免重复预留空白。
+      resizeToAvoidBottomInset: widget.standalone,
+      child: Builder(
           builder: (bodyContext) {
             final headerInset = widget.standalone
                 ? koyzeAppBarExtent(bodyContext)
@@ -191,13 +171,13 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.search_rounded,
+                      CupertinoIcons.search,
                       size: 19,
                       color: AppColors.secondaryText(context),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: TextField(
+                      child: CupertinoTextField(
                         controller: _searchController,
                         focusNode: _searchFocus,
                         style: TextStyle(
@@ -211,19 +191,12 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                           });
                         },
                         textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(
-                          filled: false,
-                          isCollapsed: true,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          contentPadding: EdgeInsets.zero,
-                          hintText: S.of(context).searchLibraryHint,
-                          hintStyle: TextStyle(
-                            color: AppColors.secondaryText(context),
-                            fontSize: 14,
-                          ),
+                        decoration: null,
+                        padding: EdgeInsets.zero,
+                        placeholder: S.of(context).searchLibraryHint,
+                        placeholderStyle: TextStyle(
+                          color: AppColors.secondaryText(context),
+                          fontSize: 14,
                         ),
                       ),
                     ),
@@ -231,7 +204,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                       FxIconButton(
                         tooltip: S.of(context).clearSearch,
                         icon: Icon(
-                          Icons.close_rounded,
+                          CupertinoIcons.xmark,
                           size: 17,
                           color: AppColors.secondaryText(context),
                         ),
@@ -260,7 +233,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                     title: s.playlists,
                     actions: [
                       FrostedHeaderButton(
-                        icon: Icons.playlist_add_rounded,
+                        icon: CupertinoIcons.text_badge_plus,
                         label: s.importAction,
                         semanticLabel: s.importPlaylist,
                         onTap: openImport,
@@ -412,8 +385,8 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: isLandscapeShell && !widget.standalone
-                          ? Theme.of(context).scaffoldBackgroundColor
-                          : Colors.transparent,
+                          ? AppColors.scaffold(context)
+                          : const Color(0x00000000),
                     ),
                     child: ShellContentFrame(
                       maxWidth: isLandscapeShell ? 1180 : null,
@@ -434,7 +407,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                   Expanded(child: searchBar),
                                   const SizedBox(width: 10),
                                   FrostedHeaderButton(
-                                    icon: Icons.add_rounded,
+                                    icon: CupertinoIcons.add,
                                     label: s.create,
                                     semanticLabel: s.createPlaylist,
                                     onTap: () =>
@@ -442,7 +415,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   FrostedHeaderButton(
-                                    icon: Icons.playlist_add_rounded,
+                                    icon: CupertinoIcons.text_badge_plus,
                                     label: s.importAction,
                                     semanticLabel: s.importPlaylist,
                                     onTap: openImport,
@@ -458,7 +431,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
             );
           },
         ),
-      ),
     );
   }
 
@@ -582,7 +554,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
               icon: Icon(
-                Icons.add_rounded,
+                CupertinoIcons.add,
                 color: AppColors.secondaryText(context),
                 size: 21,
               ),
@@ -594,7 +566,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
               icon: Icon(
-                Icons.sort_rounded,
+                CupertinoIcons.arrow_up_arrow_down,
                 color: sortActive
                     ? AppColors.accentTextOf(context)
                     : AppColors.secondaryText(context),
@@ -671,7 +643,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         child: Center(child: AppLoadingIndicator()),
       ),
       _BodyEmptyResult() => EmptyWidget(
-        icon: Icons.search_off_rounded,
+        icon: CupertinoIcons.search,
         message: S.of(context).nothingMatched,
         actionText: S.of(context).clearSearch,
         onAction: () {
@@ -705,7 +677,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
       trailing: FxIconButton(
         tooltip: S.of(context).play,
         icon: Icon(
-          Icons.play_arrow_rounded,
+          CupertinoIcons.play_fill,
           color: AppColors.accentTextOf(context),
         ),
         onPressed: () => playSavedPlaylist(ref, playlist, startIndex: index),
@@ -752,7 +724,9 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               ),
             ),
             const Spacer(),
-            TextButton(
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              minimumSize: Size.zero,
               onPressed: () => _openPlaylist(context, playlist),
               child: Text(
                 S.of(context).viewAll,
@@ -885,7 +859,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
   ) {
     final songCount = favorites?.songCount ?? 0;
     return _PresetCard(
-      icon: Icons.favorite_rounded,
+      icon: CupertinoIcons.heart_fill,
       tone: const Color(0xFFFF453A),
       title: S.of(context).favorites,
       subtitle: S.of(context).songCount(songCount),
@@ -902,7 +876,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
   Widget _buildSmartPlaylistsCard(BuildContext context) {
     final s = S.of(context);
     return _PresetCard(
-      icon: Icons.auto_awesome_motion_rounded,
+      icon: CupertinoIcons.layers_alt,
       tone: const Color(0xFF2E7D32),
       title: s.smartPlaylists,
       subtitle: s.smartPlaylistsSubtitle,
@@ -914,7 +888,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
   Widget _buildLocalCard(BuildContext context, WidgetRef ref, Playlist? local) {
     final songCount = local?.songCount ?? 0;
     return _PresetCard(
-      icon: Icons.folder_rounded,
+      icon: CupertinoIcons.folder_fill,
       tone: const Color(0xFFAF6BFF),
       title: S.of(context).localMusic,
       subtitle: songCount == 0
@@ -939,7 +913,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     final recommendations = recommendationsAsync.valueOrNull ?? const [];
     final count = recommendations.length;
     return _PresetCard(
-      icon: Icons.auto_awesome_rounded,
+      icon: CupertinoIcons.sparkles,
       tone: const Color(0xFFFF9F2E),
       title: S.of(context).forYou,
       subtitle: count > 0
@@ -971,7 +945,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         ? S.of(context).songCount(songCount)
         : (host.isNotEmpty ? host : S.of(context).nasHosts);
     return _PresetCard(
-      icon: Icons.cloud_queue_rounded,
+      icon: CupertinoIcons.cloud,
       tone: const Color(0xFF38BDF8),
       title: S.of(context).nasLibrary,
       subtitle: subtitle,
@@ -1067,8 +1041,8 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        Theme.of(context).colorScheme.primary.withAlpha(100),
-                        Theme.of(context).colorScheme.primary.withAlpha(40),
+                        AppColors.accentOf(context).withAlpha(100),
+                        AppColors.accentOf(context).withAlpha(40),
                       ],
                     ),
                   ),
@@ -1129,7 +1103,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 icon: Icon(
-                  Icons.more_vert_rounded,
+                  CupertinoIcons.ellipsis,
                   color: AppColors.secondaryText(context),
                   size: 19,
                 ),
@@ -1169,55 +1143,57 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
+              CupertinoTextField(
                 controller: nameController,
                 focusNode: nameFocus,
                 textInputAction: TextInputAction.next,
                 onSubmitted: (_) => descFocus.requestFocus(),
                 style: TextStyle(color: AppColors.onScaffold(dialogContext)),
-                decoration: InputDecoration(
-                  hintText: S.of(context).playlistName,
-                  hintStyle: TextStyle(
-                    color: AppColors.mutedText(dialogContext),
-                  ),
-                  filled: true,
-                  fillColor: AppColors.fill2(dialogContext),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
-                  ),
+                placeholder: S.of(context).playlistName,
+                placeholderStyle: TextStyle(
+                  color: AppColors.mutedText(dialogContext),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.fill2(dialogContext),
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
               const SizedBox(height: 8),
-              TextField(
+              CupertinoTextField(
                 controller: descController,
                 focusNode: descFocus,
                 textInputAction: TextInputAction.done,
                 style: TextStyle(color: AppColors.onScaffold(dialogContext)),
-                decoration: InputDecoration(
-                  hintText: S.of(context).descriptionOptional,
-                  hintStyle: TextStyle(
-                    color: AppColors.mutedText(dialogContext),
-                  ),
-                  filled: true,
-                  fillColor: AppColors.fill2(dialogContext),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
-                  ),
+                placeholder: S.of(context).descriptionOptional,
+                placeholderStyle: TextStyle(
+                  color: AppColors.mutedText(dialogContext),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.fill2(dialogContext),
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
             ],
           ),
           actions: [
-            TextButton(
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(
                 S.of(dialogContext).cancel,
                 style: TextStyle(color: AppColors.mutedText(dialogContext)),
               ),
             ),
-            FilledButton(
+            CupertinoButton.filled(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               onPressed: () async {
                 if (nameController.text.isNotEmpty) {
                   try {
@@ -1279,51 +1255,53 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
+              CupertinoTextField(
                 controller: nameController,
                 focusNode: nameFocus,
                 textInputAction: TextInputAction.next,
                 onSubmitted: (_) => descFocus.requestFocus(),
                 style: TextStyle(color: AppColors.onScaffold(ctx)),
-                decoration: InputDecoration(
-                  hintText: S.of(context).playlistName,
-                  hintStyle: TextStyle(color: AppColors.mutedText(ctx)),
-                  filled: true,
-                  fillColor: AppColors.fill2(ctx),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
-                  ),
+                placeholder: S.of(context).playlistName,
+                placeholderStyle: TextStyle(color: AppColors.mutedText(ctx)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.fill2(ctx),
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
               const SizedBox(height: 8),
-              TextField(
+              CupertinoTextField(
                 controller: descController,
                 focusNode: descFocus,
                 textInputAction: TextInputAction.done,
                 style: TextStyle(color: AppColors.onScaffold(ctx)),
-                decoration: InputDecoration(
-                  hintText: S.of(context).descriptionOptional,
-                  hintStyle: TextStyle(color: AppColors.mutedText(ctx)),
-                  filled: true,
-                  fillColor: AppColors.fill2(ctx),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
-                  ),
+                placeholder: S.of(context).descriptionOptional,
+                placeholderStyle: TextStyle(color: AppColors.mutedText(ctx)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.fill2(ctx),
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
             ],
           ),
           actions: [
-            TextButton(
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               onPressed: () => Navigator.pop(ctx),
               child: Text(
                 S.of(ctx).cancel,
                 style: TextStyle(color: AppColors.mutedText(ctx)),
               ),
             ),
-            FilledButton(
+            CupertinoButton.filled(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               onPressed: () async {
                 if (nameController.text.isNotEmpty) {
                   try {
@@ -1376,19 +1354,19 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
             _sortOption(
               context,
               PlaylistSortMode.recent,
-              Icons.schedule_rounded,
+              CupertinoIcons.clock_fill,
               S.of(context).recentlyAdded,
             ),
             _sortOption(
               context,
               PlaylistSortMode.name,
-              Icons.sort_by_alpha_rounded,
+              CupertinoIcons.sort_down,
               S.of(context).sortByName,
             ),
             _sortOption(
               context,
               PlaylistSortMode.songCount,
-              Icons.music_note_rounded,
+              CupertinoIcons.music_note,
               S.of(context).sortByCount,
             ),
             const SizedBox(height: 4),
@@ -1411,7 +1389,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
       label: label,
       selected: isSelected,
       trailing: isSelected
-          ? Icon(Icons.check_rounded, color: accent, size: 20)
+          ? Icon(CupertinoIcons.checkmark, color: accent, size: 20)
           : null,
       onTap: () {
         setState(() => _sortMode = mode);
@@ -1512,7 +1490,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         _ImportPlatformOption(
           item.id,
           item.shortName,
-          Icons.language_rounded,
+          CupertinoIcons.globe,
           iconUrl: ImportedPlatformRegistry.get(item.id)?.api.iconUrl ?? '',
         ),
     ];
@@ -1542,17 +1520,6 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
             final accentText = AppColors.accentTextOf(ctx);
             final borderColor = AppColors.cardBorder(ctx);
             final fillColor = AppColors.fill(ctx);
-            final actionButtonStyle = FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.1,
-              ),
-            );
             return KoyzeDialog(
               maxWidth: 460,
               insetPadding: const EdgeInsets.symmetric(
@@ -1587,7 +1554,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                               ),
                             ),
                             child: Icon(
-                              Icons.playlist_add_rounded,
+                              CupertinoIcons.text_badge_plus,
                               color: accentText,
                               size: 23,
                             ),
@@ -1640,54 +1607,79 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                       padding: const EdgeInsets.fromLTRB(22, 0, 22, 16),
                       child: SizedBox(
                         width: double.infinity,
-                        child: SegmentedButton<int>(
-                          style: SegmentedButton.styleFrom(
-                            backgroundColor: fillColor,
-                            selectedBackgroundColor: accent.withValues(
-                              alpha: isDark ? 0.22 : 0.14,
-                            ),
-                            selectedForegroundColor: accentText,
-                            foregroundColor: AppColors.secondaryText(ctx),
-                            side: BorderSide(
-                              color: borderColor.withValues(alpha: 0.75),
-                              width: 0.8,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 11,
-                            ),
-                            textStyle: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          segments: [
-                            ButtonSegment(
-                              value: 0,
-                              label: Text(S.of(context).importTabLink),
-                              icon: const Icon(Icons.link_rounded, size: 17),
-                            ),
-                            ButtonSegment(
-                              value: 1,
-                              label: Text(S.of(context).importTabFile),
-                              icon: const Icon(
-                                Icons.insert_drive_file_outlined,
-                                size: 16,
+                        child: CupertinoSlidingSegmentedControl<int>(
+                          groupValue: importTab,
+                          backgroundColor: fillColor,
+                          thumbColor: AppColors.card(ctx),
+                          children: {
+                            0: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    CupertinoIcons.link,
+                                    size: 16,
+                                    color: importTab == 0
+                                        ? accentText
+                                        : AppColors.secondaryText(ctx),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    S.of(context).importTabLink,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: importTab == 0
+                                          ? accentText
+                                          : AppColors.secondaryText(ctx),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                          selected: {importTab},
-                          showSelectedIcon: false,
-                          onSelectionChanged: busy
-                              ? null
-                              : (value) => setLocal(() {
-                                  importTab = value.first;
-                                  error = null;
-                                }),
+                            1: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    CupertinoIcons.doc,
+                                    size: 16,
+                                    color: importTab == 1
+                                        ? accentText
+                                        : AppColors.secondaryText(ctx),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    S.of(context).importTabFile,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: importTab == 1
+                                          ? accentText
+                                          : AppColors.secondaryText(ctx),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          },
+                          onValueChanged: (value) {
+                            if (busy || value == null) return;
+                            setLocal(() {
+                              importTab = value;
+                              error = null;
+                            });
+                          },
                         ),
                       ),
                     ),
@@ -1727,7 +1719,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       const Icon(
-                                        Icons.info_outline_rounded,
+                                        CupertinoIcons.info_circle,
                                         color: AppColors.error,
                                         size: 16,
                                       ),
@@ -1808,7 +1800,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
-                                            Icons.content_paste_rounded,
+                                            CupertinoIcons.doc_on_clipboard,
                                             size: 13,
                                             color: accentText,
                                           ),
@@ -1831,7 +1823,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                               ValueListenableBuilder<TextEditingValue>(
                                 valueListenable: inputCtrl,
                                 builder: (ctx, value, _) {
-                                  return TextField(
+                                  return CupertinoTextField(
                                     controller: inputCtrl,
                                     focusNode: inputFocus,
                                     keyboardType: desktopSafeKeyboardType(
@@ -1847,81 +1839,61 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                       fontSize: 14,
                                       height: 1.4,
                                     ),
-                                    decoration: InputDecoration(
-                                      hintText: S
-                                          .of(context)
-                                          .playlistLinkExample,
-                                      hintStyle: TextStyle(
-                                        color: AppColors.mutedText(ctx),
-                                        fontSize: 13.5,
+                                    placeholder: S
+                                        .of(context)
+                                        .playlistLinkExample,
+                                    placeholderStyle: TextStyle(
+                                      color: AppColors.mutedText(ctx),
+                                      fontSize: 13.5,
+                                    ),
+                                    padding: const EdgeInsets.fromLTRB(
+                                      8,
+                                      12,
+                                      8,
+                                      12,
+                                    ),
+                                    prefix: Padding(
+                                      padding: const EdgeInsets.only(
+                                        left: 12,
+                                        bottom: 20,
                                       ),
-                                      filled: true,
-                                      fillColor: fillColor,
-                                      alignLabelWithHint: true,
-                                      contentPadding: const EdgeInsets.fromLTRB(
-                                        14,
-                                        12,
-                                        10,
-                                        12,
+                                      child: Icon(
+                                        CupertinoIcons.link,
+                                        size: 19,
+                                        color: AppColors.secondaryText(ctx),
                                       ),
-                                      prefixIcon: Padding(
-                                        padding: const EdgeInsets.only(
-                                          left: 4,
-                                          bottom: 20,
-                                        ),
-                                        child: Icon(
-                                          Icons.link_rounded,
-                                          size: 19,
-                                          color: AppColors.secondaryText(ctx),
-                                        ),
-                                      ),
-                                      suffixIcon: value.text.isEmpty || busy
-                                          ? null
-                                          : Padding(
-                                              padding: const EdgeInsets.only(
-                                                bottom: 20,
-                                              ),
-                                              child: IconButton(
-                                                tooltip: S
-                                                    .of(context)
-                                                    .clearSearch,
-                                                icon: Icon(
-                                                  Icons.cancel_rounded,
-                                                  size: 18,
-                                                  color: AppColors.mutedText(
-                                                    ctx,
-                                                  ),
-                                                ),
-                                                onPressed: () {
-                                                  inputCtrl.clear();
-                                                  setLocal(() => error = null);
-                                                },
-                                              ),
+                                    ),
+                                    suffix: value.text.isEmpty || busy
+                                        ? null
+                                        : Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: 4,
+                                              bottom: 20,
                                             ),
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(15),
-                                        borderSide: BorderSide(
-                                          color: borderColor.withValues(
-                                            alpha: 0.75,
+                                            child: FxIconButton(
+                                              tooltip: S
+                                                  .of(context)
+                                                  .clearSearch,
+                                              icon: Icon(
+                                                CupertinoIcons
+                                                    .xmark_circle_fill,
+                                                size: 18,
+                                                color: AppColors.mutedText(ctx),
+                                              ),
+                                              onPressed: () {
+                                                inputCtrl.clear();
+                                                setLocal(() => error = null);
+                                              },
+                                            ),
                                           ),
-                                          width: 0.8,
+                                    decoration: BoxDecoration(
+                                      color: fillColor,
+                                      borderRadius: BorderRadius.circular(15),
+                                      border: Border.all(
+                                        color: borderColor.withValues(
+                                          alpha: 0.75,
                                         ),
-                                      ),
-                                      enabledBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(15),
-                                        borderSide: BorderSide(
-                                          color: borderColor.withValues(
-                                            alpha: 0.75,
-                                          ),
-                                          width: 0.8,
-                                        ),
-                                      ),
-                                      focusedBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(15),
-                                        borderSide: BorderSide(
-                                          color: accent.withValues(alpha: 0.75),
-                                          width: 1.3,
-                                        ),
+                                        width: 0.8,
                                       ),
                                     ),
                                   );
@@ -1955,7 +1927,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                         borderRadius: BorderRadius.circular(16),
                                       ),
                                       child: Icon(
-                                        Icons.description_rounded,
+                                        CupertinoIcons.doc_text,
                                         size: 25,
                                         color: accentText,
                                       ),
@@ -1999,7 +1971,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Icon(
-                                      Icons.info_outline_rounded,
+                                      CupertinoIcons.info_circle,
                                       size: 15,
                                       color: AppColors.mutedText(ctx),
                                     ),
@@ -2036,7 +2008,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const Icon(
-                                      Icons.error_outline_rounded,
+                                      CupertinoIcons.exclamationmark_circle,
                                       size: 16,
                                       color: AppColors.error,
                                     ),
@@ -2061,135 +2033,183 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(22, 4, 22, 20),
-                      child: importTab == 0
-                          ? FilledButton.icon(
-                              style: actionButtonStyle,
-                              onPressed: busy || linkOptions.isEmpty
-                                  ? null
-                                  : () async {
-                                      final input = inputCtrl.text.trim();
-                                      if (input.isEmpty) {
-                                        setLocal(
-                                          () => error = S
-                                              .of(context)
-                                              .enterLinkOrId,
-                                        );
-                                        return;
-                                      }
-                                      setLocal(() {
-                                        busy = true;
-                                        error = null;
-                                        progress = '';
-                                      });
-                                      try {
-                                        final imported =
-                                            await PlaylistImportService(
-                                              platforms: manager,
-                                            ).import(
-                                              input: input,
-                                              platformHint: platform,
-                                              onProgress: (loaded, total) {
-                                                if (!ctx.mounted) return;
-                                                setLocal(() {
-                                                  progress = total > 0
-                                                      ? S
-                                                            .of(context)
-                                                            .importProgress(
-                                                              loaded,
-                                                              total,
-                                                            )
-                                                      : '';
-                                                });
-                                              },
-                                            );
-                                        if (!ctx.mounted) return;
-                                        final importedDescription = S
-                                            .of(context)
-                                            .importedFrom(imported.source);
-                                        final ok = await _confirmImport(
-                                          ctx,
-                                          imported,
-                                        );
-                                        if (ok) {
-                                          await ref
-                                              .read(playlistServiceProvider)
-                                              .createPlaylist(
-                                                name: imported.name,
-                                                description:
-                                                    importedDescription,
-                                                songs: imported.songs,
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: importTab == 0
+                            ? CupertinoButton.filled(
+                                minimumSize: const Size.fromHeight(48),
+                                borderRadius: BorderRadius.circular(15),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                onPressed: busy || linkOptions.isEmpty
+                                    ? null
+                                    : () async {
+                                        final input = inputCtrl.text.trim();
+                                        if (input.isEmpty) {
+                                          setLocal(
+                                            () => error = S
+                                                .of(context)
+                                                .enterLinkOrId,
+                                          );
+                                          return;
+                                        }
+                                        setLocal(() {
+                                          busy = true;
+                                          error = null;
+                                          progress = '';
+                                        });
+                                        try {
+                                          final imported =
+                                              await PlaylistImportService(
+                                                platforms: manager,
+                                              ).import(
+                                                input: input,
+                                                platformHint: platform,
+                                                onProgress: (loaded, total) {
+                                                  if (!ctx.mounted) return;
+                                                  setLocal(() {
+                                                    progress = total > 0
+                                                        ? S
+                                                              .of(context)
+                                                              .importProgress(
+                                                                loaded,
+                                                                total,
+                                                              )
+                                                        : '';
+                                                  });
+                                                },
                                               );
-                                          if (ctx.mounted) {
-                                            Navigator.pop(ctx);
-                                          }
-                                          if (context.mounted) {
-                                            showAppNotification(
-                                              S
-                                                  .of(context)
-                                                  .importedResult(
-                                                    imported.name,
-                                                    imported.songs.length,
-                                                  ),
-                                              type: AppNotificationType.success,
-                                            );
-                                          }
-                                        } else {
                                           if (!ctx.mounted) return;
+                                          final importedDescription = S
+                                              .of(context)
+                                              .importedFrom(imported.source);
+                                          final ok = await _confirmImport(
+                                            ctx,
+                                            imported,
+                                          );
+                                          if (ok) {
+                                            await ref
+                                                .read(playlistServiceProvider)
+                                                .createPlaylist(
+                                                  name: imported.name,
+                                                  description:
+                                                      importedDescription,
+                                                  songs: imported.songs,
+                                                );
+                                            if (ctx.mounted) {
+                                              Navigator.pop(ctx);
+                                            }
+                                            if (context.mounted) {
+                                              showAppNotification(
+                                                S
+                                                    .of(context)
+                                                    .importedResult(
+                                                      imported.name,
+                                                      imported.songs.length,
+                                                    ),
+                                                type: AppNotificationType.success,
+                                              );
+                                            }
+                                          } else {
+                                            if (!ctx.mounted) return;
+                                            setLocal(() => busy = false);
+                                          }
+                                        } catch (e) {
+                                          if (!ctx.mounted) return;
+                                          setLocal(() {
+                                            busy = false;
+                                            error = e.toString().replaceFirst(
+                                              'Exception: ',
+                                              '',
+                                            );
+                                          });
+                                        }
+                                      },
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (busy)
+                                      const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: AppLoadingIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    else
+                                      const Icon(
+                                        CupertinoIcons.sparkles,
+                                        size: 18,
+                                      ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      busy
+                                          ? (progress.isEmpty
+                                                ? S.of(context).parsingPlaylist
+                                                : S
+                                                      .of(context)
+                                                      .parsingProgress(
+                                                        progress,
+                                                      ))
+                                          : S.of(context).parsePlaylist,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.1,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : importTab == 1
+                            ? CupertinoButton.filled(
+                                minimumSize: const Size.fromHeight(48),
+                                borderRadius: BorderRadius.circular(15),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                onPressed: busy
+                                    ? null
+                                    : () async {
+                                        setLocal(() {
+                                          busy = true;
+                                          error = null;
+                                        });
+                                        final imported =
+                                            await _importPlaylistFile(ctx, ref);
+                                        if (!ctx.mounted) return;
+                                        if (imported) {
+                                          Navigator.pop(ctx);
+                                        } else {
                                           setLocal(() => busy = false);
                                         }
-                                      } catch (e) {
-                                        if (!ctx.mounted) return;
-                                        setLocal(() {
-                                          busy = false;
-                                          error = e.toString().replaceFirst(
-                                            'Exception: ',
-                                            '',
-                                          );
-                                        });
-                                      }
-                                    },
-                              icon: busy
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: AppLoadingIndicator(
-                                        strokeWidth: 2,
+                                      },
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      CupertinoIcons.folder_open,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      S.of(context).importM3uPick,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.1,
                                       ),
-                                    )
-                                  : const Icon(Icons.auto_awesome_rounded),
-                              label: Text(
-                                busy
-                                    ? (progress.isEmpty
-                                          ? S.of(context).parsingPlaylist
-                                          : S
-                                                .of(context)
-                                                .parsingProgress(progress))
-                                    : S.of(context).parsePlaylist,
-                              ),
-                            )
-                          : importTab == 1
-                          ? FilledButton.icon(
-                              style: actionButtonStyle,
-                              onPressed: busy
-                                  ? null
-                                  : () async {
-                                      setLocal(() {
-                                        busy = true;
-                                        error = null;
-                                      });
-                                      final imported =
-                                          await _importPlaylistFile(ctx, ref);
-                                      if (!ctx.mounted) return;
-                                      if (imported) {
-                                        Navigator.pop(ctx);
-                                      } else {
-                                        setLocal(() => busy = false);
-                                      }
-                                    },
-                              icon: const Icon(Icons.folder_open_rounded),
-                              label: Text(S.of(context).importM3uPick),
-                            )
-                          : const SizedBox.shrink(),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
                     ),
                   ],
                 ),
@@ -2221,14 +2241,16 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           style: TextStyle(color: AppColors.mutedText(context)),
         ),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(c2, false),
             child: Text(
               S.of(context).cancel,
               style: TextStyle(color: AppColors.mutedText(context)),
             ),
           ),
-          FilledButton(
+          CupertinoButton.filled(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             onPressed: () => Navigator.pop(c2, true),
             child: Text(S.of(context).importAction),
           ),
@@ -2264,7 +2286,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
             ),
             if (playlist.id != 'recent')
               KoyzeSheetAction(
-                icon: Icons.edit_outlined,
+                icon: CupertinoIcons.pencil,
                 label: S.of(sheetCtx).editPlaylist,
                 onTap: () {
                   Navigator.pop(sheetCtx);
@@ -2273,7 +2295,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               ),
             if (playlist.id != 'favorites' && playlist.songCount > 0)
               KoyzeSheetAction(
-                icon: Icons.favorite_border_rounded,
+                icon: CupertinoIcons.heart,
                 label: S.of(sheetCtx).addAllToFavorites,
                 onTap: () async {
                   final int added;
@@ -2304,7 +2326,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               ),
             if (playlist.id != 'favorites' && playlist.id != 'recent')
               KoyzeSheetAction(
-                icon: Icons.delete_outline_rounded,
+                icon: CupertinoIcons.trash,
                 label: S.of(sheetCtx).deletePlaylist,
                 danger: true,
                 onTap: () async {
@@ -2437,7 +2459,7 @@ class _PresetCard extends StatelessWidget {
                     child: SizedBox.square(
                       dimension: 42,
                       child: Icon(
-                        Icons.expand_more_rounded,
+                        CupertinoIcons.chevron_down,
                         color: AppColors.mutedText(context),
                       ),
                     ),
@@ -2448,14 +2470,14 @@ class _PresetCard extends StatelessWidget {
                     color: AppColors.onScaffold(context),
                     backgroundColor: onPlay == null
                         ? (AppColors.isDark(context)
-                              ? Colors.white.withValues(alpha: 0.03)
-                              : Colors.black.withValues(alpha: 0.03))
+                              ? CupertinoColors.white.withValues(alpha: 0.03)
+                              : CupertinoColors.black.withValues(alpha: 0.03))
                         : (AppColors.isDark(context)
-                              ? Colors.white.withValues(alpha: 0.08)
-                              : Colors.black.withValues(alpha: 0.06)),
+                              ? CupertinoColors.white.withValues(alpha: 0.08)
+                              : CupertinoColors.black.withValues(alpha: 0.06)),
                     onPressed: onPlay,
                     icon: Icon(
-                      Icons.play_arrow_rounded,
+                      CupertinoIcons.play_fill,
                       color: onPlay == null
                           ? AppColors.mutedText(context).withValues(alpha: 0.45)
                           : AppColors.onScaffold(

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -217,10 +217,10 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
           onBranchTap(0);
         }
       },
-      child: Scaffold(
+      child: CupertinoPageScaffold(
         resizeToAvoidBottomInset: false,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: RootTabScope(
+        backgroundColor: AppColors.scaffold(context),
+        child: RootTabScope(
           selectedIndex: selectedIndex,
           onTap: onBranchTap,
           child: RootHeaderScope(
@@ -822,7 +822,7 @@ const double _sideNavQuickCompactExtent = 32.0;
 /// Selected rail item: an accent wash, not an opaque card. A solid white pill
 /// on top of glass reads as a different material.
 Color _sideNavSelectedFill(BuildContext context) {
-  final accent = Theme.of(context).colorScheme.primary;
+  final accent = AppColors.accentOf(context);
   return accent.withValues(alpha: AppColors.isDark(context) ? 0.18 : 0.11);
 }
 
@@ -889,37 +889,37 @@ class RootSideNav extends ConsumerWidget {
             final quickEntries =
                 <({IconData icon, Color color, String label, String route})>[
                   (
-                    icon: Icons.search_rounded,
+                    icon: CupertinoIcons.search,
                     color: AppColors.accentOf(context),
                     label: s.searchAction,
                     route: '/search',
                   ),
                   (
-                    icon: Icons.favorite_rounded,
+                    icon: CupertinoIcons.heart_fill,
                     color: const Color(0xFFFF453A),
                     label: s.favorites,
                     route: '/playlist/favorites',
                   ),
                   (
-                    icon: Icons.history_rounded,
+                    icon: CupertinoIcons.clock,
                     color: const Color(0xFF3E8BFF),
                     label: s.recentPlays,
                     route: '/playlist/recent',
                   ),
                   (
-                    icon: Icons.folder_rounded,
+                    icon: CupertinoIcons.folder_fill,
                     color: const Color(0xFFAF6BFF),
                     label: s.localMusic,
                     route: '/playlist/local',
                   ),
                   (
-                    icon: Icons.download_rounded,
+                    icon: CupertinoIcons.arrow_down_to_line,
                     color: const Color(0xFF10B981),
                     label: s.downloadsTitle,
                     route: '/downloads',
                   ),
                   (
-                    icon: Icons.bar_chart_rounded,
+                    icon: CupertinoIcons.chart_bar_fill,
                     color: const Color(0xFFF59E0B),
                     label: s.listeningStats,
                     route: '/stats',
@@ -973,8 +973,8 @@ class RootSideNav extends ConsumerWidget {
                 _item(
                   context,
                   0,
-                  Icons.home_outlined,
-                  Icons.home,
+                  CupertinoIcons.house,
+                  CupertinoIcons.house_fill,
                   s.home,
                   extent: tabExtent,
                 ),
@@ -982,8 +982,8 @@ class RootSideNav extends ConsumerWidget {
                 _item(
                   context,
                   1,
-                  Icons.leaderboard_outlined,
-                  Icons.leaderboard,
+                  CupertinoIcons.chart_bar,
+                  CupertinoIcons.chart_bar_fill,
                   s.charts,
                   extent: tabExtent,
                 ),
@@ -991,8 +991,8 @@ class RootSideNav extends ConsumerWidget {
                 _item(
                   context,
                   2,
-                  Icons.library_music_outlined,
-                  Icons.library_music,
+                  CupertinoIcons.music_albums,
+                  CupertinoIcons.music_albums_fill,
                   s.playlists,
                   extent: tabExtent,
                 ),
@@ -1113,16 +1113,16 @@ class RootSideNav extends ConsumerWidget {
                       _item(
                         context,
                         3,
-                        Icons.settings_outlined,
-                        Icons.settings,
+                        CupertinoIcons.gear,
+                        CupertinoIcons.gear,
                         s.settings,
                         extent: tabExtent,
                       ),
                       _shortcut(
                         context,
                         icon: loggedIn && username.isNotEmpty
-                            ? Icons.person_rounded
-                            : Icons.login_rounded,
+                            ? CupertinoIcons.person_fill
+                            : CupertinoIcons.square_arrow_right,
                         color: AppColors.accentOf(context),
                         label: loggedIn && username.isNotEmpty
                             ? username
@@ -1229,8 +1229,8 @@ class RootSideNav extends ConsumerWidget {
             color: selected
                 ? _sideNavSelectedFill(context)
                 : (isDark
-                      ? Colors.white.withValues(alpha: 0.045)
-                      : Colors.black.withValues(alpha: 0.035)),
+                      ? CupertinoColors.white.withValues(alpha: 0.045)
+                      : CupertinoColors.black.withValues(alpha: 0.035)),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
@@ -1297,7 +1297,7 @@ class RootSideNav extends ConsumerWidget {
     bool compact = false,
     bool large = false,
   }) {
-    final accent = Theme.of(context).colorScheme.primary;
+    final accent = AppColors.accentOf(context);
     final isDark = AppColors.isDark(context);
     final muted = isDark ? const Color(0xC7FFFFFF) : const Color(0xC7000000);
     return Padding(
@@ -1310,7 +1310,7 @@ class RootSideNav extends ConsumerWidget {
           decoration: BoxDecoration(
             color: selected
                 ? _sideNavSelectedFill(context)
-                : Colors.transparent,
+                : const Color(0x00000000),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Padding(
@@ -1393,7 +1393,7 @@ class RootSideNav extends ConsumerWidget {
           width: compact ? 24 : 28,
           height: compact ? 24 : 28,
           child: Icon(
-            Icons.logout_rounded,
+            CupertinoIcons.square_arrow_left,
             size: compact ? 14 : 16,
             color: AppColors.error,
           ),
@@ -1415,7 +1415,7 @@ class RootSideNav extends ConsumerWidget {
     required double extent,
   }) {
     final isSelected = index == selectedIndex;
-    final accent = Theme.of(context).colorScheme.primary;
+    final accent = AppColors.accentOf(context);
     final isDark = AppColors.isDark(context);
     final muted = isDark ? const Color(0xCCFFFFFF) : const Color(0xCC000000);
     return Padding(
@@ -1426,7 +1426,7 @@ class RootSideNav extends ConsumerWidget {
           decoration: BoxDecoration(
             color: isSelected
                 ? _sideNavSelectedFill(context)
-                : Colors.transparent,
+                : const Color(0x00000000),
             borderRadius: BorderRadius.circular(14),
             border: isSelected
                 ? Border.all(

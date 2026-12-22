@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +10,8 @@ import 'package:koyze/core/music_source/platform/platform_api_import.dart';
 import 'package:koyze/core/music_source/platform/platform_api_import_source.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/core/widgets/app_notification.dart';
+import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
+import 'package:koyze/core/widgets/koyze_sheet.dart';
 import 'package:koyze/features/custom_source/presentation/custom_source_screen.dart';
 import 'package:koyze/features/settings/presentation/imported_platform_provider.dart';
 import 'package:koyze/features/settings/presentation/platform_api_screen.dart';
@@ -69,7 +71,7 @@ void main() {
             ImportedPlatformStore(storage: () async => storage),
           ),
         ],
-        child: MaterialApp(
+        child: CupertinoApp(
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -129,7 +131,7 @@ void main() {
             ImportedPlatformStore(storage: () async => storage),
           ),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -149,9 +151,9 @@ void main() {
     expect(find.textContaining('api.example.com'), findsNothing);
     expect(find.text('来源：migu.json'), findsNothing);
 
-    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.trash));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '删除'));
+    await tester.tap(find.widgetWithText(CupertinoButton, '删除'));
     await tester.pumpAndSettle();
 
     expect(ImportedPlatformRegistry.contains('migu'), isFalse);
@@ -197,7 +199,7 @@ void main() {
             ImportedPlatformStore(storage: () async => storage),
           ),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -235,7 +237,7 @@ void main() {
           importedPlatformStoreProvider.overrideWithValue(store),
           platformApiImportSourceProvider.overrideWithValue(source),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -291,7 +293,7 @@ void main() {
     expect(find.text('替换现有'), findsOneWidget);
     expect(find.text('已选 2 个'), findsOneWidget);
     expect(ImportedPlatformRegistry.platforms, hasLength(2));
-    await tester.tap(find.widgetWithText(CheckboxListTile, '酷狗'));
+    await tester.tap(find.widgetWithText(CupertinoListTile, '酷狗'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('导入 1 个'));
     await tester.pumpAndSettle();
@@ -327,7 +329,7 @@ void main() {
       jsonEncode(_platformJson('b2', '新名称', 'B')),
     );
     await showRefreshScreen(tester, store, source);
-    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.refresh));
     await tester.pumpAndSettle();
     expect(find.text('platform.json'), findsNWidgets(2));
     await tester.tap(find.textContaining('b2.example.com'));
@@ -375,10 +377,10 @@ void main() {
     expect(ImportedPlatformRegistry.get('migu')!.api.name, '咪咕音乐（新）');
     expect(ImportedPlatformRegistry.get('migu')!.url, single);
     source.payload = jsonEncode(_platformJson('kuwo', '酷我音乐', '酷我'));
-    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.refresh));
     await tester.pumpAndSettle();
     expect(source.fetched, [single, bundle]);
-    expect(find.widgetWithText(CheckboxListTile, '酷我'), findsOneWidget);
+    expect(find.widgetWithText(CupertinoListTile, '酷我'), findsOneWidget);
     await tester.tap(find.text('导入 1 个'));
     await tester.pumpAndSettle();
     expect(ImportedPlatformRegistry.get('kuwo')!.url, bundle);
@@ -394,7 +396,7 @@ void main() {
     await store.importApi(parsePlatformApiMap(api), source: 'file');
     final source = _StubImportSource('invalid');
     await showRefreshScreen(tester, store, source);
-    final refresh = find.byIcon(Icons.refresh_rounded);
+    final refresh = find.byIcon(CupertinoIcons.refresh);
     await tester.tap(refresh);
     await tester.pumpAndSettle();
     expect(find.text('还没有保存的平台链接'), findsOneWidget);
@@ -443,7 +445,7 @@ void main() {
           importedPlatformStoreProvider.overrideWithValue(store),
           platformApiImportSourceProvider.overrideWithValue(source),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -498,7 +500,7 @@ void main() {
           importedPlatformStoreProvider.overrideWithValue(store),
           platformApiImportSourceProvider.overrideWithValue(source),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -555,7 +557,7 @@ void main() {
           ),
           platformApiImportSourceProvider.overrideWithValue(source),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -565,13 +567,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.add));
     await tester.pumpAndSettle();
     await tester.tap(find.text('从链接导入'));
     await tester.pumpAndSettle();
 
     await tester.enterText(
-      find.byType(TextField),
+      find.byType(CupertinoTextField),
       'https://example.com/kg.json',
     );
     await tester.tap(find.text('导入'));
@@ -659,7 +661,7 @@ void main() {
           ),
           platformApiImportSourceProvider.overrideWithValue(source),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -680,7 +682,7 @@ void main() {
     await tester.tap(find.text('从链接替换'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byType(TextField),
+      find.byType(CupertinoTextField),
       'https://example.com/kg.json',
     );
     await tester.tap(find.text('替换'));
@@ -751,7 +753,7 @@ void main() {
           ),
           platformApiImportSourceProvider.overrideWithValue(source),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -766,7 +768,7 @@ void main() {
     await tester.tap(find.text('从链接替换'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byType(TextField),
+      find.byType(CupertinoTextField),
       'https://example.com/tx.json',
     );
     await tester.tap(find.text('替换'));
@@ -800,7 +802,7 @@ void main() {
     });
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -809,9 +811,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final appBar = tester.widget<AppBar>(find.byType(AppBar));
+    final appBar = tester.widget<KoyzePageAppBar>(find.byType(KoyzePageAppBar));
     expect(appBar.centerTitle, isFalse);
-    expect(appBar.titleSpacing, 0);
     expect(find.text('平台接口'), findsOneWidget);
   });
 
@@ -848,7 +849,7 @@ void main() {
           ),
           platformApiImportSourceProvider.overrideWithValue(source),
         ],
-        child: MaterialApp.router(
+        child: CupertinoApp.router(
           routerConfig: router,
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -858,15 +859,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.add));
     await tester.pumpAndSettle();
     await tester.tap(find.text('从链接导入'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byType(TextField),
+      find.byType(CupertinoTextField),
       'https://example.com/bundle.json',
     );
-    await tester.tap(find.widgetWithText(FilledButton, '导入'));
+    await tester.tap(find.widgetWithText(CupertinoButton, '导入'));
     await tester.pumpAndSettle();
 
     // 确认弹窗逐平台列出，默认全选。标题用短名（搜索来源里显示的那个），
@@ -878,14 +879,14 @@ void main() {
     );
     expect(find.text('已选 3 个'), findsOneWidget);
     expect(find.text('导入 3 个'), findsOneWidget);
-    expect(find.widgetWithText(CheckboxListTile, '咪咕'), findsOneWidget);
-    expect(find.widgetWithText(CheckboxListTile, '网易'), findsOneWidget);
-    expect(find.widgetWithText(CheckboxListTile, '酷我'), findsOneWidget);
+    expect(find.widgetWithText(CupertinoListTile, '咪咕'), findsOneWidget);
+    expect(find.widgetWithText(CupertinoListTile, '网易'), findsOneWidget);
+    expect(find.widgetWithText(CupertinoListTile, '酷我'), findsOneWidget);
     // 还没落盘。
     expect(ImportedPlatformRegistry.platforms, isEmpty);
 
     // 取消「网易」这一项，确认按钮跟着变成 2 个。
-    await tester.tap(find.widgetWithText(CheckboxListTile, '网易'));
+    await tester.tap(find.widgetWithText(CupertinoListTile, '网易'));
     await tester.pumpAndSettle();
     expect(find.text('已选 2 个'), findsOneWidget);
 
@@ -900,8 +901,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CustomSourceScreen), findsOneWidget);
     expect(find.text('LX音源'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(CupertinoTextField), findsNothing);
+    expect(find.byType(KoyzeDragToDismiss), findsNothing);
     router.pop();
     await tester.pumpAndSettle();
     expect(find.byType(PlatformApiScreen), findsOneWidget);
@@ -930,7 +931,7 @@ void main() {
           ),
           platformApiImportSourceProvider.overrideWithValue(source),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -940,15 +941,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.add));
     await tester.pumpAndSettle();
     await tester.tap(find.text('从链接导入'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byType(TextField),
+      find.byType(CupertinoTextField),
       'https://example.com/bundle.json',
     );
-    await tester.tap(find.widgetWithText(FilledButton, '导入'));
+    await tester.tap(find.widgetWithText(CupertinoButton, '导入'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('全不选'));
@@ -956,8 +957,8 @@ void main() {
 
     expect(find.text('已选 0 个'), findsOneWidget);
     expect(find.text('至少勾选一个平台。'), findsOneWidget);
-    final confirm = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, '导入 0 个'),
+    final confirm = tester.widget<CupertinoButton>(
+      find.widgetWithText(CupertinoButton, '导入 0 个'),
     );
     expect(confirm.onPressed, isNull);
     // 取消后什么都没落盘。
@@ -996,7 +997,7 @@ void main() {
           ),
           platformApiImportSourceProvider.overrideWithValue(source),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -1006,15 +1007,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.add));
     await tester.pumpAndSettle();
     await tester.tap(find.text('从链接导入'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byType(TextField),
+      find.byType(CupertinoTextField),
       'https://example.com/bundle.json',
     );
-    await tester.tap(find.widgetWithText(FilledButton, '导入'));
+    await tester.tap(find.widgetWithText(CupertinoButton, '导入'));
     await tester.pumpAndSettle();
 
     // 已存在的那家在平台名右侧标「替换现有」。
@@ -1052,7 +1053,7 @@ void main() {
           ),
           platformApiImportSourceProvider.overrideWithValue(source),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -1062,24 +1063,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.add));
     await tester.pumpAndSettle();
     await tester.tap(find.text('从链接导入'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byType(TextField),
+      find.byType(CupertinoTextField),
       'https://example.com/bundle.json',
     );
-    await tester.tap(find.widgetWithText(FilledButton, '导入'));
+    await tester.tap(find.widgetWithText(CupertinoButton, '导入'));
     await tester.pumpAndSettle();
 
     // 每个平台都有拖动手柄，把第一个（咪咕）拖到最下面。
-    expect(find.byIcon(Icons.drag_handle_rounded), findsNWidgets(3));
+    expect(find.byIcon(CupertinoIcons.line_horizontal_3), findsNWidgets(3));
     final tile = find.byKey(const ValueKey('import-platform-migu'));
     // 把第一个（咪咕）往下拖一格：手柄触发的拖动会重排，落盘顺序跟着变。
     final tileHeight = tester.getSize(tile).height;
     final gesture = await tester.startGesture(
-      tester.getCenter(find.byIcon(Icons.drag_handle_rounded).first),
+      tester.getCenter(find.byIcon(CupertinoIcons.line_horizontal_3).first),
     );
     await tester.pump();
     await gesture.moveBy(Offset(0, tileHeight * 2.5));

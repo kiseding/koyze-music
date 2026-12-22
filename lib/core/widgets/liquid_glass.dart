@@ -2,7 +2,7 @@
 // 技术要点：BackdropFilter 采样背后的真实内容 → 低 alpha 染色 → 斜向薄膜高光
 // → 0.8px 亮边。只有"一块胶囊/一条栏"用这层材质，整屏不再铺毛玻璃。
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
@@ -113,7 +113,7 @@ class LiquidGlassSurface extends StatelessWidget {
     final edge =
         borderColor ??
         (isDark
-            ? Colors.white.withValues(alpha: 0.20 * opacity)
+            ? CupertinoColors.white.withValues(alpha: 0.20 * opacity)
             : const Color(0xFF3C3C43).withValues(alpha: 0.14 * opacity));
     // 播放器（blurBehind）本来就要模糊；其余界面由设置里的「虚化」决定——
     // 档位为 0 时仍是纯透明混合，与这一档上线前完全一致。
@@ -233,7 +233,7 @@ class LiquidGlassSurface extends StatelessWidget {
         borderRadius: borderRadius,
         clipBehavior: Clip.antiAlias,
         child: _layers(
-          base: Colors.transparent,
+          base: const Color(0x00000000),
           edge: edge,
           alpha: 0,
           isDark: isDark,
@@ -268,13 +268,13 @@ class LiquidGlassSurface extends StatelessWidget {
                     end: Alignment.bottomRight,
                     stops: const [0, 0.42, 1],
                     colors: [
-                      Colors.white.withValues(
+                      CupertinoColors.white.withValues(
                         alpha: (isDark ? 0.14 : 0.42) * opacity,
                       ),
-                      Colors.white.withValues(
+                      CupertinoColors.white.withValues(
                         alpha: (isDark ? 0.03 : 0.08) * opacity,
                       ),
-                      Colors.white.withValues(alpha: 0),
+                      CupertinoColors.white.withValues(alpha: 0),
                     ],
                   ),
                 ),
@@ -318,7 +318,7 @@ class LiquidGlassSurface extends StatelessWidget {
         borderRadius: borderRadius,
         clipBehavior: Clip.antiAlias,
         child: _layers(
-          base: Colors.transparent,
+          base: const Color(0x00000000),
           edge: edge,
           alpha: 0,
           isDark: AppColors.isDark(context),

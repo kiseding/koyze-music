@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/music_source/platform/imported_platform_store.dart';
@@ -119,7 +119,7 @@ void main() {
   testWidgets('居中展示发行说明，取消音源更新不会写数据', (tester) async {
     await tester.pumpWidget(
       const ProviderScope(
-        child: MaterialApp(home: Scaffold(body: Text('home'))),
+        child: CupertinoApp(home: CupertinoPageScaffold(child: Text('home'))),
       ),
     );
     final context = tester.element(find.text('home'));

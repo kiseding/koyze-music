@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
+import 'package:koyze/core/theme/app_colors.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
@@ -394,7 +396,7 @@ CustomTransitionPage<Object?> expandablePage(
     // 整页右滑页也必须透明，飞入/飞出时才能实时露出下层页面。
     opaque: !expanding && !fullWidthSwipe,
     barrierDismissible: expanding,
-    barrierColor: Colors.transparent,
+    barrierColor: const Color(0x00000000),
     // 卡片容器转场保持紧凑节奏；普通横滑页入场 300ms 柔和缓出、退场 260ms 利落收尾。
     transitionDuration: effectsDuration(
       Duration(
@@ -477,7 +479,7 @@ CustomTransitionPage<Object?> expandablePage(
                     borderRadius: BorderRadius.circular(radius),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.24 * (1 - t)),
+                        color: CupertinoColors.black.withValues(alpha: 0.24 * (1 - t)),
                         blurRadius: 28,
                         spreadRadius: 2 * t,
                         offset: const Offset(-8, 2),
@@ -558,12 +560,12 @@ Widget _buildSlideEdgeChrome(
   required Widget child,
 }) {
   if (edgeAlpha <= 0.001) return child;
-  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
   return DecoratedBox(
     decoration: BoxDecoration(
       boxShadow: [
         BoxShadow(
-          color: Colors.black.withValues(
+          color: CupertinoColors.black.withValues(
             alpha: (isDark ? 0.28 : 0.12) * edgeAlpha,
           ),
           blurRadius: 18,
@@ -781,7 +783,7 @@ class _CardExpandRoute extends PageRoute<Object?> {
 /// 所有平台都走这一套自绘手势，不再区分“iOS 交给系统”。
 ///
 /// 这里曾经按“不透明路由 = iOS 系统手势可用”跳过自绘手势，前提不成立：
-/// 系统左缘返回是由 `CupertinoPageTransitionsBuilder`（`MaterialPageRoute`
+/// 系统左缘返回是由 `CupertinoPageTransitionsBuilder`（`CupertinoPageRoute`
 /// 在 iOS 上默认用它）注入的 `_CupertinoBackGestureDetector`，而本文件的
 /// `_CardExpandRoute` 是自定义 `PageRoute` 并且重写了 `buildTransitions`，
 /// 根本没有任何组件给它装系统手势。于是“不透明 + iOS”的页面两头落空：
@@ -1049,7 +1051,7 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
     }
     final route = ModalRoute.of(context);
     final opaqueRoute = route?.opaque ?? true;
-    final ios = Theme.of(context).platform == TargetPlatform.iOS;
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
     // 透明路由（卡片展开/播放器）必须只走内层矩形 morph 一套进度，
     // 避免外层 translate/scale 与内层裁剪互相打架。
     final cardMorph = !opaqueRoute;
@@ -1232,7 +1234,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
               widget.sourceGlobalRect.size);
     final targetSize = stackBox?.size ?? MediaQuery.sizeOf(context);
     final targetRect = Offset.zero & targetSize;
-    final backgroundColor = Theme.of(context).scaffoldBackgroundColor;
+    final backgroundColor = AppColors.scaffold(context);
     final session = _CardDismissScope.maybeOf(context);
     final dismissProgress = session?.progress ?? cardDismissProgress;
     final dismissOffset = session?.offset ?? cardDismissOffset;
@@ -1323,7 +1325,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
         final edgeFactor = inMorph
             ? ((t * 5.0).clamp(0.0, 1.0) * ((1 - t) * 5.0).clamp(0.0, 1.0))
             : 0.0;
-        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
         final Widget windowClip = ClipRRect(
           key: const ValueKey('card-reveal-window'),
           borderRadius: BorderRadius.circular(radius),
@@ -1394,7 +1396,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(radius),
                         border: Border.all(
-                          color: (isDark ? Colors.white : Colors.black)
+                          color: (isDark ? CupertinoColors.white : CupertinoColors.black)
                               .withValues(
                                 alpha: (isDark ? 0.14 : 0.09) * edgeFactor,
                               ),
@@ -1436,7 +1438,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
                         borderRadius: BorderRadius.circular(radius),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(
+                            color: CupertinoColors.black.withValues(
                               alpha: (isDark ? 0.28 : 0.12) * edgeFactor,
                             ),
                             blurRadius: 20 * edgeFactor,

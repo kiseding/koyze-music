@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -157,11 +157,10 @@ class _NasSettingsScreenState extends ConsumerState<NasSettingsScreen> {
     final on = AppColors.onScaffold(context);
     final muted = AppColors.mutedText(context);
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: KoyzePageAppBar(title: _kind.settingsTitle),
-      extendBodyBehindAppBar: true,
-      body: ListView(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(title: _kind.settingsTitle),
+      child: ListView(
         padding: koyzeAppBarContentPadding(context),
         children: [
           GlassSurface(
@@ -172,7 +171,7 @@ class _NasSettingsScreenState extends ConsumerState<NasSettingsScreen> {
             ),
             padding: const EdgeInsets.all(16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
                   _kind.intro,
@@ -181,7 +180,7 @@ class _NasSettingsScreenState extends ConsumerState<NasSettingsScreen> {
                 const SizedBox(height: 16),
                 _field(
                   label: S.of(context).serverAddress,
-                  child: TextField(
+                  child: CupertinoTextField(
                     controller: _urlController,
                     focusNode: _urlFocus,
                     enabled: !_busy,
@@ -189,51 +188,64 @@ class _NasSettingsScreenState extends ConsumerState<NasSettingsScreen> {
                     autocorrect: false,
                     enableSuggestions: false,
                     style: TextStyle(color: on, fontSize: 14),
-                    decoration: _decoration(hint: _kind.urlHint),
+                    placeholder: _kind.urlHint,
+                    placeholderStyle: TextStyle(color: muted, fontSize: 13),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: _fieldDecoration(),
                   ),
                 ),
                 const SizedBox(height: 12),
                 if (_isWebDav) ...[
                   _field(
                     label: S.of(context).webDavRootPath,
-                    child: TextField(
+                    child: CupertinoTextField(
                       controller: _rootPathController,
                       enabled: !_busy,
                       autocorrect: false,
                       enableSuggestions: false,
                       style: TextStyle(color: on, fontSize: 14),
-                      decoration: _decoration(
-                        hint: S.of(context).webDavRootPathHint,
+                      placeholder: S.of(context).webDavRootPathHint,
+                      placeholderStyle: TextStyle(color: muted, fontSize: 13),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
                       ),
+                      decoration: _fieldDecoration(),
                     ),
                   ),
                   const SizedBox(height: 12),
                   _field(
                     label: S.of(context).webDavAuthMethod,
-                    child: SegmentedButton<NasAuthMethod>(
-                      segments: [
-                        ButtonSegment(
-                          value: NasAuthMethod.basic,
-                          label: Text(S.of(context).webDavBasicAuth),
-                          icon: const Icon(Icons.password_outlined, size: 16),
-                        ),
-                        ButtonSegment(
-                          value: NasAuthMethod.bearer,
-                          label: Text(S.of(context).webDavBearerAuth),
-                          icon: const Icon(Icons.key_outlined, size: 16),
-                        ),
-                      ],
-                      selected: {_authMethod},
-                      onSelectionChanged: _busy
-                          ? null
-                          : (selection) =>
-                                setState(() => _authMethod = selection.first),
-                      showSelectedIcon: false,
-                      style: ButtonStyle(
-                        visualDensity: VisualDensity.compact,
-                        textStyle: WidgetStatePropertyAll(
-                          TextStyle(fontSize: 12, color: on),
-                        ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: CupertinoSlidingSegmentedControl<NasAuthMethod>(
+                        groupValue: _authMethod,
+                        children: {
+                          NasAuthMethod.basic: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Text(
+                              S.of(context).webDavBasicAuth,
+                              style: TextStyle(fontSize: 12.5, color: on),
+                            ),
+                          ),
+                          NasAuthMethod.bearer: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Text(
+                              S.of(context).webDavBearerAuth,
+                              style: TextStyle(fontSize: 12.5, color: on),
+                            ),
+                          ),
+                        },
+                        onValueChanged: _busy
+                            ? (_) {}
+                            : (value) {
+                                if (value != null) {
+                                  setState(() => _authMethod = value);
+                                }
+                              },
                       ),
                     ),
                   ),
@@ -244,17 +256,21 @@ class _NasSettingsScreenState extends ConsumerState<NasSettingsScreen> {
                     label: _kind == NasKind.plex
                         ? S.of(context).usernameOptional
                         : S.of(context).username,
-                    child: TextField(
+                    child: CupertinoTextField(
                       controller: _usernameController,
                       enabled: !_busy,
                       autocorrect: false,
                       enableSuggestions: false,
                       style: TextStyle(color: on, fontSize: 14),
-                      decoration: _decoration(
-                        hint: _kind == NasKind.plex
-                            ? S.of(context).plexAccountHint
-                            : S.of(context).serverLoginName,
+                      placeholder: _kind == NasKind.plex
+                          ? S.of(context).plexAccountHint
+                          : S.of(context).serverLoginName,
+                      placeholderStyle: TextStyle(color: muted, fontSize: 13),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
                       ),
+                      decoration: _fieldDecoration(),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -265,43 +281,44 @@ class _NasSettingsScreenState extends ConsumerState<NasSettingsScreen> {
                       : _kind == NasKind.plex
                       ? S.of(context).passwordOrToken
                       : S.of(context).password,
-                  child: TextField(
+                  child: CupertinoTextField(
                     controller: _passwordController,
                     enabled: !_busy,
                     obscureText: _obscurePassword,
                     autocorrect: false,
                     enableSuggestions: false,
                     style: TextStyle(color: on, fontSize: 14),
-                    decoration:
-                        _decoration(
-                          hint: connected
-                              ? S.of(context).passwordSaved
-                              : _isWebDav && _authMethod == NasAuthMethod.bearer
-                              ? S.of(context).webDavTokenHint
-                              : _kind == NasKind.plex
-                              ? S.of(context).passwordOrPlexToken
-                              : S.of(context).serverPassword,
-                        ).copyWith(
-                          suffixIcon: FxIconButton(
-                            tooltip: _obscurePassword
-                                ? S.of(context).showPassword
-                                : S.of(context).hidePassword,
-                            icon: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                              size: 18,
-                              color: muted,
-                            ),
-                            onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword,
-                            ),
-                          ),
-                        ),
+                    placeholder: connected
+                        ? S.of(context).passwordSaved
+                        : _isWebDav && _authMethod == NasAuthMethod.bearer
+                        ? S.of(context).webDavTokenHint
+                        : _kind == NasKind.plex
+                        ? S.of(context).passwordOrPlexToken
+                        : S.of(context).serverPassword,
+                    placeholderStyle: TextStyle(color: muted, fontSize: 13),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: _fieldDecoration(),
+                    suffix: FxIconButton(
+                      tooltip: _obscurePassword
+                          ? S.of(context).showPassword
+                          : S.of(context).hidePassword,
+                      icon: Icon(
+                        _obscurePassword
+                            ? CupertinoIcons.eye
+                            : CupertinoIcons.eye_slash,
+                        size: 18,
+                        color: muted,
+                      ),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                FilledButton(
+                CupertinoButton.filled(
                   onPressed: _busy ? null : _connect,
                   child: _busy
                       ? const SizedBox(
@@ -317,9 +334,24 @@ class _NasSettingsScreenState extends ConsumerState<NasSettingsScreen> {
                 ),
                 if (connected) ...[
                   const SizedBox(height: 8),
-                  OutlinedButton(
+                  CupertinoButton(
+                    padding: EdgeInsets.zero,
                     onPressed: _busy ? null : _disconnect,
-                    child: Text(S.of(context).disconnect),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.cardBorder(context),
+                        ),
+                      ),
+                      child: Text(
+                        S.of(context).disconnect,
+                        style: TextStyle(color: AppColors.accentOf(context)),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -359,25 +391,13 @@ class _NasSettingsScreenState extends ConsumerState<NasSettingsScreen> {
     );
   }
 
-  InputDecoration _decoration({required String hint}) {
-    final border = OutlineInputBorder(
+  BoxDecoration _fieldDecoration() {
+    return BoxDecoration(
+      color: AppGlass.fill(context, style: AppGlassStyle.chrome),
       borderRadius: BorderRadius.circular(14),
-      borderSide: AppGlass.hairline(context, emphasized: false),
-    );
-    final focusedBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: AppGlass.hairline(context, emphasized: true),
-    );
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(color: AppColors.mutedText(context), fontSize: 13),
-      filled: true,
-      fillColor: AppGlass.fill(context, style: AppGlassStyle.chrome),
-      border: border,
-      enabledBorder: border,
-      focusedBorder: focusedBorder,
-      disabledBorder: border,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: Border.fromBorderSide(
+        AppGlass.hairline(context, emphasized: false),
+      ),
     );
   }
 }

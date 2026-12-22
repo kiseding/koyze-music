@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -71,7 +71,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [playlistsProvider.overrideWithValue(const [])],
-        child: const MaterialApp(home: Scaffold(body: HomeScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: HomeScreen())),
       ),
     );
     await tester.pump();

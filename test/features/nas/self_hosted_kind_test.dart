@@ -1,9 +1,10 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/storage/storage_service.dart';
+import 'package:koyze/core/widgets/origo_chrome.dart';
 import 'package:koyze/features/nas/domain/nas_config.dart';
 import 'package:koyze/features/nas/domain/nas_kind.dart';
 import 'package:koyze/features/nas/domain/self_hosted_kind.dart';
@@ -86,12 +87,12 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: _nasOverrides(storage),
-        child: const MaterialApp(home: SubsonicLibraryScreen()),
+        child: const CupertinoApp(home: SubsonicLibraryScreen()),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(KoyzeChoicePill), findsNothing);
     expect(find.text('Subsonic'), findsNothing);
     expect(find.text('Emby'), findsNothing);
     expect(find.text('Jellyfin'), findsNothing);
@@ -107,7 +108,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: _nasOverrides(storage),
-        child: const MaterialApp(home: SubsonicSettingsScreen()),
+        child: const CupertinoApp(home: SubsonicSettingsScreen()),
       ),
     );
     await tester.pumpAndSettle();

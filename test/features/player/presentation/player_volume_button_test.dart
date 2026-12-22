@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/player/presentation/widgets/player_volume_button.dart';
@@ -13,9 +13,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: Center(child: PlayerVolumeButton(horizontal: horizontal)),
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(child: Center(child: PlayerVolumeButton(horizontal: horizontal)),
           ),
         ),
       ),

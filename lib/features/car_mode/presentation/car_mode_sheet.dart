@@ -1,7 +1,7 @@
 // Copyright 2024 Koyze Contributors
 // Licensed under the Apache License, Version 2.0
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/koyze_sheet.dart';
@@ -43,21 +43,21 @@ void showCarModeSheet(BuildContext context, WidgetRef ref) {
                 onClose: () => Navigator.pop(context),
               ),
               KoyzeSheetAction(
-                icon: Icons.directions_car_outlined,
+                icon: CupertinoIcons.car,
                 label: s.carModeAuto,
                 subtitle: s.carModeAutoSubtitle,
                 selected: preference == CarModePreference.auto,
                 onTap: () => choose(CarModePreference.auto),
               ),
               KoyzeSheetAction(
-                icon: Icons.stay_current_landscape_outlined,
+                icon: CupertinoIcons.device_phone_landscape,
                 label: s.carModeAlways,
                 subtitle: s.carModeAlwaysSubtitle,
                 selected: preference == CarModePreference.always,
                 onTap: () => choose(CarModePreference.always),
               ),
               KoyzeSheetAction(
-                icon: Icons.block_outlined,
+                icon: CupertinoIcons.nosign,
                 label: s.carModeOff,
                 selected: preference == CarModePreference.off,
                 onTap: () => choose(CarModePreference.off),

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:koyze/core/widgets/cupertino_kit.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
@@ -69,14 +70,14 @@ Future<void> _pump(
         favoriteSongsProvider.overrideWith((ref) async => const []),
         isSongFavoriteProvider.overrideWith((ref, id) async => false),
       ],
-      child: MaterialApp(locale: _locale, home: page),
+      child: CupertinoApp(locale: _locale, home: page),
     ),
   );
   await tester.pumpAndSettle();
 }
 
 Finder _row(String text) =>
-    find.ancestor(of: find.text(text), matching: find.byType(ListTile));
+    find.ancestor(of: find.text(text), matching: find.byType(CupertinoListTile));
 
 Finder get _verticalScroll => find.byWidgetPredicate(
   (widget) =>
@@ -130,10 +131,7 @@ void main() {
     ) async {
       await _pump(tester, const SubsonicLibraryScreen(), kind: kind);
       final strings = S.fromLocale(_locale);
-      final barBottom =
-          _statusBarHeight +
-          60 +
-          tester.widget<TabBar>(find.byType(TabBar)).preferredSize.height;
+      final barBottom = tester.getRect(find.byType(KoyzePageAppBar)).bottom;
       final tabs = <String, String>{
         strings.songs: 'Track 0',
         strings.albums: 'Album 0',
@@ -141,12 +139,22 @@ void main() {
         if (kind == SelfHostedKind.webdav) strings.folders: 'Folder 0',
       };
       expect(
-        tester.widget<TabBar>(find.byType(TabBar)).tabs.length,
+        tester
+            .widget<CupertinoSlidingSegmentedControl<int>>(
+              find.byType(CupertinoSlidingSegmentedControl<int>),
+            )
+            .children
+            .length,
         tabs.length,
       );
 
       for (final tab in tabs.entries) {
-        await tester.tap(find.widgetWithText(Tab, tab.key));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(CupertinoSlidingSegmentedControl<int>),
+            matching: find.text(tab.key),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(_expectFullHeightViewport(tester, _portrait.height), barBottom);
         final firstRow = _row(tab.value);
@@ -159,10 +167,9 @@ void main() {
   testWidgets('刮削进度在滚动时保持在顶部标题栏下方', (tester) async {
     await _pump(
       tester,
-      Scaffold(
-        extendBodyBehindAppBar: true,
-        appBar: const KoyzePageAppBar(title: 'NAS'),
-        body: NasLibraryScrollView(
+      CupertinoPageScaffold(
+        navigationBar: const KoyzePageAppBar(title: 'NAS'),
+        child: NasLibraryScrollView(
           scrapeProgress: (done: 1, total: _songs.length),
           semanticChildCount: _songs.length,
           slivers: [
@@ -176,7 +183,7 @@ void main() {
       ),
     );
     final barBottom = _expectFullHeightViewport(tester, _portrait.height);
-    final progress = find.byType(LinearProgressIndicator);
+    final progress = find.byType(CupertinoLinearProgress);
     final progressY = tester.getTopLeft(progress).dy;
     expect(progressY, greaterThan(barBottom));
 
@@ -184,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(progress).dy, progressY);
     expect(
-      tester.widget<LinearProgressIndicator>(progress).value,
+      tester.widget<CupertinoLinearProgress>(progress).value,
       1 / _songs.length,
     );
   });

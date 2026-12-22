@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/card_expand.dart';
 import 'package:koyze/core/widgets/pressable.dart';
@@ -8,7 +8,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Stack(
           children: [
             Positioned(
@@ -19,7 +19,7 @@ void main() {
               child: Pressable(
                 captureExpandRect: true,
                 onTap: () {},
-                child: const ColoredBox(color: Colors.red),
+                child: const ColoredBox(color: CupertinoColors.systemRed),
               ),
             ),
           ],
@@ -42,7 +42,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Stack(
           children: [
             Positioned(
@@ -53,7 +53,7 @@ void main() {
               child: Pressable(
                 captureExpandRect: true,
                 onTap: () {},
-                child: const ColoredBox(color: Colors.red),
+                child: const ColoredBox(color: CupertinoColors.systemRed),
               ),
             ),
           ],

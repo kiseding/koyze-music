@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/card_play_button.dart';
 
@@ -8,13 +8,12 @@ void main() {
   ) async {
     var taps = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: CardPlayButton(
-            color: Colors.green,
-            backgroundColor: Colors.greenAccent,
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: CardPlayButton(
+            color: CupertinoColors.systemGreen,
+            backgroundColor: CupertinoColors.systemGreen,
             onPressed: () => taps++,
-            icon: const Icon(Icons.play_arrow_rounded),
+            icon: const Icon(CupertinoIcons.play_fill),
           ),
         ),
       ),
@@ -55,13 +54,12 @@ void main() {
 
   testWidgets('disabled button does not trigger', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: CardPlayButton(
-            color: Colors.green,
-            backgroundColor: Colors.greenAccent,
+      const CupertinoApp(
+        home: CupertinoPageScaffold(child: CardPlayButton(
+            color: CupertinoColors.systemGreen,
+            backgroundColor: CupertinoColors.systemGreen,
             onPressed: null,
-            icon: Icon(Icons.play_arrow_rounded),
+            icon: Icon(CupertinoIcons.play_fill),
           ),
         ),
       ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/app_theme.dart';
@@ -59,18 +59,20 @@ void main() {
     testWidgets('工具栏高度与根 Tab 栏同为 60', (tester) async {
       final bodyKey = GlobalKey();
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           theme: AppTheme.lightTheme(),
-          home: Scaffold(
-            appBar: const KoyzePageAppBar(title: '听歌统计'),
-            body: SizedBox.expand(key: bodyKey),
+          home: CupertinoPageScaffold(
+            navigationBar: const KoyzePageAppBar(title: '听歌统计'),
+            child: SizedBox.expand(key: bodyKey),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      final appBar = tester.widget<AppBar>(find.byType(AppBar));
-      expect(appBar.preferredSize.height, koyzeToolbarHeight);
+      final appBar = tester.widget<KoyzePageAppBar>(
+        find.byType(KoyzePageAppBar),
+      );
+      expect(appBar.preferredSize.height, kMinInteractiveDimensionCupertino);
       // 状态栏为 0 时，body 的起点就是标题栏的实际高度。
       expect(
         tester.getTopLeft(find.byKey(bodyKey)).dy,
@@ -85,7 +87,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [playHistoryStoreProvider.overrideWithValue(store)],
-          child: MaterialApp(
+          child: CupertinoApp(
             locale: const Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -113,84 +115,85 @@ void main() {
         const Rect.fromLTWH(0, 0, 800, 59 + koyzeToolbarHeight),
         reason: '独立页顶栏材质必须像 Tab 栏一样覆盖状态栏',
       );
-      expect(
-        tester.widget<AppBar>(find.byType(AppBar)).flexibleSpace,
-        isNull,
-        reason: '统计页只能使用位于完整页面图层的那一块玻璃',
-      );
+      expect(find.byType(CupertinoNavigationBar), findsOneWidget);
 
       store.dispose();
     });
 
     testWidgets('标题 18 / w600，且不再自带返回按钮', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           theme: AppTheme.lightTheme(),
-          home: const Scaffold(
-            appBar: KoyzePageAppBar(title: '听歌统计'),
-            body: SizedBox.shrink(),
+          home: const CupertinoPageScaffold(
+            navigationBar: KoyzePageAppBar(title: '听歌统计'),
+            child: SizedBox.shrink(),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      final appBar = tester.widget<AppBar>(find.byType(AppBar));
+      final appBar = tester.widget<CupertinoNavigationBar>(
+        find.byType(CupertinoNavigationBar),
+      );
       final title = tester.widget<Text>(find.text('听歌统计'));
-      expect(title.style?.fontSize, 18);
+      expect(title.style?.fontSize, KoyzePageAppBar.titleSize);
       expect(title.style?.fontWeight, FontWeight.w600);
       expect(
         appBar.leading,
         isNull,
-        reason: '返回键交给 Material 默认实现，不要每页自己拼一个图标按钮',
+        reason: '返回键交给 Cupertino 默认实现，不要每页自己拼一个图标按钮',
       );
-      expect(appBar.flexibleSpace, isA<GradientAppBarBackground>());
     });
 
     testWidgets('左对齐标题贴着返回键，默认仍居中', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           theme: AppTheme.lightTheme(),
-          home: const Scaffold(
-            appBar: KoyzePageAppBar(title: '平台接口', centerTitle: false),
-            body: SizedBox.shrink(),
+          home: const CupertinoPageScaffold(
+            navigationBar: KoyzePageAppBar(title: '平台接口', centerTitle: false),
+            child: SizedBox.shrink(),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      final appBar = tester.widget<AppBar>(find.byType(AppBar));
+      final appBar = tester.widget<KoyzePageAppBar>(
+        find.byType(KoyzePageAppBar),
+      );
       expect(appBar.centerTitle, isFalse);
-      expect(appBar.titleSpacing, 0, reason: '左对齐时不能留默认 16pt 空白');
 
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           theme: AppTheme.lightTheme(),
-          home: const Scaffold(
-            appBar: KoyzePageAppBar(title: '听歌统计'),
-            body: SizedBox.shrink(),
+          home: const CupertinoPageScaffold(
+            navigationBar: KoyzePageAppBar(title: '听歌统计'),
+            child: SizedBox.shrink(),
           ),
         ),
       );
-      expect(tester.widget<AppBar>(find.byType(AppBar)).centerTitle, isTrue);
+      expect(
+        tester.widget<KoyzePageAppBar>(find.byType(KoyzePageAppBar)).centerTitle,
+        isTrue,
+      );
     });
 
     testWidgets('副标题只加一行小字，标题本身不变形', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           theme: AppTheme.lightTheme(),
-          home: const Scaffold(
-            appBar: KoyzePageAppBar(
+          home: const CupertinoPageScaffold(
+            navigationBar: KoyzePageAppBar(
               title: 'AI 助手',
               subtitle: Text('gpt-4o-mini'),
             ),
-            body: SizedBox.shrink(),
+            child: SizedBox.shrink(),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
       final title = tester.widget<Text>(find.text('AI 助手'));
-      expect(title.style?.fontSize, 18);
+      expect(title.style?.fontSize, KoyzePageAppBar.titleSize);
       expect(title.style?.fontWeight, FontWeight.w600);
       expect(find.text('gpt-4o-mini'), findsOneWidget);
     });
@@ -204,16 +207,16 @@ void main() {
       );
     });
 
-    Widget app() => MaterialApp(
+    Widget app() => CupertinoApp(
       theme: AppTheme.darkTheme(),
-      home: const Scaffold(
-        appBar: KoyzePageAppBar(title: '听歌统计'),
-        body: SizedBox.expand(),
+      home: const CupertinoPageScaffold(
+        navigationBar: KoyzePageAppBar(title: '听歌统计'),
+        child: SizedBox.expand(),
       ),
     );
 
     Finder barBackdrop() => find.descendant(
-      of: find.byType(AppBar),
+      of: find.byType(CupertinoNavigationBar),
       matching: find.byType(GlassBackdrop),
     );
 
@@ -281,9 +284,12 @@ void main() {
     // 榜单的平台筛选条跟随页面底色，吸顶和回顶由 leaderboard_platform_chips_test 覆盖。
     testWidgets('独立页面标题栏使用公共栏基色', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           theme: AppTheme.darkTheme(),
-          home: const Scaffold(appBar: KoyzePageAppBar(title: '榜单详情')),
+          home: const CupertinoPageScaffold(
+            navigationBar: KoyzePageAppBar(title: '榜单详情'),
+            child: SizedBox.shrink(),
+          ),
         ),
       );
       final backdrop = find.byType(GradientAppBarBackground);

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +7,7 @@ import '../../../core/animations/micro_animations.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../player/domain/music_item.dart';
@@ -36,14 +37,10 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
   Widget build(BuildContext context) {
     final playlistsAsync = ref.watch(hydratedPlaylistsProvider);
 
-    return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        // 列表可滚动到栏内部（栏高度不变），顶栏磨砂才可见。
-        extendBodyBehindAppBar: true,
-        appBar: KoyzePageAppBar(title: S.of(context).duplicateSongs),
-        body: playlistsAsync.when(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(title: S.of(context).duplicateSongs),
+      child: playlistsAsync.when(
           loading: () => ShellContentFrame(
             child: KoyzeSongListSkeleton(
               padding: koyzeAppBarContentPadding(context, extra: 8, bottom: 24),
@@ -51,7 +48,7 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
           ),
           error: (_, __) => KoyzeAppBarBody(
             child: EmptyWidget(
-              icon: Icons.error_outline_rounded,
+              icon: CupertinoIcons.exclamationmark_circle,
               message: S.of(context).loadFailed,
             ),
           ),
@@ -60,7 +57,7 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
             if (groups.isEmpty) {
               return KoyzeAppBarBody(
                 child: EmptyWidget(
-                  icon: Icons.task_alt_rounded,
+                  icon: CupertinoIcons.checkmark_seal_fill,
                   message: S.of(context).noDuplicateFavorites,
                 ),
               );
@@ -88,7 +85,6 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
             );
           },
         ),
-      ),
     );
   }
 
@@ -111,44 +107,55 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
             child: Row(
               children: [
                 if (_userSelection != null) ...[
-                  TextButton(
+                  CupertinoButton(
                     onPressed: _removing
                         ? null
                         : () {
                             HapticFeedback.selectionClick();
                             setState(() => _userSelection = null);
                           },
-                    style: TextButton.styleFrom(
-                      foregroundColor: accentText,
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                    ),
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Text(
                       S.of(context).selectRecommended,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: accentText,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                 ],
                 Expanded(
-                  child: FilledButton.icon(
+                  child: CupertinoButton(
                     onPressed: _removing || selected.isEmpty
                         ? null
                         : () => _removeSongIds(selected.toList(growable: false)),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.error,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(0, 44),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    label: Text(
-                      _removing
-                          ? S.of(context).working
-                          : S.of(context).removeSelected,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    color: AppColors.error,
+                    disabledColor: AppColors.error.withValues(alpha: 0.35),
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          CupertinoIcons.trash,
+                          size: 18,
+                          color: CupertinoColors.white,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _removing
+                              ? S.of(context).working
+                              : S.of(context).removeSelected,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: CupertinoColors.white,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -228,7 +235,7 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
               FxIconButton(
                 tooltip: S.of(context).play,
                 icon: Icon(
-                  Icons.play_arrow_rounded,
+                  CupertinoIcons.play_fill,
                   size: 22,
                   color: AppColors.accentTextOf(context),
                 ),
@@ -243,7 +250,7 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          Divider(
+          CupertinoDivider(
             height: 1,
             thickness: 0.6,
             color: AppColors.hairline(context),
@@ -277,21 +284,31 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
           if (groupSelected.isNotEmpty)
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton.icon(
+              child: CupertinoButton(
                 onPressed: _removing
                     ? null
                     : () => _removeSongIds(groupSelected),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.error,
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                ),
-                icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                label: Text(
-                  _removing
-                      ? S.of(context).working
-                      : S.of(context).removeGroupSelected,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      CupertinoIcons.trash,
+                      size: 16,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      _removing
+                          ? S.of(context).working
+                          : S.of(context).removeGroupSelected,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -311,31 +328,27 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
     final isSelected = selected.contains(song.identityKey);
     final accent = AppColors.accentOf(context);
     final accentText = AppColors.accentTextOf(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: _removing ? null : () => _toggleSelected(song, groups),
-        borderRadius: BorderRadius.circular(10),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 46),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: Row(
-              children: [
-                Checkbox(
-                  value: isSelected,
-                  activeColor: accent,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                  onChanged: _removing
-                      ? null
-                      : (_) => _toggleSelected(song, groups),
-                ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _removing ? null : () => _toggleSelected(song, groups),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 46),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Row(
+            children: [
+              CupertinoCheckbox(
+                value: isSelected,
+                activeColor: accent,
+                onChanged: _removing
+                    ? null
+                    : (_) => _toggleSelected(song, groups),
+              ),
                 AnimatedIconSwitch(
-                  icon: isBest ? Icons.star_rounded : Icons.music_note_rounded,
+                  icon: isBest ? CupertinoIcons.star_fill : CupertinoIcons.music_note,
                   keyValue: isBest
-                      ? Icons.star_rounded
-                      : Icons.music_note_rounded,
+                      ? CupertinoIcons.star_fill
+                      : CupertinoIcons.music_note,
                   size: 18,
                   color: isBest ? accentText : AppColors.mutedText(context),
                 ),
@@ -377,7 +390,6 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
             ),
           ),
         ),
-      ),
     );
   }
 

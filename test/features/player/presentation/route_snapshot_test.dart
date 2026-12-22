@@ -1,5 +1,5 @@
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/player_route_progress.dart';
@@ -54,17 +54,13 @@ void main() {
         currentLyricProvider.overrideWithValue(Lyrics.empty()),
         currentLineIndexProvider.overrideWithValue(-1),
       ],
-      child: MaterialApp(
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF111111),
-            brightness: Brightness.light,
-          ),
-          scaffoldBackgroundColor: Colors.white,
+      child: const CupertinoApp(
+        theme: CupertinoThemeData(
+          brightness: Brightness.light,
+          primaryColor: Color(0xFF111111),
+          scaffoldBackgroundColor: CupertinoColors.white,
         ),
-        home: const Scaffold(
-          body: Stack(
+        home: CupertinoPageScaffold(child: Stack(
             fit: StackFit.expand,
             children: [
               ColoredBox(color: Color(0xFFB8D4FF)),
@@ -94,16 +90,16 @@ void main() {
     }
     final bodyFinder = find.descendant(
       of: find.byType(PlayerScreen),
-      matching: find.byType(Scaffold),
+      matching: find.byType(CupertinoPageScaffold),
     );
-    final before = tester.widgetList<Scaffold>(bodyFinder).single;
+    final before = tester.widgetList<CupertinoPageScaffold>(bodyFinder).single;
 
     for (final progress in <double>[0.45, 0.5, 0.55, 0.6]) {
       playerRouteProgress.value = progress;
       await tester.pump();
     }
 
-    final after = tester.widgetList<Scaffold>(bodyFinder).single;
+    final after = tester.widgetList<CupertinoPageScaffold>(bodyFinder).single;
     expect(
       identical(before, after),
       isTrue,

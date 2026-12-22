@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../motion/motion_tokens.dart';
@@ -96,8 +96,8 @@ class FrostedTabHeader extends StatelessWidget {
                 }
                 return ColoredBox(
                   color: isDark
-                      ? Colors.white.withValues(alpha: 0.10)
-                      : Colors.black.withValues(alpha: 0.06),
+                      ? CupertinoColors.white.withValues(alpha: 0.10)
+                      : CupertinoColors.black.withValues(alpha: 0.06),
                 );
               },
             ),
@@ -286,7 +286,6 @@ class FrostedHeaderButton extends StatelessWidget {
     final isDark = AppColors.isDark(context);
     final accent = AppColors.accentOf(context);
     final accentText = AppColors.accentTextOf(context);
-    final scheme = Theme.of(context).colorScheme;
     final compact =
         context.dependOnInheritedWidgetOfExactType<_TabAction>() != null;
     final inset = compact ? 3.0 : 0.0;
@@ -300,13 +299,13 @@ class FrostedHeaderButton extends StatelessWidget {
       builder: (context, _) {
         final surfaceAlpha = GlassEffectConfig.surfaceAlpha;
 
-        final surface = isDark ? scheme.surfaceContainerHigh : Colors.white;
+        final surface = isDark ? AppColors.cardAlt(context) : CupertinoColors.white;
         final base = emphasized
             ? Color.alphaBlend(
                 accent.withValues(alpha: isDark ? 0.22 : 0.14),
                 surface,
               )
-            : Color.lerp(surface, Colors.white, 0.06)!;
+            : Color.lerp(surface, CupertinoColors.white, 0.06)!;
         final minAlpha = emphasized
             ? (isDark ? 0.68 : 0.82)
             : (isDark ? 0.46 : 0.70);

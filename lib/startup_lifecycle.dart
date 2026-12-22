@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'package:koyze/l10n/app_strings.dart';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/theme/app_theme.dart';
 
 enum StartupBootstrapPhase { loading, ready, failed }
@@ -42,10 +43,13 @@ class StartupBootstrapGate extends StatelessWidget {
         if (state.phase == StartupBootstrapPhase.ready && state.child != null) {
           return state.child!;
         }
-        return MaterialApp(
+        final brightness =
+            View.of(context).platformDispatcher.platformBrightness;
+        return CupertinoApp(
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme(),
-          darkTheme: AppTheme.darkTheme(),
+          theme: brightness == Brightness.dark
+              ? AppTheme.darkTheme()
+              : AppTheme.lightTheme(),
           home: _StartupStatusPage(state: state, onRetry: onRetry),
         );
       },
@@ -62,24 +66,30 @@ class _StartupStatusPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final failed = state.phase == StartupBootstrapPhase.failed;
-    return Scaffold(
-      body: Center(
+    return CupertinoPageScaffold(
+      child: Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                failed ? Icons.warning_amber_rounded : Icons.graphic_eq_rounded,
+                failed
+                    ? CupertinoIcons.exclamationmark_triangle_fill
+                    : CupertinoIcons.waveform,
                 size: 48,
                 color: failed
-                    ? Theme.of(context).colorScheme.error
-                    : Theme.of(context).colorScheme.primary,
+                    ? AppColors.error
+                    : AppColors.accentOf(context),
               ),
               const SizedBox(height: 20),
               Text(
                 failed ? S.of(context).startupFailed : S.of(context).preparingApp,
-                style: Theme.of(context).textTheme.titleLarge,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.onScaffold(context),
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 10),
@@ -87,18 +97,27 @@ class _StartupStatusPage extends StatelessWidget {
                 failed
                     ? S.of(context).startupFailedHint('${state.error ?? ''}')
                     : S.of(context).startupLoading,
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.secondaryText(context),
+                ),
                 textAlign: TextAlign.center,
               ),
               if (!failed) ...[
                 const SizedBox(height: 24),
-                const SizedBox(width: 180, child: LinearProgressIndicator()),
+                const CupertinoActivityIndicator(radius: 12),
               ] else ...[
                 const SizedBox(height: 24),
-                FilledButton.icon(
+                CupertinoButton.filled(
                   onPressed: onRetry,
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: Text(S.of(context).retryStartup),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(CupertinoIcons.refresh, size: 18),
+                      const SizedBox(width: 8),
+                      Text(S.of(context).retryStartup),
+                    ],
+                  ),
                 ),
               ],
             ],

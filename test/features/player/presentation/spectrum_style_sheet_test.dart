@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/storage/storage_service.dart';
@@ -30,11 +30,10 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
-          home: Scaffold(
-            body: Consumer(
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(child: Consumer(
               builder: (context, ref, _) => Center(
-                child: TextButton(
+                child: CupertinoButton(
                   onPressed: () => showSpectrumStyleSheet(context, ref),
                   child: const Text('open'),
                 ),
@@ -69,7 +68,7 @@ void main() {
         )
         .first;
     expect(
-      find.descendant(of: dotsRow, matching: find.byIcon(Icons.check)),
+      find.descendant(of: dotsRow, matching: find.byIcon(CupertinoIcons.checkmark)),
       findsOneWidget,
       reason: '空存储下默认样式是光点，勾应该在这一行',
     );
@@ -80,8 +79,8 @@ void main() {
 
     // 这一层只有选项和离开两种动作，没有确定键；缺了关闭键就只能下滑或
     // 点遮罩，和设置页其它选择弹窗不一致。
-    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close_rounded));
+    expect(find.byIcon(CupertinoIcons.xmark), findsOneWidget);
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Spectrum style'), findsNothing);

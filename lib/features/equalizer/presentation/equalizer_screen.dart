@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/audio/equalizer_bridge.dart';
 import 'package:koyze/core/theme/app_tokens.dart';
+import 'package:koyze/core/widgets/cupertino_kit.dart';
 import 'package:koyze/core/widgets/fx_icon_button.dart';
 import 'package:koyze/core/widgets/fx_switch.dart';
 import 'package:koyze/core/widgets/app_notification.dart';
@@ -85,45 +86,59 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
     final state = ref.watch(equalizerProvider);
 
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        // 列表可滚动到栏内部（栏高度不变），顶栏磨砂才可见。
-        extendBodyBehindAppBar: true,
-        appBar: KoyzePageAppBar(
+      color: AppColors.scaffold(context),
+      child: CupertinoPageScaffold(
+        backgroundColor: kTransparent,
+        navigationBar: KoyzePageAppBar(
           title: S.of(context).equalizer,
           actions: [
             FxIconButton(
               tooltip: S.of(context).autoEqImport,
               onPressed: state.supported ? () => _importAutoEq() : null,
               icon: Icon(
-                Icons.file_open_outlined,
+                CupertinoIcons.doc,
                 size: 20,
                 color: AppColors.onScaffold(context).withValues(
                   alpha: state.supported ? 1.0 : 0.36,
                 ),
               ),
             ),
-            TextButton.icon(
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              minimumSize: const Size(0, 36),
               onPressed: state.supported
                   ? () {
                       HapticFeedback.selectionClick();
                       ref.read(equalizerProvider.notifier).resetToFlat();
                     }
                   : null,
-              icon: const Icon(Icons.restart_alt_rounded, size: 17),
-              label: Text(S.of(context).reset),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.accentTextOf(context),
-                textStyle: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    CupertinoIcons.refresh_circled,
+                    size: 17,
+                    color: state.supported
+                        ? AppColors.accentTextOf(context)
+                        : AppColors.mutedText(context),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    S.of(context).reset,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: state.supported
+                          ? AppColors.accentTextOf(context)
+                          : AppColors.mutedText(context),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
-        body: state.loading
+        child: state.loading
             ? _buildLoadingSkeleton(context)
             : ShellContentFrame(
                 child: ListView(
@@ -214,48 +229,45 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
               ref.read(equalizerProvider.notifier).setEnabled(value)
         : null;
     return _Card(
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onToggle == null
-              ? null
-              : () => onToggle(!state.settings.enabled),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-            child: Row(
-              children: [
-                const SettingsRowIconBadge(icon: Icons.equalizer_rounded),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        S.of(context).equalizer,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.onScaffold(context),
-                        ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onToggle == null
+            ? null
+            : () => onToggle(!state.settings.enabled),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+          child: Row(
+            children: [
+              const SettingsRowIconBadge(icon: CupertinoIcons.slider_horizontal_3),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      S.of(context).equalizer,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.onScaffold(context),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        state.supported
-                            ? S.of(context).equalizerHint
-                            : S.of(context).unavailableOnPlatform,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.secondaryText(context),
-                        ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      state.supported
+                          ? S.of(context).equalizerHint
+                          : S.of(context).unavailableOnPlatform,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.secondaryText(context),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                FxSwitch(value: state.settings.enabled, onChanged: onToggle),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              FxSwitch(value: state.settings.enabled, onChanged: onToggle),
+            ],
           ),
         ),
       ),
@@ -275,8 +287,8 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
           children: [
             Icon(
               fallback
-                  ? Icons.warning_amber_rounded
-                  : Icons.info_outline_rounded,
+                  ? CupertinoIcons.exclamationmark_triangle_fill
+                  : CupertinoIcons.info_circle,
               size: 20,
               color: fallback
                   ? AppColors.warning
@@ -371,7 +383,7 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
             Row(
               children: [
                 Icon(
-                  Icons.tune_rounded,
+                  CupertinoIcons.slider_horizontal_3,
                   size: 18,
                   color: AppColors.accentOf(context),
                 ),
@@ -409,12 +421,12 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Slider(
+                  child: CupertinoSlider(
                     value: settings.preampDb.clamp(-24.0, 12.0),
                     min: -24,
                     max: 12,
                     divisions: 72,
-                    label: '${settings.preampDb.toStringAsFixed(1)} dB',
+                    activeColor: AppColors.accentOf(context),
                     onChanged: state.interactive
                         ? (value) => ref
                               .read(equalizerProvider.notifier)
@@ -574,7 +586,7 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
           child: _DividedColumn(
             children: [
               _SwitchRow(
-                icon: Icons.spatial_audio_off_rounded,
+                icon: CupertinoIcons.speaker_2,
                 tone: const Color(0xFF3E8BFF),
                 title: s.crossfeed,
                 subtitle: s.crossfeedSubtitle,
@@ -593,7 +605,7 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
                   onChanged: notifier.setCrossfeedStrength,
                 ),
               _SwitchRow(
-                icon: Icons.graphic_eq_rounded,
+                icon: CupertinoIcons.waveform,
                 tone: const Color(0xFF34C759),
                 title: s.loudnessLeveling,
                 subtitle: s.loudnessLevelingSubtitle,
@@ -601,7 +613,7 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
                 onChanged: notifier.setLoudnessEnabled,
               ),
               _SwitchRow(
-                icon: Icons.shield_outlined,
+                icon: CupertinoIcons.shield,
                 tone: const Color(0xFFFF9F2E),
                 title: s.limiterProtection,
                 subtitle: s.limiterProtectionSubtitle,
@@ -642,7 +654,7 @@ class _DividedColumn extends StatelessWidget {
         for (var i = 0; i < children.length; i++) ...[
           children[i],
           if (i < children.length - 1)
-            Divider(
+            CupertinoDivider(
               height: 1,
               thickness: 0.6,
               indent: 58,
@@ -675,46 +687,44 @@ class _SwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: () => onChanged(!value),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-          child: Row(
-            children: [
-              SettingsRowIconBadge(icon: icon, tone: tone),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.onScaffold(context),
-                      ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: Row(
+          children: [
+            SettingsRowIconBadge(icon: icon, tone: tone),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.onScaffold(context),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.3,
-                        color: AppColors.secondaryText(context),
-                      ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.3,
+                      color: AppColors.secondaryText(context),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              FxSwitch(value: value, onChanged: onChanged),
-            ],
-          ),
+            ),
+            const SizedBox(width: 12),
+            FxSwitch(value: value, onChanged: onChanged),
+          ],
         ),
       ),
     );
@@ -778,13 +788,16 @@ class _SliderRow extends StatelessWidget {
               ),
             ],
           ),
-          Slider(
-            value: value.clamp(min, max),
-            min: min,
-            max: max,
-            divisions: divisions,
-            label: label,
-            onChanged: onChanged,
+          SizedBox(
+            width: double.infinity,
+            child: CupertinoSlider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              divisions: divisions,
+              activeColor: AppColors.accentOf(context),
+              onChanged: onChanged,
+            ),
           ),
         ],
       ),
@@ -862,26 +875,13 @@ class _BandSlider extends StatelessWidget {
           child: RotatedBox(
             // 逆时针 90°：滑块右端（最大值）转到上方。
             quarterTurns: 3,
-            child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 4,
-                activeTrackColor: accent,
-                inactiveTrackColor: AppColors.fill2(context),
-                thumbColor: accent,
-                overlayColor: accent.withValues(alpha: 0.14),
-                disabledActiveTrackColor: AppColors.mutedText(context),
-                disabledInactiveTrackColor: AppColors.fill(context),
-                disabledThumbColor: AppColors.mutedText(context),
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-              ),
-              child: Slider(
-                min: minDecibels,
-                max: maxDecibels,
-                divisions: divisions,
-                value: value,
-                onChanged: enabled ? onChanged : null,
-              ),
+            child: CupertinoSlider(
+              min: minDecibels,
+              max: maxDecibels,
+              divisions: divisions,
+              value: value,
+              activeColor: enabled ? accent : AppColors.mutedText(context),
+              onChanged: enabled ? onChanged : null,
             ),
           ),
         ),

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_octicons/flutter_octicons.dart';
@@ -16,12 +16,15 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/platform/save_file_target.dart';
 import '../../../core/storage/cache_maintenance_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme_mode.dart';
 import '../../../core/theme/app_themes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/cover_palette_provider.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/compact_high_resolution_scale.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/frosted_tab_header.dart';
+import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/storage/storage_service.dart';
@@ -188,7 +191,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         children: [_buildEntry(context, account.entries.single)],
       ),
     );
-    final searchIcon = _searching ? Icons.close_rounded : Icons.search_rounded;
+    final searchIcon = _searching ? CupertinoIcons.xmark : CupertinoIcons.search;
     final searchLabel = _searching ? s.cancel : s.settingsSearch;
     void toggleSearch() => setState(() => _searching = !_searching);
 
@@ -201,18 +204,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         }
       },
       child: Container(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        child: Scaffold(
+        color: AppColors.scaffold(context),
+        child: CupertinoPageScaffold(
           // The root shell stays fixed behind the keyboard; let this tab resize
           // so its inline search layer can use the reduced viewport.
           resizeToAvoidBottomInset: true,
-          backgroundColor: Colors.transparent,
-          extendBodyBehindAppBar: widget.standalone,
-          appBar: widget.standalone
+          backgroundColor: kTransparent,
+          navigationBar: widget.standalone
               ? KoyzePageAppBar(
                   title: s.settings,
                   actions: [
-                    IconButton(
+                    FxIconButton(
                       icon: Icon(searchIcon),
                       tooltip: searchLabel,
                       onPressed: toggleSearch,
@@ -220,7 +222,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 )
               : null,
-          body: Builder(
+          child: Builder(
             builder: (bodyContext) {
               final topInset = widget.standalone
                   ? koyzeAppBarExtent(bodyContext)
@@ -463,7 +465,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: sync == null
                 ? s.cloudAccountSubtitle
                 : _syncSummary(context, sync),
-            icon: Icons.account_circle_rounded,
+            icon: CupertinoIcons.person_crop_circle,
             iconTone: toneData,
             keywords: [
               s.cloudAccount,
@@ -487,7 +489,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: s.platformApisSubtitle(
               ref.watch(importedPlatformsProvider).length,
             ),
-            icon: Icons.api_rounded,
+            icon: CupertinoIcons.globe,
             iconTone: toneSources,
             keywords: const [
               '接口',
@@ -511,7 +513,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               0 => s.customSourcesEmpty,
               final count => s.customSourcesCount(count),
             },
-            icon: Icons.extension_rounded,
+            icon: CupertinoIcons.cube_fill,
             iconTone: toneSources,
             keywords: const [
               '音源管理',
@@ -532,7 +534,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               'subsonic',
               locale: Localizations.localeOf(context),
             ),
-            icon: Icons.dns_rounded,
+            icon: CupertinoIcons.tray_2_fill,
             iconTone: toneSources,
             keywords: const ['nas', 'subsonic', '服务器', 'server', '乐库', '自建'],
             onTap: () => context.push('/subsonic-settings'),
@@ -541,7 +543,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsEntry(
             title: s.localMusicSettings,
             subtitle: s.localLibrarySubtitle,
-            icon: Icons.folder_open_rounded,
+            icon: CupertinoIcons.folder_open,
             iconTone: toneSources,
             keywords: const [
               '本地',
@@ -567,7 +569,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: hiddenKeywords.isEmpty
                 ? s.searchFilterKeywords
                 : '${s.searchFilterKeywords} · ${hiddenKeywords.join('、')}',
-            icon: Icons.manage_search_rounded,
+            icon: CupertinoIcons.search,
             iconTone: toneSources,
             keywords: const [
               '隐藏',
@@ -589,7 +591,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsEntry(
             title: s.audioQuality,
             subtitle: _getQualityName(audioQuality),
-            icon: Icons.graphic_eq_rounded,
+            icon: CupertinoIcons.waveform,
             iconTone: tonePlayback,
             keywords: const [
               '音质',
@@ -609,7 +611,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ref.watch(equalizerProvider),
               locale: Localizations.localeOf(context),
             ),
-            icon: Icons.equalizer_rounded,
+            icon: CupertinoIcons.slider_horizontal_3,
             iconTone: tonePlayback,
             keywords: const [
               '均衡器',
@@ -633,7 +635,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsEntry(
             title: s.autoResume,
             subtitle: s.autoResumeSubtitle,
-            icon: Icons.play_circle_outline_rounded,
+            icon: CupertinoIcons.play_circle,
             iconTone: tonePlayback,
             keywords: const [
               '续播',
@@ -657,7 +659,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             SettingsEntry(
               title: s.resumeAfterInterruption,
               subtitle: s.resumeAfterInterruptionSubtitle,
-              icon: Icons.play_circle_filled_rounded,
+              icon: CupertinoIcons.play_circle_fill,
               iconTone: tonePlayback,
               keywords: const [
                 '音频焦点',
@@ -689,7 +691,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsEntry(
             title: s.skipSilence,
             subtitle: s.skipSilenceSubtitle,
-            icon: Icons.fast_forward_rounded,
+            icon: CupertinoIcons.forward_fill,
             iconTone: tonePlayback,
             keywords: const ['静音', 'silence', '跳过', 'skip', '空白', 'gapless'],
             toggleValue: ref.watch(skipSilenceEnabledProvider),
@@ -700,7 +702,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsEntry(
             title: s.playbackFade,
             subtitle: s.playbackFadeSubtitle,
-            icon: Icons.waves_rounded,
+            icon: CupertinoIcons.waveform,
             iconTone: tonePlayback,
             keywords: const ['淡入', '淡出', 'fade', '爆音', 'pop', '渐变', 'ramp'],
             toggleValue: ref.watch(playbackFadeEnabledProvider),
@@ -715,7 +717,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               locale: Localizations.localeOf(context),
             ),
             subtitleBuilder: (_) => const _SleepTimerSubtitle(),
-            icon: Icons.bedtime_rounded,
+            icon: CupertinoIcons.moon_fill,
             iconTone: tonePlayback,
             keywords: const ['睡眠', 'sleep', '定时', 'timer', '关闭播放', '睡前'],
             onTap: () => _showSleepTimerMenu(context, ref),
@@ -727,7 +729,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             SettingsEntry(
               title: s.carMode,
               subtitle: carModeStatusText(ref.watch(carConnectionProvider), s),
-              icon: Icons.directions_car_rounded,
+              icon: CupertinoIcons.car_fill,
               iconTone: tonePlayback,
               keywords: const ['车机', 'car', 'hicar', '车载', '投屏', '驾驶'],
               onTap: () => showCarModeSheet(context, ref),
@@ -736,7 +738,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             SettingsEntry(
               title: s.floatingPlayer,
               subtitle: s.floatingPlayerSubtitle,
-              icon: Icons.picture_in_picture_alt_rounded,
+              icon: CupertinoIcons.rectangle_on_rectangle,
               iconTone: tonePlayback,
               keywords: const ['悬浮', 'floating', '浮窗', 'overlay', '小窗', '桌面'],
               toggleValue: ref.watch(androidFloatingPlayerProvider),
@@ -754,7 +756,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ThemeMode.dark => s.darkMode,
               ThemeMode.system => s.followSystem,
             },
-            icon: Icons.contrast_rounded,
+            icon: CupertinoIcons.circle_lefthalf_fill,
             iconTone: toneAppearance,
             keywords: const [
               '深色',
@@ -782,7 +784,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: followsCover
                 ? s.accentFollowsCover
                 : s.themeColorSubtitle,
-            icon: Icons.color_lens_rounded,
+            icon: CupertinoIcons.paintbrush,
             iconTone: toneAppearance,
             keywords: const [
               '主题',
@@ -809,7 +811,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               (glassOpacity * 100).round(),
               (glassBlur * 100).round(),
             ),
-            icon: Icons.blur_on_rounded,
+            icon: CupertinoIcons.drop,
             iconTone: toneAppearance,
             keywords: const [
               '不透明度',
@@ -833,7 +835,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           group(
             title: s.miniPlayer,
             subtitle: s.miniPlayerSummary,
-            icon: Icons.view_stream_outlined,
+            icon: CupertinoIcons.list_bullet,
             tone: toneAppearance,
             keywords: const ['迷你播放条', '底部播放栏', 'mini player'],
             entries: (scope) => miniPlayerOptions(
@@ -845,7 +847,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           group(
             title: s.fullScreenPlayer,
-            icon: Icons.album_rounded,
+            icon: CupertinoIcons.music_albums_fill,
             tone: toneAppearance,
             keywords: [
               s.playerCoverStyle,
@@ -861,7 +863,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     s,
                     scope.watch(playerCoverStyleProvider),
                   ),
-                  icon: Icons.photo_album_outlined,
+                  icon: CupertinoIcons.photo_on_rectangle,
                   iconTone: toneAppearance,
                   keywords: const [
                     '封面',
@@ -884,7 +886,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     s,
                     scope.watch(coverTransitionProvider),
                   ),
-                  icon: Icons.animation_rounded,
+                  icon: CupertinoIcons.sparkles,
                   iconTone: toneAppearance,
                   keywords: const [
                     '切歌',
@@ -903,7 +905,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: s.playerBackdrop,
                   subtitle:
                       '${s.backdropBlurShort} ${PlayerBackdrop.blurLabel(backdropBlur)} · ${s.backdropScrimShort} ${PlayerBackdrop.scrimLabel(backdropScrim)}',
-                  icon: Icons.wallpaper_rounded,
+                  icon: CupertinoIcons.photo_fill,
                   iconTone: toneAppearance,
                   keywords: const [
                     '背景',
@@ -925,7 +927,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   SettingsEntry(
                     title: s.playerSpectrum,
                     subtitle: s.playerSpectrumSubtitle,
-                    icon: Icons.bar_chart_rounded,
+                    icon: CupertinoIcons.chart_bar_fill,
                     iconTone: toneAppearance,
                     keywords: const [
                       '频谱',
@@ -944,7 +946,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     SettingsEntry(
                       title: s.playerSpectrumStyle,
                       subtitle: spectrumStyleLabel(s, spectrum.style),
-                      icon: Icons.palette_rounded,
+                      icon: CupertinoIcons.paintbrush_fill,
                       iconTone: toneAppearance,
                       keywords: const [
                         '样式',
@@ -962,13 +964,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           group(
             title: s.screenAndLayout,
-            icon: Icons.screen_rotation_rounded,
+            icon: CupertinoIcons.device_phone_landscape,
             tone: toneAppearance,
             entries: (scope) => [
               SettingsEntry(
                 title: s.forceLandscape,
                 subtitle: s.forceLandscapeSubtitle,
-                icon: Icons.screen_rotation_rounded,
+                icon: CupertinoIcons.device_phone_landscape,
                 iconTone: toneAppearance,
                 keywords: const [
                   '横屏',
@@ -992,7 +994,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     s,
                     scope.watch(landscapeScaleProvider),
                   ),
-                  icon: Icons.aspect_ratio_rounded,
+                  icon: CupertinoIcons.crop,
                   iconTone: toneAppearance,
                   keywords: const [
                     '横屏缩放',
@@ -1011,7 +1013,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SettingsEntry(
                 title: s.simplifyEffects,
                 subtitle: s.simplifyEffectsSubtitle,
-                icon: Icons.bolt_rounded,
+                icon: CupertinoIcons.bolt_fill,
                 iconTone: toneAppearance,
                 keywords: const [
                   '动效',
@@ -1037,7 +1039,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsEntry(
             title: s.lyricDisplay,
             subtitle: s.lyricDisplaySubtitle,
-            icon: Icons.subtitles_rounded,
+            icon: CupertinoIcons.captions_bubble_fill,
             iconTone: toneLyrics,
             keywords: const [
               '歌词',
@@ -1071,7 +1073,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsEntry(
             title: s.lockScreenLyric,
             subtitle: s.lockScreenLyricSubtitle,
-            icon: Icons.lock_outline_rounded,
+            icon: CupertinoIcons.lock,
             iconTone: toneLyrics,
             keywords: const [
               '歌词',
@@ -1091,14 +1093,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           if (Platform.isWindows || Platform.isLinux)
             group(
               title: s.desktopLyricWindow,
-              icon: Icons.desktop_windows_rounded,
+              icon: CupertinoIcons.desktopcomputer,
               tone: toneLyrics,
               subtitle: s.desktopLyricWindowSubtitle,
               keywords: [s.desktopLyricLock],
               entries: (scope) => [
                 SettingsEntry(
                   title: s.showDesktopLyrics,
-                  icon: Icons.desktop_windows_rounded,
+                  icon: CupertinoIcons.desktopcomputer,
                   iconTone: toneLyrics,
                   keywords: const ['桌面歌词', 'desktop lyrics', '歌词窗', 'overlay'],
                   toggleValue: scope.watch(desktopLyricEnabledProvider),
@@ -1111,7 +1113,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   SettingsEntry(
                     title: s.desktopLyricLock,
                     subtitle: s.desktopLyricLockSubtitle,
-                    icon: Icons.lock_person_rounded,
+                    icon: CupertinoIcons.lock_shield_fill,
                     iconTone: toneLyrics,
                     keywords: const ['锁定歌词窗', 'click through', '穿透'],
                     toggleValue: scope.watch(desktopLyricLockedProvider),
@@ -1128,7 +1130,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         entries: [
           group(
             title: s.downloadPreferences,
-            icon: Icons.download_rounded,
+            icon: CupertinoIcons.arrow_down_to_line,
             tone: toneDownloads,
             subtitle:
                 '${s.downloadQuality} · ${_getQualityName(ref.watch(downloadQualityProvider))}',
@@ -1136,7 +1138,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SettingsEntry(
                 title: s.downloadQuality,
                 subtitle: _getQualityName(scope.watch(downloadQualityProvider)),
-                icon: Icons.high_quality_rounded,
+                icon: CupertinoIcons.hifispeaker_fill,
                 iconTone: toneDownloads,
                 keywords: const [
                   '下载音质',
@@ -1151,7 +1153,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SettingsEntry(
                 title: s.wifiOnly,
                 subtitle: s.wifiOnlySubtitle,
-                icon: Icons.wifi_rounded,
+                icon: CupertinoIcons.wifi,
                 iconTone: toneDownloads,
                 keywords: const [
                   'wifi',
@@ -1175,7 +1177,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 subtitle:
                     scope.watch(downloadDirectoryProvider) ??
                     s.downloadDirectoryDefaultLocation,
-                icon: Icons.folder_open_rounded,
+                icon: CupertinoIcons.folder_open,
                 iconTone: toneDownloads,
                 keywords: [
                   s.downloadFolder,
@@ -1189,7 +1191,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SettingsEntry(
                 title: s.downloadManager,
                 subtitle: s.downloadManagerSubtitle,
-                icon: Icons.download_for_offline_rounded,
+                icon: CupertinoIcons.arrow_down_circle_fill,
                 iconTone: toneDownloads,
                 keywords: const ['下载', 'download', '任务', '队列', 'queue'],
                 onTap: () => context.push('/download'),
@@ -1199,14 +1201,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           group(
             title: s.cacheManagement,
-            icon: Icons.cached_rounded,
+            icon: CupertinoIcons.arrow_2_circlepath,
             tone: toneDownloads,
             keywords: [s.precacheCount],
             entries: (scope) => [
               SettingsEntry(
                 title: s.precacheRecent,
                 subtitle: s.precacheRecentSubtitle,
-                icon: Icons.cached_rounded,
+                icon: CupertinoIcons.arrow_2_circlepath,
                 iconTone: toneDownloads,
                 keywords: const [
                   '预缓存',
@@ -1228,7 +1230,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: s.precacheCountValue(
                     scope.watch(precacheCountProvider),
                   ),
-                  icon: Icons.format_list_numbered_rounded,
+                  icon: CupertinoIcons.list_number,
                   iconTone: toneDownloads,
                   keywords: const ['数量', 'count', '预缓存', 'precache'],
                   onTap: () => _showPrecacheCountDialog(context, ref),
@@ -1236,7 +1238,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SettingsEntry(
                 title: s.clearCache,
                 subtitle: s.clearCacheSubtitle,
-                icon: Icons.cleaning_services_rounded,
+                icon: CupertinoIcons.trash,
                 iconTone: toneDownloads,
                 keywords: const ['缓存', 'cache', '清理', 'clean', '空间', 'storage'],
                 onTap: () => _clearCache(context, ref),
@@ -1250,13 +1252,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         entries: [
           group(
             title: s.backupAndRestore,
-            icon: Icons.backup_rounded,
+            icon: CupertinoIcons.cloud_upload,
             tone: toneData,
             entries: (scope) => [
               SettingsEntry(
                 title: s.backup,
                 subtitle: s.backupSubtitle,
-                icon: Icons.backup_rounded,
+                icon: CupertinoIcons.cloud_upload,
                 iconTone: toneData,
                 keywords: const ['备份', 'backup', '导出', 'export', '数据', 'data'],
                 onTap: () => _backupData(context, ref),
@@ -1264,7 +1266,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SettingsEntry(
                 title: s.restore,
                 subtitle: s.restoreSubtitle,
-                icon: Icons.restore_rounded,
+                icon: CupertinoIcons.arrow_counterclockwise,
                 iconTone: toneData,
                 keywords: const ['恢复', 'restore', '导入', 'import', '数据', 'data'],
                 onTap: () => _restoreData(context, ref),
@@ -1274,7 +1276,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsEntry(
             title: s.listeningStats,
             subtitle: s.listeningStatsSubtitle,
-            icon: Icons.insights_rounded,
+            icon: CupertinoIcons.graph_square,
             iconTone: toneData,
             keywords: const ['统计', 'stats', '听歌', '报告', 'report', '数据'],
             onTap: () => context.push('/stats'),
@@ -1288,7 +1290,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsEntry(
             title: s.language,
             subtitle: s.languageName(language),
-            icon: Icons.translate_rounded,
+            icon: CupertinoIcons.globe,
             iconTone: toneGeneral,
             keywords: const ['语言', 'language', '中文', 'english', '英文', '简体'],
             onTap: () => _showLanguageDialog(context),
@@ -1296,7 +1298,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsEntry(
             title: s.resetSettings,
             subtitle: s.resetSettingsSubtitle,
-            icon: Icons.restart_alt_rounded,
+            icon: CupertinoIcons.refresh_circled,
             iconTone: AppColors.error,
             keywords: const [
               '重置',
@@ -1333,7 +1335,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               overflow: TextOverflow.ellipsis,
               style: settingsRowSubtitleStyle(AppColors.secondaryText(context)),
             ),
-            icon: Icons.system_update_rounded,
+            icon: CupertinoIcons.arrow_down_circle_fill,
             iconTone: toneAbout,
             keywords: const [
               '更新',
@@ -1367,7 +1369,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsEntry(
             title: s.diagnostics,
             subtitle: s.diagnosticsSubtitle,
-            icon: Icons.bug_report_rounded,
+            icon: CupertinoIcons.ant_fill,
             iconTone: toneAbout,
             keywords: const [
               '日志',
@@ -1385,7 +1387,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsEntry(
             title: s.termsTitle,
             subtitle: s.termsEntrySubtitle,
-            icon: Icons.description_rounded,
+            icon: CupertinoIcons.doc_text,
             iconTone: toneAbout,
             keywords: const [
               '条款',
@@ -1413,8 +1415,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (sync.phase != CloudSyncPhase.idle) return sync.message ?? s.syncTitle;
     final time = sync.report?.completedAt.toLocal();
     if (time == null) return sync.message ?? s.cloudAccountSubtitle;
-    final locale = MaterialLocalizations.of(context);
-    return '${s.syncFinished} · ${locale.formatShortDate(time)} ${locale.formatTimeOfDay(TimeOfDay.fromDateTime(time))}';
+    final date = '${time.month}/${time.day}';
+    final hh = time.hour.toString().padLeft(2, '0');
+    final mm = time.minute.toString().padLeft(2, '0');
+    return '${s.syncFinished} · $date $hh:$mm';
   }
 
   Future<void> _showGroup(
@@ -1450,6 +1454,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _showSearchPreferences() async {
     final s = S.of(context);
     var draft = ref.read(searchHiddenKeywordsProvider).join(', ');
+    final controller = TextEditingController(text: draft);
     final result = await showKoyzeSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -1462,16 +1467,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextFormField(
-                  initialValue: draft,
+                Text(
+                  s.searchFilterKeywords,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.secondaryText(sheet),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                CupertinoTextField(
+                  controller: controller,
                   minLines: 2,
                   maxLines: 5,
                   onChanged: (text) => draft = text,
-                  decoration: InputDecoration(
-                    labelText: s.searchFilterKeywords,
-                    hintText: s.searchFilterExample,
-                    floatingLabelBehavior: FloatingLabelBehavior.always,
-                    border: const OutlineInputBorder(),
+                  placeholder: s.searchFilterExample,
+                  placeholderStyle: TextStyle(
+                    color: AppColors.mutedText(sheet),
+                  ),
+                  style: TextStyle(
+                    color: AppColors.onScaffold(sheet),
+                    fontSize: 14,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.fill(sheet),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.hairline(sheet)),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -1482,7 +1507,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                FilledButton(
+                CupertinoButton.filled(
                   onPressed: () => Navigator.pop(sheet, draft),
                   child: Text(s.save),
                 ),
@@ -1492,6 +1517,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       ),
     );
+    controller.dispose();
     if (result == null || !mounted) return;
     try {
       await ref.read(searchHiddenKeywordsProvider.notifier).save(result);
@@ -1556,11 +1582,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return MergeSemantics(
       child: Builder(
         builder: (rowContext) {
-          final rowRadius = settingsRowBorderRadiusOf(rowContext);
-          return InkWell(
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: toggle,
-            // 卡片不再裁剪内容，水波纹按该行位置圆角收边。
-            customBorder: RoundedRectangleBorder(borderRadius: rowRadius),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               // 三种行（纯标题 / 带副标题 / 带开关）统一到同一高度，见
@@ -1689,16 +1713,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         title: Text(s.resetSettings),
         content: Text(s.resetSettingsConfirm),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(context, false),
             child: Text(s.cancel),
           ),
-          FilledButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: AppColors.error,
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+            child: Text(
+              s.resetSettingsAction,
+              style: const TextStyle(color: CupertinoColors.white),
             ),
-            child: Text(s.resetSettingsAction),
           ),
         ],
       ),
@@ -2073,12 +2100,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CheckboxListTile(
-                    value: selectAllValue,
-                    tristate: true,
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    activeColor: AppColors.accentOf(context),
+                  CupertinoListTile(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    onTap: () {
+                      setState(() {
+                        selected.clear();
+                        if (selectAllValue != true) {
+                          selected.addAll(AppCacheCategory.values);
+                        }
+                      });
+                    },
+                    leading: CupertinoCheckbox(
+                      value: selectAllValue,
+                      tristate: true,
+                      activeColor: AppColors.accentOf(context),
+                      onChanged: (value) {
+                        setState(() {
+                          selected.clear();
+                          if (value != false) {
+                            selected.addAll(AppCacheCategory.values);
+                          }
+                        });
+                      },
+                    ),
                     title: Text(
                       copy.selectAll,
                       style: TextStyle(
@@ -2086,22 +2130,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    onChanged: (value) {
+                  ),
+                  const CupertinoDivider(height: 1),
+                  ...choices.map((choice) {
+                    final checked = selected.contains(choice.category);
+                    void toggle(bool? value) {
                       setState(() {
-                        selected.clear();
-                        if (value != false) {
-                          selected.addAll(AppCacheCategory.values);
+                        if (value == true) {
+                          selected.add(choice.category);
+                        } else {
+                          selected.remove(choice.category);
                         }
                       });
-                    },
-                  ),
-                  const Divider(height: 1),
-                  ...choices.map((choice) {
-                    return CheckboxListTile(
-                      value: selected.contains(choice.category),
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      activeColor: AppColors.accentOf(context),
+                    }
+
+                    return CupertinoListTile(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      onTap: () => toggle(!checked),
+                      leading: CupertinoCheckbox(
+                        value: checked,
+                        activeColor: AppColors.accentOf(context),
+                        onChanged: toggle,
+                      ),
                       title: Text(
                         choice.title,
                         style: TextStyle(color: AppColors.onScaffold(context)),
@@ -2113,15 +2163,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           fontSize: 12,
                         ),
                       ),
-                      onChanged: (value) {
-                        setState(() {
-                          if (value == true) {
-                            selected.add(choice.category);
-                          } else {
-                            selected.remove(choice.category);
-                          }
-                        });
-                      },
                     );
                   }),
                   Padding(
@@ -2138,14 +2179,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             actions: [
-              TextButton(
+              CupertinoButton(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 onPressed: () => Navigator.pop(dialogContext),
                 child: Text(
                   copy.cancel,
                   style: TextStyle(color: AppColors.mutedText(context)),
                 ),
               ),
-              TextButton(
+              CupertinoButton(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 onPressed: selected.isEmpty
                     ? null
                     : () => Navigator.pop(
@@ -2379,13 +2428,13 @@ class _SleepTimerTrailing extends ConsumerWidget {
     final running = ref.watch(sleepTimerProvider) is SleepTimerRunning;
     if (!running) {
       return Icon(
-        Icons.chevron_right_rounded,
+        CupertinoIcons.chevron_right,
         size: 20,
         color: AppColors.mutedText(context),
       );
     }
     final s = S.of(context);
-    return TextButton(
+    return CupertinoButton(
       onPressed: () {
         ref.read(sleepTimerProvider.notifier).cancelTimer();
         showAppNotification(
@@ -2393,18 +2442,24 @@ class _SleepTimerTrailing extends ConsumerWidget {
           type: AppNotificationType.success,
         );
       },
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        foregroundColor: AppColors.accentOf(context),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      minimumSize: Size.zero,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.timer_off_outlined, size: 16),
+          Icon(
+            CupertinoIcons.timer,
+            size: 16,
+            color: AppColors.accentOf(context),
+          ),
           const SizedBox(width: 4),
-          Text(s.cancel, style: const TextStyle(fontSize: 12)),
+          Text(
+            s.cancel,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.accentOf(context),
+            ),
+          ),
         ],
       ),
     );
@@ -2435,7 +2490,7 @@ class _AccentColorTrailing extends ConsumerWidget {
         ),
         const SizedBox(width: 6),
         Icon(
-          Icons.chevron_right_rounded,
+          CupertinoIcons.chevron_right,
           size: 20,
           color: AppColors.mutedText(context),
         ),
@@ -2474,10 +2529,8 @@ class _SettingsNavTileState extends State<_SettingsNavTile> {
 
   @override
   Widget build(BuildContext context) {
-    final rowRadius = settingsRowBorderRadiusOf(context);
-    final tile = InkWell(
-      // 同 _buildSwitchTile：水波纹按该行位置圆角收边。
-      customBorder: RoundedRectangleBorder(borderRadius: rowRadius),
+    final tile = GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: widget.captureExpandOrigin
           ? () {
               final anchor = _anchorKey.currentContext;
@@ -2529,7 +2582,7 @@ class _SettingsNavTileState extends State<_SettingsNavTile> {
             const SizedBox(width: 8),
             widget.trailing ??
                 Icon(
-                  Icons.chevron_right_rounded,
+                  CupertinoIcons.chevron_right,
                   size: 20,
                   color: AppColors.mutedText(context),
                 ),
@@ -2572,11 +2625,11 @@ class _SettingsOptionPanel extends StatelessWidget {
 
 IconData platformPickerIcon(String id) {
   return switch (canonicalSearchPlatform(id)) {
-    'all' => Icons.travel_explore_rounded,
-    'local' => Icons.folder_rounded,
-    'favorites' => Icons.favorite_rounded,
-    'subsonic' => Icons.cloud_queue_rounded,
-    _ => Icons.dns_rounded,
+    'all' => CupertinoIcons.globe,
+    'local' => CupertinoIcons.folder_fill,
+    'favorites' => CupertinoIcons.heart_fill,
+    'subsonic' => CupertinoIcons.cloud,
+    _ => CupertinoIcons.tray_2_fill,
   };
 }
 
@@ -2609,25 +2662,23 @@ class _SettingsOptionTile extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
       child: Opacity(
         opacity: enabled ? 1.0 : 0.45,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: enabled ? onTap : null,
-            borderRadius: BorderRadius.circular(14),
-            child: AnimatedContainer(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled ? onTap : null,
+          child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
               decoration: BoxDecoration(
                 color: selected
                     ? accent.withValues(alpha: isDark ? 0.14 : 0.10)
-                    : Colors.transparent,
+                    : const Color(0x00000000),
                 borderRadius: BorderRadius.circular(14),
                 // 选中态只加一道极细的强调色描边：玻璃底上放大色块会脏，
                 // 一道 0.9pt 的边就足够把这一行从列表里拎出来。
                 border: Border.all(
                   color: selected
                       ? accent.withValues(alpha: isDark ? 0.26 : 0.20)
-                      : Colors.transparent,
+                      : const Color(0x00000000),
                   width: 0.9,
                 ),
               ),
@@ -2692,13 +2743,12 @@ class _SettingsOptionTile extends StatelessWidget {
                       scale: selected ? 1 : 0,
                       duration: const Duration(milliseconds: 180),
                       curve: Curves.easeOutBack,
-                      child: Icon(Icons.check_rounded, size: 20, color: accent),
+                      child: Icon(CupertinoIcons.checkmark, size: 20, color: accent),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
         ),
       ),
     );
@@ -2774,7 +2824,7 @@ class _PrecacheCountPicker extends ConsumerWidget {
         children: [
           for (final count in kPrecacheCountSteps)
             _SettingsOptionTile(
-              icon: Icons.download_for_offline_outlined,
+              icon: CupertinoIcons.arrow_down_circle,
               name: S.of(context).precacheCountValue(count),
               // 按 320k 平均一首 8MB 估个量级，比只写数字更能说明代价。
               description: '≈ ${count * 8} MB',
@@ -2830,23 +2880,23 @@ String platformPickerDescription(String id, {Locale? locale}) {
   final en = localeIsEnglish(locale);
   return switch (quality) {
     AudioQualityOption.low => (
-      Icons.volume_down_outlined,
+      CupertinoIcons.volume_down,
       en ? '128 kbps, uses less data' : '128kbps，节省流量',
     ),
     AudioQualityOption.high => (
-      Icons.volume_up_outlined,
+      CupertinoIcons.volume_up,
       en ? '320 kbps, quality and size' : '320kbps，兼顾音质与体积',
     ),
     AudioQualityOption.lossless => (
-      Icons.audio_file_outlined,
+      CupertinoIcons.music_note_2,
       en ? 'FLAC lossless' : 'FLAC 无损',
     ),
     AudioQualityOption.lossless24 => (
-      Icons.album_outlined,
+      CupertinoIcons.music_albums,
       en ? 'FLAC 24-bit master' : 'FLAC 24bit 臻品母带',
     ),
     AudioQualityOption.hires => (
-      Icons.speed_outlined,
+      CupertinoIcons.speedometer,
       en ? 'Hi-Res' : 'Hi-Res 高解析',
     ),
   };
@@ -2854,9 +2904,9 @@ String platformPickerDescription(String id, {Locale? locale}) {
 
 IconData languagePickerIcon(AppLanguage language) {
   return switch (language) {
-    AppLanguage.system => Icons.language_rounded,
-    AppLanguage.zh => Icons.translate_rounded,
-    AppLanguage.en => Icons.translate_rounded,
+    AppLanguage.system => CupertinoIcons.globe,
+    AppLanguage.zh => CupertinoIcons.globe,
+    AppLanguage.en => CupertinoIcons.globe,
   };
 }
 
@@ -2892,14 +2942,14 @@ class _ThemeModePickerDialog extends ConsumerWidget {
     final options = <(ThemeMode, IconData, String, String)>[
       (
         ThemeMode.light,
-        Icons.light_mode_rounded,
+        CupertinoIcons.sun_max_fill,
         s.lightMode,
         s.lightModeSubtitle,
       ),
-      (ThemeMode.dark, Icons.dark_mode_rounded, s.darkMode, s.darkModeSubtitle),
+      (ThemeMode.dark, CupertinoIcons.moon_fill, s.darkMode, s.darkModeSubtitle),
       (
         ThemeMode.system,
-        Icons.brightness_auto_rounded,
+        CupertinoIcons.sun_max,
         s.followSystem,
         s.followSystemThemeSubtitle,
       ),
@@ -2947,22 +2997,22 @@ class _LandscapeScalePickerDialog extends ConsumerWidget {
     final rawScope = AppFrameRawViewportScope.maybeOf(context);
     final rawSize = rawScope?.rawLogicalSize ?? media.size;
     final rawDpr = rawScope?.rawDevicePixelRatio ?? media.devicePixelRatio;
-    final platform = Theme.of(context).platform;
+    final platform = defaultTargetPlatform;
     final options = <(LandscapeUiScale, IconData, String)>[
       (
         LandscapeUiScale.auto,
-        Icons.auto_awesome_rounded,
+        CupertinoIcons.sparkles,
         s.landscapeScaleDescAuto,
       ),
       (
         LandscapeUiScale.x10,
-        Icons.desktop_windows_rounded,
+        CupertinoIcons.desktopcomputer,
         s.landscapeScaleDesc10,
       ),
-      (LandscapeUiScale.x15, Icons.tablet_mac_rounded, s.landscapeScaleDesc15),
+      (LandscapeUiScale.x15, CupertinoIcons.device_laptop, s.landscapeScaleDesc15),
       (
         LandscapeUiScale.x20,
-        Icons.directions_car_rounded,
+        CupertinoIcons.car_fill,
         s.landscapeScaleDesc20,
       ),
     ];
@@ -3082,7 +3132,7 @@ class _ThemeColorPickerDialog extends ConsumerWidget {
               ],
             ),
           ),
-          Divider(
+          CupertinoDivider(
             height: 1,
             thickness: 0.5,
             indent: 20,
@@ -3155,7 +3205,7 @@ class _AccentSwatch extends StatelessWidget {
           child: selected
               // 勾号跟着色块明暗走：亮黄、亮橙上用白勾等于没画。
               ? Icon(
-                  Icons.check,
+                  CupertinoIcons.checkmark,
                   size: 18,
                   color: AppThemes.onAccentColor(color),
                 )

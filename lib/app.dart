@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'features/updates/presentation/startup_updates.dart';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:koyze/core/performance/low_memory.dart';
@@ -129,12 +129,18 @@ class LxMusicApp extends ConsumerWidget {
     // 所以这里 watch 一直是常驻的，成本就是一次 provider 读取。
     ref.watch(aiScheduleRunnerProvider);
 
-    return MaterialApp.router(
+    final platformBrightness =
+        View.of(context).platformDispatcher.platformBrightness;
+    final resolvedTheme = AppTheme.resolve(
+      mode: themeMode,
+      platformBrightness: platformBrightness,
+      seedColor: accentColor,
+    );
+
+    return CupertinoApp.router(
       title: 'Koyze',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme(seedColor: accentColor),
-      darkTheme: AppTheme.darkTheme(seedColor: accentColor),
-      themeMode: themeMode,
+      theme: resolvedTheme,
       locale: language.materialLocale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -145,10 +151,6 @@ class LxMusicApp extends ConsumerWidget {
         }
         return const Locale('zh');
       },
-      themeAnimationDuration: LowMemory.active
-          ? Duration.zero
-          : const Duration(milliseconds: 300),
-      themeAnimationCurve: Curves.easeOutCubic,
       routerConfig: appRouter,
       builder: (context, child) {
         // 系统栏图标配色必须包在**所有页面之外**：Flutter 每帧按状态栏

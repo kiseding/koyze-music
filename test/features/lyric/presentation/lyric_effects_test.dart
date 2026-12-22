@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/lyric/presentation/lyric_effects.dart';
 
@@ -43,14 +43,14 @@ void main() {
   group('模糊包装', () {
     testWidgets('半径接近 0 时不额外套一层', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(home: LyricBlurredProbe(sigma: 0)),
+        const CupertinoApp(home: LyricBlurredProbe(sigma: 0)),
       );
       expect(find.byType(ImageFiltered), findsNothing);
       expect(find.text('内容'), findsOneWidget);
     });
 
     testWidgets('有半径时套上 ImageFiltered', (tester) async {
-      await tester.pumpWidget(const MaterialApp(home: LyricBlurredProbe(sigma: 2.5)));
+      await tester.pumpWidget(const CupertinoApp(home: LyricBlurredProbe(sigma: 2.5)));
       expect(find.byType(ImageFiltered), findsOneWidget);
     });
   });
@@ -58,7 +58,7 @@ void main() {
   group('入场动画', () {
     testWidgets('首帧就是终态，进页面不会再多淡一次', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
+        const CupertinoApp(
           home: LyricEntrance(
             style: LyricEntranceStyle.fade,
             playKey: 'a',
@@ -74,7 +74,7 @@ void main() {
     });
 
     testWidgets('换 playKey 才重放', (tester) async {
-      Widget host(String key) => MaterialApp(
+      Widget host(String key) => CupertinoApp(
         home: LyricEntrance(
           style: LyricEntranceStyle.fade,
           playKey: key,
@@ -100,7 +100,7 @@ void main() {
     });
 
     testWidgets('上滑是「一边上移一边淡入」', (tester) async {
-      Widget host(String key) => MaterialApp(
+      Widget host(String key) => CupertinoApp(
         home: LyricEntrance(
           style: LyricEntranceStyle.slideUp,
           playKey: key,
@@ -123,7 +123,7 @@ void main() {
       // 换歌一定会先显示「正在加载歌词」，那段时间 LyricEntrance 被整个摘出
       // 树，回来时是新 State，playKey 那条路径永远走不到。这条用例锁住它。
       await tester.pumpWidget(
-        const MaterialApp(
+        const CupertinoApp(
           home: LyricEntrance(
             style: LyricEntranceStyle.fade,
             playKey: 'song-1',
@@ -150,7 +150,7 @@ void main() {
       await tester.pumpWidget(
         const MediaQuery(
           data: MediaQueryData(disableAnimations: true),
-          child: MaterialApp(
+          child: CupertinoApp(
             home: LyricEntrance(
               style: LyricEntranceStyle.fade,
               playKey: 'song-1',

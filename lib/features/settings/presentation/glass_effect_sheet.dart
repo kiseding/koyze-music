@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -82,7 +82,7 @@ class GlassEffectSheet extends ConsumerWidget {
               ),
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(
+                child: CupertinoButton(
                   onPressed: () {
                     const opacityDefault =
                         GlassEffectConfig.defaultSurfaceOpacity;
@@ -101,18 +101,17 @@ class GlassEffectSheet extends ConsumerWidget {
                     ref.read(glassBlurProvider.notifier).setBlur(blurDefault);
                     ref.read(glassBlurProvider.notifier).flush();
                   },
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    foregroundColor: AppColors.mutedText(context),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
                   ),
+                  minimumSize: Size.zero,
                   child: Text(
                     s.resetToDefault,
-                    style: const TextStyle(fontSize: 12.5),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.mutedText(context),
+                    ),
                   ),
                 ),
               ),
@@ -182,7 +181,7 @@ class _GlassPreview extends ConsumerWidget {
                       children: [
                         const SizedBox(width: 6),
                         Icon(
-                          Icons.arrow_back_rounded,
+                          CupertinoIcons.back,
                           size: 20,
                           color: foreground,
                         ),
@@ -281,7 +280,7 @@ class _BlobPainter extends CustomPainter {
       ..lineTo(size.width * 0.52, 0)
       ..lineTo(size.width * 0.15, size.height)
       ..close();
-    canvas.drawPath(band, paint..color = Colors.white.withValues(alpha: 0.16));
+    canvas.drawPath(band, paint..color = CupertinoColors.white.withValues(alpha: 0.16));
   }
 
   @override
@@ -401,16 +400,17 @@ class _GlassEffectSlider extends StatelessWidget {
             ),
           ],
         ),
-        Slider(
-          value: clamped,
-          min: min,
-          max: 1,
-          divisions: divisions,
-          label: percent,
-          activeColor: AppColors.accentOf(context),
-          inactiveColor: AppColors.cardBorder(context),
-          onChanged: onChanged,
-          onChangeEnd: (_) => onChangeEnd(),
+        SizedBox(
+          width: double.infinity,
+          child: CupertinoSlider(
+            value: clamped,
+            min: min,
+            max: 1,
+            divisions: divisions,
+            activeColor: AppColors.accentOf(context),
+            onChanged: onChanged,
+            onChangeEnd: (_) => onChangeEnd(),
+          ),
         ),
       ],
     );

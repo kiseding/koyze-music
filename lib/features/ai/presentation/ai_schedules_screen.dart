@@ -1,15 +1,17 @@
 // Copyright 2024 Koyze Contributors
 // Licensed under the Apache License, Version 2.0
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
+import '../../../core/widgets/koyze_menu.dart';
 import '../../../core/widgets/koyze_modal.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/koyze_sheet.dart';
@@ -32,21 +34,20 @@ class AiSchedulesScreen extends ConsumerWidget {
     final tasks = ref.watch(aiSchedulesProvider);
     final onSurface = AppColors.onScaffold(context);
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: KoyzePageAppBar(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(
         title: s.aiSchedulesTitle,
         actions: [
           FxIconButton(
             tooltip: s.aiSchedulesNew,
-            icon: Icon(Icons.add_rounded, color: onSurface),
+            icon: Icon(CupertinoIcons.add, color: onSurface),
             onPressed: () => showAiScheduleEditor(context),
           ),
           const SizedBox(width: 4),
         ],
       ),
-      extendBodyBehindAppBar: true,
-      body: tasks.isEmpty
+      child: tasks.isEmpty
           ? _emptyState(context, s)
           : ListView(
               padding: koyzeAppBarContentPadding(context),
@@ -87,7 +88,7 @@ class AiSchedulesScreen extends ConsumerWidget {
                 color: accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: Icon(Icons.alarm_rounded, size: 26, color: accent),
+              child: Icon(CupertinoIcons.alarm, size: 26, color: accent),
             ),
             const SizedBox(height: 16),
             Text(
@@ -109,10 +110,17 @@ class AiSchedulesScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 20),
-            FilledButton.icon(
+            CupertinoButton.filled(
               onPressed: () => showAiScheduleEditor(context),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text(s.aiSchedulesNew),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(CupertinoIcons.add, size: 18),
+                  const SizedBox(width: 6),
+                  Text(s.aiSchedulesNew),
+                ],
+              ),
             ),
           ],
         ),
@@ -169,8 +177,8 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
       solidBehind: true,
       borderRadius: BorderRadius.circular(18),
       border: Border.fromBorderSide(AppGlass.hairline(context)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => showAiScheduleEditor(context, task: task),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
@@ -238,11 +246,11 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
                             children: [
                               Icon(
                                 task.lastOk == false
-                                    ? Icons.error_outline_rounded
-                                    : Icons.history_rounded,
+                                    ? CupertinoIcons.exclamationmark_circle
+                                    : CupertinoIcons.clock,
                                 size: 11,
                                 color: task.lastOk == false
-                                    ? Theme.of(context).colorScheme.error
+                                    ? AppColors.error
                                     : muted,
                               ),
                               const SizedBox(width: 4),
@@ -254,7 +262,7 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: task.lastOk == false
-                                        ? Theme.of(context).colorScheme.error
+                                        ? AppColors.error
                                         : muted,
                                   ),
                                 ),
@@ -281,7 +289,7 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  Icon(Icons.schedule_rounded, size: 12, color: muted),
+                  Icon(CupertinoIcons.clock_fill, size: 12, color: muted),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
@@ -297,13 +305,9 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          SizedBox(
-                            width: 11,
-                            height: 11,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.8,
-                              color: accent,
-                            ),
+                          CupertinoActivityIndicator(
+                            radius: 7,
+                            color: accent,
                           ),
                           const SizedBox(width: 6),
                           Text(
@@ -314,19 +318,23 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
                       ),
                     )
                   else
-                    IconButton(
+                    FxIconButton(
                       tooltip: s.aiScheduleRunNow,
-                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.all(6),
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
                       iconSize: 18,
                       color: accent,
                       onPressed: _runNow,
-                      icon: const Icon(Icons.play_arrow_rounded),
+                      icon: const Icon(CupertinoIcons.play_fill),
                     ),
-                  PopupMenuButton<String>(
+                  KoyzePopupMenuButton<String>(
                     tooltip: '',
                     iconSize: 18,
                     color: AppColors.dialogBg(context),
-                    icon: Icon(Icons.more_horiz_rounded, color: muted),
+                    icon: Icon(CupertinoIcons.ellipsis, color: muted),
                     onSelected: (value) async {
                       switch (value) {
                         case 'edit':
@@ -347,8 +355,8 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
                         value: 'delete',
                         child: Text(
                           s.aiScheduleDelete,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+                          style: const TextStyle(
+                            color: AppColors.error,
                             fontSize: 13,
                           ),
                         ),
@@ -382,16 +390,19 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
           ),
         ),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(s.cancel),
           ),
-          FilledButton(
+          CupertinoButton(
+            color: AppColors.error,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+            child: Text(
+              s.delete,
+              style: const TextStyle(color: CupertinoColors.white),
             ),
-            child: Text(s.delete),
           ),
         ],
       ),
@@ -465,7 +476,8 @@ class _ScheduleEditor extends ConsumerStatefulWidget {
 class _ScheduleEditorState extends ConsumerState<_ScheduleEditor> {
   late final TextEditingController _name;
   late final TextEditingController _prompt;
-  late TimeOfDay _time;
+  late int _hour;
+  late int _minute;
   late AiScheduleCadence _cadence;
   late int _weekday;
 
@@ -477,9 +489,8 @@ class _ScheduleEditorState extends ConsumerState<_ScheduleEditor> {
     final task = widget.task;
     _name = TextEditingController(text: task?.title ?? '');
     _prompt = TextEditingController(text: task?.prompt ?? '');
-    final hour = task?.hour ?? 8;
-    final minute = task?.minute ?? 0;
-    _time = TimeOfDay(hour: hour, minute: minute);
+    _hour = task?.hour ?? 8;
+    _minute = task?.minute ?? 0;
     _cadence = task?.cadence ?? AiScheduleCadence.daily;
     _weekday = task?.weekday ?? DateTime.monday;
   }
@@ -492,9 +503,55 @@ class _ScheduleEditorState extends ConsumerState<_ScheduleEditor> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: _time);
-    if (picked == null || !mounted) return;
-    setState(() => _time = picked);
+    var tempHour = _hour;
+    var tempMinute = _minute;
+    final s = S.of(context);
+    final confirmed = await showCupertinoModalPopup<bool>(
+      context: context,
+      builder: (popupContext) => Container(
+        height: 260,
+        color: AppColors.dialogBg(popupContext),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(popupContext, false),
+                    child: Text(s.cancel),
+                  ),
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(popupContext, true),
+                    child: Text(
+                      s.save,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: CupertinoDatePicker(
+                  mode: CupertinoDatePickerMode.time,
+                  use24hFormat: true,
+                  initialDateTime: DateTime(2000, 1, 1, _hour, _minute),
+                  onDateTimeChanged: (dt) {
+                    tempHour = dt.hour;
+                    tempMinute = dt.minute;
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _hour = tempHour;
+      _minute = tempMinute;
+    });
   }
 
   Future<void> _save() async {
@@ -515,7 +572,7 @@ class _ScheduleEditorState extends ConsumerState<_ScheduleEditor> {
       );
       return;
     }
-    final minuteOfDay = _time.hour * 60 + _time.minute;
+    final minuteOfDay = _hour * 60 + _minute;
     final notifier = ref.read(aiSchedulesProvider.notifier);
     final task = widget.task;
     if (task == null) {
@@ -569,29 +626,62 @@ class _ScheduleEditorState extends ConsumerState<_ScheduleEditor> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    TextField(
+                    Text(
+                      s.aiScheduleName,
+                      style: TextStyle(fontSize: 12, color: muted),
+                    ),
+                    const SizedBox(height: 6),
+                    CupertinoTextField(
                       controller: _name,
                       maxLength: AiScheduledTask.maxTitleLength,
                       textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: s.aiScheduleName,
-                        hintText: s.aiScheduleNameHint,
-                        counterText: '',
-                        border: const OutlineInputBorder(),
+                      placeholder: s.aiScheduleNameHint,
+                      placeholderStyle: TextStyle(color: muted, fontSize: 14),
+                      style: TextStyle(
+                        color: AppColors.onScaffold(context),
+                        fontSize: 14,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.fill(context),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.hairline(context),
+                          width: 0.8,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 14),
-                    TextField(
+                    Text(
+                      s.aiSchedulePrompt,
+                      style: TextStyle(fontSize: 12, color: muted),
+                    ),
+                    const SizedBox(height: 6),
+                    CupertinoTextField(
                       controller: _prompt,
                       minLines: 3,
                       maxLines: 6,
                       maxLength: AiScheduledTask.maxPromptLength,
-                      decoration: InputDecoration(
-                        labelText: s.aiSchedulePrompt,
-                        hintText: s.aiSchedulePromptHint,
-                        alignLabelWithHint: true,
-                        counterText: '',
-                        border: const OutlineInputBorder(),
+                      placeholder: s.aiSchedulePromptHint,
+                      placeholderStyle: TextStyle(color: muted, fontSize: 14),
+                      style: TextStyle(
+                        color: AppColors.onScaffold(context),
+                        fontSize: 14,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.fill(context),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.hairline(context),
+                          width: 0.8,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 18),
@@ -600,20 +690,41 @@ class _ScheduleEditorState extends ConsumerState<_ScheduleEditor> {
                       style: TextStyle(fontSize: 12, color: muted),
                     ),
                     const SizedBox(height: 6),
-                    OutlinedButton.icon(
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
                       onPressed: _pickTime,
-                      icon: const Icon(Icons.schedule_rounded, size: 18),
-                      label: Text(
-                        '${_time.hour.toString().padLeft(2, '0')}:'
-                        '${_time.minute.toString().padLeft(2, '0')}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
                         ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        alignment: Alignment.centerLeft,
+                        decoration: BoxDecoration(
+                          color: AppColors.fill(context),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppColors.hairline(context),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              CupertinoIcons.clock_fill,
+                              size: 18,
+                              color: AppColors.accentOf(context),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${_hour.toString().padLeft(2, '0')}:'
+                              '${_minute.toString().padLeft(2, '0')}',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.onScaffold(context),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -652,7 +763,10 @@ class _ScheduleEditorState extends ConsumerState<_ScheduleEditor> {
                       ),
                     ],
                     const SizedBox(height: 22),
-                    FilledButton(onPressed: _save, child: Text(s.save)),
+                    CupertinoButton.filled(
+                      onPressed: _save,
+                      child: Text(s.save),
+                    ),
                     const SizedBox(height: 6),
                   ],
                 ),
@@ -666,48 +780,20 @@ class _ScheduleEditorState extends ConsumerState<_ScheduleEditor> {
 
   Widget _cadenceChip(String label, AiScheduleCadence value) {
     final selected = _cadence == value;
-    final accent = AppColors.accentOf(context);
-    return ChoiceChip(
+    return CupertinoPillChip(
       label: Text(label),
       selected: selected,
-      onSelected: (_) => setState(() => _cadence = value),
-      labelStyle: TextStyle(
-        fontSize: 12.5,
-        color: selected ? accent : AppColors.onScaffold(context),
-      ),
-      selectedColor: accent.withValues(
-        alpha: AppColors.isDark(context) ? 0.20 : 0.14,
-      ),
-      backgroundColor: AppColors.fill(context),
-      side: BorderSide(
-        color: selected ? accent.withValues(alpha: 0.45) : Colors.transparent,
-        width: 0.9,
-      ),
-      showCheckmark: false,
+      onTap: () => setState(() => _cadence = value),
     );
   }
 
   Widget _weekdayChip(String label, int day) {
     final selected = _weekday == day;
-    final accent = AppColors.accentOf(context);
-    return ChoiceChip(
+    return CupertinoPillChip(
       label: Text(label),
       selected: selected,
-      onSelected: (_) => setState(() => _weekday = day),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        color: selected ? accent : AppColors.onScaffold(context),
-      ),
-      selectedColor: accent.withValues(
-        alpha: AppColors.isDark(context) ? 0.20 : 0.14,
-      ),
-      backgroundColor: AppColors.fill(context),
-      side: BorderSide(
-        color: selected ? accent.withValues(alpha: 0.45) : Colors.transparent,
-        width: 0.9,
-      ),
-      showCheckmark: false,
-      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      onTap: () => setState(() => _weekday = day),
     );
   }
 }

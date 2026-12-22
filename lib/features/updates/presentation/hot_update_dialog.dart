@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_version.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/koyze_modal.dart';
 import '../../../l10n/app_strings.dart';
 import '../../download/presentation/download_provider.dart';
@@ -63,6 +65,7 @@ class HotUpdateDialog extends ConsumerStatefulWidget {
 
 class _HotUpdateDialogState extends ConsumerState<HotUpdateDialog> {
   bool _restarting = false;
+  bool _notesExpanded = false;
   PatchRestart? _result;
 
   Future<void> _restart() async {
@@ -116,7 +119,11 @@ class _HotUpdateDialogState extends ConsumerState<HotUpdateDialog> {
               if (patch.next case final next?)
                 Text(
                   s.hotUpdatePatch(next),
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.onScaffold(context),
+                  ),
                 ),
               Text(
                 manualRestart
@@ -127,35 +134,64 @@ class _HotUpdateDialogState extends ConsumerState<HotUpdateDialog> {
                 Text(s.hotUpdateRestartFailed),
               if (_result == PatchRestart.busy) Text(s.hotUpdateRestartBusy),
             ] else if (downloading) ...[
-              const LinearProgressIndicator(),
+              const CupertinoLinearProgress(),
               const SizedBox(height: 10),
               Text(s.hotUpdateDownloading),
             ] else
               Text(failed ? s.hotUpdateDownloadFailed : s.hotUpdateAvailable),
             if (release != null &&
                 release.isCurrent &&
-                release.notes.trim().isNotEmpty)
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: Text(s.hotUpdateReleaseNotes(release.tag)),
-                children: [ReleaseNotes(release.notes)],
+                release.notes.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _notesExpanded = !_notesExpanded),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          s.hotUpdateReleaseNotes(release.tag),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.onScaffold(context),
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        _notesExpanded
+                            ? CupertinoIcons.chevron_up
+                            : CupertinoIcons.chevron_down,
+                        size: 16,
+                        color: AppColors.mutedText(context),
+                      ),
+                    ],
+                  ),
+                ),
               ),
+              if (_notesExpanded) ReleaseNotes(release.notes),
+            ],
           ],
         ),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: _restarting ? null : () => Navigator.pop(context),
             child: Text(
               downloading || manualRestart ? s.close : s.hotUpdateLater,
             ),
           ),
           if (patch.canDownload)
-            FilledButton(
+            CupertinoButton.filled(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               onPressed: () => ref.read(hotUpdateProvider.notifier).download(),
               child: Text(failed ? s.retry : s.hotUpdateDownload),
             ),
           if (patch.needsRestart && !manualRestart)
-            FilledButton(
+            CupertinoButton.filled(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               onPressed: _restarting ? null : _restart,
               child: Text(s.hotUpdateRestart),
             ),

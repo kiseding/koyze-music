@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/root_shell_layout.dart';
@@ -51,11 +52,10 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(cloudSessionProvider);
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: KoyzePageAppBar(title: S.of(context).syncTitle),
-      extendBodyBehindAppBar: true,
-      body: ShellContentFrame(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(title: S.of(context).syncTitle),
+      child: ShellContentFrame(
         child: ListView(
           padding: koyzeAppBarContentPadding(
             context,
@@ -66,9 +66,13 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
             _card(
               child: Column(
                 children: [
-                  ListTile(
+                  CupertinoListTile(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                     leading: const SettingsRowIconBadge(
-                      icon: Icons.dns_outlined,
+                      icon: CupertinoIcons.tray_2,
                     ),
                     title: Text(
                       S.of(context).workersServer,
@@ -90,24 +94,28 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                       ),
                     ),
                     trailing: Icon(
-                      Icons.edit_outlined,
+                      CupertinoIcons.pencil,
                       color: AppColors.mutedText(context),
                       size: 18,
                     ),
                     onTap: _editServerUrl,
                   ),
-                  Divider(
+                  CupertinoDivider(
                     height: 1,
                     thickness: 0.6,
                     indent: 58,
                     endIndent: 16,
                     color: AppColors.hairline(context),
                   ),
-                  ListTile(
+                  CupertinoListTile(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                     leading: SettingsRowIconBadge(
                       icon: session.loggedIn
-                          ? Icons.cloud_done_rounded
-                          : Icons.cloud_off_rounded,
+                          ? CupertinoIcons.cloud
+                          : CupertinoIcons.wifi_slash,
                       tone: session.loggedIn
                           ? AppColors.success
                           : AppColors.mutedText(context),
@@ -163,8 +171,8 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                       padding: const EdgeInsets.only(top: 1),
                       child: Icon(
                         _messageIsError
-                            ? Icons.error_outline_rounded
-                            : Icons.info_outline_rounded,
+                            ? CupertinoIcons.exclamationmark_circle
+                            : CupertinoIcons.info_circle,
                         size: 16,
                         color: _messageIsError
                             ? AppColors.error
@@ -224,12 +232,10 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    ClipRRect(
+                    CupertinoLinearProgress(
+                      minHeight: 4,
+                      backgroundColor: AppColors.fill2(context),
                       borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        minHeight: 4,
-                        backgroundColor: AppColors.fill2(context),
-                      ),
                     ),
                   ],
                 ),
@@ -323,11 +329,11 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
             ),
             const SizedBox(height: 10),
             row(
-              Icons.cloud_done_rounded,
+              CupertinoIcons.cloud,
               s.syncScopeIncluded,
               AppColors.accentOf(context),
             ),
-            row(Icons.smartphone_rounded, s.syncScopeLocalOnly, muted),
+            row(CupertinoIcons.device_phone_portrait, s.syncScopeLocalOnly, muted),
           ],
         ),
       ),
@@ -352,72 +358,99 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(
-                    Icons.account_circle_rounded,
+                    CupertinoIcons.person_crop_circle,
                     color: AppColors.accentOf(context),
                     size: 26,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(
-                        value: true,
-                        label: Text(S.of(context).login),
-                        icon: const Icon(Icons.login_rounded, size: 17),
-                      ),
-                      ButtonSegment(
-                        value: false,
-                        label: Text(S.of(context).register),
-                        icon: const Icon(
-                          Icons.person_add_alt_1_rounded,
-                          size: 17,
+                  child: CupertinoSlidingSegmentedControl<bool>(
+                    groupValue: _isLoginMode,
+                    children: {
+                      true: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          S.of(context).login,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: _isLoginMode
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: _isLoginMode
+                                ? AppColors.onScaffold(context)
+                                : AppColors.secondaryText(context),
+                          ),
                         ),
                       ),
-                    ],
-                    selected: {_isLoginMode},
-                    onSelectionChanged: (v) {
-                      HapticFeedback.selectionClick();
-                      setState(() => _isLoginMode = v.first);
+                      false: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          S.of(context).register,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: !_isLoginMode
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: !_isLoginMode
+                                ? AppColors.onScaffold(context)
+                                : AppColors.secondaryText(context),
+                          ),
+                        ),
+                      ),
                     },
-                    style: SegmentedButton.styleFrom(
-                      minimumSize: const Size(0, 42),
-                      selectedBackgroundColor: AppColors.accentOf(
-                        context,
-                      ).withValues(alpha: 0.16),
-                      selectedForegroundColor: AppColors.accentTextOf(context),
-                      foregroundColor: AppColors.secondaryText(context),
-                      side: BorderSide(color: AppColors.hairline(context)),
-                    ),
+                    onValueChanged: (v) {
+                      if (v == null) return;
+                      HapticFeedback.selectionClick();
+                      setState(() => _isLoginMode = v);
+                    },
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            TextField(
+            CupertinoTextField(
               controller: _userCtrl,
               focusNode: _userFocus,
               textInputAction: TextInputAction.next,
               onSubmitted: (_) => _passFocus.requestFocus(),
               enableInteractiveSelection: true,
               contextMenuBuilder: (context, state) =>
-                  AdaptiveTextSelectionToolbar.editableText(
+                  CupertinoAdaptiveTextSelectionToolbar.editableText(
                     editableTextState: state,
                   ),
-              style: TextStyle(color: AppColors.onScaffold(context)),
-              decoration: InputDecoration(
-                labelText: S.of(context).username,
-                prefixIcon: Icon(
-                  Icons.person_outline_rounded,
+              style: TextStyle(
+                color: AppColors.onScaffold(context),
+                fontSize: 14,
+              ),
+              placeholder: S.of(context).username,
+              placeholderStyle: TextStyle(
+                color: AppColors.mutedText(context),
+                fontSize: 14,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.fill(context),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.hairline(context)),
+              ),
+              prefix: Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Icon(
+                  CupertinoIcons.person,
                   color: AppColors.mutedText(context),
-                  size: 20,
+                  size: 18,
                 ),
-                labelStyle: TextStyle(color: AppColors.mutedText(context)),
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
+            CupertinoTextField(
               controller: _passCtrl,
               focusNode: _passFocus,
               textInputAction: TextInputAction.done,
@@ -427,63 +460,82 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               obscureText: _obscurePass,
               enableInteractiveSelection: true,
               contextMenuBuilder: (context, state) =>
-                  AdaptiveTextSelectionToolbar.editableText(
+                  CupertinoAdaptiveTextSelectionToolbar.editableText(
                     editableTextState: state,
                   ),
-              style: TextStyle(color: AppColors.onScaffold(context)),
-              decoration: InputDecoration(
-                labelText: S.of(context).password,
-                prefixIcon: Icon(
-                  Icons.lock_outline_rounded,
+              style: TextStyle(
+                color: AppColors.onScaffold(context),
+                fontSize: 14,
+              ),
+              placeholder: S.of(context).password,
+              placeholderStyle: TextStyle(
+                color: AppColors.mutedText(context),
+                fontSize: 14,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.fill(context),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.hairline(context)),
+              ),
+              prefix: Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Icon(
+                  CupertinoIcons.lock,
                   color: AppColors.mutedText(context),
-                  size: 20,
+                  size: 18,
                 ),
-                suffixIcon: FxIconButton(
-                  tooltip: _obscurePass
-                      ? S.of(context).showPassword
-                      : S.of(context).hidePassword,
-                  icon: Icon(
-                    _obscurePass
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    size: 19,
-                    color: AppColors.mutedText(context),
-                  ),
-                  onPressed: () => setState(() => _obscurePass = !_obscurePass),
+              ),
+              suffix: FxIconButton(
+                tooltip: _obscurePass
+                    ? S.of(context).showPassword
+                    : S.of(context).hidePassword,
+                icon: Icon(
+                  _obscurePass
+                      ? CupertinoIcons.eye
+                      : CupertinoIcons.eye_slash,
+                  size: 19,
+                  color: AppColors.mutedText(context),
                 ),
-                labelStyle: TextStyle(color: AppColors.mutedText(context)),
+                onPressed: () => setState(() => _obscurePass = !_obscurePass),
               ),
             ),
             const SizedBox(height: 14),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(46),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              onPressed: _busy ? null : _submitAuth,
-              icon: _busy
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: AppLoadingIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.onAccentOf(context),
+            SizedBox(
+              height: 46,
+              child: CupertinoButton.filled(
+                borderRadius: BorderRadius.circular(14),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                onPressed: _busy ? null : _submitAuth,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (_busy)
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: AppLoadingIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.onAccentOf(context),
+                        ),
+                      )
+                    else
+                      Icon(
+                        _isLoginMode
+                            ? CupertinoIcons.square_arrow_right
+                            : CupertinoIcons.person_badge_plus_fill,
+                        size: 18,
                       ),
-                    )
-                  : Icon(
-                      _isLoginMode
-                          ? Icons.login_rounded
-                          : Icons.person_add_alt_1_rounded,
-                      size: 18,
+                    const SizedBox(width: 8),
+                    Text(
+                      _busy
+                          ? S.of(context).pleaseWait
+                          : (_isLoginMode
+                                ? S.of(context).login
+                                : S.of(context).register),
                     ),
-              label: Text(
-                _busy
-                    ? S.of(context).pleaseWait
-                    : (_isLoginMode
-                          ? S.of(context).login
-                          : S.of(context).register),
+                  ],
+                ),
               ),
             ),
           ],
@@ -502,8 +554,9 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
         ),
         _card(
-          child: ListTile(
-            leading: const SettingsRowIconBadge(icon: Icons.sync_rounded),
+          child: CupertinoListTile(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            leading: const SettingsRowIconBadge(icon: CupertinoIcons.arrow_2_circlepath),
             title: Text(
               S.of(context).syncNow,
               style: TextStyle(
@@ -522,7 +575,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               ),
             ),
             trailing: Icon(
-              Icons.chevron_right_rounded,
+              CupertinoIcons.chevron_right,
               color: AppColors.mutedText(context),
             ),
             onTap: _busy ? null : _runSync,
@@ -615,9 +668,10 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
 
   Widget _buildLogout() {
     return _card(
-      child: ListTile(
+      child: CupertinoListTile(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         leading: const SettingsRowIconBadge(
-          icon: Icons.logout_rounded,
+          icon: CupertinoIcons.square_arrow_left,
           tone: AppColors.error,
         ),
         title: Text(
@@ -648,9 +702,10 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
 
   Widget _buildAdminSection() {
     return _card(
-      child: ListTile(
+      child: CupertinoListTile(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         leading: const SettingsRowIconBadge(
-          icon: Icons.admin_panel_settings_rounded,
+          icon: CupertinoIcons.shield_lefthalf_fill,
         ),
         title: Text(
           S.of(context).userAdmin,
@@ -665,7 +720,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
           style: TextStyle(color: AppColors.mutedText(context), fontSize: 12),
         ),
         trailing: Icon(
-          Icons.chevron_right_rounded,
+          CupertinoIcons.chevron_right,
           color: AppColors.mutedText(context),
         ),
         onTap: _busy ? null : _openAdminUsers,
@@ -688,18 +743,17 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
             child: SyncServerField(
               initialAddress: address,
               onChanged: (value) => address = value,
-              decoration: InputDecoration(
-                hintStyle: TextStyle(color: AppColors.mutedText(context)),
-              ),
               onSubmitted: () => Navigator.pop(ctx, address),
             ),
           ),
           actions: [
-            TextButton(
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               onPressed: () => Navigator.pop(ctx),
               child: Text(S.of(context).cancel),
             ),
-            FilledButton(
+            CupertinoButton.filled(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               onPressed: () => Navigator.pop(ctx, address),
               child: Text(S.of(context).save),
             ),

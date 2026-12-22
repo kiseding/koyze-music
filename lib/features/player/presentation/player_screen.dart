@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +23,7 @@ import '../../../core/theme/glass_config.dart';
 import '../../../core/theme/system_bars.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/artwork_image.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/fx_icon_button.dart';
@@ -1357,14 +1358,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final miniButtons = ref.watch(miniPlayerSettingsProvider).controls;
 
     if (currentMusic == null) {
-      return Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: Center(
+      return CupertinoPageScaffold(
+        backgroundColor: AppColors.scaffold(context),
+        child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
-                Icons.music_note,
+                CupertinoIcons.music_note,
                 size: 64,
                 color: AppColors.mutedText(context),
               ),
@@ -1707,7 +1708,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       boxShadow: lyricCollapsing
                           ? [
                               BoxShadow(
-                                color: Colors.black.withValues(
+                                color: CupertinoColors.black.withValues(
                                   alpha:
                                       (AppColors.isDark(context)
                                           ? 0.40
@@ -1775,7 +1776,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     return _FullPlayerArtworkSwitcher(
       artwork: artwork,
       backwards: _coverBackwards,
-      child: Theme.of(context).brightness == Brightness.dark
+      child: CupertinoTheme.brightnessOf(context) == Brightness.dark
           ? DarkSystemBars(child: playerContent)
           : playerContent,
     );
@@ -1796,15 +1797,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     double dismissThreshold,
     double chromeFade,
   ) {
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Material(
-        // 背景和正文一起进 RepaintBoundary，抓图才能一次拿到完整一页；
-        // 外层 morph 只负责矩形、阴影和位图缩放。
-        color: Colors.transparent,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
+    return CupertinoPageScaffold(
+      backgroundColor: kTransparent,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
             IgnorePointer(child: _PlayerCoverBackdrop(artwork: artwork)),
             SafeArea(
               minimum: landscape
@@ -2072,7 +2069,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ),
           ],
         ),
-      ),
     );
   }
 
@@ -2176,11 +2172,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }) {
     final isDark = AppColors.isDark(context);
     final pillColor = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : Colors.black.withValues(alpha: 0.06);
+        ? CupertinoColors.white.withValues(alpha: 0.10)
+        : CupertinoColors.black.withValues(alpha: 0.06);
     final pillBorder = isDark
-        ? Colors.white.withValues(alpha: 0.14)
-        : Colors.black.withValues(alpha: 0.08);
+        ? CupertinoColors.white.withValues(alpha: 0.14)
+        : CupertinoColors.black.withValues(alpha: 0.08);
     final iconColor = AppColors.onScaffold(context).withValues(alpha: 0.86);
     final accent = AppColors.accentOf(context);
     final accentText = AppColors.accentTextOf(context);
@@ -2214,7 +2210,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             decoration: BoxDecoration(
               color: active
                   ? accent.withValues(alpha: isDark ? 0.24 : 0.16)
-                  : Colors.transparent,
+                  : const Color(0x00000000),
               borderRadius: BorderRadius.circular(999),
             ),
             child: Row(
@@ -2251,7 +2247,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               onTap: _dismissPlayer,
               child: circularChromeButton(
                 child: Icon(
-                  Icons.keyboard_arrow_down_rounded,
+                  CupertinoIcons.chevron_down,
                   color: iconColor,
                   size: 22,
                 ),
@@ -2268,10 +2264,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    segmentPill(0, Icons.lyrics_outlined, S.of(context).lyrics),
+                    segmentPill(0, CupertinoIcons.text_quote, S.of(context).lyrics),
                     segmentPill(
                       1,
-                      Icons.queue_music_rounded,
+                      CupertinoIcons.list_bullet,
                       S.of(context).queue,
                     ),
                   ],
@@ -2284,7 +2280,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               onTap: () => _showMoreMenu(context, music),
               child: circularChromeButton(
                 child: Icon(
-                  Icons.more_vert_rounded,
+                  CupertinoIcons.ellipsis,
                   color: iconColor,
                   size: 20,
                 ),
@@ -2331,7 +2327,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 ),
                 curve: MotionCurve.iosSpring,
                 child: Icon(
-                  Icons.keyboard_arrow_down_rounded,
+                  CupertinoIcons.chevron_down,
                   color: iconColor,
                   size: 22,
                 ),
@@ -2361,7 +2357,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             scale: 0.9,
             onTap: () => _showMoreMenu(context, music),
             child: circularChromeButton(
-              child: Icon(Icons.more_vert_rounded, color: iconColor, size: 20),
+              child: Icon(CupertinoIcons.ellipsis, color: iconColor, size: 20),
             ),
           ),
         ],
@@ -2509,13 +2505,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     key: const ValueKey('studio-player-right-stage'),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? Colors.white.withValues(alpha: 0.05)
-                          : Colors.white.withValues(alpha: 0.36),
+                          ? CupertinoColors.white.withValues(alpha: 0.05)
+                          : CupertinoColors.white.withValues(alpha: 0.36),
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(
                         color: isDark
-                            ? Colors.white.withValues(alpha: 0.10)
-                            : Colors.black.withValues(alpha: 0.06),
+                            ? CupertinoColors.white.withValues(alpha: 0.10)
+                            : CupertinoColors.black.withValues(alpha: 0.06),
                         width: 0.8,
                       ),
                     ),
@@ -2656,13 +2652,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 key: const ValueKey('studio-player-right-stage'),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : Colors.white.withValues(alpha: 0.36),
+                      ? CupertinoColors.white.withValues(alpha: 0.05)
+                      : CupertinoColors.white.withValues(alpha: 0.36),
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
                     color: isDark
-                        ? Colors.white.withValues(alpha: 0.10)
-                        : Colors.black.withValues(alpha: 0.06),
+                        ? CupertinoColors.white.withValues(alpha: 0.10)
+                        : CupertinoColors.black.withValues(alpha: 0.06),
                     width: 0.8,
                   ),
                 ),
@@ -2939,9 +2935,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     ),
                     const SizedBox(height: 6),
                     if (music.singer.trim().isNotEmpty)
-                      InkWell(
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: () => _openArtist(music),
-                        borderRadius: BorderRadius.circular(4),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Row(
@@ -2961,7 +2957,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               ),
                               const SizedBox(width: 2),
                               Icon(
-                                Icons.chevron_right_rounded,
+                                CupertinoIcons.chevron_right,
                                 size: 15,
                                 color: AppColors.accentOf(
                                   context,
@@ -3011,7 +3007,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             child: Padding(
               padding: const EdgeInsets.all(10),
               child: Icon(
-                Icons.download_rounded,
+                CupertinoIcons.arrow_down_to_line,
                 color: AppColors.secondaryText(context),
                 size: 24,
               ),
@@ -3096,9 +3092,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     ),
                     const SizedBox(height: 4),
                     if (music.singer.trim().isNotEmpty)
-                      InkWell(
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: () => _openArtist(music),
-                        borderRadius: BorderRadius.circular(4),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -3117,7 +3113,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             ),
                             const SizedBox(width: 2),
                             Icon(
-                              Icons.chevron_right_rounded,
+                              CupertinoIcons.chevron_right,
                               size: 14,
                               color: AppColors.accentOf(
                                 context,
@@ -3342,7 +3338,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             child: Padding(
               padding: EdgeInsets.all(spacious ? 12 : 8),
               child: Icon(
-                Icons.skip_previous_rounded,
+                CupertinoIcons.backward_end_fill,
                 color: AppColors.onScaffold(context),
                 size: spacious ? 38 : (tightCompact ? 30 : 34),
               ),
@@ -3364,7 +3360,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             child: Padding(
               padding: EdgeInsets.all(spacious ? 12 : 8),
               child: Icon(
-                Icons.skip_next_rounded,
+                CupertinoIcons.forward_end_fill,
                 color: AppColors.onScaffold(context),
                 size: spacious ? 38 : (tightCompact ? 30 : 34),
               ),
@@ -3380,7 +3376,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             child: Padding(
               padding: EdgeInsets.all(spacious ? 13 : 11),
               child: Icon(
-                Icons.queue_music_rounded,
+                CupertinoIcons.list_bullet,
                 color: AppColors.mutedText(context),
                 size: spacious ? 24 : 22,
               ),
@@ -3408,7 +3404,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ),
             koyzeSheetActionGap,
             KoyzeSheetAction(
-              icon: Icons.info_outline_rounded,
+              icon: CupertinoIcons.info_circle,
               label: S.of(context).songInfo,
               onTap: () {
                 Navigator.pop(context);
@@ -3416,7 +3412,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               },
             ),
             KoyzeSheetAction(
-              icon: Icons.favorite_border_rounded,
+              icon: CupertinoIcons.heart,
               label: S.of(context).favorite,
               onTap: () async {
                 // pop 之后 sheet 的 context 即失效，先在同步段取出文案。
@@ -3434,7 +3430,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               },
             ),
             KoyzeSheetAction(
-              icon: Icons.thumb_down_alt_outlined,
+              icon: CupertinoIcons.hand_thumbsdown,
               label: S.of(context).dislikeAndSkip,
               onTap: () async {
                 // pop 之后 sheet 的 context 即失效，先在同步段取出文案。
@@ -3460,7 +3456,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               },
             ),
             KoyzeSheetAction(
-              icon: Icons.playlist_add_rounded,
+              icon: CupertinoIcons.text_badge_plus,
               label: S.of(context).addToPlaylist,
               onTap: () {
                 Navigator.pop(context);
@@ -3468,7 +3464,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               },
             ),
             KoyzeSheetAction(
-              icon: Icons.download_rounded,
+              icon: CupertinoIcons.arrow_down_to_line,
               label: S.of(context).download,
               onTap: () async {
                 // pop 之后 sheet 的 context 即失效，先在同步段取出文案。
@@ -3491,7 +3487,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               },
             ),
             KoyzeSheetAction(
-              icon: Icons.share_rounded,
+              icon: CupertinoIcons.share,
               label: S.of(context).lyricShare,
               onTap: () {
                 Navigator.pop(context);
@@ -3499,7 +3495,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               },
             ),
             KoyzeSheetAction(
-              icon: Icons.speed_rounded,
+              icon: CupertinoIcons.speedometer,
               label:
                   '${S.of(context).playbackSpeed} · '
                   '${playbackSpeedLabel(ref.watch(playbackSpeedProvider))}',
@@ -3509,7 +3505,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               },
             ),
             KoyzeSheetAction(
-              icon: Icons.music_note_outlined,
+              icon: CupertinoIcons.music_note,
               label:
                   '${S.of(context).pitch} · '
                   '${pitchSemitonesLabel(ref.watch(pitchSemitonesProvider))}',
@@ -3540,7 +3536,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               child: Row(
                 children: [
                   Icon(
-                    Icons.speed_rounded,
+                    CupertinoIcons.speedometer,
                     color: AppColors.accentOf(context),
                     size: 20,
                   ),
@@ -3596,7 +3592,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   child: Row(
                     children: [
                       Icon(
-                        Icons.music_note_outlined,
+                        CupertinoIcons.music_note,
                         color: AppColors.accentOf(context),
                         size: 20,
                       ),
@@ -3622,12 +3618,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     ],
                   ),
                 ),
-                Slider(
-                  value: semitones.clamp(-12.0, 12.0).toDouble(),
-                  min: -12,
-                  max: 12,
-                  divisions: 48,
-                  onChanged: set,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: CupertinoSlider(
+                      value: semitones.clamp(-12.0, 12.0).toDouble(),
+                      min: -12,
+                      max: 12,
+                      divisions: 48,
+                      activeColor: AppColors.accentOf(context),
+                      onChanged: set,
+                    ),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -3695,20 +3698,10 @@ class _PitchPresetChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppColors.accentOf(context);
-    return ChoiceChip(
+    return CupertinoPillChip(
       label: Text(label),
       selected: selected,
-      onSelected: (_) => onTap(),
-      showCheckmark: false,
-      labelStyle: TextStyle(
-        fontSize: 13,
-        color: selected ? accent : AppColors.onScaffold(context),
-      ),
-      selectedColor: accent.withValues(alpha: 0.16),
-      side: BorderSide(
-        color: selected ? accent : AppColors.cardBorder(context),
-      ),
+      onTap: onTap,
     );
   }
 }
@@ -3727,10 +3720,9 @@ class _SpeedTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      dense: true,
-      minTileHeight: 48,
+    return CupertinoListTile(
       onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       title: Text(
         playbackSpeedLabel(speed),
         style: TextStyle(
@@ -3742,7 +3734,7 @@ class _SpeedTile extends StatelessWidget {
         ),
       ),
       trailing: selected
-          ? Icon(Icons.check_rounded, color: AppColors.accentOf(context))
+          ? Icon(CupertinoIcons.checkmark, color: AppColors.accentOf(context))
           : null,
     );
   }
@@ -3754,7 +3746,7 @@ void showPlaybackQueue(BuildContext context, PlayerService playerService) {
   showKoyzeSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
+    backgroundColor: const Color(0x00000000),
     builder: (context) {
       final itemCount = playerService.currentLazyPlaylistSongCount > 0
           ? playerService.currentLazyPlaylistSongCount
@@ -3774,15 +3766,12 @@ void showPlaybackQueue(BuildContext context, PlayerService playerService) {
           // 弹层是独立路由，不能复用下层播放器的采样键。
           shareBackdrop: false,
           boxShadow: const <BoxShadow>[],
-          child: Material(
-            color: Colors.transparent,
-            child: _PlaybackQueueSheet(
-              queue: queue,
-              currentIndex: currentIndex,
-              playerService: playerService,
-              lazyPlaylistId: playerService.currentLazyPlaylistId,
-              dragScrollController: scrollController,
-            ),
+          child: _PlaybackQueueSheet(
+            queue: queue,
+            currentIndex: currentIndex,
+            playerService: playerService,
+            lazyPlaylistId: playerService.currentLazyPlaylistId,
+            dragScrollController: scrollController,
           ),
         ),
       );
@@ -3884,33 +3873,29 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
     return Padding(
       padding: const EdgeInsets.only(right: 12),
       child: Center(
-        child: Tooltip(
+        child: CupertinoTooltip(
           message: S.of(context).playNext,
-          excludeFromSemantics: true,
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkResponse(
-              onTap: onPressed,
-              radius: 22,
-              child: SizedBox.square(
-                dimension: 48,
-                child: Center(
-                  child: SizedBox.square(
-                    dimension: 40,
-                    child: GlassSurface(
-                      style: AppGlassStyle.chrome,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.fromBorderSide(
-                        AppGlass.hairline(context, emphasized: true),
-                      ),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onPressed,
+            child: SizedBox.square(
+              dimension: 48,
+              child: Center(
+                child: SizedBox.square(
+                  dimension: 40,
+                  child: GlassSurface(
+                    style: AppGlassStyle.chrome,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.fromBorderSide(
+                      AppGlass.hairline(context, emphasized: true),
+                    ),
+                    color: accent,
+                    alphaScale: 0.55,
+                    shareBackdrop: false,
+                    child: Icon(
+                      CupertinoIcons.forward_end_fill,
+                      size: 26,
                       color: accent,
-                      alphaScale: 0.55,
-                      shareBackdrop: false,
-                      child: Icon(
-                        Icons.skip_next_rounded,
-                        size: 26,
-                        color: accent,
-                      ),
                     ),
                   ),
                 ),
@@ -4116,78 +4101,92 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                       globalIndex,
                       item,
                     ),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 1,
-                      ),
-                      child: ListTile(
-                        tileColor: isPlaying
-                            ? AppColors.accentOf(
-                                context,
-                              ).withValues(alpha: isDark ? 0.14 : 0.09)
-                            : null,
-                        dense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onLongPress: _startEditing,
+                      onTap: loading
+                          ? null
+                          : () async {
+                              await _playAt(globalIndex);
+                              if (context.mounted) Navigator.pop(context);
+                            },
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 1,
                         ),
-                        shape: RoundedRectangleBorder(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        constraints: const BoxConstraints(
+                          minHeight: _queueTileHeight - 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isPlaying
+                              ? AppColors.accentOf(
+                                  context,
+                                ).withValues(alpha: isDark ? 0.14 : 0.09)
+                              : null,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        minTileHeight: _queueTileHeight - 2,
-                        leading: SizedBox(
-                          width: 28,
-                          child: Center(
-                            child: isPlaying
-                                ? Icon(
-                                    Icons.play_arrow_rounded,
-                                    color: accentText,
-                                    size: 20,
-                                  )
-                                : Text(
-                                    '${globalIndex + 1}',
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 28,
+                              child: Center(
+                                child: isPlaying
+                                    ? Icon(
+                                        CupertinoIcons.play_fill,
+                                        color: accentText,
+                                        size: 20,
+                                      )
+                                    : Text(
+                                        '${globalIndex + 1}',
+                                        style: TextStyle(
+                                          color: AppColors.mutedText(context),
+                                          fontSize: 13,
+                                          fontFeatures: AppText.tabular,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.name,
+                                    style: TextStyle(
+                                      color: isPlaying
+                                          ? accentText
+                                          : AppColors.onScaffold(context),
+                                      fontSize: 14,
+                                      fontWeight: isPlaying
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    item.singer,
                                     style: TextStyle(
                                       color: AppColors.mutedText(context),
-                                      fontSize: 13,
-                                      fontFeatures: AppText.tabular,
+                                      fontSize: 12,
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                          ),
+                                ],
+                              ),
+                            ),
+                            FavoriteButton(
+                              song: item,
+                              isFavorite: isFavoriteMusic(item, favoriteSongs),
+                            ),
+                          ],
                         ),
-                        title: Text(
-                          item.name,
-                          style: TextStyle(
-                            color: isPlaying
-                                ? accentText
-                                : AppColors.onScaffold(context),
-                            fontSize: 14,
-                            fontWeight: isPlaying
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          item.singer,
-                          style: TextStyle(
-                            color: AppColors.mutedText(context),
-                            fontSize: 12,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: FavoriteButton(
-                          song: item,
-                          isFavorite: isFavoriteMusic(item, favoriteSongs),
-                        ),
-                        onLongPress: _startEditing,
-                        onTap: loading
-                            ? null
-                            : () async {
-                                await _playAt(globalIndex);
-                                if (context.mounted) Navigator.pop(context);
-                              },
                       ),
                     ),
                   );
@@ -4200,7 +4199,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
               top: 0,
               left: 0,
               right: 0,
-              child: LinearProgressIndicator(minHeight: 2),
+              child: CupertinoLinearProgress(minHeight: 2),
             ),
           Positioned(
             left: 0,
@@ -4320,7 +4319,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
               tooltip: s.queueEditTitle,
               onPressed: _startEditing,
               icon: Icon(
-                Icons.edit_rounded,
+                CupertinoIcons.pencil,
                 size: 19,
                 color: AppColors.secondaryText(context),
               ),
@@ -4335,22 +4334,22 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
     final s = S.of(context);
     return KoyzeSheetTitle(
       title: s.queueEditTitle,
-      action: TextButton(
+      action: CupertinoButton(
         onPressed: _finishEditing,
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.accentTextOf(context),
-          minimumSize: const Size(0, 36),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          shape: const StadiumBorder(),
-          backgroundColor: AppColors.accentOf(
-            context,
-          ).withValues(alpha: AppColors.isDark(context) ? 0.16 : 0.11),
-          textStyle: const TextStyle(
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        borderRadius: BorderRadius.circular(999),
+        color: AppColors.accentOf(
+          context,
+        ).withValues(alpha: AppColors.isDark(context) ? 0.16 : 0.11),
+        child: Text(
+          s.editDone,
+          style: TextStyle(
+            color: AppColors.accentTextOf(context),
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
           ),
         ),
-        child: Text(s.editDone),
       ),
       onClose: () => Navigator.pop(context),
       closeTooltip: s.close,
@@ -4370,88 +4369,102 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
           if (_editItems.isEmpty)
             Expanded(
               child: EmptyWidget(
-                icon: Icons.queue_music_rounded,
+                icon: CupertinoIcons.list_bullet,
                 message: s.queueEmpty,
               ),
             )
           else
             Expanded(
-              child: ReorderableListView.builder(
-                scrollController: _queueScrollController,
-                buildDefaultDragHandles: false,
+              child: ReorderableList(
+                controller: _queueScrollController,
                 padding: EdgeInsets.only(bottom: bottomPad),
                 itemCount: _editItems.length,
                 onReorderItem: _moveEditItem,
                 itemBuilder: (context, index) {
                   final item = _editItems[index];
                   final isPlaying = index == _editCurrentIndex;
-                  return ListTile(
+                  return Container(
                     key: ObjectKey(item),
-                    dense: true,
-                    contentPadding: const EdgeInsets.only(left: 6, right: 10),
-                    minTileHeight: _queueTileHeight,
-                    leading: ReorderableDragStartListener(
-                      index: index,
-                      child: SizedBox(
-                        width: 44,
-                        height: 48,
-                        child: Center(
-                          child: Icon(
-                            Icons.drag_handle_rounded,
-                            color: muted,
-                            size: 22,
-                          ),
-                        ),
-                      ),
+                    constraints: const BoxConstraints(
+                      minHeight: _queueTileHeight,
                     ),
-                    title: Text(
-                      item.title,
-                      style: TextStyle(
-                        color: isPlaying
-                            ? accentText
-                            : AppColors.onScaffold(context),
-                        fontSize: 14,
-                        fontWeight: isPlaying
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      item.artist ?? '',
-                      style: TextStyle(color: muted, fontSize: 12),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    padding: const EdgeInsets.only(left: 6, right: 10),
+                    child: Row(
                       children: [
-                        FxIconButton(
-                          tooltip: s.playNext,
-                          onPressed: () {
-                            HapticFeedback.selectionClick();
-                            _playNextFromEdit(index);
-                          },
-                          icon: Icon(
-                            Icons.skip_next_rounded,
-                            color: muted,
-                            size: 22,
-                          ),
-                        ),
-                        if (!isPlaying)
-                          FxIconButton(
-                            tooltip: s.removeFromQueue,
-                            onPressed: () {
-                              HapticFeedback.selectionClick();
-                              _removeEditItem(index);
-                            },
-                            icon: Icon(
-                              Icons.remove_circle_outline_rounded,
-                              color: AppColors.error.withValues(alpha: 0.85),
-                              size: 20,
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: SizedBox(
+                            width: 44,
+                            height: 48,
+                            child: Center(
+                              child: Icon(
+                                CupertinoIcons.line_horizontal_3,
+                                color: muted,
+                                size: 22,
+                              ),
                             ),
                           ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.title,
+                                style: TextStyle(
+                                  color: isPlaying
+                                      ? accentText
+                                      : AppColors.onScaffold(context),
+                                  fontSize: 14,
+                                  fontWeight: isPlaying
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                item.artist ?? '',
+                                style: TextStyle(color: muted, fontSize: 12),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FxIconButton(
+                              tooltip: s.playNext,
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                _playNextFromEdit(index);
+                              },
+                              icon: Icon(
+                                CupertinoIcons.forward_end_fill,
+                                color: muted,
+                                size: 22,
+                              ),
+                            ),
+                            if (!isPlaying)
+                              FxIconButton(
+                                tooltip: s.removeFromQueue,
+                                onPressed: () {
+                                  HapticFeedback.selectionClick();
+                                  _removeEditItem(index);
+                                },
+                                icon: Icon(
+                                  CupertinoIcons.minus_circle,
+                                  color: AppColors.error.withValues(alpha: 0.85),
+                                  size: 20,
+                                ),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
                   );
@@ -4486,8 +4499,8 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
             Expanded(
               child: EmptyWidget(
                 icon: fallbackReason == null
-                    ? Icons.queue_music_rounded
-                    : Icons.error_outline_rounded,
+                    ? CupertinoIcons.list_bullet
+                    : CupertinoIcons.exclamationmark_circle,
                 iconColor: fallbackReason == null ? null : AppColors.error,
                 message: fallbackReason == null
                     ? S.of(context).queueEmpty
@@ -4525,81 +4538,105 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                               queueIndex,
                               item,
                             ),
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 1,
-                              ),
-                              child: ListTile(
-                                tileColor: isPlaying
-                                    ? AppColors.accentOf(
-                                        context,
-                                      ).withValues(alpha: isDark ? 0.14 : 0.09)
-                                    : null,
-                                dense: true,
-                                contentPadding: const EdgeInsets.symmetric(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onLongPress: _startEditing,
+                              onTap: () async {
+                                await _playAt(queueIndex);
+                                if (context.mounted) Navigator.pop(context);
+                              },
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 1,
+                                ),
+                                padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
                                 ),
-                                shape: RoundedRectangleBorder(
+                                constraints: const BoxConstraints(
+                                  minHeight: _queueTileHeight - 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isPlaying
+                                      ? AppColors.accentOf(
+                                          context,
+                                        ).withValues(
+                                          alpha: isDark ? 0.14 : 0.09,
+                                        )
+                                      : null,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                minTileHeight: _queueTileHeight - 2,
-                                leading: SizedBox(
-                                  width: 28,
-                                  child: Center(
-                                    child: isPlaying
-                                        ? Icon(
-                                            Icons.play_arrow_rounded,
-                                            color: accentText,
-                                            size: 20,
-                                          )
-                                        : Text(
-                                            '${queueIndex + 1}',
+                                child: Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 28,
+                                      child: Center(
+                                        child: isPlaying
+                                            ? Icon(
+                                                CupertinoIcons.play_fill,
+                                                color: accentText,
+                                                size: 20,
+                                              )
+                                            : Text(
+                                                '${queueIndex + 1}',
+                                                style: TextStyle(
+                                                  color: AppColors.mutedText(
+                                                    context,
+                                                  ),
+                                                  fontSize: 13,
+                                                  fontFeatures: AppText.tabular,
+                                                ),
+                                              ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            item.title,
+                                            style: TextStyle(
+                                              color: isPlaying
+                                                  ? accentText
+                                                  : AppColors.onScaffold(
+                                                      context,
+                                                    ),
+                                              fontSize: 14,
+                                              fontWeight: isPlaying
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w500,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            item.artist ?? '',
                                             style: TextStyle(
                                               color: AppColors.mutedText(
                                                 context,
                                               ),
-                                              fontSize: 13,
-                                              fontFeatures: AppText.tabular,
+                                              fontSize: 12,
                                             ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                  ),
+                                        ],
+                                      ),
+                                    ),
+                                    FavoriteButton(
+                                      song: song,
+                                      isFavorite: isFavoriteMusic(
+                                        song,
+                                        favoriteSongs,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                title: Text(
-                                  item.title,
-                                  style: TextStyle(
-                                    color: isPlaying
-                                        ? accentText
-                                        : AppColors.onScaffold(context),
-                                    fontSize: 14,
-                                    fontWeight: isPlaying
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                subtitle: Text(
-                                  item.artist ?? '',
-                                  style: TextStyle(
-                                    color: AppColors.mutedText(context),
-                                    fontSize: 12,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                trailing: FavoriteButton(
-                                  song: song,
-                                  isFavorite: isFavoriteMusic(
-                                    song,
-                                    favoriteSongs,
-                                  ),
-                                ),
-                                onLongPress: _startEditing,
-                                onTap: () async {
-                                  await _playAt(queueIndex);
-                                  if (context.mounted) Navigator.pop(context);
-                                },
                               ),
                             ),
                           );
@@ -4709,7 +4746,7 @@ class _PlayerCoverBackdropState extends ConsumerState<_PlayerCoverBackdrop>
       ref.watch(playerBackdropBlurProvider),
     );
     final dim = GlassEffectConfig.playerBackdropScrimFor(
-      Theme.of(context).brightness,
+      CupertinoTheme.brightnessOf(context),
       opacity: PlayerBackdrop.clampScrim(
         ref.watch(playerBackdropScrimProvider),
       ),
@@ -4726,8 +4763,8 @@ class _PlayerCoverBackdropState extends ConsumerState<_PlayerCoverBackdrop>
       flowing: flowing,
     );
     final palette = ref.watch(coverPaletteProvider).valueOrNull;
-    final scaffoldColor = Theme.of(context).scaffoldBackgroundColor;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scaffoldColor = AppColors.scaffold(context);
+    final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
     // 无渐变暗角：仅用封面提取基底色与主题底色柔和混匀作为纯色背景基底。
     final baseColor = palette == null
         ? scaffoldColor
@@ -4851,8 +4888,8 @@ class _StudioInlineQueue extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? Colors.white.withValues(alpha: 0.10)
-                      : Colors.black.withValues(alpha: 0.06),
+                      ? CupertinoColors.white.withValues(alpha: 0.10)
+                      : CupertinoColors.black.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -4868,7 +4905,7 @@ class _StudioInlineQueue extends ConsumerWidget {
             ],
           ),
         ),
-        Divider(
+        CupertinoDivider(
           height: 1,
           thickness: 0.6,
           indent: 16,
@@ -4893,73 +4930,86 @@ class _StudioInlineQueue extends ConsumerWidget {
                 source: mediaItem.extras?['source']?.toString() ?? '',
                 platform: mediaItem.extras?['platform']?.toString() ?? '',
               );
-              return Container(
-                margin: const EdgeInsets.symmetric(vertical: 2),
-                decoration: isCurrent
-                    ? BoxDecoration(
-                        color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
-                        borderRadius: BorderRadius.circular(12),
-                      )
-                    : null,
-                child: ListTile(
-                  dense: true,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  leading: SizedBox(
-                    width: 28,
-                    child: Center(
-                      child: isCurrent
-                          ? Icon(
-                              Icons.graphic_eq_rounded,
-                              size: 18,
-                              color: accentText,
-                            )
-                          : FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                '${index + 1}',
-                                style: TextStyle(
-                                  color: muted,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  fontFeatures: AppText.tabular,
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  playerService.setQueue(
+                    queue
+                        .map((e) => MusicItem.fromJson(e.extras ?? {}))
+                        .toList(),
+                    startIndex: index,
+                    manualPlayName: mediaItem.title,
+                  );
+                },
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: isCurrent
+                      ? BoxDecoration(
+                          color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                          borderRadius: BorderRadius.circular(12),
+                        )
+                      : null,
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 28,
+                        child: Center(
+                          child: isCurrent
+                              ? Icon(
+                                  CupertinoIcons.waveform,
+                                  size: 18,
+                                  color: accentText,
+                                )
+                              : FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '${index + 1}',
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      fontFeatures: AppText.tabular,
+                                    ),
+                                  ),
                                 ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              song.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: isCurrent ? accentText : on,
+                                fontSize: 13.5,
+                                fontWeight: isCurrent
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
                               ),
                             ),
-                    ),
+                            const SizedBox(height: 2),
+                            Text(
+                              song.singer,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: muted, fontSize: 11.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                      FavoriteButton(
+                        song: song,
+                        isFavorite: isFavoriteMusic(song, favoriteSongs),
+                      ),
+                    ],
                   ),
-                  title: Text(
-                    song.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: isCurrent ? accentText : on,
-                      fontSize: 13.5,
-                      fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: Text(
-                    song.singer,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: muted, fontSize: 11.5),
-                  ),
-                  trailing: FavoriteButton(
-                    song: song,
-                    isFavorite: isFavoriteMusic(song, favoriteSongs),
-                  ),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    playerService.setQueue(
-                      queue
-                          .map((e) => MusicItem.fromJson(e.extras ?? {}))
-                          .toList(),
-                      startIndex: index,
-                      manualPlayName: mediaItem.title,
-                    );
-                  },
                 ),
               );
             },

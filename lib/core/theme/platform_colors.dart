@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import 'app_colors.dart';
 
@@ -18,7 +18,9 @@ Color platformBrandFill(String platform) =>
 
 Color platformBrandColor(BuildContext context, String platform) {
   final fill = platformBrandFill(platform);
-  return AppColors.isDark(context) ? Color.lerp(fill, Colors.white, 0.40)! : fill;
+  return AppColors.isDark(context)
+      ? Color.lerp(fill, CupertinoColors.white, 0.40)!
+      : fill;
 }
 
 double platformBrandFillContrast(String platform) =>

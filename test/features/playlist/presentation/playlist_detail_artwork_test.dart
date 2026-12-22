@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/playlist/data/playlist_repository.dart';
@@ -48,13 +48,12 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
+        child: CupertinoApp(
           home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
+            builder: (context) => CupertinoPageScaffold(child: Center(
+                child: CupertinoButton(
                   onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
+                    CupertinoPageRoute<void>(
                       builder: (_) =>
                           PlaylistDetailScreen(playlistId: playlist.id),
                     ),
@@ -76,10 +75,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
 
-    expect(find.byType(ListTile), findsWidgets, reason: '列表内容不等动效');
+    expect(find.byType(CupertinoListTile), findsWidgets, reason: '列表内容不等动效');
     expect(find.text('Song 0'), findsOneWidget);
     expect(find.byType(Image), findsNothing, reason: '封面押后到动效之后');
-    expect(find.byIcon(Icons.music_note_rounded), findsWidgets);
+    expect(find.byIcon(CupertinoIcons.music_note), findsWidgets);
 
     await tester.pumpAndSettle();
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../core/app_version.dart';
 
@@ -73,11 +73,11 @@ enum NasKind {
       '$routePrefix/playlist/${Uri.encodeComponent(playlistId)}';
 
   IconData get icon => switch (this) {
-    emby => Icons.play_circle_outline,
-    jellyfin => Icons.live_tv_outlined,
-    plex => Icons.movie_filter_outlined,
-    audiostation => Icons.storage_outlined,
-    webdav => Icons.folder_open_outlined,
+    emby => CupertinoIcons.play_circle,
+    jellyfin => CupertinoIcons.tv,
+    plex => CupertinoIcons.film,
+    audiostation => CupertinoIcons.tray_full,
+    webdav => CupertinoIcons.folder_open,
   };
 
   Color get accent => switch (this) {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,17 +61,12 @@ void main() {
         ),
         isPlayingProvider.overrideWithValue(const AsyncData(false)),
       ],
-      child: MaterialApp(
-        theme: ThemeData(
-          useMaterial3: true,
+      child: CupertinoApp(
+        theme: CupertinoThemeData(
           brightness: brightness,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: accent,
-            brightness: brightness,
-          ),
+          primaryColor: accent,
         ),
-        home: const Scaffold(
-          body: SizedBox(height: 340, child: LyricView(isFullScreen: true)),
+        home: const CupertinoPageScaffold(child: SizedBox(height: 340, child: LyricView(isFullScreen: true)),
         ),
       ),
     );
@@ -120,10 +115,10 @@ void main() {
     await tester.pumpWidget(harness(lyrics: plain()));
     await tester.pump();
 
-    final theme = Theme.of(tester.element(find.byType(LyricView)));
+    final theme = CupertinoTheme.of(tester.element(find.byType(LyricView)));
     expect(
       effectiveColorOf(tester, '第二句'),
-      theme.colorScheme.primary,
+      theme.primaryColor,
       reason: '当前行文字必须是主题 primary（强调色）',
     );
   });
@@ -132,12 +127,12 @@ void main() {
     await tester.pumpWidget(harness(lyrics: plain()));
     await tester.pump();
 
-    final theme = Theme.of(tester.element(find.byType(LyricView)));
+    final theme = CupertinoTheme.of(tester.element(find.byType(LyricView)));
     final other = effectiveColorOf(tester, '第一句');
     expect(other, isNotNull);
     expect(
       other,
-      isNot(theme.colorScheme.primary),
+      isNot(theme.primaryColor),
       reason: '非当前行不该和当前行同色，否则看不出当前位置',
     );
   });
@@ -147,12 +142,12 @@ void main() {
       harness(lyrics: withWordTiming(), position: const Duration(seconds: 3)),
     );
     await tester.pump();
-    expect(effectiveColorOf(tester, '第二句'), Colors.white);
+    expect(effectiveColorOf(tester, '第二句'), CupertinoColors.white);
     expect(find.text('第'), findsNothing);
 
     await advanceTo(tester, 7000);
 
-    final theme = Theme.of(tester.element(find.byType(LyricView)));
+    final theme = CupertinoTheme.of(tester.element(find.byType(LyricView)));
     // 逐字行会把每个字拆成独立的 Text。已唱的字应带强调色。
     final wordTexts = tester
         .widgetList<Text>(find.byType(Text))
@@ -161,7 +156,7 @@ void main() {
     expect(wordTexts, isNotEmpty, reason: '逐字行应渲染出单个字的 Text');
 
     final hasAccent = wordTexts.any(
-      (t) => t.style?.color == theme.colorScheme.primary,
+      (t) => t.style?.color == theme.primaryColor,
     );
     expect(hasAccent, isTrue, reason: '逐字歌词必须至少有一个字用强调色，否则 KTV 效果失效');
   });
@@ -172,7 +167,7 @@ void main() {
     );
     await tester.pump();
 
-    final theme = Theme.of(tester.element(find.byType(LyricView)));
+    final theme = CupertinoTheme.of(tester.element(find.byType(LyricView)));
     final wordTexts = tester
         .widgetList<Text>(find.byType(Text))
         .where((t) => const ['第', '二', '句'].contains(t.data))
@@ -180,12 +175,12 @@ void main() {
     expect(wordTexts, isNotEmpty);
 
     expect(
-      wordTexts.any((t) => t.style?.color == theme.colorScheme.primary),
+      wordTexts.any((t) => t.style?.color == theme.primaryColor),
       isTrue,
       reason: '浅色主题下强调色仍应是主题 primary，而不是纯黑',
     );
     expect(
-      wordTexts.any((t) => t.style?.color == Colors.black),
+      wordTexts.any((t) => t.style?.color == CupertinoColors.black),
       isFalse,
       reason: '不应出现硬编码的黑色，那会盖掉主题色',
     );
@@ -197,8 +192,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final theme = Theme.of(tester.element(find.byType(LyricView)));
-    final accent = theme.colorScheme.primary;
+    final theme = CupertinoTheme.of(tester.element(find.byType(LyricView)));
+    final accent = theme.primaryColor;
     final scroll = tester.widget<ListView>(find.byType(ListView)).controller!;
     final initialOffset = scroll.offset;
     final dots = find.byType(InterludeDots);
@@ -210,7 +205,7 @@ void main() {
     expect(scroll.offset, initialOffset);
 
     await advanceTo(tester, 2250 + offsetMs);
-    expect(effectiveColorOf(tester, '第二句'), Colors.white);
+    expect(effectiveColorOf(tester, '第二句'), CupertinoColors.white);
     // 滚动在帧尾发起，下一帧起才开始计时。
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -225,7 +220,7 @@ void main() {
     expect(tester.widget<InterludeDots>(dots).end, const Duration(seconds: 5));
 
     await advanceTo(tester, 5000 + offsetMs - 1);
-    expect(effectiveColorOf(tester, '第二句'), Colors.white);
+    expect(effectiveColorOf(tester, '第二句'), CupertinoColors.white);
 
     await advanceTo(tester, 5000 + offsetMs);
     await tester.pumpAndSettle();
@@ -234,20 +229,20 @@ void main() {
     expect(dots, findsNothing);
 
     await advanceTo(tester, 5000 + offsetMs - 1);
-    expect(effectiveColorOf(tester, '第二句'), Colors.white);
+    expect(effectiveColorOf(tester, '第二句'), CupertinoColors.white);
   });
 
   testWidgets('起点为零的首句也按校准时间高亮', (tester) async {
     await tester.pumpWidget(harness(lyrics: plain(), position: Duration.zero));
     await tester.pump();
 
-    final theme = Theme.of(tester.element(find.byType(LyricView)));
+    final theme = CupertinoTheme.of(tester.element(find.byType(LyricView)));
     final inactive = AppColors.textPrimary.withValues(alpha: 0.35);
     expect(effectiveColorOf(tester, '第一句'), inactive);
 
     await advanceTo(tester, offsetMs);
     await tester.pumpAndSettle();
-    expect(effectiveColorOf(tester, '第一句'), theme.colorScheme.primary);
+    expect(effectiveColorOf(tester, '第一句'), theme.primaryColor);
 
     await advanceTo(tester, offsetMs - 1);
     expect(effectiveColorOf(tester, '第一句'), inactive);

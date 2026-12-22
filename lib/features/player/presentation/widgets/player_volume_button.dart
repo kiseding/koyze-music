@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -190,9 +190,9 @@ class _PlayerVolumeButtonState extends ConsumerState<PlayerVolumeButton>
 }
 
 IconData _volumeIcon(double volume) {
-  if (volume <= 0.001) return Icons.volume_off_rounded;
-  if (volume < 0.45) return Icons.volume_down_rounded;
-  return Icons.volume_up_rounded;
+  if (volume <= 0.001) return CupertinoIcons.volume_off;
+  if (volume < 0.45) return CupertinoIcons.volume_down;
+  return CupertinoIcons.volume_up;
 }
 
 class _VolumePanel extends StatelessWidget {
@@ -236,8 +236,8 @@ class _VolumePanel extends StatelessWidget {
         padding: EdgeInsets.all(horizontal ? 6 : 6),
         child: Icon(
           volume <= 0.001
-              ? Icons.volume_off_rounded
-              : Icons.volume_mute_rounded,
+              ? CupertinoIcons.volume_off
+              : CupertinoIcons.volume_mute,
           size: 22,
           color: AppColors.secondaryText(context),
         ),
@@ -248,9 +248,8 @@ class _VolumePanel extends StatelessWidget {
       horizontal: horizontal,
       onChanged: onChanged,
     );
-    return Material(
+    return KeyedSubtree(
       key: const Key('volume-panel'),
-      type: MaterialType.transparency,
       child: GlassSurface(
         borderRadius: BorderRadius.circular(horizontal ? 20 : 28),
         // 播放器里的音量面板也在封面之上，保留实时模糊。
@@ -260,7 +259,7 @@ class _VolumePanel extends StatelessWidget {
             : const EdgeInsets.fromLTRB(8, 14, 8, 10),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: horizontal ? 0.16 : 0.28),
+            color: CupertinoColors.black.withValues(alpha: horizontal ? 0.16 : 0.28),
             blurRadius: horizontal ? 12 : 24,
             offset: Offset(0, horizontal ? 4 : 10),
           ),

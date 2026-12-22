@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/animations/micro_animations.dart';
 import 'package:koyze/core/motion/list_entrance.dart';
@@ -8,12 +8,12 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      const CupertinoApp(
         home: MediaQuery(
           data: MediaQueryData(disableAnimations: true),
           child: Column(
             children: [
-              AnimatedIconSwitch(icon: Icons.play_arrow, keyValue: 'play'),
+              AnimatedIconSwitch(icon: CupertinoIcons.play_fill, keyValue: 'play'),
               ListEntrance(child: Text('row')),
             ],
           ),

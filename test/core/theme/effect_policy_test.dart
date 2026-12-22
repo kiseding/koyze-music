@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/performance/low_memory.dart';
 import 'package:koyze/core/theme/effect_policy.dart';
@@ -11,7 +11,7 @@ Future<bool> _read(
 }) async {
   late bool result;
   await tester.pumpWidget(
-    MaterialApp(
+    CupertinoApp(
       home: Builder(
         builder: (context) => MediaQuery(
           data: MediaQuery.of(context).copyWith(

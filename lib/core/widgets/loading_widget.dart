@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../motion/motion_tokens.dart';
 import '../performance/low_memory.dart';
@@ -24,13 +24,14 @@ class AppLoadingIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final indicator = CircularProgressIndicator(
-      value: value,
-      strokeWidth: strokeWidth ?? 4,
-      color: color,
-      valueColor: valueColor,
-      backgroundColor: backgroundColor,
-    );
+    final resolvedColor =
+        color ?? valueColor?.value ?? AppColors.accentOf(context);
+    final indicator = value != null
+        ? CupertinoActivityIndicator.partiallyRevealed(
+            progress: value!.clamp(0.0, 1.0),
+            color: resolvedColor,
+          )
+        : CupertinoActivityIndicator(color: resolvedColor);
     if (!LowMemory.active) return indicator;
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(disableAnimations: false),
@@ -115,8 +116,8 @@ class _KoyzeShimmerState extends State<KoyzeShimmer>
     if (_reduced || _controller == null) return widget.child;
     final isDark = AppColors.isDark(context);
     final highlight = isDark
-        ? Colors.white.withValues(alpha: 0.11)
-        : Colors.white.withValues(alpha: 0.55);
+        ? CupertinoColors.white.withValues(alpha: 0.11)
+        : CupertinoColors.white.withValues(alpha: 0.55);
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _controller!,
@@ -129,9 +130,9 @@ class _KoyzeShimmerState extends State<KoyzeShimmer>
               begin: Alignment(slide - 0.6, -0.2),
               end: Alignment(slide + 0.6, 0.2),
               colors: [
-                Colors.transparent,
+                const Color(0x00000000),
                 highlight,
-                Colors.transparent,
+                const Color(0x00000000),
               ],
             ).createShader(bounds),
             child: child,

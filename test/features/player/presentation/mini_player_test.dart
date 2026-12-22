@@ -1,5 +1,5 @@
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -76,15 +76,14 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, _) => const Scaffold(
-            body: Center(
+          builder: (_, _) => const CupertinoPageScaffold(child: Center(
               child: SizedBox(width: 296, child: MiniPlayer(alwaysShow: true)),
             ),
           ),
         ),
         GoRoute(
           path: '/player',
-          builder: (_, _) => const Scaffold(body: Text('Full player')),
+          builder: (_, _) => const CupertinoPageScaffold(child: Text('Full player')),
         ),
       ],
     );
@@ -92,7 +91,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp.router(routerConfig: router),
+        child: CupertinoApp.router(routerConfig: router),
       ),
     );
     await tester.pumpAndSettle();
@@ -108,9 +107,9 @@ void main() {
 
   testWidgets('只在没有歌曲时隐藏空态', (tester) async {
     await mount(tester, idle: true);
-    expect(find.byIcon(Icons.skip_next_rounded), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.forward_end_fill), findsOneWidget);
     await update(tester, (p) => p.copyWith(hideIdle: true));
-    expect(find.byIcon(Icons.skip_next_rounded), findsNothing);
+    expect(find.byIcon(CupertinoIcons.forward_end_fill), findsNothing);
   });
 
   testWidgets('暂停时保留播放条，实时切换副标题、底部进度和六个按钮', (tester) async {
@@ -153,8 +152,8 @@ void main() {
       ),
     );
     expect(find.text('Artist'), findsOneWidget);
-    expect(find.byIcon(Icons.skip_next_rounded), findsNothing);
-    await tester.tap(find.byIcon(Icons.queue_music_rounded));
+    expect(find.byIcon(CupertinoIcons.forward_end_fill), findsNothing);
+    await tester.tap(find.byIcon(CupertinoIcons.list_bullet));
     await tester.pumpAndSettle();
     expect(find.byType(KoyzeSheetTitle), findsOneWidget);
   });

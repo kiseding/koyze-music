@@ -4,7 +4,7 @@
 // 连续快甩时手指会在上一次补间没跑完时又起手，页面坐标已经越过整页（比如
 // 1.2），进度却卡在 1——胶囊于是冻在「下一颗已张开」那一帧不再变化，直到
 // 落定才跳到目标，看起来就是切换动效被省略了。
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:koyze/core/theme/app_theme.dart';
@@ -40,10 +40,9 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         theme: AppTheme.darkTheme(),
-        home: Scaffold(
-          body: ValueListenableBuilder<int>(
+        home: CupertinoPageScaffold(child: ValueListenableBuilder<int>(
             valueListenable: selected,
             builder: (context, index, _) => RootTabScope(
               selectedIndex: index,

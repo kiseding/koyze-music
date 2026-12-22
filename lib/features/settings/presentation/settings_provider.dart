@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/audio/audio_enhancement.dart';
 import '../../../core/storage/cache_maintenance_service.dart';
+import '../../../core/theme/app_theme_mode.dart';
 import '../../../core/widgets/compact_high_resolution_scale.dart';
 import '../../player/domain/player_spectrum_settings.dart';
 import '../../player/domain/mini_player_settings.dart';

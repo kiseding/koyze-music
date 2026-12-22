@@ -1,8 +1,9 @@
+import 'package:koyze/core/widgets/cupertino_kit.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -266,7 +267,7 @@ void main() {
             downloadTasksProvider.overrideWithValue(const []),
           ],
         ],
-        child: MaterialApp(
+        child: CupertinoApp(
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: textScaler),
             child: child!,
@@ -294,7 +295,7 @@ void main() {
     expect(fixture.scanner.scanned, ['/missing', '/music']);
     expect(platform.keywords.first, '周杰伦 晴天');
     expect(find.text('正在刮削 0 / 1'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byType(CupertinoLinearProgress), findsOneWidget);
     platform.waitForSearch!.complete();
     await tester.pumpAndSettle();
     expect(platform.keywords, contains('晴天'));
@@ -316,7 +317,7 @@ void main() {
       find.textContaining('已匹配 1 / 1 首 · 封面 0 首 · 歌词 1 首'),
       findsOneWidget,
     );
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(CupertinoLinearProgress), findsNothing);
     await tester.tap(find.byTooltip('关闭'));
     await tester.pumpAndSettle();
     expect(find.textContaining('已匹配 1 / 1 首'), findsNothing);
@@ -358,7 +359,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('还没有可用的音乐平台'), findsOneWidget);
     expect(fixture.playlists.local!.songs.single.name, '周杰伦 - 晴天');
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(CupertinoLinearProgress), findsNothing);
   });
 
   testWidgets('平台初始化报错也能同步扫描到的本地歌曲并恢复按钮', (tester) async {
@@ -367,7 +368,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('刮削失败'), findsOneWidget);
     expect(fixture.playlists.local!.songs.single.name, '周杰伦 - 晴天');
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(CupertinoLinearProgress), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -380,12 +381,12 @@ void main() {
     load.completeError(StateError('failed to load'));
     await tester.pumpAndSettle();
     expect(find.textContaining('重新扫描失败'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(CupertinoLinearProgress), findsNothing);
     final entry = find.ancestor(
       of: find.text('刷新并刮削'),
-      matching: find.byType(InkWell),
+      matching: find.byType(GestureDetector),
     );
-    expect(tester.widget<InkWell>(entry).onTap, isNotNull);
+    expect(tester.widget<GestureDetector>(entry).onTap, isNotNull);
     expect(tester.takeException(), isNull);
   });
 
@@ -404,7 +405,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(request?.method, 'selectAudioFiles');
     expect(request?.arguments, unorderedEquals(kLocalAudioExtensions));
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(CupertinoLinearProgress), findsNothing);
     expect(fixture.scanner.scanned, isEmpty);
     expect(fixture.playlists.local!.songs, isEmpty);
     expect(label, findsOneWidget);
@@ -503,7 +504,7 @@ void main() {
     expect(fixture.playlists.local?.songs.single.id, song.id);
     expect(fixture.scanner.scanned, isEmpty);
     expect(platform.keywords, isEmpty);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(CupertinoLinearProgress), findsNothing);
   });
 
   testWidgets('多来源时首屏可导入和刮削，展开后能单独移除同名目录再收起', (tester) async {
@@ -533,7 +534,7 @@ void main() {
     expect(find.byTooltip(saf), findsOneWidget);
     final remove = find.descendant(
       of: find.byKey(const ValueKey(live)),
-      matching: find.byIcon(Icons.close),
+      matching: find.byIcon(CupertinoIcons.xmark),
     );
     await tapRow(remove);
     expect(fixture.library.directories, contains(saf));
@@ -585,8 +586,7 @@ void main() {
         GoRoute(path: '/', builder: (_, _) => const LocalMusicScreen()),
         GoRoute(
           path: '/playlist/detail/:playlistId',
-          builder: (_, state) => Scaffold(
-            body: Text('playlist-${state.pathParameters['playlistId']}'),
+          builder: (_, state) => CupertinoPageScaffold(child: Text('playlist-${state.pathParameters['playlistId']}'),
           ),
         ),
       ],
@@ -597,7 +597,7 @@ void main() {
         overrides: [
           localMusicLibraryProvider.overrideWith((ref) async => library),
         ],
-        child: MaterialApp.router(
+        child: CupertinoApp.router(
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -643,7 +643,7 @@ void main() {
         overrides: [
           localMusicLibraryProvider.overrideWith((ref) async => library),
         ],
-        child: MaterialApp(
+        child: CupertinoApp(
           builder: (_, child) => RepaintBoundary(key: frameKey, child: child),
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -680,7 +680,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -693,10 +693,10 @@ void main() {
     final rescanLabel = find.text('刷新并刮削');
     expect(rescanLabel, findsOneWidget);
     expect(
-      find.ancestor(of: rescanLabel, matching: find.byType(AppBar)),
+      find.ancestor(of: rescanLabel, matching: find.byType(CupertinoNavigationBar)),
       findsNothing,
     );
-    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.refresh), findsOneWidget);
     expect(find.text('已收录 0 首 · 已配置 2 个目录'), findsOneWidget);
     expect(find.text('重新扫描音乐来源，再匹配封面和歌词'), findsOneWidget);
     expect(find.text('刮削封面和歌词'), findsNothing);
@@ -713,14 +713,14 @@ void main() {
     );
     final inkWell = find.ancestor(
       of: rescanLabel,
-      matching: find.byType(InkWell),
+      matching: find.byType(GestureDetector),
     );
-    expect(tester.widget<InkWell>(inkWell).onTap, isNull);
+    expect(tester.widget<GestureDetector>(inkWell).onTap, isNull);
     expect(
       find.descendant(of: rescanCard, matching: find.text('正在重新扫描本地音乐来源…')),
       findsOneWidget,
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     scanner.finishScan.complete();
@@ -747,7 +747,7 @@ void main() {
     );
 
     final list = find.byType(ListView);
-    final barBottom = tester.getBottomLeft(find.byType(AppBar)).dy;
+    final barBottom = tester.getBottomLeft(find.byType(CupertinoNavigationBar)).dy;
     final firstCard = find.byType(GlassSurface).first;
     expect(barBottom, statusInset + koyzeToolbarHeight);
     expect(tester.getTopLeft(list).dy, 0);
@@ -818,7 +818,7 @@ void main() {
       GlassEffectConfig.setLiquidGlass(true);
       await tester.pumpAndSettle();
       final liquidBar = find.descendant(
-        of: find.byType(AppBar),
+        of: find.byType(CupertinoNavigationBar),
         matching: find.byType(LiquidGlassBackdrop),
       );
       expect(liquidBar, findsOneWidget);
@@ -851,7 +851,7 @@ void main() {
 
     // 手动添加的目录可以移除；下载目录由下载功能托管，不给移除按钮。
     expect(
-      find.descendant(of: sourcesCard, matching: find.byIcon(Icons.close)),
+      find.descendant(of: sourcesCard, matching: find.byIcon(CupertinoIcons.xmark)),
       findsOneWidget,
     );
   });
@@ -884,7 +884,7 @@ void main() {
           path: '/download-folder',
           pageBuilder: (context, state) => expandablePage(
             state.pageKey,
-            const Scaffold(body: Text('download-folder')),
+            const CupertinoPageScaffold(child: Text('download-folder')),
           ),
         ),
       ],
@@ -896,7 +896,7 @@ void main() {
         overrides: [
           localMusicLibraryProvider.overrideWith((ref) async => library),
         ],
-        child: MaterialApp.router(
+        child: CupertinoApp.router(
           // 下载目录这一行的标题带着「· 自动收录」，按英文断言更明确。
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -943,7 +943,7 @@ void main() {
           path: '/local-file-manager',
           pageBuilder: (context, state) => expandablePage(
             state.pageKey,
-            const Scaffold(body: Text('file-manager')),
+            const CupertinoPageScaffold(child: Text('file-manager')),
           ),
         ),
       ],
@@ -955,7 +955,7 @@ void main() {
         overrides: [
           localMusicLibraryProvider.overrideWith((ref) async => library),
         ],
-        child: MaterialApp.router(
+        child: CupertinoApp.router(
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -1025,7 +1025,7 @@ void main() {
             ),
           ]),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -1061,7 +1061,7 @@ void main() {
           localMusicLibraryProvider.overrideWith((ref) async => library),
           playlistServiceProvider.overrideWithValue(playlistService),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -1076,7 +1076,7 @@ void main() {
         .ancestor(of: find.text(musicDir), matching: find.byType(GlassSurface))
         .first;
     await tester.tap(
-      find.descendant(of: libraryCard, matching: find.byIcon(Icons.close)),
+      find.descendant(of: libraryCard, matching: find.byIcon(CupertinoIcons.xmark)),
     );
     // 歌单同步还卡在 Completer 上，这里只推进一帧。
     await tester.pump();

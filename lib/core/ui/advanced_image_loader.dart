@@ -15,7 +15,7 @@ library;
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:dio/dio.dart';
 
 /// Image load result
@@ -375,16 +375,9 @@ class _AdvancedImageState extends State<AdvancedImage> with SingleTickerProvider
     return Container(
       width: widget.width,
       height: widget.height,
-      color: Colors.grey[200],
-      child: Center(
-        child: SizedBox(
-          width: 24,
-          height: 24,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            valueColor: AlwaysStoppedAnimation(Colors.grey[400]),
-          ),
-        ),
+      color: CupertinoColors.systemGrey5,
+      child: const Center(
+        child: CupertinoActivityIndicator(radius: 10),
       ),
     );
   }
@@ -393,11 +386,11 @@ class _AdvancedImageState extends State<AdvancedImage> with SingleTickerProvider
     return Container(
       width: widget.width,
       height: widget.height,
-      color: Colors.grey[100],
-      child: Icon(
-        Icons.broken_image_outlined,
+      color: CupertinoColors.systemGrey6,
+      child: const Icon(
+        CupertinoIcons.photo,
         size: 48,
-        color: Colors.grey[400],
+        color: CupertinoColors.systemGrey2,
       ),
     );
   }
@@ -452,10 +445,10 @@ class _ShimmerPlaceholderState extends State<ShimmerPlaceholder>
             gradient: LinearGradient(
               begin: Alignment(-1.0 - _controller.value * 2, 0),
               end: Alignment(1.0 - _controller.value * 2, 0),
-              colors: [
-                Colors.grey[200]!,
-                Colors.grey[100]!,
-                Colors.grey[200]!,
+              colors: const [
+                CupertinoColors.systemGrey5,
+                CupertinoColors.systemGrey6,
+                CupertinoColors.systemGrey5,
               ],
               stops: const [0.0, 0.5, 1.0],
             ),

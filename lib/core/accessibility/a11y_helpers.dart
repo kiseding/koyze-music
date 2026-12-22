@@ -13,8 +13,12 @@
 library;
 
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
+
+import '../theme/app_colors.dart';
+import '../widgets/cupertino_kit.dart';
+import '../widgets/fx_icon_button.dart';
 
 /// Accessibility helper
 class A11yHelper {
@@ -74,7 +78,7 @@ class AccessibleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget button = FilledButton(
+    Widget button = CupertinoButton.filled(
       onPressed: onPressed,
       child: child,
     );
@@ -87,7 +91,7 @@ class AccessibleButton extends StatelessWidget {
     );
 
     if (tooltip != null) {
-      button = Tooltip(
+      button = CupertinoTooltip(
         message: tooltip!,
         child: button,
       );
@@ -114,7 +118,7 @@ class AccessibleIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget button = IconButton(
+    Widget button = FxIconButton(
       icon: Icon(icon),
       onPressed: onPressed,
     );
@@ -127,7 +131,7 @@ class AccessibleIconButton extends StatelessWidget {
     );
 
     if (tooltip != null) {
-      button = Tooltip(
+      button = CupertinoTooltip(
         message: tooltip!,
         child: button,
       );
@@ -198,16 +202,39 @@ class AccessibleTextField extends StatelessWidget {
     return Semantics(
       label: semanticLabel,
       textField: true,
-      child: TextField(
-        controller: controller,
-        obscureText: obscureText,
-        keyboardType: keyboardType,
-        onChanged: onChanged,
-        decoration: InputDecoration(
-          labelText: labelText,
-          hintText: hintText,
-          errorText: errorText,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (labelText.isNotEmpty) ...[
+            Text(
+              labelText,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: AppColors.secondaryText(context),
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
+          CupertinoTextField(
+            controller: controller,
+            obscureText: obscureText,
+            keyboardType: keyboardType,
+            onChanged: onChanged,
+            placeholder: hintText ?? labelText,
+          ),
+          if (errorText != null && errorText!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              errorText!,
+              style: const TextStyle(
+                fontSize: 12,
+                color: CupertinoColors.destructiveRed,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -292,21 +319,21 @@ class AccessibleMusicPlayerControls extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           AccessibleIconButton(
-            icon: Icons.skip_previous,
+            icon: CupertinoIcons.backward_end_fill,
             semanticLabel: '上一曲',
             tooltip: '播放上一曲',
             onPressed: onPrevious,
           ),
           const SizedBox(width: 16),
           AccessibleIconButton(
-            icon: isPlaying ? Icons.pause : Icons.play_arrow,
+            icon: isPlaying ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
             semanticLabel: isPlaying ? '暂停' : '播放',
             tooltip: isPlaying ? '暂停播放' : '开始播放',
             onPressed: onPlayPause,
           ),
           const SizedBox(width: 16),
           AccessibleIconButton(
-            icon: Icons.skip_next,
+            icon: CupertinoIcons.forward_end_fill,
             semanticLabel: '下一曲',
             tooltip: '播放下一曲',
             onPressed: onNext,
@@ -341,7 +368,7 @@ class AccessibleListItem extends StatelessWidget {
     return Semantics(
       label: semanticLabel,
       button: onTap != null,
-      child: ListTile(
+      child: CupertinoListTile(
         leading: leading,
         title: Text(title),
         subtitle: subtitle != null ? Text(subtitle!) : null,

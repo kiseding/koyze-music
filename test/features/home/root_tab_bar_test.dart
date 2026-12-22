@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:koyze/core/theme/app_colors.dart';
@@ -23,7 +23,7 @@ void main() {
     required void Function(int) onTap,
     int selected = 0,
     bool settle = true,
-    ThemeData? theme,
+    CupertinoThemeData? theme,
   }) async {
     // 两个通知器是全局的，用例之间必须归零，否则上一条的残留会污染下一条。
     rootBranchDragPosition.value = null;
@@ -36,10 +36,9 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         theme: theme ?? AppTheme.darkTheme(),
-        home: Scaffold(
-          body: Align(
+        home: CupertinoPageScaffold(child: Align(
             alignment: Alignment.topCenter,
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -103,10 +102,10 @@ void main() {
     }
 
     // 图标：选中是实心，其余是描边。
-    expect(find.byIcon(Icons.home_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.home_outlined), findsNothing);
-    expect(find.byIcon(Icons.leaderboard_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.leaderboard_rounded), findsNothing);
+    expect(find.byIcon(CupertinoIcons.house_fill), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.house), findsNothing);
+    expect(find.byIcon(CupertinoIcons.chart_bar), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.chart_bar_fill), findsNothing);
   });
 
   testWidgets('选中项向外展开，收起项只有图标那么宽', (tester) async {
@@ -216,10 +215,10 @@ void main() {
     var tapped = -1;
     await pumpBar(tester, onTap: (index) => tapped = index);
 
-    await tester.tap(find.byIcon(Icons.leaderboard_outlined));
+    await tester.tap(find.byIcon(CupertinoIcons.chart_bar));
     expect(tapped, 1);
 
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.tap(find.byIcon(CupertinoIcons.gear));
     expect(tapped, 3);
   });
 
@@ -232,7 +231,7 @@ void main() {
 
     // 选中的 0 号：图标与名字都蘸主题色。
     expect(
-      tester.widget<Icon>(find.byIcon(Icons.home_rounded)).color,
+      tester.widget<Icon>(find.byIcon(CupertinoIcons.house_fill)).color,
       accent,
       reason: '当前 tab 页的图标应该是主题色',
     );
@@ -245,28 +244,28 @@ void main() {
 
     // 其余仍是次要色，不能跟着一起染色。
     expect(
-      tester.widget<Icon>(find.byIcon(Icons.leaderboard_outlined)).color,
+      tester.widget<Icon>(find.byIcon(CupertinoIcons.chart_bar)).color,
       idle,
     );
     expect(
-      tester.widget<Icon>(find.byIcon(Icons.settings_outlined)).color,
+      tester.widget<Icon>(find.byIcon(CupertinoIcons.gear)).color,
       idle,
     );
 
     // 换到别的 tab，颜色跟着走。
     await pumpBar(tester, onTap: (_) {}, selected: 1);
     expect(
-      tester.widget<Icon>(find.byIcon(Icons.leaderboard_rounded)).color,
+      tester.widget<Icon>(find.byIcon(CupertinoIcons.chart_bar_fill)).color,
       accent,
     );
-    expect(tester.widget<Icon>(find.byIcon(Icons.home_outlined)).color, idle);
+    expect(tester.widget<Icon>(find.byIcon(CupertinoIcons.house)).color, idle);
   });
 
   testWidgets('深色选中胶囊默认有半透明的主题深色底，随滑杆变实', (tester) async {
     final theme = AppTheme.darkTheme();
     await pumpBar(tester, onTap: (_) {}, theme: theme);
 
-    final base = theme.colorScheme.surfaceContainerHigh;
+    const base = AppColors.surfaceVariant;
     final initial = pillFill(tester);
     expect(initial.withValues(alpha: 1), base);
     expect(initial.a, allOf(greaterThan(0), lessThan(1)));
@@ -283,7 +282,7 @@ void main() {
   testWidgets('浅色胶囊默认保留柔和半透明白底，并随不透明度滑杆变实', (tester) async {
     await pumpBar(tester, onTap: (_) {}, theme: AppTheme.lightTheme());
     final initial = pillFill(tester);
-    expect(initial.withValues(alpha: 1), Colors.white);
+    expect(initial.withValues(alpha: 1), CupertinoColors.white);
     expect(initial.a, allOf(greaterThan(0.7), lessThan(1)));
 
     GlassEffectConfig.setSurfaceOpacity(0.5);
@@ -292,7 +291,7 @@ void main() {
 
     GlassEffectConfig.setSurfaceOpacity(1);
     await tester.pump();
-    expect(pillFill(tester), Colors.white);
+    expect(pillFill(tester), CupertinoColors.white);
   });
 
   testWidgets('导航不再铺玻璃，也不再是分段轨道', (tester) async {

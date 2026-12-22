@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../domain/player_spectrum_settings.dart';
 
@@ -109,7 +109,7 @@ class SpectrumPainter extends CustomPainter {
       colors: [
         accent.withValues(alpha: 0.55),
         accent,
-        Color.lerp(accent, Colors.white, 0.35)!,
+        Color.lerp(accent, CupertinoColors.white, 0.35)!,
       ],
       stops: const [0.0, 0.62, 1.0],
     );
@@ -177,7 +177,7 @@ class SpectrumPainter extends CustomPainter {
           final t = rows <= 1 ? 1.0 : row / (rows - 1);
           paint.color = Color.lerp(
             accent,
-            Colors.white,
+            CupertinoColors.white,
             0.10 + 0.45 * t,
           )!.withValues(alpha: 0.50 + 0.50 * t);
         } else {
@@ -215,7 +215,7 @@ class SpectrumPainter extends CustomPainter {
       // 外圈柔光 + 内圈实体，给一点「发光」的体积感，而不是硬边圆。
       dot.color = accent.withValues(alpha: 0.16 + 0.14 * value);
       canvas.drawCircle(Offset(x, y), radius * 2.0, dot);
-      dot.color = Color.lerp(accent, Colors.white, 0.32)!;
+      dot.color = Color.lerp(accent, CupertinoColors.white, 0.32)!;
       canvas.drawCircle(Offset(x, y), radius, dot);
     }
   }
@@ -318,7 +318,7 @@ class SpectrumPainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.miter
         ..color = Color.lerp(
           accent,
-          Colors.white,
+          CupertinoColors.white,
           0.40,
         )!.withValues(alpha: 0.92),
     );

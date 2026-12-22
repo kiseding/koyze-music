@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';
@@ -633,9 +633,9 @@ class _RouteNotFoundScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final accent = AppColors.accentOf(context);
-    return Scaffold(
+    return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
-      body: Center(
+      child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -649,7 +649,7 @@ class _RouteNotFoundScreen extends StatelessWidget {
                   color: accent.withValues(alpha: 0.12),
                 ),
                 child: Icon(
-                  Icons.explore_off_rounded,
+                  CupertinoIcons.compass,
                   size: 30,
                   color: accent,
                 ),
@@ -663,18 +663,21 @@ class _RouteNotFoundScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
-              FilledButton(
+              CupertinoButton(
                 onPressed: () => context.go(AppRoutes.home),
-                style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: AppColors.onAccentOf(context),
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 12,
+                color: accent,
+                borderRadius: BorderRadius.circular(999),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
+                child: Text(
+                  s.home,
+                  style: TextStyle(
+                    color: AppColors.onAccentOf(context),
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                child: Text(s.home),
               ),
             ],
           ),
@@ -713,7 +716,7 @@ class _PlayerTransitionRoute extends PageRoute<void> {
   bool get barrierDismissible => true;
 
   @override
-  Color? get barrierColor => Colors.transparent;
+  Color? get barrierColor => const Color(0x00000000);
 
   @override
   String? get barrierLabel => null;

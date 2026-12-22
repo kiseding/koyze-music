@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../theme/app_tokens.dart';
 import '../theme/glass_config.dart';
@@ -32,13 +32,7 @@ Color koyzeAppBarBackground(BuildContext context) =>
 /// 另外两种情形也要分开算：body 没开 `extendBodyBehindAppBar` 时它本来就排在
 /// 栏下方，不能再让位；页面干脆没有 AppBar（全屏浮层）时，让出状态栏即可。
 double koyzeAppBarExtent(BuildContext context) {
-  final statusBar = MediaQuery.paddingOf(context).top;
-  final scaffold = Scaffold.maybeOf(context);
-  // 没有 Scaffold 祖先（全屏浮层、独立 Overlay）：自己补一个工具栏高度。
-  if (scaffold == null) return statusBar + koyzeToolbarHeight;
-  if (scaffold.widget.appBar == null) return statusBar;
-  if (!scaffold.widget.extendBodyBehindAppBar) return 0;
-  return statusBar;
+  return MediaQuery.paddingOf(context).top;
 }
 
 /// 顶栏下方内容的默认上内边距。

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/storage/storage_service.dart';
@@ -38,7 +38,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: PlayerBackdropSheet())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: PlayerBackdropSheet())),
       ),
     );
     await tester.pumpAndSettle();
@@ -63,7 +63,7 @@ void main() {
   testWidgets('dragging the blur slider drives the setting', (tester) async {
     final container = await harness(tester);
 
-    await tester.drag(find.byType(Slider).first, const Offset(160, 0));
+    await tester.drag(find.byType(CupertinoSlider).first, const Offset(160, 0));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
 

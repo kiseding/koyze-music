@@ -55,7 +55,7 @@ void main() {
     expect(placeholder, contains('Positioned.fill'));
     expect(placeholder, contains('alignment: Alignment.center'));
     expect(placeholder, contains('LinearGradient'));
-    expect(placeholder, contains('Icons.tune_rounded'));
+    expect(placeholder, contains('CupertinoIcons.slider_horizontal_3'));
     expect(placeholder, isNot(contains('kSecondaryChartHeight')));
     expect(placeholder, isNot(contains('padding: const EdgeInsets.all(8)')));
     expect(placeholder, contains('clipBehavior: Clip.antiAlias'));
@@ -70,6 +70,6 @@ void main() {
       source.indexOf('class _PlatformTab'),
     );
     expect(button, contains('onOverlay'));
-    expect(button, contains('Colors.black.withValues(alpha: 0.35)'));
+    expect(button, contains('CupertinoColors.black.withValues(alpha: 0.35)'));
   });
 }

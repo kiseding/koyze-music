@@ -1,5 +1,5 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +7,7 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
@@ -26,7 +27,7 @@ import 'lyric_preview.dart';
 ///
 /// 路由挂在 `/lyric-display`，和其它子页共用 `expandablePage`：入口那行的
 /// 矩形会一起带过去，打开是从设置行长成整页、关闭是收拢回那一行，中途还能
-/// 右滑跟手返回。这里曾经用 `MaterialPageRoute`，转场是系统默认的整页横推，
+/// 右滑跟手返回。这里曾经用 `CupertinoPageRoute`，转场是系统默认的整页横推，
 /// 和全应用其它子页不是一套。
 class LyricDisplayScreen extends ConsumerStatefulWidget {
   const LyricDisplayScreen({super.key});
@@ -52,11 +53,10 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
         LyricEntranceStyle.values[ref.watch(lyricEntranceProvider).clamp(0, 3)];
     final font = ref.watch(lyricFontProvider);
 
-    return Scaffold(
+    return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
-      extendBodyBehindAppBar: true,
-      appBar: KoyzePageAppBar(title: s.lyricDisplay),
-      body: ShellContentFrame(
+      navigationBar: KoyzePageAppBar(title: s.lyricDisplay),
+      child: ShellContentFrame(
         child: ListView(
           padding: koyzeAppBarContentPadding(
             context,
@@ -198,7 +198,9 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
             const SizedBox(height: 16),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton.icon(
+              child: CupertinoButton(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 42),
                 onPressed: () {
                   HapticFeedback.selectionClick();
                   _setWordMode(LyricWordMode.timed);
@@ -214,23 +216,34 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
                       .read(lyricBlurProvider.notifier)
                       .setBlur(LyricBlurNotifier.defaultBlur);
                 },
-                style: TextButton.styleFrom(
+                child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
-                    vertical: 8,
+                    vertical: 9,
                   ),
-                  minimumSize: const Size(0, 42),
-                  backgroundColor: AppColors.fill(context),
-                  foregroundColor: AppColors.secondaryText(context),
-                  side: BorderSide(color: AppColors.hairline(context)),
-                  shape: const StadiumBorder(),
-                ),
-                icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                label: Text(
-                  s.resetToDefault,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                  decoration: BoxDecoration(
+                    color: AppColors.fill(context),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.hairline(context)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        CupertinoIcons.refresh_circled,
+                        size: 16,
+                        color: AppColors.secondaryText(context),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        s.resetToDefault,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.secondaryText(context),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -355,7 +368,7 @@ class _LyricSectionCard extends StatelessWidget {
         children: [
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0)
-              Divider(
+              CupertinoDivider(
                 height: 1,
                 thickness: 0.6,
                 color: AppColors.hairline(context),
@@ -422,21 +435,14 @@ class _LyricSlider extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 2),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 4,
-            activeTrackColor: accent,
-            inactiveTrackColor: AppColors.fill2(context),
-            thumbColor: accent,
-            overlayColor: accent.withValues(alpha: 0.14),
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-          ),
-          child: Slider(
+        SizedBox(
+          width: double.infinity,
+          child: CupertinoSlider(
             value: value.clamp(min, max).toDouble(),
             min: min,
             max: max,
             divisions: divisions,
+            activeColor: accent,
             onChanged: onChanged,
           ),
         ),
@@ -520,32 +526,34 @@ class _LyricChoiceRow extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        SegmentedButton<int>(
-          showSelectedIcon: false,
-          segments: [
+        CupertinoSlidingSegmentedControl<int>(
+          groupValue: selected,
+          backgroundColor: AppColors.fill(context),
+          thumbColor: AppColors.card(context),
+          children: {
             for (final (value, text) in values)
-              ButtonSegment<int>(value: value, label: Text(text)),
-          ],
-          selected: {selected},
-          onSelectionChanged: (next) {
-            if (next.isNotEmpty) {
+              value: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: value == selected
+                        ? AppColors.accentTextOf(context)
+                        : AppColors.secondaryText(context),
+                  ),
+                ),
+              ),
+          },
+          onValueChanged: (next) {
+            if (next != null) {
               HapticFeedback.selectionClick();
-              onSelected(next.first);
+              onSelected(next);
             }
           },
-          style: SegmentedButton.styleFrom(
-            minimumSize: const Size(0, 42),
-            selectedBackgroundColor: AppColors.accentOf(
-              context,
-            ).withValues(alpha: 0.16),
-            selectedForegroundColor: AppColors.accentTextOf(context),
-            foregroundColor: AppColors.secondaryText(context),
-            side: BorderSide(color: AppColors.hairline(context)),
-            textStyle: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
         ),
         if (hint != null) ...[
           const SizedBox(height: 8),
@@ -615,7 +623,7 @@ class _FontTile extends StatelessWidget {
                         ),
                       )
                     : Icon(
-                        Icons.font_download_outlined,
+                        CupertinoIcons.textformat,
                         size: 19,
                         color: fontName == null
                             ? AppColors.secondaryText(context)
@@ -653,32 +661,32 @@ class _FontTile extends StatelessWidget {
               ),
             ),
             if (onClear != null)
-              TextButton(
+              CupertinoButton(
                 key: const Key('lyric-font-reset'),
                 onPressed: loading ? null : onClear,
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.secondaryText(context),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  minimumSize: const Size(0, 40),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(0, 40),
                 child: Text(
                   s.lyricFontReset,
-                  style: const TextStyle(fontSize: 12.5),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.secondaryText(context),
+                  ),
                 ),
               ),
             const SizedBox(width: 6),
-            FilledButton.tonal(
+            CupertinoButton(
               onPressed: loading ? null : onPick,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                minimumSize: const Size(0, 40),
-                shape: const StadiumBorder(),
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              minimumSize: const Size(0, 36),
+              borderRadius: BorderRadius.circular(999),
+              color: accent.withValues(alpha: 0.16),
               child: Text(
                 s.lyricFontPick,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
+                  color: accentText,
                 ),
               ),
             ),

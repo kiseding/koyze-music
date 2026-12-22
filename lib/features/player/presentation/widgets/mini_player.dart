@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/services.dart';
 import 'package:koyze/l10n/app_strings.dart';
@@ -232,16 +232,16 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       }
       final (icon, label, action) = switch (button) {
         MiniControl.previous => (
-          Icons.skip_previous_rounded,
+          CupertinoIcons.backward_end_fill,
           s.previous,
           playerService.previous,
         ),
         MiniControl.next => (
-          Icons.skip_next_rounded,
+          CupertinoIcons.forward_end_fill,
           s.next,
           playerService.next,
         ),
-        MiniControl.queue => (Icons.queue_music_rounded, s.queue, openQueue),
+        MiniControl.queue => (CupertinoIcons.list_bullet, s.queue, openQueue),
         MiniControl.mode => (
           playModeIcon(ref.watch(playModeProvider)),
           s.playMode,
@@ -251,7 +251,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
           ),
         ),
         MiniControl.favorite => (
-          Icons.favorite_border_rounded,
+          CupertinoIcons.heart,
           s.favorite,
           () {},
         ),
@@ -274,11 +274,9 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       );
     }
 
-    return Material(
-      color: Colors.transparent,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        dragStartBehavior: DragStartBehavior.down,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      dragStartBehavior: DragStartBehavior.down,
         onLongPress: currentMusic != null && settings.holdQueue
             ? openQueue
             : null,
@@ -353,14 +351,14 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                               label: S.of(context).openNowPlaying,
                               button: true,
                               enabled: currentMusic != null,
-                              child: InkWell(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
                                 onTap: currentMusic != null
                                     ? () => pushPlayerRoute(
                                         context,
                                         hasSong: true,
                                       )
                                     : null,
-                                borderRadius: BorderRadius.circular(16),
                                 child: Row(
                                   children: [
                                     _MiniCover(floating: widget.floating),
@@ -443,7 +441,6 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
             ),
           ),
         ),
-      ),
     );
   }
 }

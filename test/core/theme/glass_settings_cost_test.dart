@@ -8,7 +8,7 @@
 // 修复引入 [GlassSurface.solidBehind]：调用方声明「我背后确定是纯色」，
 // 这时无论虚化档多少都不采样。本文件钉住这条契约。
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/app_tokens.dart';
 import 'package:koyze/core/theme/glass_config.dart';
@@ -16,9 +16,8 @@ import 'package:koyze/core/theme/effect_policy.dart';
 import 'package:koyze/features/settings/presentation/settings_section_card.dart';
 
 Widget _host(Widget child) {
-  return MaterialApp(
-    home: Scaffold(
-      body: SingleChildScrollView(child: Column(children: [child])),
+  return CupertinoApp(
+    home: CupertinoPageScaffold(child: SingleChildScrollView(child: Column(children: [child])),
     ),
   );
 }

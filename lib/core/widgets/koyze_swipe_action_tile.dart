@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
@@ -39,7 +39,7 @@ class KoyzeSwipeActionTile extends StatefulWidget {
     required this.child,
     required this.actionLabel,
     required this.onAction,
-    this.actionIcon = Icons.delete_outline_rounded,
+    this.actionIcon = CupertinoIcons.trash,
     this.actionBuilder,
     this.iconOnly = false,
     this.actionColor,
@@ -270,36 +270,38 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
                     label: widget.actionLabel,
                     child:
                         widget.actionBuilder?.call(context, _handleActionTap) ??
-                        Material(
+                        ClipRRect(
                           key: const ValueKey('koyze-swipe-action-button'),
-                          color: actionBg,
                           borderRadius: widget.borderRadius,
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: _handleActionTap,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  widget.actionIcon,
-                                  color: Colors.white,
-                                  size: widget.iconOnly ? 26 : 20,
-                                ),
-                                if (!widget.iconOnly) ...[
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    widget.actionLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      height: 1.1,
-                                    ),
+                          child: ColoredBox(
+                            color: actionBg,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: _handleActionTap,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    widget.actionIcon,
+                                    color: CupertinoColors.white,
+                                    size: widget.iconOnly ? 26 : 20,
                                   ),
+                                  if (!widget.iconOnly) ...[
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      widget.actionLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: CupertinoColors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
                           ),
                         ),

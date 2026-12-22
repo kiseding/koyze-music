@@ -1,18 +1,19 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import '../motion/motion_tokens.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import 'artwork_image.dart';
+import 'cupertino_kit.dart';
 import 'sheet_scroll_behavior.dart';
 
 /// 统一的底部弹窗：从底部进入 + 轻微淡入/上浮 + scrim 平滑出现。
 /// 所有 showModalBottomSheet 调用点统一替换，保证 Modal Motion 一致。
 ///
 /// 默认铺磨砂玻璃。调用方若自己包了 [GlassSurface]（或需要完全透明），
-/// 传 [backgroundColor] = [Colors.transparent] 并设 [frosted] = false。
+/// 传 [backgroundColor] = [const Color(0x00000000)] 并设 [frosted] = false。
 ///
 /// 高度上限避开状态栏 / 灵动岛：顶边至少留出 [padding.top] + [_topGap]。
 /// [separateGlassBackdrop] 将面板玻璃画在内容后面的独立层，供内容里的玻璃预览
@@ -27,7 +28,7 @@ Future<T?> showKoyzeSheet<T>({
   bool useRootNavigator = true,
   bool separateGlassBackdrop = false,
 }) {
-  final useGlass = frosted && backgroundColor != Colors.transparent;
+  final useGlass = frosted && backgroundColor != const Color(0x00000000);
   // 必须用调用方 context：sheet 内部会 removeTop，padding.top 会变成 0。
   final maxHeight = koyzeSheetMaxHeight(context);
   // 调用方没自己控制高度时，横屏仍会被 Material 限制在屏幕的 9/16，
@@ -38,87 +39,35 @@ Future<T?> showKoyzeSheet<T>({
   // 之上。手机留 12pt，宽屏由下面 constraints 的 640 上限自动居中留白。
   final side = MediaQuery.sizeOf(context).width >= 700 ? 0.0 : _sideGap;
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
-  final localizations = MaterialLocalizations.of(context);
+  final localizations = CupertinoLocalizations.of(context);
+  final reduce =
+      (MediaQuery.maybeOf(context)?.disableAnimations ?? false);
   return navigator.push<T>(
     _KoyzeSheetRoute<T>(
       capturedThemes: InheritedTheme.capture(
         from: context,
         to: navigator.context,
       ),
-      barrierLabel: localizations.scrimLabel,
-      barrierOnTapHint: localizations.scrimOnTapHint(
-        localizations.bottomSheetLabel,
+      barrierLabel: localizations.modalBarrierDismissLabel,
+      modalBarrierColor: CupertinoColors.black.withValues(
+        alpha: isDark ? 0.26 : 0.12,
       ),
-      backgroundColor: Colors.transparent,
-      // iOS 的 sheet 只压住背景，不把页面压成一整块黑/灰。
-      modalBarrierColor: Colors.black.withValues(alpha: isDark ? 0.26 : 0.12),
-      isScrollControlled: true,
-      // 拖拽由面板里的 [KoyzeDragToDismiss] 接管：系统弹层的拖拽会被面板里的
-      // 滚动组件抢走，按在列表或选项上只能滚内容，面板不动。
-      enableDrag: false,
-      requestFocus: false,
-      useSafeArea: true,
       constraints: BoxConstraints(maxWidth: 640, maxHeight: maxHeight),
-      // 圆角交给里面的 GlassSurface 画：面板左右也离屏了，四角必须都是圆的，
-      // 只倒上面两个角会留下两条直边贴着页面。
-      shape: const RoundedRectangleBorder(),
-      sheetAnimationStyle: effectsAnimationStyle(
-        duration: MotionDuration.sheet,
-        reverseDuration: MotionDuration.sheetReverse,
-        curve: MotionCurve.sheetIn,
-        reverseCurve: MotionCurve.easeOut,
-      ),
+      transitionDuration: reduce ? Duration.zero : MotionDuration.sheet,
+      reverseTransitionDuration:
+          reduce ? Duration.zero : MotionDuration.sheetReverse,
       builder: (context) {
         final built = builder(context);
-        // 弹窗里的选项行统一一套排版：默认的 ListTile 是 16/56 的 Material
-        // 尺寸，放在玻璃里偏松散；收紧到 15 号字、18pt 内边距后与设置页分组
-        // 单元格一致。调用方显式写了样式的仍以自己为准。
-        final baseTheme = Theme.of(context);
-        final rowsTheme = baseTheme.copyWith(
-          listTileTheme: ListTileThemeData(
-            iconColor: AppColors.mutedText(context),
-            textColor: AppColors.onScaffold(context),
-            titleTextStyle: baseTheme.textTheme.titleSmall?.copyWith(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: AppColors.onScaffold(context),
-            ),
-            subtitleTextStyle: baseTheme.textTheme.bodySmall?.copyWith(
-              fontSize: 12,
-              color: AppColors.mutedText(context),
-            ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-            minVerticalPadding: 10,
-          ),
-          dividerTheme: DividerThemeData(
-            color: AppColors.cardBorder(context),
-            thickness: 0.6,
-            space: 1,
-          ),
-        );
-        // 去掉整块内容二次透明淡入，面板从第一帧即完整承载标题与选项平滑升起，
-        // 避免先看到一块空玻璃框再延迟浮字。
         final content = compactMenu ? _CompactSheet(child: built) : built;
-        final themed = Theme(
-          data: rowsTheme,
-          // 弹层里的滚动区一律关掉 iOS 的橡皮筋。
-          //
-          // 面板本身已经跟着手指走了，如果列表再弹一下，内容相对面板还会多
-          // 跑一段（实测 100px 的手指位移：面板 80、内容 118），松手时列表要
-          // 用弹簧模拟慢慢缩回——两段运动叠在一起就是那股"弹簧味"。
-          // 换成 Clamping 后内容不再拉伸，下滑的位移全部交给面板。
-          child: ScrollConfiguration(
-            behavior: const SheetScrollBehavior(),
-            child: content,
-          ),
+        final themed = ScrollConfiguration(
+          behavior: const SheetScrollBehavior(),
+          child: content,
         );
         Widget panel = themed;
         if (useGlass) {
           final radius = BorderRadius.circular(koyzeSheetRadius);
           final foreground = ClipRRect(borderRadius: radius, child: themed);
           final surface = GlassSurface(
-            // Sheet uses a transparent iOS material: the backdrop is the
-            // visual fill, while this layer only lifts contrast slightly.
             style: AppGlassStyle.sheet,
             borderRadius: radius,
             color: backgroundColor,
@@ -135,13 +84,8 @@ Future<T?> showKoyzeSheet<T>({
                 )
               : surface;
         }
-        // 底部也留 10pt：只缩左右会让面板像被两条边夹住，底部贴边反而不像
-        // 悬浮层。留出这一条后四角都是圆的，与搜索面板同一套「浮层」语言。
         return Padding(
           padding: EdgeInsets.fromLTRB(side, 0, side, _bottomGap),
-          // 弹窗路由给的是松散约束（Align + ConstrainedBox），面板必须自己撑满
-          // 可用宽度。否则内容本身不拉伸的弹层（只有一行文字的菜单）会缩成
-          // 贴着屏幕中间的一条窄带。
           child: SizedBox(
             width: double.infinity,
             child: KoyzeDragToDismiss(
@@ -156,26 +100,36 @@ Future<T?> showKoyzeSheet<T>({
   );
 }
 
-/// 底部弹层专用路由：下滑手势把面板完整拖出屏幕后再 pop 时，把反向时长清零，
-/// 避免不可见遮罩继续滞留并拦截底层点击。
-class _KoyzeSheetRoute<T> extends ModalBottomSheetRoute<T> {
+/// 底部弹层专用 Cupertino PopupRoute：下滑手势把面板完整拖出屏幕后再 pop 时，把反向时长清零。
+class _KoyzeSheetRoute<T> extends PopupRoute<T> {
   _KoyzeSheetRoute({
-    required super.builder,
-    super.capturedThemes,
-    super.barrierLabel,
-    super.barrierOnTapHint,
-    super.backgroundColor,
-    super.shape,
-    super.constraints,
-    super.modalBarrierColor,
-    super.enableDrag,
-    required super.isScrollControlled,
-    super.requestFocus,
-    super.useSafeArea,
-    super.sheetAnimationStyle,
+    required this.builder,
+    required this.capturedThemes,
+    required this.barrierLabel,
+    required this.modalBarrierColor,
+    required this.constraints,
+    required this.transitionDuration,
+    required this.reverseTransitionDuration,
   });
 
+  final WidgetBuilder builder;
+  final CapturedThemes capturedThemes;
+  @override
+  final String barrierLabel;
+  final Color modalBarrierColor;
+  final BoxConstraints constraints;
+  @override
+  final Duration transitionDuration;
+  @override
+  final Duration reverseTransitionDuration;
+
   bool dismissLocked = false;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  Color get barrierColor => modalBarrierColor;
 
   @override
   bool didPop(T? result) {
@@ -183,6 +137,47 @@ class _KoyzeSheetRoute<T> extends ModalBottomSheetRoute<T> {
       controller?.reverseDuration = Duration.zero;
     }
     return super.didPop(result);
+  }
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    return capturedThemes.wrap(
+      SafeArea(
+        bottom: false,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: constraints,
+            child: builder(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: MotionCurve.sheetIn,
+      reverseCurve: MotionCurve.easeOut,
+    );
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: const Offset(0, 1),
+        end: Offset.zero,
+      ).animate(curved),
+      child: child,
+    );
   }
 }
 
@@ -226,7 +221,7 @@ class KoyzeSheetAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = danger
-        ? Theme.of(context).colorScheme.error
+        ? AppColors.error
         : (tone ?? AppColors.accentOf(context));
     final primary = AppColors.onScaffold(context);
     final muted = AppColors.mutedText(context);
@@ -234,11 +229,11 @@ class KoyzeSheetAction extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ClipRRect(
           borderRadius: radius,
-          onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
             child: Row(
@@ -415,32 +410,26 @@ class KoyzeSheetClose extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final error = AppColors.error;
-    final button = Material(
-      type: MaterialType.transparency,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          width: 36,
-          height: 36,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            // 淡红底 + 同色描边：和旁边那颗灰底按钮形状一样、颜色完全不同，
-            // 一眼就能分出「这颗是关」。纯红图标压在灰底上会显得脏。
-            color: error.withValues(alpha: 0.12),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: error.withValues(alpha: 0.24),
-              width: 0.8,
-            ),
+    final button = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: error.withValues(alpha: 0.12),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: error.withValues(alpha: 0.24),
+            width: 0.8,
           ),
-          child: Icon(Icons.close_rounded, size: 19, color: error),
         ),
+        child: Icon(CupertinoIcons.xmark, size: 19, color: error),
       ),
     );
     if (tooltip == null) return button;
-    return Tooltip(message: tooltip!, child: button);
+    return CupertinoTooltip(message: tooltip!, child: button);
   }
 }
 
@@ -510,13 +499,13 @@ class KoyzeSheetHeader extends StatelessWidget {
                           fit: BoxFit.cover,
                           deferDuringEntrance: false,
                           errorBuilder: (_, _, _) => Icon(
-                            icon ?? Icons.music_note_rounded,
+                            icon ?? CupertinoIcons.music_note,
                             size: 19,
                             color: primary,
                           ),
                         )
                       : Icon(
-                          icon ?? Icons.music_note_rounded,
+                          icon ?? CupertinoIcons.music_note,
                           size: 19,
                           color: primary,
                         ),

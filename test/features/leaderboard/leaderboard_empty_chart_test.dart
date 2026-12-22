@@ -6,7 +6,7 @@
 //   2. 同一平台里其它有歌的榜单照常显示，计数只算剩下的；
 //   3. 一个平台的榜全空时，平台胶囊也跟着消失，页面落到别的平台。
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/music_source/platform/built_in_source_manager.dart';
@@ -113,7 +113,7 @@ void main() {
         ],
         child: const RootShellLayout(
           usesSideNavigation: false,
-          child: MaterialApp(
+          child: CupertinoApp(
             locale: Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -39,6 +39,7 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
   bool _refreshing = false;
   int _scrapeDone = 0;
   int _scrapeTotal = 0;
+  int _tabIndex = 0;
 
   void _invalidateSongs(SelfHostedKind kind) {
     final nasKind = kind.nasKind;
@@ -99,137 +100,148 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
       if (showFolders) S.of(context).folders,
     ];
     final tabCount = tabLabels.length;
+    final activeTab = _tabIndex.clamp(0, tabCount - 1);
 
-    return DefaultTabController(
-      length: tabCount,
-      child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: KoyzePageAppBar(
-          title: S.of(context).nasLibrary,
-          actions: [
-            FxIconButton(
-              tooltip: S.of(context).connectionSettings,
-              icon: Icon(Icons.settings_outlined, color: on),
-              onPressed: () =>
-                  context.push(AppRoutes.subsonicSettingsUri(kind: kind)),
-            ),
-            if (connected)
-              songsAsync.maybeWhen(
-                data: (songs) => songs.isEmpty
-                    ? const SizedBox.shrink()
-                    : FxIconButton(
-                        tooltip: _scraping
-                            ? S.of(context).scraping
-                            : S.of(context).scrapeArtworkLyrics,
-                        icon: Icon(
-                          Icons.auto_fix_high_outlined,
-                          color: _scraping ? accent : on,
-                        ),
-                        onPressed: _scraping
-                            ? null
-                            : () => _scrape(songs, kind),
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(
+        title: S.of(context).nasLibrary,
+        actions: [
+          FxIconButton(
+            tooltip: S.of(context).connectionSettings,
+            icon: Icon(CupertinoIcons.gear, color: on),
+            onPressed: () =>
+                context.push(AppRoutes.subsonicSettingsUri(kind: kind)),
+          ),
+          if (connected)
+            songsAsync.maybeWhen(
+              data: (songs) => songs.isEmpty
+                  ? const SizedBox.shrink()
+                  : FxIconButton(
+                      tooltip: _scraping
+                          ? S.of(context).scraping
+                          : S.of(context).scrapeArtworkLyrics,
+                      icon: Icon(
+                        CupertinoIcons.wand_stars,
+                        color: _scraping ? accent : on,
                       ),
-                orElse: () => const SizedBox.shrink(),
-              ),
-            if (connected)
-              FxIconButton(
-                tooltip: S.of(context).refresh,
-                icon: _refreshing
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: AppLoadingIndicator(
-                          strokeWidth: 2,
-                          color: accent,
-                        ),
-                      )
-                    : Icon(Icons.refresh, color: on),
-                onPressed: _scraping || _refreshing
-                    ? null
-                    : () => _refreshSongs(kind),
-              ),
-          ],
-          bottom: connected && tabCount > 1
-              ? TabBar(
-                  isScrollable: false,
-                  labelColor: AppColors.accentTextOf(context),
-                  unselectedLabelColor: muted,
-                  indicatorColor: accent,
-                  indicatorWeight: 2.5,
-                  indicatorSize: TabBarIndicatorSize.label,
-                  dividerColor: AppColors.hairline(context),
-                  labelStyle: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
+                      onPressed: _scraping
+                          ? null
+                          : () => _scrape(songs, kind),
+                    ),
+              orElse: () => const SizedBox.shrink(),
+            ),
+          if (connected)
+            FxIconButton(
+              tooltip: S.of(context).refresh,
+              icon: _refreshing
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: AppLoadingIndicator(
+                        strokeWidth: 2,
+                        color: accent,
+                      ),
+                    )
+                  : Icon(CupertinoIcons.refresh, color: on),
+              onPressed: _scraping || _refreshing
+                  ? null
+                  : () => _refreshSongs(kind),
+            ),
+        ],
+        bottom: connected && tabCount > 1
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(44),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: CupertinoSlidingSegmentedControl<int>(
+                      groupValue: activeTab,
+                      children: {
+                        for (var i = 0; i < tabLabels.length; i++)
+                          i: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Text(
+                              tabLabels[i],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: activeTab == i
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: activeTab == i ? on : muted,
+                              ),
+                            ),
+                          ),
+                      },
+                      onValueChanged: (value) {
+                        if (value != null) {
+                          setState(() => _tabIndex = value);
+                        }
+                      },
+                    ),
                   ),
-                  unselectedLabelStyle: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  tabs: [for (final label in tabLabels) Tab(text: label)],
-                )
-              : null,
-        ),
-        extendBodyBehindAppBar: true,
-        body: !connected
-            ? _status(
-                _empty(
-                  context,
-                  icon: Icons.cloud_off_outlined,
-                  title: S.of(context).notConnected(kind.title),
-                  subtitle: kind.intro,
-                  actionLabel: S.of(context).goConnect,
-                  onAction: () =>
-                      context.push(AppRoutes.subsonicSettingsUri(kind: kind)),
                 ),
               )
-            : songsAsync.when(
-                loading: () => _status(
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpace.pageHorizontal,
-                      8,
-                      AppSpace.pageHorizontal,
-                      24,
-                    ),
-                    child: KoyzeSongListSkeleton(showIndex: true),
-                  ),
-                ),
-                error: (error, _) => _status(
-                  _empty(
-                    context,
-                    icon: Icons.error_outline,
-                    title: S.of(context).loadSongsFailed,
-                    subtitle: '$error',
-                    actionLabel: S.of(context).retry,
-                    onAction: () => _invalidateSongs(kind),
-                  ),
-                ),
-                data: (songs) {
-                  if (songs.isEmpty) {
-                    return _status(
-                      _empty(
-                        context,
-                        icon: Icons.library_music_outlined,
-                        title: S.of(context).noSongsOnServer,
-                        subtitle: S.of(context).connectedHost(configHost),
-                        actionLabel: S.of(context).refresh,
-                        onAction: () => _refreshSongs(kind),
-                      ),
-                    );
-                  }
-                  return TabBarView(
-                    children: [
-                      _songList(songs),
-                      _collectionList(context, songs, NasGrouping.album),
-                      _collectionList(context, songs, NasGrouping.artist),
-                      if (showFolders)
-                        _collectionList(context, songs, NasGrouping.folder),
-                    ],
-                  );
-                },
-              ),
+            : null,
       ),
+      child: !connected
+          ? _status(
+              _empty(
+                context,
+                icon: CupertinoIcons.wifi_slash,
+                title: S.of(context).notConnected(kind.title),
+                subtitle: kind.intro,
+                actionLabel: S.of(context).goConnect,
+                onAction: () =>
+                    context.push(AppRoutes.subsonicSettingsUri(kind: kind)),
+              ),
+            )
+          : songsAsync.when(
+              loading: () => _status(
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpace.pageHorizontal,
+                    8,
+                    AppSpace.pageHorizontal,
+                    24,
+                  ),
+                  child: KoyzeSongListSkeleton(showIndex: true),
+                ),
+              ),
+              error: (error, _) => _status(
+                _empty(
+                  context,
+                  icon: CupertinoIcons.exclamationmark_circle,
+                  title: S.of(context).loadSongsFailed,
+                  subtitle: '$error',
+                  actionLabel: S.of(context).retry,
+                  onAction: () => _invalidateSongs(kind),
+                ),
+              ),
+              data: (songs) {
+                if (songs.isEmpty) {
+                  return _status(
+                    _empty(
+                      context,
+                      icon: CupertinoIcons.music_albums,
+                      title: S.of(context).noSongsOnServer,
+                      subtitle: S.of(context).connectedHost(configHost),
+                      actionLabel: S.of(context).refresh,
+                      onAction: () => _refreshSongs(kind),
+                    ),
+                  );
+                }
+                return switch (activeTab) {
+                  0 => _songList(songs),
+                  1 => _collectionList(context, songs, NasGrouping.album),
+                  2 => _collectionList(context, songs, NasGrouping.artist),
+                  _ => _collectionList(context, songs, NasGrouping.folder),
+                };
+              },
+            ),
     );
   }
 
@@ -273,9 +285,9 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
     final on = AppColors.onScaffold(context);
     final muted = AppColors.mutedText(context);
     final icon = switch (grouping) {
-      NasGrouping.album => Icons.album_outlined,
-      NasGrouping.artist => Icons.person_outline,
-      NasGrouping.folder => Icons.folder_outlined,
+      NasGrouping.album => CupertinoIcons.music_albums,
+      NasGrouping.artist => CupertinoIcons.person,
+      NasGrouping.folder => CupertinoIcons.folder,
     };
     return NasLibraryScrollView(
       scrapeProgress: _scrapeProgress,
@@ -316,78 +328,94 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
                       border: Border.fromBorderSide(
                         AppGlass.hairline(context, emphasized: false),
                       ),
-                      child: ListTile(
-                        minTileHeight: 62,
-                        minVerticalPadding: 4,
-                        horizontalTitleGap: 12,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        contentPadding: const EdgeInsets.fromLTRB(12, 0, 10, 0),
-                        leading: Container(
-                          width: 46,
-                          height: 46,
-                          foregroundDecoration: BoxDecoration(
-                            borderRadius: coverRadius,
-                            border: Border.all(
-                              color: AppColors.hairline(context),
-                              width: 0.6,
-                            ),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: coverRadius,
-                            child: collection.artwork == null
-                                ? ColoredBox(
-                                    color: AppGlass.fill(
-                                      context,
-                                      style: AppGlassStyle.regular,
-                                    ),
-                                    child: Icon(icon, color: muted, size: 22),
-                                  )
-                                : ArtworkImage(
-                                    collection.artwork!,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) =>
-                                        Icon(icon, color: muted, size: 22),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 62),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 46,
+                                height: 46,
+                                foregroundDecoration: BoxDecoration(
+                                  borderRadius: coverRadius,
+                                  border: Border.all(
+                                    color: AppColors.hairline(context),
+                                    width: 0.6,
                                   ),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: coverRadius,
+                                  child: collection.artwork == null
+                                      ? ColoredBox(
+                                          color: AppGlass.fill(
+                                            context,
+                                            style: AppGlassStyle.regular,
+                                          ),
+                                          child: Icon(
+                                            icon,
+                                            color: muted,
+                                            size: 22,
+                                          ),
+                                        )
+                                      : ArtworkImage(
+                                          collection.artwork!,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) => Icon(
+                                            icon,
+                                            color: muted,
+                                            size: 22,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: KoyzeCoverAlignedText(
+                                  title: Text(
+                                    collection.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textHeightBehavior:
+                                        koyzeFlushTextHeightBehavior,
+                                    style: TextStyle(
+                                      color: on,
+                                      fontSize: 14.5,
+                                      height: 1.18,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    [
+                                      if (collection.subtitle.trim().isNotEmpty)
+                                        collection.subtitle,
+                                      S
+                                          .of(context)
+                                          .songCountValue(
+                                            collection.songs.length,
+                                          ),
+                                    ].join(' · '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textHeightBehavior:
+                                        koyzeFlushTextHeightBehavior,
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: 12,
+                                      height: 1.2,
+                                      fontFeatures: AppText.tabular,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                CupertinoIcons.chevron_right,
+                                color: muted,
+                                size: 20,
+                              ),
+                            ],
                           ),
-                        ),
-                        title: KoyzeCoverAlignedText(
-                          title: Text(
-                            collection.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textHeightBehavior: koyzeFlushTextHeightBehavior,
-                            style: TextStyle(
-                              color: on,
-                              fontSize: 14.5,
-                              height: 1.18,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            [
-                              if (collection.subtitle.trim().isNotEmpty)
-                                collection.subtitle,
-                              S
-                                  .of(context)
-                                  .songCountValue(collection.songs.length),
-                            ].join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textHeightBehavior: koyzeFlushTextHeightBehavior,
-                            style: TextStyle(
-                              color: muted,
-                              fontSize: 12,
-                              height: 1.2,
-                              fontFeatures: AppText.tabular,
-                            ),
-                          ),
-                        ),
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          color: muted,
-                          size: 20,
                         ),
                       ),
                     ),
@@ -484,7 +512,7 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
   }) {
     return EmptyWidget(
       icon: icon,
-      iconColor: icon == Icons.error_outline
+      iconColor: icon == CupertinoIcons.exclamationmark_circle
           ? AppColors.error
           : const Color(0xFF38BDF8),
       message: title,

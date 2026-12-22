@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 /// 弹层里滚动区统一使用的物理：不分平台，一律不给橡皮筋。
 ///
@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 /// 换成 [ClampingScrollPhysics] 后内容不再拉伸，到顶后多余的下拉以
 /// `OverscrollNotification` 的形式冒出来，由弹层的拖拽逻辑转成面板位移，
 /// 松手直接收尾，没有回弹段。弹层内容本身不需要「拉不到还弹一下」的反馈。
-class SheetScrollBehavior extends MaterialScrollBehavior {
+class SheetScrollBehavior extends CupertinoScrollBehavior {
   const SheetScrollBehavior();
 
   @override

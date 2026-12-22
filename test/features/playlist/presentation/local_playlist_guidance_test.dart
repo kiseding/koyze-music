@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -73,7 +73,7 @@ void main() {
         ),
         GoRoute(
           path: '/local-music',
-          builder: (_, _) => const Scaffold(body: Text('Local music settings')),
+          builder: (_, _) => const CupertinoPageScaffold(child: Text('Local music settings')),
         ),
       ],
     );
@@ -81,7 +81,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp.router(
+        child: CupertinoApp.router(
           routerConfig: router,
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -109,7 +109,7 @@ void main() {
     expect(tester.getTopLeft(find.text('Song 0')).dx, lessThan(180));
     expect(find.text('Song 0').hitTestable(), findsOneWidget);
     expect(find.text('Shuffle'), findsNothing);
-    await tester.tap(find.byIcon(Icons.more_vert_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
     await tester.pumpAndSettle();
     expect(find.text('Play all'), findsOneWidget);
   });
@@ -119,7 +119,7 @@ void main() {
     (tester) async {
       await pumpLocalPlaylist(tester, const []);
 
-      final button = find.widgetWithText(FilledButton, 'Add folder');
+      final button = find.widgetWithText(CupertinoButton, 'Add folder');
       expect(button, findsOneWidget);
       expect(find.text('No songs'), findsNothing);
 

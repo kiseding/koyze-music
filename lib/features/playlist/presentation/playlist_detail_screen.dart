@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../l10n/app_strings.dart';
@@ -16,6 +16,7 @@ import '../../../core/storage/storage_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/koyze_song_tile.dart';
 import '../../../core/widgets/koyze_swipe_action_tile.dart';
 import '../../../core/widgets/song_artwork.dart';
@@ -252,15 +253,17 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       final action = await showKoyzeDialog<String>(
         context: context,
         builder: (dialogContext) => KoyzeDialog(
-          icon: const Icon(Icons.image_search_outlined),
+          icon: const Icon(CupertinoIcons.photo),
           title: Text(S.of(dialogContext).localArtworkMissingTitle),
           content: Text(S.of(dialogContext).localArtworkMissingBody),
           actions: [
-            TextButton(
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               onPressed: () => Navigator.pop(dialogContext, 'dismiss'),
               child: Text(S.of(dialogContext).dontRemindAgain),
             ),
-            FilledButton(
+            CupertinoButton.filled(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               onPressed: () => Navigator.pop(dialogContext, 'open'),
               child: Text(S.of(dialogContext).goToLocalMusic),
             ),
@@ -294,16 +297,13 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     final focusId = widget.focusSongId;
 
     if (playlist == null) {
-      return Container(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: KoyzePageAppBar(title: S.of(context).playlists),
-          body: Center(
-            child: Text(
-              S.of(context).playlistMissing,
-              style: TextStyle(color: AppColors.mutedText(context)),
-            ),
+      return CupertinoPageScaffold(
+        backgroundColor: AppColors.scaffold(context),
+        navigationBar: KoyzePageAppBar(title: S.of(context).playlists),
+        child: Center(
+          child: Text(
+            S.of(context).playlistMissing,
+            style: TextStyle(color: AppColors.mutedText(context)),
           ),
         ),
       );
@@ -374,18 +374,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           });
         }
       },
-      child: Container(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          // 所有歌单（含收藏 / 最近播放 / 本地音乐）列表都滚进磨砂顶栏。
-          //
-          // 这三个系统列表早先被单独排除在外：顶栏不铺磨砂、body 也不延伸到
-          // 栏下，整页是一块实心底色。当时这么写是为了「系统列表看着更稳」，
-          // 代价是它们成为全 App 唯一不吃「虚化」档的标题栏——滑杆拖到 100%
-          // 这三个页面毫无变化。统一之后每个页面的顶部都是同一块材质。
-          extendBodyBehindAppBar: true,
-          appBar: KoyzePageAppBar(
+      child: CupertinoPageScaffold(
+        backgroundColor: AppColors.scaffold(context),
+        navigationBar: KoyzePageAppBar(
             // 只能放一个按钮：AppBar 把 leading 约束成 56pt 宽，塞两个 48pt 的
             // 图标按钮时第二个会溢出到标题上——画得出来，但点击落在盒子外，
             // 命中不了。多出来的动作一律进 actions。
@@ -397,15 +388,15 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                   : S.of(context).back,
               icon: AnimatedIconSwitch(
                 icon: isSelectionMode
-                    ? Icons.close
+                    ? CupertinoIcons.xmark
                     : _isEditing
-                    ? Icons.close
-                    : Icons.arrow_back,
+                    ? CupertinoIcons.xmark
+                    : CupertinoIcons.back,
                 keyValue: isSelectionMode
-                    ? Icons.close
+                    ? CupertinoIcons.xmark
                     : _isEditing
-                    ? Icons.close
-                    : Icons.arrow_back,
+                    ? CupertinoIcons.xmark
+                    : CupertinoIcons.back,
                 color: AppColors.onScaffold(context),
               ),
               onPressed: () {
@@ -447,7 +438,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                           allSelected: isAllFavoritesSelected,
                         ),
                   icon: Icon(
-                    isAllFavoritesSelected ? Icons.deselect : Icons.select_all,
+                    isAllFavoritesSelected ? CupertinoIcons.xmark_square : CupertinoIcons.checkmark_square,
                     color: AppColors.accentOf(context),
                   ),
                 ),
@@ -457,7 +448,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                       ? null
                       : () => _downloadSelectedFavorites(playlist),
                   icon: Icon(
-                    Icons.download_outlined,
+                    CupertinoIcons.arrow_down_to_line,
                     color: AppColors.accentOf(context),
                   ),
                 ),
@@ -468,7 +459,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                 ),
               ],
               if (!isSelectionMode && _isEditing)
-                TextButton(
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: Size.zero,
                   onPressed: () async {
                     try {
                       await ref
@@ -494,7 +487,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                 KoyzePopupMenuButton<String>(
                   tooltip: S.of(context).more,
                   icon: Icon(
-                    Icons.more_vert_rounded,
+                    CupertinoIcons.ellipsis,
                     color: AppColors.onScaffold(context),
                   ),
                   color: AppColors.dialogBg(context),
@@ -686,10 +679,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                 ),
             ],
           ),
-          body: playlist.songCount == 0
+          child: playlist.songCount == 0
               ? playlist.id == 'local'
                     ? EmptyWidget(
-                        icon: Icons.folder_open_rounded,
+                        icon: CupertinoIcons.folder_open,
                         iconColor: const Color(0xFFAF6BFF),
                         message: S.of(context).localMusic,
                         subtitle: S.of(context).chooseFolderToScan,
@@ -698,10 +691,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                       )
                     : EmptyWidget(
                         icon: playlist.id == 'favorites'
-                            ? Icons.favorite_rounded
+                            ? CupertinoIcons.heart_fill
                             : playlist.id == 'recent'
-                            ? Icons.history_rounded
-                            : Icons.queue_music_rounded,
+                            ? CupertinoIcons.clock
+                            : CupertinoIcons.list_bullet,
                         iconColor: playlist.id == 'favorites'
                             ? const Color(0xFFFF453A)
                             : playlist.id == 'recent'
@@ -727,7 +720,6 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                     child: Text('${S.of(context).loadSongsFailed}: $error'),
                   ),
                 ),
-        ),
       ),
     );
   }
@@ -742,7 +734,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       children: [
         Positioned.fill(
           child: ShellContentFrame(
-            child: ReorderableListView.builder(
+            child: ReorderableList(
               itemCount: songs.length,
               padding: EdgeInsets.only(
                 top: topInset,
@@ -777,80 +769,96 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                     border: Border.fromBorderSide(
                       AppGlass.hairline(context, emphasized: false),
                     ),
-                    child: ListTile(
-                      minTileHeight: 62,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                      ),
-                      leading: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.drag_handle_rounded,
-                            color: AppColors.mutedText(context),
-                          ),
-                          const SizedBox(width: 4),
-                          SizedBox(
-                            width: 28,
-                            child: Center(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  '${range.start + index + 1}',
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.mutedText(context),
-                                    fontFeatures: AppText.tabular,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 62),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          children: [
+                            ReorderableDragStartListener(
+                              index: index,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                  horizontal: 2,
+                                ),
+                                child: Icon(
+                                  CupertinoIcons.line_horizontal_3,
+                                  color: AppColors.mutedText(context),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            SizedBox(
+                              width: 28,
+                              child: Center(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '${range.start + index + 1}',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.mutedText(context),
+                                      fontFeatures: AppText.tabular,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(
-                              AppSong.coverRadius,
-                            ),
-                            child: SizedBox(
-                              width: AppSong.coverExtent,
-                              height: AppSong.coverExtent,
-                              child: SongArtwork(
-                                song,
+                            const SizedBox(width: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                AppSong.coverRadius,
+                              ),
+                              child: SizedBox(
                                 width: AppSong.coverExtent,
                                 height: AppSong.coverExtent,
-                                cacheWidth: 96,
-                                fit: BoxFit.cover,
+                                child: SongArtwork(
+                                  song,
+                                  width: AppSong.coverExtent,
+                                  height: AppSong.coverExtent,
+                                  cacheWidth: 96,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      title: KoyzeCoverAlignedText(
-                        title: Text(
-                          song.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textHeightBehavior: koyzeFlushTextHeightBehavior,
-                          style: TextStyle(
-                            color: AppColors.onScaffold(context),
-                            fontSize: 14.5,
-                            height: 1.18,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        subtitle: Text(
-                          song.singer,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textHeightBehavior: koyzeFlushTextHeightBehavior,
-                          style: TextStyle(
-                            color: AppColors.mutedText(context),
-                            fontSize: 12,
-                            height: 1.2,
-                          ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: KoyzeCoverAlignedText(
+                                title: Text(
+                                  song.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textHeightBehavior:
+                                      koyzeFlushTextHeightBehavior,
+                                  style: TextStyle(
+                                    color: AppColors.onScaffold(context),
+                                    fontSize: 14.5,
+                                    height: 1.18,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  song.singer,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textHeightBehavior:
+                                      koyzeFlushTextHeightBehavior,
+                                  style: TextStyle(
+                                    color: AppColors.mutedText(context),
+                                    fontSize: 12,
+                                    height: 1.2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -945,7 +953,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                       width: AppSong.coverExtent,
                       height: AppSong.coverExtent,
                       child: Center(
-                        child: Checkbox(
+                        child: CupertinoCheckbox(
                           value: selected,
                           activeColor: AppColors.accentOf(context),
                           onChanged: (_) => _toggleFavoriteSelection(song),
@@ -1189,38 +1197,53 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
+              CupertinoTextField(
                 controller: nameController,
                 focusNode: nameFocus,
                 textInputAction: TextInputAction.next,
                 onSubmitted: (_) => descFocus.requestFocus(),
                 style: TextStyle(color: AppColors.onScaffold(ctx)),
-                decoration: InputDecoration(
-                  hintText: S.of(context).playlistName,
-                  hintStyle: TextStyle(color: AppColors.mutedText(ctx)),
+                placeholder: S.of(context).playlistName,
+                placeholderStyle: TextStyle(color: AppColors.mutedText(ctx)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.fill(ctx),
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              TextField(
+              const SizedBox(height: 10),
+              CupertinoTextField(
                 controller: descController,
                 focusNode: descFocus,
                 textInputAction: TextInputAction.done,
                 style: TextStyle(color: AppColors.onScaffold(ctx)),
-                decoration: InputDecoration(
-                  hintText: S.of(context).descriptionLabel,
-                  hintStyle: TextStyle(color: AppColors.mutedText(ctx)),
+                placeholder: S.of(context).descriptionLabel,
+                placeholderStyle: TextStyle(color: AppColors.mutedText(ctx)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.fill(ctx),
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
             ],
           ),
           actions: [
-            TextButton(
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               onPressed: () => Navigator.pop(ctx),
               child: Text(
                 S.of(context).cancel,
                 style: TextStyle(color: AppColors.mutedText(ctx)),
               ),
             ),
-            FilledButton(
+            CupertinoButton.filled(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               onPressed: () async {
                 try {
                   await ref
@@ -1270,19 +1293,23 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           style: TextStyle(color: AppColors.secondaryText(context)),
         ),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(
               S.of(context).cancel,
               style: TextStyle(color: AppColors.mutedText(context)),
             ),
           ),
-          FilledButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: AppColors.error,
+            borderRadius: BorderRadius.circular(12),
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+            child: Text(
+              S.of(context).confirmClear,
+              style: const TextStyle(color: CupertinoColors.white),
             ),
-            child: Text(S.of(context).confirmClear),
           ),
         ],
       ),
@@ -1402,14 +1429,18 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           style: TextStyle(color: AppColors.secondaryText(context)),
         ),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               S.of(context).cancel,
               style: TextStyle(color: AppColors.mutedText(context)),
             ),
           ),
-          FilledButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: AppColors.error,
+            borderRadius: BorderRadius.circular(12),
             onPressed: () async {
               try {
                 await ref
@@ -1425,10 +1456,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               Navigator.pop(ctx);
               Navigator.pop(context);
             },
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+            child: Text(
+              S.of(context).delete,
+              style: const TextStyle(color: CupertinoColors.white),
             ),
-            child: Text(S.of(context).delete),
           ),
         ],
       ),
@@ -1463,7 +1494,7 @@ class _BatchUnfavoriteButton extends StatelessWidget {
     final color = enabled ? AppColors.error : AppColors.mutedText(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-      child: Tooltip(
+      child: CupertinoTooltip(
         message: s.unfavoriteSelected,
         child: Pressable(
           semanticLabel: s.unfavoriteSelected,
@@ -1482,7 +1513,7 @@ class _BatchUnfavoriteButton extends StatelessWidget {
                 width: 1,
               ),
             ),
-            child: Icon(Icons.delete_outline_rounded, size: 21, color: color),
+            child: Icon(CupertinoIcons.trash, size: 21, color: color),
           ),
         ),
       ),

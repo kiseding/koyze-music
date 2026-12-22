@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/koyze_menu.dart';
@@ -13,24 +13,22 @@ Widget _host({
       disableAnimations: disableAnimations,
       size: const Size(390, 844),
     ),
-    child: MaterialApp(
-      home: Scaffold(
-        appBar: AppBar(
-          actions: [
-            KoyzePopupMenuButton<String>(
-              key: const ValueKey('menu-trigger'),
-              onSelected: onSelected,
-              itemBuilder: (context) => [
-                for (var i = 0; i < labels.length; i++)
-                  PopupMenuItem<String>(
-                    value: 'item$i',
-                    child: Text(labels[i]),
-                  ),
-              ],
-            ),
-          ],
+    child: CupertinoApp(
+      home: CupertinoPageScaffold(
+        navigationBar: CupertinoNavigationBar(
+          trailing: KoyzePopupMenuButton<String>(
+            key: const ValueKey('menu-trigger'),
+            onSelected: onSelected,
+            itemBuilder: (context) => [
+              for (var i = 0; i < labels.length; i++)
+                PopupMenuItem<String>(
+                  value: 'item$i',
+                  child: Text(labels[i]),
+                ),
+            ],
+          ),
         ),
-        body: const SizedBox.expand(),
+        child: const SizedBox.expand(),
       ),
     ),
   );
@@ -113,7 +111,7 @@ void main() {
       _host(onSelected: (_) {}, labels: List.generate(30, (i) => 'Action $i')),
     );
     final trigger = find.byKey(const ValueKey('menu-trigger'));
-    final dots = find.byIcon(Icons.more_vert_rounded);
+    final dots = find.byIcon(CupertinoIcons.ellipsis);
     final original = tester.getRect(dots);
     void expectVisible() {
       expect(dots, findsOneWidget);

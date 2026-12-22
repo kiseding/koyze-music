@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/music_source/platform/imported_platform_store.dart';
@@ -8,6 +8,7 @@ import '../../../core/music_source/platform/platform_api_config.dart';
 import '../../../core/music_source/platform/platform_api_import.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/koyze_sheet.dart';
@@ -56,24 +57,38 @@ class _PlatformApiEditScreenState extends ConsumerState<PlatformApiEditScreen> {
     final s = S.of(context);
     final configurations = ref.watch(importedPlatformsProvider);
     final canEdit = _entry != null && configurations.contains(_entry);
-    return Scaffold(
+    return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
-      appBar: KoyzePageAppBar(
+      navigationBar: KoyzePageAppBar(
         title: s.platformApiEdit,
         actions: [
-          if (canEdit) TextButton.icon(
-            onPressed: _saving ? null : _save,
-            icon: const Icon(Icons.check_rounded, size: 17),
-            label: Text(s.save),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.accentOf(context),
-              textStyle: const TextStyle(fontSize: 13),
+          if (canEdit)
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              minimumSize: const Size(0, 36),
+              onPressed: _saving ? null : _save,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    CupertinoIcons.checkmark,
+                    size: 17,
+                    color: AppColors.accentOf(context),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    s.save,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.accentOf(context),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
-      extendBodyBehindAppBar: true,
-      body: !canEdit ? Center(child: Text(s.noData)) : SafeArea(
+      child: !canEdit ? Center(child: Text(s.noData)) : SafeArea(
         // 与平台接口页同一处理：底部安全区不裁掉，尾项留白自己补足，
         // 避免 home indicator 位置露出空白带。
         top: false,
@@ -303,13 +318,12 @@ class _CallEditorSheetState extends State<_CallEditorSheet> {
             Row(
               children: [
                 for (final option in PlatformApiMethod.values) ...[
-                  ChoiceChip(
+                  CupertinoPillChip(
                     label: Text(
                       option == PlatformApiMethod.get ? 'GET' : 'POST',
                     ),
                     selected: _method == option,
-                    onSelected: (_) => setState(() => _method = option),
-                    visualDensity: VisualDensity.compact,
+                    onTap: () => setState(() => _method = option),
                   ),
                   const SizedBox(width: 8),
                 ],
@@ -368,7 +382,7 @@ class _CallEditorSheetState extends State<_CallEditorSheet> {
                 _error,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Theme.of(context).colorScheme.error,
+                  color: AppColors.error,
                 ),
               ),
             ],
@@ -376,7 +390,11 @@ class _CallEditorSheetState extends State<_CallEditorSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   onPressed: () => Navigator.pop(context),
                   child: Text(
                     s.cancel,
@@ -384,7 +402,14 @@ class _CallEditorSheetState extends State<_CallEditorSheet> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                FilledButton(onPressed: _submit, child: Text(s.save)),
+                CupertinoButton.filled(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 8,
+                  ),
+                  onPressed: _submit,
+                  child: Text(s.save),
+                ),
               ],
             ),
           ],
@@ -451,7 +476,7 @@ class _HintCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.tune_rounded, size: 18, color: accent),
+          Icon(CupertinoIcons.slider_horizontal_3, size: 18, color: accent),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -514,7 +539,7 @@ class _EditField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return CupertinoTextField(
       key: fieldKey,
       controller: controller,
       keyboardType: keyboardType,
@@ -523,24 +548,17 @@ class _EditField extends StatelessWidget {
       maxLines: maxLines,
       autocorrect: false,
       enableSuggestions: false,
+      placeholder: hint,
+      placeholderStyle: TextStyle(color: AppColors.mutedText(context)),
       style: TextStyle(
         color: AppColors.onScaffold(context),
         fontFamily: monospace ? 'monospace' : null,
         fontSize: 13.5,
       ),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(color: AppColors.mutedText(context)),
-        filled: true,
-        fillColor: AppColors.fill(context),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide.none,
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 10,
-        ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.fill(context),
+        borderRadius: BorderRadius.circular(10),
       ),
     );
   }
@@ -564,7 +582,8 @@ class _CallRow extends StatelessWidget {
         ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
@@ -600,7 +619,7 @@ class _CallRow extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Icon(
-                Icons.edit_outlined,
+                CupertinoIcons.pencil,
                 size: 17,
                 color: AppColors.mutedText(context),
               ),

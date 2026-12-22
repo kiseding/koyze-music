@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/frosted_tab_header.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme_mode.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/sleep_timer_sheet.dart';
 import '../../download/presentation/download_provider.dart';
@@ -35,12 +36,12 @@ class HomeScreen extends ConsumerWidget {
     ];
 
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
+      color: AppColors.scaffold(context),
+      child: CupertinoPageScaffold(
+        backgroundColor: const Color(0x00000000),
         // 搜索页的键盘不应改变下层首页的布局或搜索条的收拢落点。
         resizeToAvoidBottomInset: false,
-        body: LayoutBuilder(
+        child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
             final height = constraints.maxHeight;
@@ -67,7 +68,7 @@ class HomeScreen extends ConsumerWidget {
                 Positioned.fill(
                   child: OrigoAmbientBackdrop(
                     leadingColor: AppColors.accentOf(context),
-                    trailingColor: Theme.of(context).colorScheme.secondary,
+                    trailingColor: AppColors.accentOf(context),
                     child: const SizedBox.expand(),
                   ),
                 ),
@@ -99,7 +100,7 @@ class HomeScreen extends ConsumerWidget {
                   title: 'Koyze',
                   actions: [
                     FrostedHeaderButton(
-                      icon: Icons.tune_rounded,
+                      icon: CupertinoIcons.slider_horizontal_3,
                       label: S.of(context).heroCardActionShort,
                       semanticLabel: S.of(context).heroCardSettingsAction,
                       onTap: () => _showHeroCardSettings(context),
@@ -236,7 +237,7 @@ class HomeScreen extends ConsumerWidget {
                               Expanded(child: _buildSearchBar(context)),
                               const SizedBox(width: 10),
                               FrostedHeaderButton(
-                                icon: Icons.tune_rounded,
+                                icon: CupertinoIcons.slider_horizontal_3,
                                 label: S.of(context).heroCardActionShort,
                                 semanticLabel:
                                     S.of(context).heroCardSettingsAction,
@@ -300,9 +301,9 @@ class HomeScreen extends ConsumerWidget {
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
                                   colors: [
-                                    Colors.white,
-                                    Colors.white,
-                                    Colors.transparent,
+                                    CupertinoColors.white,
+                                    CupertinoColors.white,
+                                    Color(0x00000000),
                                   ],
                                   stops: [0, 0.9, 1],
                                 ).createShader(rect),
@@ -350,7 +351,7 @@ class HomeScreen extends ConsumerWidget {
         solidBehind: true,
         child: Row(
           children: [
-            Icon(Icons.search_rounded, color: hint, size: 21),
+            Icon(CupertinoIcons.search, color: hint, size: 21),
             const SizedBox(width: 11),
             Expanded(
               child: Text(
@@ -366,7 +367,7 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Icon(Icons.arrow_forward_rounded, color: hint, size: 17),
+            Icon(CupertinoIcons.arrow_right, color: hint, size: 17),
           ],
         ),
       ),
@@ -514,9 +515,8 @@ class HomeScreen extends ConsumerWidget {
                   closeLabel: S.of(context).closeShortcutSettings,
                 ),
                 Flexible(
-                  child: ReorderableListView.builder(
+                  child: ReorderableList(
                     shrinkWrap: true,
-                    buildDefaultDragHandles: false,
                     itemCount: order.length,
                     onReorderItem: notifier.reorder,
                     itemBuilder: (context, index) {
@@ -524,8 +524,12 @@ class HomeScreen extends ConsumerWidget {
                         (item) => item.id == order[index],
                       );
                       final active = enabled.contains(feature.id);
-                      return ListTile(
+                      return CupertinoListTile(
                         key: ValueKey(feature.id),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
                         leading: Icon(
                           feature.icon,
                           color: AppColors.accentOf(context),
@@ -553,10 +557,11 @@ class HomeScreen extends ConsumerWidget {
                               onChanged: (value) =>
                                   notifier.setEnabled(feature.id, value),
                             ),
+                            const SizedBox(width: 8),
                             ReorderableDragStartListener(
                               index: index,
                               child: Icon(
-                                Icons.drag_handle_rounded,
+                                CupertinoIcons.line_horizontal_3,
                                 color: AppColors.mutedText(context),
                               ),
                             ),
@@ -975,7 +980,7 @@ class _StatusDot extends StatelessWidget {
         color: color,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: Theme.of(context).scaffoldBackgroundColor,
+          color: AppColors.scaffold(context),
           width: 1.2,
         ),
       ),
@@ -983,7 +988,7 @@ class _StatusDot extends StatelessWidget {
       child: Text(
         count > 9 ? '9+' : '$count',
         style: const TextStyle(
-          color: Colors.white,
+          color: CupertinoColors.white,
           fontSize: 9.5,
           height: 1.0,
           fontWeight: FontWeight.w700,

@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'package:koyze/l10n/app_strings.dart';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/animations/micro_animations.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
@@ -64,9 +65,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     final hourlySeconds = store.hourlySeconds(_range);
     final favoriteHour = store.favoriteHour(_range);
 
-    return Scaffold(
+    return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
-      appBar: KoyzePageAppBar(
+      navigationBar: KoyzePageAppBar(
         title: S.of(context).listeningStats,
         showGlassBackground: false,
         actions: [
@@ -74,7 +75,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             FxIconButton(
               tooltip: S.of(context).statsPosterGenerate,
               icon: Icon(
-                Icons.image_outlined,
+                CupertinoIcons.photo,
                 color: AppColors.secondaryText(context),
               ),
               onPressed: () => showListeningReportSheet(
@@ -84,8 +85,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             ),
         ],
       ),
-      extendBodyBehindAppBar: true,
-      body: Stack(
+      child: Stack(
         children: [
           SafeArea(
             top: false,
@@ -179,7 +179,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
   Widget _buildEmpty(BuildContext context) {
     return EmptyWidget(
-      icon: Icons.bar_chart,
+      icon: CupertinoIcons.chart_bar,
       message: S.of(context).listeningStatsEmpty,
       subtitle: S.of(context).listeningStatsEmptyHint,
     );
@@ -235,7 +235,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(
-                  Icons.headphones_rounded,
+                  CupertinoIcons.headphones,
                   color: accentText,
                   size: 21,
                 ),
@@ -689,7 +689,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 children: [
                   for (final (index, item) in items.indexed) ...[
                     if (index > 0)
-                      Divider(
+                      CupertinoDivider(
                         height: 1,
                         thickness: 0.6,
                         indent: 48,
@@ -717,11 +717,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                             ),
                           ),
                         ),
-                        ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
+                        CupertinoListTile(
+                          padding: const EdgeInsets.symmetric(
                             horizontal: 14,
+                            vertical: 8,
                           ),
-                          dense: true,
                           leading: SizedBox(
                             width: 26,
                             child: Text(

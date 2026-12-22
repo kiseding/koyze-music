@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/artwork_image.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/fx_icon_button.dart';
@@ -74,10 +75,10 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
   Widget build(BuildContext context) {
     final songs = ref.watch(artistSongsProvider(_query));
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: KoyzePageAppBar(title: widget.artistName),
-      body: songs.when(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(title: widget.artistName),
+      child: songs.when(
         loading: () => ShellContentFrame(
           child: SingleChildScrollView(
             physics: const NeverScrollableScrollPhysics(),
@@ -90,7 +91,7 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
           ),
         ),
         error: (error, _) => EmptyWidget(
-          icon: Icons.error_outline_rounded,
+          icon: CupertinoIcons.exclamationmark_circle,
           iconColor: AppColors.error,
           message: S.of(context).loadFailed,
           subtitle: '$error',
@@ -100,7 +101,7 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
         data: (items) {
           if (items.isEmpty) {
             return EmptyWidget(
-              icon: Icons.person_outline_rounded,
+              icon: CupertinoIcons.person,
               message: S.of(context).playlistEmpty,
             );
           }
@@ -339,7 +340,7 @@ class _ArtistAlbumSectionState extends ConsumerState<_ArtistAlbumSection> {
               child: (!widget.collapsible || _expanded)
                   ? Column(
                       children: [
-                        Divider(
+                        CupertinoDivider(
                           height: 1,
                           thickness: 0.6,
                           indent: 14,
@@ -433,7 +434,8 @@ class _AlbumHeader extends StatelessWidget {
       if (releaseDate != null) releaseDate,
       S.of(context).songCount(songCount),
     ].join(' · ');
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
@@ -504,8 +506,8 @@ class _AlbumHeader extends StatelessWidget {
               onPressed: albumSongs.isEmpty ? null : onFavorite,
               icon: Icon(
                 albumFavorited
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
+                    ? CupertinoIcons.heart_fill
+                    : CupertinoIcons.heart,
                 size: 22,
                 color: albumFavorited
                     ? AppColors.error
@@ -518,7 +520,7 @@ class _AlbumHeader extends StatelessWidget {
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
                 child: Icon(
-                  Icons.expand_more_rounded,
+                  CupertinoIcons.chevron_down,
                   size: 20,
                   color: AppColors.secondaryText(context),
                 ),

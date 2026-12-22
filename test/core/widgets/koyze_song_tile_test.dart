@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/koyze_song_tile.dart';
@@ -20,9 +20,8 @@ void main() {
     var tapped = 0;
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: KoyzeSongTile(
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(child: KoyzeSongTile(
               song: sampleSong,
               showAlbum: true,
               showDuration: true,
@@ -34,7 +33,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(ListTile), findsOneWidget);
+    expect(find.byType(CupertinoListTile), findsOneWidget);
     expect(find.text('晴天'), findsOneWidget);
     expect(find.text('周杰伦 · 叶惠美'), findsOneWidget);
     expect(find.text('4:29'), findsOneWidget);
@@ -66,9 +65,8 @@ void main() {
     var tapped = 0;
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: KoyzeSongTile(
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(child: KoyzeSongTile(
               song: sampleSong,
               playFeedbackOnTap: false,
               selected: true,
@@ -91,9 +89,8 @@ void main() {
   testWidgets('播放中状态展示左侧指示条与均衡器图标', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: KoyzeSongTile(
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(child: KoyzeSongTile(
               song: sampleSong,
               index: 0,
               isPlaying: true,
@@ -109,15 +106,14 @@ void main() {
       find.byKey(const ValueKey('song-playing-indicator-bar')),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.graphic_eq_rounded), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.waveform), findsOneWidget);
   });
 
   testWidgets('高序号歌曲（如 1024）单行缩放不换行不溢出', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: KoyzeSongTile(
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(child: KoyzeSongTile(
               song: sampleSong,
               index: 1023,
               showAlbum: true,
@@ -137,9 +133,8 @@ void main() {
   testWidgets('歌名与封面在同一高度内垂直居中，大字体缩放亦不溢出', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: KoyzeSongTile(
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(child: KoyzeSongTile(
               song: sampleSong,
               index: 0,
               showAlbum: true,
@@ -167,11 +162,10 @@ void main() {
     // 系统放大字体 1.5x 时容器自然撑高，不发生溢出。
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
+        child: CupertinoApp(
           home: MediaQuery(
             data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
-            child: Scaffold(
-              body: KoyzeSongTile(
+            child: CupertinoPageScaffold(child: KoyzeSongTile(
                 song: sampleSong,
                 index: 0,
                 showAlbum: true,
@@ -190,9 +184,8 @@ void main() {
   testWidgets('行槽比卡片高时，序号/封面/文字仍以卡片中心垂直对齐', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(child: SizedBox(
               height: 76,
               child: KoyzeSongTile(
                 song: sampleSong,

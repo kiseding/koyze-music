@@ -3,7 +3,7 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../../core/motion/motion_tokens.dart';
 
@@ -83,7 +83,7 @@ class PlayerProgressBar extends StatelessWidget {
   static const ValueKey<String> thumbKey = ValueKey('player-progress-thumb');
 
   /// 滑块改用高对比纯白圆点配极细外框，避免深色叠在强调色上显得发闷发脏。
-  static Color thumbColorOf(Color accent) => Colors.white;
+  static Color thumbColorOf(Color accent) => CupertinoColors.white;
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +94,7 @@ class PlayerProgressBar extends StatelessWidget {
           trackWidth: width,
           ratio: ratio,
         );
-        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
         final thumbColor = thumbColorOf(accentColor);
         final activeHeight = seeking
             ? PlayerProgressGeometry.seekingTrackHeight
@@ -122,8 +122,8 @@ class PlayerProgressBar extends StatelessWidget {
                   borderRadius: BorderRadius.circular(activeHeight / 2),
                   border: Border.all(
                     color: isDark
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : Colors.black.withValues(alpha: 0.06),
+                        ? CupertinoColors.white.withValues(alpha: 0.08)
+                        : CupertinoColors.black.withValues(alpha: 0.06),
                     width: 0.8,
                   ),
                 ),
@@ -156,7 +156,7 @@ class PlayerProgressBar extends StatelessWidget {
                       color: thumbColor,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: Colors.black.withValues(alpha: 0.16),
+                        color: CupertinoColors.black.withValues(alpha: 0.16),
                         width: 1.0,
                       ),
                     ),

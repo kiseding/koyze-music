@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
@@ -95,7 +95,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: DuplicateScreen()),
+        child: const CupertinoApp(home: DuplicateScreen()),
       ),
     );
     await tester.pumpAndSettle();
@@ -105,18 +105,20 @@ void main() {
     expect(find.text('Remove selected'), findsOneWidget);
     expect(find.text('一键移除'), findsNothing);
 
-    final boxes = tester.widgetList<Checkbox>(find.byType(Checkbox)).toList();
+    final boxes = tester
+        .widgetList<CupertinoCheckbox>(find.byType(CupertinoCheckbox))
+        .toList();
     expect(boxes, hasLength(2));
     expect(boxes.where((box) => box.value == true), hasLength(1));
     expect(boxes.where((box) => box.value == false), hasLength(1));
 
-    await tester.tap(find.byType(Checkbox).first);
+    await tester.tap(find.byType(CupertinoCheckbox).first);
     await tester.pump();
-    await tester.tap(find.byType(Checkbox).last);
+    await tester.tap(find.byType(CupertinoCheckbox).last);
     await tester.pump();
 
     final toggled = tester
-        .widgetList<Checkbox>(find.byType(Checkbox))
+        .widgetList<CupertinoCheckbox>(find.byType(CupertinoCheckbox))
         .map((box) => box.value)
         .toList();
     expect(toggled, isNot(equals([false, true])));
@@ -139,7 +141,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: DuplicateScreen()),
+        child: const CupertinoApp(home: DuplicateScreen()),
       ),
     );
     await tester.pumpAndSettle();

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/playlist/data/playlist_repository.dart';
@@ -98,8 +98,8 @@ void main() {
     expect(source, contains('tooltip: isAllFavoritesSelected'));
     expect(source, contains('S.of(context).deselectAll'));
     expect(source, contains('S.of(context).selectAll'));
-    expect(source, contains('Icons.select_all'));
-    expect(source, contains('Icons.deselect'));
+    expect(source, contains('CupertinoIcons.checkmark_square'));
+    expect(source, contains('CupertinoIcons.xmark_square'));
     expect(
       source,
       contains('removeSongsFromPlaylist(playlist.id, selectedIds)'),
@@ -147,7 +147,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(
+          child: CupertinoApp(
             home: PlaylistDetailScreen(playlistId: selected.id),
           ),
         ),
@@ -162,7 +162,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Playlist not found'), findsOneWidget);
-      expect(find.byIcon(Icons.more_vert), findsNothing);
+      expect(find.byIcon(CupertinoIcons.ellipsis), findsNothing);
     },
   );
 }

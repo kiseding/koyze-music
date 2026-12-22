@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/lyric/domain/lyric.dart';
@@ -16,7 +16,7 @@ void main() {
     final pending = Completer<Lyrics>();
     await _pumpView(tester, (_) => pending.future);
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
     expect(find.text('Loading lyrics'), findsOneWidget);
     expect(find.text('No lyrics'), findsNothing);
   });
@@ -95,8 +95,8 @@ void main() {
             sought.add(position);
           }),
         ],
-        child: const MaterialApp(
-          home: Scaffold(body: LyricView(isFullScreen: true)),
+        child: const CupertinoApp(
+          home: CupertinoPageScaffold(child: LyricView(isFullScreen: true)),
         ),
       ),
     );
@@ -161,8 +161,8 @@ Future<void> _pumpView(WidgetTester tester, LyricLoader loader) async {
         playerPositionProvider.overrideWith(PositionNotifier.new),
         lyricLoaderProvider.overrideWithValue(loader),
       ],
-      child: const MaterialApp(
-        home: Scaffold(body: LyricView()),
+      child: const CupertinoApp(
+        home: CupertinoPageScaffold(child: LyricView()),
       ),
     ),
   );

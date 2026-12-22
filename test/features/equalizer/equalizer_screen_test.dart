@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/audio/equalizer_bridge.dart';
@@ -47,7 +47,7 @@ Widget _app(EqualizerBridge bridge, StorageService storage) => ProviderScope(
     equalizerBridgeProvider.overrideWithValue(bridge),
     equalizerStorageProvider.overrideWithValue(() async => storage),
   ],
-  child: const MaterialApp(home: EqualizerScreen()),
+  child: const CupertinoApp(home: EqualizerScreen()),
 );
 
 /// 引擎能力由运行时现算（`audioHandler` 是 late 全局变量，启动早期还没初始化），
@@ -62,7 +62,7 @@ Widget _appWithCapabilities(
     equalizerStorageProvider.overrideWithValue(() async => storage),
     audioEnhancementSupportedProvider.overrideWithValue(enhancement),
   ],
-  child: const MaterialApp(home: EqualizerScreen()),
+  child: const CupertinoApp(home: EqualizerScreen()),
 );
 
 void main() {
@@ -74,7 +74,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Equalizer is not available here'), findsOneWidget);
-    expect(find.byType(Slider), findsNothing);
+    expect(find.byType(CupertinoSlider), findsNothing);
     expect(find.text('Bass boost'), findsNothing);
   });
 
@@ -85,13 +85,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(Slider), findsNWidgets(5));
+    expect(find.byType(CupertinoSlider), findsNWidgets(5));
     for (final preset in equalizerPresets) {
       expect(find.text(_englishPreset(preset.id)), findsOneWidget);
     }
     expect(find.text('Custom'), findsNothing, reason: '未手动调整时不出现');
     // 关闭状态下滑块不可拖动。
-    expect(tester.widget<Slider>(find.byType(Slider).first).onChanged, isNull);
+    expect(tester.widget<CupertinoSlider>(find.byType(CupertinoSlider).first).onChanged, isNull);
     expect(find.text('Turn the equalizer on to adjust'), findsOneWidget);
     expect(find.textContaining('Device bands: 5'), findsOneWidget);
   });
@@ -106,7 +106,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.widget<Slider>(find.byType(Slider).first).onChanged,
+      tester.widget<CupertinoSlider>(find.byType(CupertinoSlider).first).onChanged,
       isNotNull,
     );
     expect(bridge.applies.last.enabled, isTrue);
@@ -140,7 +140,7 @@ void main() {
 
     expect(find.text('Turn the equalizer on to adjust'), findsNothing);
 
-    final slider = find.byType(Slider).at(1);
+    final slider = find.byType(CupertinoSlider).at(1);
     await tester.drag(slider, const Offset(0, -30));
     await tester.pumpAndSettle();
 
@@ -162,7 +162,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.byType(Slider),
+      find.byType(CupertinoSlider),
       findsNWidgets(kFallbackEqualizerLayout.bandCount),
     );
     expect(find.textContaining('Player not connected'), findsOneWidget);
@@ -202,7 +202,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(Slider), findsNWidgets(10));
+    expect(find.byType(CupertinoSlider), findsNWidgets(10));
     expect(find.textContaining('Device bands: 10'), findsOneWidget);
   });
 
@@ -269,7 +269,7 @@ void main() {
     expect(find.text('Audio enhancement'), findsNothing);
     expect(find.text('Crossfeed'), findsNothing);
     // 均衡器本身仍可用：能力判断是各自独立的，不是整页一刀切。
-    expect(find.byType(Slider), findsNWidgets(5));
+    expect(find.byType(CupertinoSlider), findsNWidgets(5));
   });
 
   testWidgets('均衡器不可用不影响音频增强：它们是各自的能力', (tester) async {

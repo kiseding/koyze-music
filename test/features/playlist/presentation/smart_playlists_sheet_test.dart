@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:koyze/core/widgets/fx_icon_button.dart';
 import 'package:koyze/core/widgets/koyze_sheet.dart';
 import 'package:koyze/features/nas/domain/nas_kind.dart';
 import 'package:koyze/features/nas/presentation/nas_provider.dart';
@@ -68,13 +69,13 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, _) => const Scaffold(body: PlaylistScreen()),
+          builder: (_, _) => const CupertinoPageScaffold(child: PlaylistScreen()),
         ),
         GoRoute(
           path: '/playlist/detail/:playlistId',
           name: 'playlistDetail',
           builder: (_, state) =>
-              Scaffold(body: Text('详情：${state.pathParameters['playlistId']}')),
+              CupertinoPageScaffold(child: Text('详情：${state.pathParameters['playlistId']}')),
         ),
       ],
     );
@@ -82,7 +83,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp.router(
+        child: CupertinoApp.router(
           routerConfig: router,
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -120,9 +121,9 @@ void main() {
     );
     final play = find.descendant(
       of: actions.first,
-      matching: find.byType(IconButton),
+      matching: find.byType(FxIconButton),
     );
-    expect(tester.widget<IconButton>(play).onPressed, isNull);
+    expect(tester.widget<FxIconButton>(play).onPressed, isNull);
     await service.addToRecent(
       MusicItem(id: 'online', name: '测试', singer: '歌手', source: 'demo'),
     );

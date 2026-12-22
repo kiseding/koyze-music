@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/fx_icon_button.dart';
@@ -62,27 +62,55 @@ class _AdminUsersSheetState extends State<AdminUsersSheet> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
+            CupertinoTextField(
               textInputAction: TextInputAction.next,
-              decoration: InputDecoration(labelText: s.username),
+              placeholder: s.username,
+              placeholderStyle: TextStyle(
+                color: AppColors.mutedText(dialog),
+                fontSize: 14,
+              ),
+              style: TextStyle(
+                color: AppColors.onScaffold(dialog),
+                fontSize: 14,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.fill2(dialog),
+                borderRadius: BorderRadius.circular(8),
+              ),
               onChanged: (value) => username = value.trim(),
             ),
             const SizedBox(height: 12),
-            TextField(
+            CupertinoTextField(
               textInputAction: TextInputAction.done,
               obscureText: true,
-              decoration: InputDecoration(labelText: s.password),
+              placeholder: s.password,
+              placeholderStyle: TextStyle(
+                color: AppColors.mutedText(dialog),
+                fontSize: 14,
+              ),
+              style: TextStyle(
+                color: AppColors.onScaffold(dialog),
+                fontSize: 14,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.fill2(dialog),
+                borderRadius: BorderRadius.circular(8),
+              ),
               onChanged: (value) => password = value,
               onSubmitted: (_) => Navigator.pop(dialog, true),
             ),
           ],
         ),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(dialog),
             child: Text(s.cancel),
           ),
-          FilledButton(
+          CupertinoButton.filled(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             onPressed: () => Navigator.pop(dialog, true),
             child: Text(s.create),
           ),
@@ -127,7 +155,7 @@ class _AdminUsersSheetState extends State<AdminUsersSheet> {
                         height: 36,
                       ),
                       tooltip: s.newUser,
-                      icon: Icon(Icons.add_rounded, color: accent, size: 20),
+                      icon: Icon(CupertinoIcons.add, color: accent, size: 20),
                       onPressed: _create,
                     ),
                   ),
@@ -161,8 +189,8 @@ class _AdminUsersSheetState extends State<AdminUsersSheet> {
                   final id = '${user['id']}';
                   return KoyzeSheetAction(
                     icon: admin
-                        ? Icons.admin_panel_settings_rounded
-                        : Icons.person_rounded,
+                        ? CupertinoIcons.shield_lefthalf_fill
+                        : CupertinoIcons.person_fill,
                     tone: admin ? accent : AppColors.mutedText(context),
                     label: name,
                     subtitle: admin ? s.adminUser(id) : s.normalUser(id),
@@ -172,7 +200,7 @@ class _AdminUsersSheetState extends State<AdminUsersSheet> {
                         : FxIconButton(
                             tooltip: s.deleteUser(name),
                             icon: const Icon(
-                              Icons.delete_outline_rounded,
+                              CupertinoIcons.trash,
                               size: 20,
                             ),
                             color: AppColors.error,

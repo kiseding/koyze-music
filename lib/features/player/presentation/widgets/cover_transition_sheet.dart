@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/motion/motion_tokens.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/artwork_image.dart';
+import '../../../../core/widgets/cupertino_kit.dart';
 import '../../../../core/widgets/koyze_sheet.dart';
 import '../../../../l10n/app_strings.dart';
 import '../../../settings/presentation/settings_provider.dart';
@@ -70,17 +70,16 @@ class _CoverTransitionSheetState extends ConsumerState<_CoverTransitionSheet>
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final accent = AppColors.accentOf(context);
     final effect =
         _previewEffect ?? ref.watch<CoverTransition>(coverTransitionProvider);
     final url = ref.watch(playerArtworkUrlProvider);
     const fallback = _SampleArt(
       colors: [Color(0xFFF3AF86), Color(0xFFAE537F), Color(0xFF482561)],
-      icon: Icons.wb_sunny_rounded,
+      icon: CupertinoIcons.sun_max_fill,
     );
     const sample = _SampleArt(
       colors: [Color(0xFF7DD8CB), Color(0xFF416FAD), Color(0xFF251E50)],
-      icon: Icons.nightlight_round,
+      icon: CupertinoIcons.moon_fill,
     );
     final artwork = url == null || url.isEmpty
         ? fallback
@@ -109,20 +108,10 @@ class _CoverTransitionSheetState extends ConsumerState<_CoverTransitionSheet>
       runSpacing: 4,
       children: [
         for (final item in CoverTransition.values)
-          ChoiceChip(
+          CupertinoPillChip(
             label: Text(coverTransitionLabel(s, item)),
             selected: effect == item,
-            onSelected: (_) => _preview(item),
-            showCheckmark: false,
-            selectedColor: accent.withValues(alpha: 0.14),
-            side: BorderSide(
-              color: effect == item ? accent : AppColors.cardBorder(context),
-            ),
-            labelStyle: TextStyle(
-              fontSize: 13,
-              fontWeight: effect == item ? FontWeight.bold : FontWeight.w500,
-              color: AppColors.onScaffold(context),
-            ),
+            onTap: () => _preview(item),
           ),
       ],
     );
@@ -184,6 +173,6 @@ class _SampleArt extends StatelessWidget {
         colors: colors,
       ),
     ),
-    child: Icon(icon, size: 52, color: Colors.white),
+    child: Icon(icon, size: 52, color: CupertinoColors.white),
   );
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -58,17 +58,10 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
     final favoriteSongs =
         ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
 
-    return Scaffold(
+    return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
-      appBar: KoyzePageAppBar(
+      navigationBar: KoyzePageAppBar(
         // 调校提示条挂在 AppBar 的 bottom 上，而不是塞进 body 的 Column。
-        //
-        // 这一条决定标题栏的磨砂看不看得见：`extendBodyBehindAppBar` 打开时，
-        // Scaffold 把「AppBar 总高（含 bottom）」并进 body 的
-        // `MediaQuery.padding.top`，[koyzeAppBarExtent] 读的就是它。挂在
-        // bottom 上，这个高度自动含进提示条；挂在 body 里，body 就得自己
-        // 让出这段，列表视口被压到栏下沿，内容永远钻不到栏背后——
-        // 模糊一层纯色底和什么都不做逐像素相同，栏看起来就是「没虚化」。
         bottom: tuning.isEmpty
             ? null
             : PreferredSize(
@@ -77,29 +70,27 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
               ),
         title: S.of(context).forYou,
         actions: [
+          FxIconButton(
+            tooltip: S.of(context).refresh,
+            icon: const Icon(CupertinoIcons.refresh),
+            onPressed: () =>
+                ref.read(recommendationProvider.notifier).retry(),
+          ),
           Padding(
-            padding: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.only(right: 8),
             child: FxIconButton(
               tooltip: S.of(context).aiRecommend,
               color: aiReady
                   ? AppColors.accentOf(context)
                   : AppColors.mutedText(context),
-              icon: const Icon(Icons.auto_awesome_rounded),
+              icon: const Icon(CupertinoIcons.sparkles),
               onPressed: () => _requestAiRecommendation(context, ref),
             ),
           ),
         ],
       ),
-      // 列表滚到底 / 空态 / 键盘让位时，底下露出来的必须是页面底色。
-      // 只靠 Scaffold.backgroundColor 时，body 里那些透明片段会落到上层
-      // 的默认画布上，深色主题下就是一块刺眼的白。
-      extendBodyBehindAppBar: true,
-      body: Material(
+      child: ColoredBox(
         color: AppColors.scaffold(context),
-        // 底部安全区不在这里让位：列表要一直画到屏幕最底边。否则滚动视口
-        // 会在 Home 指示条上方就结束，最后一行被齐刷刷砍断，下面还留一条
-        // 空带——看起来就像凭空多出一块白。
-        // 该留的间距改到列表自己的 bottom padding 里（见 _listPadding）。
         child: SafeArea(
           top: false,
           bottom: false,
@@ -118,88 +109,76 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
             ),
             error: (error, _) =>
                 SafeArea(top: false, child: _buildError(context, ref, error)),
-            // body 内的 MediaQuery 才包含 Scaffold 实际铺开的完整顶栏高度。
             data: (recommendations) => ShellContentFrame(
               maxWidth: 1180,
               child: Builder(
-                builder: (bodyContext) => RefreshIndicator(
-                  color: kRecommendColor,
-                  // 视口现在从屏幕顶开始（为了让内容能钻到标题栏背后），
-                  // 指示器默认也会贴着屏幕顶出现，正好压在状态栏和标题上。
-                  // 按完整栏高往下推，让它落在栏下沿。
-                  edgeOffset: koyzeAppBarExtent(bodyContext),
-                  // 手动下拉永远绕过 TTL：用户都已经做出「刷新」这个动作了，
-                  // 不该再被缓存挡一次。
-                  onRefresh: () =>
-                      ref.read(recommendationProvider.notifier).retry(),
-                  child: recommendations.isEmpty
-                      ? _buildEmptyScrollable(bodyContext)
-                      : LayoutBuilder(
-                          builder: (context, constraints) {
-                            final multiCol =
-                                AdaptiveSongList.columnCountFor(
-                                  constraints.maxWidth,
-                                ) >
-                                1;
-                            return PlaylistSwipeList(
-                              builder: (controller) => AdaptiveSongList.builder(
-                                padding: _listPadding(bodyContext),
-                                physics: const AlwaysScrollableScrollPhysics(),
-                                landscapeItemExtent: AppSong.rowExtent,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 8,
-                                itemCount: recommendations.length,
-                                itemBuilder: (context, index) {
-                                  final rec = recommendations[index];
-                                  final rankColor = AppColors.isDark(context)
-                                      ? kRecommendColor
-                                      : _kRecommendColorLight;
-                                  return swipeToAddSong(
-                                    context: context,
-                                    controller: controller,
+                builder: (bodyContext) => recommendations.isEmpty
+                    ? _buildEmptyScrollable(bodyContext)
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final multiCol =
+                              AdaptiveSongList.columnCountFor(
+                                constraints.maxWidth,
+                              ) >
+                              1;
+                          return PlaylistSwipeList(
+                            builder: (controller) => AdaptiveSongList.builder(
+                              padding: _listPadding(bodyContext),
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              landscapeItemExtent: AppSong.rowExtent,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 8,
+                              itemCount: recommendations.length,
+                              itemBuilder: (context, index) {
+                                final rec = recommendations[index];
+                                final rankColor = AppColors.isDark(context)
+                                    ? kRecommendColor
+                                    : _kRecommendColorLight;
+                                return swipeToAddSong(
+                                  context: context,
+                                  controller: controller,
+                                  song: rec.song,
+                                  index: index,
+                                  margin: multiCol
+                                      ? EdgeInsets.zero
+                                      : EdgeInsets.only(
+                                          bottom:
+                                              index ==
+                                                  recommendations.length - 1
+                                              ? 0
+                                              : 8,
+                                        ),
+                                  child: KoyzeSongTile(
                                     song: rec.song,
                                     index: index,
-                                    margin: multiCol
-                                        ? EdgeInsets.zero
-                                        : EdgeInsets.only(
-                                            bottom:
-                                                index ==
-                                                    recommendations.length - 1
-                                                ? 0
-                                                : 8,
-                                          ),
-                                    child: KoyzeSongTile(
+                                    highlightTopThree: true,
+                                    rankAccentColor: rankColor,
+                                    subtitle: rec.reasons.isEmpty
+                                        ? rec.song.singer
+                                        : '${rec.song.singer} · ${rec.reasons.join('、')}',
+                                    margin: EdgeInsets.zero,
+                                    trailing: FavoriteButton(
                                       song: rec.song,
-                                      index: index,
-                                      highlightTopThree: true,
-                                      rankAccentColor: rankColor,
-                                      subtitle: rec.reasons.isEmpty
-                                          ? rec.song.singer
-                                          : '${rec.song.singer} · ${rec.reasons.join('、')}',
-                                      margin: EdgeInsets.zero,
-                                      trailing: FavoriteButton(
-                                        song: rec.song,
-                                        isFavorite: isFavoriteMusic(
-                                          rec.song,
-                                          favoriteSongs,
-                                        ),
-                                      ),
-                                      onTap: () => playProvider.playPlaylist(
-                                        recommendations
-                                            .map((r) => r.song)
-                                            .toList(),
-                                        index: index,
-                                        manualPlayName:
-                                            recommendations[index].song.name,
+                                      isFavorite: isFavoriteMusic(
+                                        rec.song,
+                                        favoriteSongs,
                                       ),
                                     ),
-                                  );
-                                },
-                              ),
-                            );
-                          },
-                        ),
-                ),
+                                    onTap: () => playProvider.playPlaylist(
+                                      recommendations
+                                          .map((r) => r.song)
+                                          .toList(),
+                                      index: index,
+                                      manualPlayName:
+                                          recommendations[index].song.name,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          );
+                        },
+                      ),
               ),
             ),
           ),
@@ -265,7 +244,7 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
       padding: const EdgeInsets.fromLTRB(16, 4, 12, 8),
       child: Row(
         children: [
-          Icon(Icons.auto_awesome_rounded, size: 14, color: accentText),
+          Icon(CupertinoIcons.sparkles, size: 14, color: accentText),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -279,25 +258,26 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          TextButton(
+          CupertinoButton(
             onPressed: () async {
               await ref.read(recommendationTuningProvider.notifier).clear();
               await ref.read(recommendationProvider.notifier).refresh();
               if (!context.mounted) return;
               showAppNotification(S.of(context).recommendTuningCleared);
             },
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              minimumSize: const Size(0, 32),
-              shape: const StadiumBorder(),
-              backgroundColor: accent.withValues(
-                alpha: AppColors.isDark(context) ? 0.16 : 0.11,
-              ),
-              foregroundColor: accentText,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            minimumSize: const Size(0, 32),
+            borderRadius: BorderRadius.circular(999),
+            color: accent.withValues(
+              alpha: AppColors.isDark(context) ? 0.16 : 0.11,
             ),
             child: Text(
               S.of(context).recommendTuningReset,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: accentText,
+              ),
             ),
           ),
         ],
@@ -346,7 +326,7 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
 
   Widget _buildEmpty(BuildContext context) {
     return EmptyWidget(
-      icon: Icons.auto_awesome_rounded,
+      icon: CupertinoIcons.sparkles,
       iconColor: AppColors.isDark(context)
           ? kRecommendColor
           : _kRecommendColorLight,
@@ -357,7 +337,7 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
 
   Widget _buildError(BuildContext context, WidgetRef ref, Object error) {
     return EmptyWidget(
-      icon: Icons.error_outline_rounded,
+      icon: CupertinoIcons.exclamationmark_circle,
       iconColor: AppColors.error,
       message: S.of(context).loadFailed,
       subtitle: '$error',

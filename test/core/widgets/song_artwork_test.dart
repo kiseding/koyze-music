@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/artwork_image.dart';
@@ -115,14 +115,13 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [artworkFillProvider.overrideWithValue(fill)],
-          child: MaterialApp(
-            home: Scaffold(
-              body: SizedBox(
+          child: CupertinoApp(
+            home: CupertinoPageScaffold(child: SizedBox(
                 width: 48,
                 height: 48,
                 child: SongArtwork(
                   _song('1'),
-                  placeholder: const Icon(Icons.music_note),
+                  placeholder: const Icon(CupertinoIcons.music_note),
                 ),
               ),
             ),
@@ -131,7 +130,7 @@ void main() {
       );
 
       expect(find.byType(ArtworkPlaceholder), findsNothing);
-      expect(find.byIcon(Icons.music_note), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.music_note), findsOneWidget);
       expect(find.byType(ArtworkImage), findsNothing);
 
       gate.complete('https://img.example.com/1.jpg');
@@ -151,11 +150,10 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [artworkFillProvider.overrideWithValue(fill)],
-          child: MaterialApp(
-            home: Scaffold(
-              body: SongArtwork(
+          child: CupertinoApp(
+            home: CupertinoPageScaffold(child: SongArtwork(
                 _song('1', artwork: 'https://a/cover.jpg'),
-                placeholder: const Icon(Icons.music_note),
+                placeholder: const Icon(CupertinoIcons.music_note),
               ),
             ),
           ),

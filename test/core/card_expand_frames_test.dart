@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/card_expand.dart';
 
@@ -35,11 +35,10 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: ElevatedButton(
+          builder: (context) => CupertinoPageScaffold(child: Center(
+              child: CupertinoButton(
                 onPressed: () =>
                     Navigator.of(context).push(page.createRoute(context)),
                 child: const Text('open'),

@@ -1,8 +1,10 @@
 // 文件说明：毛玻璃效果配置，照搬 origo-x 的 GlassEffectConfig。
 // 技术要点：模糊半径与透明度集中管理，性能模式下统一缩放。
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+
+import 'app_colors.dart';
 
 import '../widgets/liquid_glass_filter.dart';
 
@@ -242,7 +244,7 @@ abstract final class GlassEffectConfig {
     double lightBlend = 0,
   }) {
     if (brightness == Brightness.light) {
-      return Color.lerp(source, Colors.white, lightBlend.clamp(0.0, 1.0))!;
+      return Color.lerp(source, CupertinoColors.white, lightBlend.clamp(0.0, 1.0))!;
     }
     return source;
   }
@@ -255,13 +257,16 @@ abstract final class GlassEffectConfig {
     Brightness? brightness,
     double? opacity,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    final resolvedBrightness = brightness ?? scheme.brightness;
+    final resolvedBrightness = brightness ?? CupertinoTheme.brightnessOf(context);
+    final surface = resolvedBrightness == Brightness.dark
+        ? AppColors.bg
+        : AppColors.lightBg;
+    final primary = CupertinoTheme.of(context).primaryColor;
     final themedSource =
         source ??
         Color.lerp(
-          scheme.surface,
-          scheme.primary,
+          surface,
+          primary,
           resolvedBrightness == Brightness.light ? 0.08 : 0.06,
         )!;
     final base = chromeBaseColor(themedSource, resolvedBrightness);
@@ -276,8 +281,8 @@ abstract final class GlassEffectConfig {
   }
 
   static Color surfaceColor(BuildContext context, {double opacity = 1.0}) {
-    return Theme.of(
+    return AppColors.scaffold(
       context,
-    ).colorScheme.surface.withValues(alpha: effectiveOpacity(opacity));
+    ).withValues(alpha: effectiveOpacity(opacity));
   }
 }

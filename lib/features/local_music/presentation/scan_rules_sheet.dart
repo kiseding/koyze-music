@@ -1,9 +1,10 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../l10n/app_strings.dart';
 import '../domain/local_scan_rules.dart';
@@ -139,7 +140,7 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                 selected: value == current,
                 trailing: value == current
                     ? Icon(
-                        Icons.check_rounded,
+                        CupertinoIcons.checkmark,
                         size: 20,
                         color: AppColors.accentOf(sheetCtx),
                       )
@@ -164,7 +165,7 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
       child: rules == null
           ? const Padding(
               padding: EdgeInsets.all(40),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: CupertinoActivityIndicator()),
             )
           : Column(
               mainAxisSize: MainAxisSize.min,
@@ -181,19 +182,19 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                     padding: const EdgeInsets.only(bottom: 10),
                     children: [
                       KoyzeSheetAction(
-                        icon: Icons.timer_outlined,
+                        icon: CupertinoIcons.timer,
                         label: s.scanRuleMinDuration,
                         subtitle: _durationLabel(
                           rules.minDuration.inSeconds,
                           s,
                         ),
                         trailing: const Icon(
-                          Icons.chevron_right_rounded,
+                          CupertinoIcons.chevron_right,
                           size: 20,
                         ),
                         onTap: () => _showOptionSheet(
                           title: s.scanRuleMinDuration,
-                          icon: Icons.timer_outlined,
+                          icon: CupertinoIcons.timer,
                           options: _durationOptions,
                           current: rules.minDuration.inSeconds,
                           labelOf: (value) => _durationLabel(value, s),
@@ -203,16 +204,16 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                         ),
                       ),
                       KoyzeSheetAction(
-                        icon: Icons.storage_rounded,
+                        icon: CupertinoIcons.tray_full_fill,
                         label: s.scanRuleMinSize,
                         subtitle: _sizeLabel(rules.minSizeBytes, s),
                         trailing: const Icon(
-                          Icons.chevron_right_rounded,
+                          CupertinoIcons.chevron_right,
                           size: 20,
                         ),
                         onTap: () => _showOptionSheet(
                           title: s.scanRuleMinSize,
-                          icon: Icons.storage_rounded,
+                          icon: CupertinoIcons.tray_full_fill,
                           options: _sizeOptions,
                           current: rules.minSizeBytes,
                           labelOf: (value) => _sizeLabel(value, s),
@@ -220,13 +221,13 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                         ),
                       ),
                       KoyzeSheetAction(
-                        icon: Icons.filter_alt_outlined,
+                        icon: CupertinoIcons.line_horizontal_3_decrease,
                         label: s.scanRuleSkipDuplicates,
                         subtitle: s.scanRuleSkipDuplicatesHint,
                         selected: rules.skipDuplicates,
                         trailing: rules.skipDuplicates
                             ? Icon(
-                                Icons.check_rounded,
+                                CupertinoIcons.checkmark,
                                 size: 20,
                                 color: AppColors.accentOf(context),
                               )
@@ -236,7 +237,7 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                         ),
                       ),
                       KoyzeSheetAction(
-                        icon: Icons.folder_open_rounded,
+                        icon: CupertinoIcons.folder_open,
                         label: s.scanRuleAddFolder,
                         subtitle: rules.excludedFolders.isEmpty
                             ? s.scanRuleNoExcludedFolders
@@ -245,11 +246,11 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                       ),
                       for (final folder in rules.excludedFolders)
                         KoyzeSheetAction(
-                          icon: Icons.folder_outlined,
+                          icon: CupertinoIcons.folder,
                           label: folder,
                           onTap: () {},
-                          trailing: IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 18),
+                          trailing: FxIconButton(
+                            icon: const Icon(CupertinoIcons.xmark, size: 18),
                             color: AppColors.mutedText(context),
                             tooltip: s.remove,
                             onPressed: () => _update(
@@ -268,7 +269,7 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Icon(
-                              Icons.info_outline_rounded,
+                              CupertinoIcons.info_circle,
                               size: 14,
                               color: AppColors.mutedText(context),
                             ),

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -29,7 +29,7 @@ Finder get _searchEntry =>
     find.ancestor(of: find.text(_searchHint), matching: find.byType(Pressable));
 Finder get _searchPage => find.byType(SearchScreen);
 Finder get _searchField =>
-    find.descendant(of: _searchPage, matching: find.byType(TextField));
+    find.descendant(of: _searchPage, matching: find.byType(CupertinoTextField));
 Finder get _cardWindow => find.byKey(const ValueKey('card-reveal-window'));
 
 /// Use the real homepage and root search routes, without preloading unrelated tabs.
@@ -89,8 +89,8 @@ Future<GoRouter> _mountHomeSearch(
           ),
         artistSongsProvider.overrideWith((ref, query) async => const []),
       ],
-      child: MaterialApp.router(
-        theme: ThemeData(platform: platform),
+      child: CupertinoApp.router(
+        theme: const CupertinoThemeData(),
         routerConfig: router,
       ),
     ),
@@ -155,7 +155,7 @@ void main() {
     // 自定义源与云端同步已从快捷网格移除；主题用调色板图标区分睡眠定时。
     expect(source, isNot(contains("route: '/custom-source'")));
     expect(source, isNot(contains("route: '/sync'")));
-    expect(quick, contains('Icons.palette_outlined'));
+    expect(quick, contains('CupertinoIcons.paintbrush'));
     expect(source, contains('homeQuickSettingsProvider'));
     expect(
       source,
@@ -166,7 +166,7 @@ void main() {
     expect(strings, contains('快捷功能设置'));
     expect(source, contains('ReorderableListView.builder'));
     expect(quick, contains('home_quick_features_v1'));
-    expect(source, isNot(contains('Icons.dark_mode_outlined')));
+    expect(source, isNot(contains('CupertinoIcons.moon')));
     expect(quick, contains("id: 'subsonic'"));
     expect(quick, contains("title: 'NAS 乐库'"));
     expect(quick, contains("route: '/subsonic'"));
@@ -209,7 +209,7 @@ void main() {
     expect(find.text('Trending song'), findsOneWidget);
     expect(tester.testTextInput.isVisible, isTrue);
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byType(CupertinoNavigationBarBackButton));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
     final returning = tester.getRect(_cardWindow);
@@ -308,20 +308,23 @@ void main() {
     expect(artist, findsOneWidget);
     expect(tester.testTextInput.isVisible, isFalse);
     await tester.tap(
-      find.descendant(of: artist, matching: find.byType(BackButton)),
+      find.descendant(
+        of: artist,
+        matching: find.byType(CupertinoNavigationBarBackButton),
+      ),
     );
     await tester.pumpAndSettle();
     expect(tester.getRect(_cardWindow), Offset.zero & _portraitSize);
     expect(find.text('My Song'), findsOneWidget);
-    expect(tester.widget<TextField>(_searchField).controller!.text, 'song');
+    expect(tester.widget<CupertinoTextField>(_searchField).controller!.text, 'song');
     expect(tester.testTextInput.isVisible, isFalse);
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byType(CupertinoNavigationBarBackButton));
     await tester.pumpAndSettle();
     await tester.tap(_searchEntry);
     await tester.pumpAndSettle();
     expect(find.text('My Song'), findsOneWidget);
-    expect(tester.widget<TextField>(_searchField).controller!.text, 'song');
+    expect(tester.widget<CupertinoTextField>(_searchField).controller!.text, 'song');
     expect(tester.testTextInput.isVisible, isFalse);
     expect(searches, [('song', 'tx')]);
   });
@@ -364,7 +367,7 @@ void main() {
 
     expect(source, contains('class LeaderboardScreen'));
     expect(source, isNot(contains('TabBar')));
-    expect(source, contains('Icons.play_arrow_rounded'));
+    expect(source, contains('CupertinoIcons.play_fill'));
     expect(source, contains('/leaderboard/detail'));
   });
 
@@ -393,7 +396,7 @@ void main() {
     // 榜单设置从独立页面改成弹窗：入口直接调 showLeaderboardSettingsSheet。
     expect(source, contains('showLeaderboardSettingsSheet(context)'));
     // 首页 hero 设置已经用了 tune，这一页换成仪表盘图标以示区分。
-    expect(source, contains('Icons.dashboard_customize_rounded'));
+    expect(source, contains('CupertinoIcons.square_grid_2x2'));
     expect(source, isNot(contains('ReorderableDelayedDragStartListener')));
     expect(settings, contains('LeaderboardSettingsSheet'));
     expect(settings, contains('FxSwitch'));

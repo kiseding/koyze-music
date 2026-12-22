@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/audio/audio_enhancement.dart';
@@ -9,6 +9,7 @@ import '../../../core/audio/audio_handler.dart';
 import '../../../core/performance/low_memory.dart';
 import '../../../core/storage/persisted_setting.dart';
 import '../../../core/storage/storage_service.dart';
+import '../../../core/theme/app_theme_mode.dart';
 import '../../../core/theme/app_themes.dart';
 import '../../../core/theme/glass_config.dart';
 import '../../../core/widgets/compact_high_resolution_scale.dart';

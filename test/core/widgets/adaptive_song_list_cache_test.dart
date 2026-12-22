@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/card_expand.dart';
 import 'package:koyze/core/widgets/adaptive_song_list.dart';
@@ -32,16 +32,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: TextButton(
+          builder: (context) => CupertinoPageScaffold(child: Center(
+              child: CupertinoButton(
                 onPressed: () => Navigator.of(context).push(
                   expandablePage(
                     const ValueKey('probe'),
-                    Scaffold(
-                      body: AdaptiveSongList.builder(
+                    CupertinoPageScaffold(child: AdaptiveSongList.builder(
                         itemCount: 500,
                         itemExtent: rowHeight,
                         trimCacheWhileEntering: trimCacheWhileEntering,

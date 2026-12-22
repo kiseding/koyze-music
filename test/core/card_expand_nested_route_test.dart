@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/card_expand.dart';
@@ -39,7 +39,7 @@ class _Opener extends StatelessWidget {
         sourceKey: anchor,
         child: RepaintBoundary(
           key: anchor,
-          child: ElevatedButton(
+          child: CupertinoButton(
             onPressed: () async {
               await captureCardExpandOrigin(anchor.currentContext!);
               if (context.mounted) unawaited(context.push(path));
@@ -65,8 +65,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (context, state) => Scaffold(
-            body: _Opener(
+          builder: (context, state) => CupertinoPageScaffold(child: _Opener(
               label: 'open-parent',
               path: '/parent',
               anchor: parentAnchor,
@@ -77,8 +76,7 @@ void main() {
           path: '/parent',
           pageBuilder: (context, state) => expandablePage(
             state.pageKey,
-            Scaffold(
-              body: _Opener(
+            CupertinoPageScaffold(child: _Opener(
                 label: 'open-child',
                 path: '/child',
                 anchor: childAnchor,
@@ -90,14 +88,14 @@ void main() {
           path: '/child',
           pageBuilder: (context, state) => expandablePage(
             state.pageKey,
-            const Scaffold(body: Text('child')),
+            const CupertinoPageScaffold(child: Text('child')),
           ),
         ),
       ],
     );
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(CupertinoApp.router(routerConfig: router));
     await tester.pumpAndSettle();
 
     Future<void> open(GlobalKey anchor, String path) async {

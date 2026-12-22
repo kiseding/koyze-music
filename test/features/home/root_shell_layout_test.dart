@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/root_shell_layout.dart';
@@ -58,7 +58,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      const CupertinoApp(
         home: RootShellLayout(usesSideNavigation: true, child: _LayoutProbe()),
       ),
     );
@@ -99,7 +99,7 @@ void main() {
     final headers = RootHeaderController();
     addTearDown(headers.dispose);
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: RootHeaderScope(
           controller: headers,
           child: const RootHeaderPublisher(
@@ -206,8 +206,8 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          theme: ThemeData(brightness: Brightness.light),
+        child: CupertinoApp(
+          theme: const CupertinoThemeData(brightness: Brightness.light),
           builder: (context, child) =>
               IndependentSideRail(child: child ?? const SizedBox.shrink()),
           home: const SizedBox.expand(),
@@ -223,7 +223,7 @@ void main() {
     final backdrop = tester.widget<ColoredBox>(
       find.descendant(of: rail, matching: find.byType(ColoredBox)).first,
     );
-    final theme = Theme.of(tester.element(rail));
+    final theme = CupertinoTheme.of(tester.element(rail));
     expect(theme.brightness, Brightness.light);
     expect(backdrop.color, theme.scaffoldBackgroundColor);
     expect(backdrop.color, isNot(const Color(0xFF000000)));
@@ -239,13 +239,13 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
+        child: CupertinoApp(
           builder: (context, child) =>
               IndependentSideRail(child: child ?? const SizedBox.shrink()),
           home: Builder(
-            builder: (context) => TextButton(
+            builder: (context) => CupertinoButton(
               onPressed: () {
-                showDialog<void>(
+                showCupertinoDialog<void>(
                   context: context,
                   builder: (_) => const Text('right-popup'),
                 );

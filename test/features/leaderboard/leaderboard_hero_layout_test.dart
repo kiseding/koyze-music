@@ -14,7 +14,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:koyze/features/playlist/domain/playlist.dart';
 import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/music_source/platform/built_in_source_manager.dart';
@@ -171,7 +171,7 @@ void main() {
         ],
         child: RootShellLayout(
           usesSideNavigation: false,
-          child: MaterialApp(
+          child: CupertinoApp(
             // 语言配置照抄 lib/app.dart：断言用中文文案。
             locale: const Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -309,11 +309,11 @@ void main() {
     expect(find.textContaining('歌手'), findsWidgets);
     await tester.drag(find.text('歌A'), const Offset(-120, 0));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.playlist_add_rounded).hitTestable());
+    await tester.tap(find.byIcon(CupertinoIcons.text_badge_plus).hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('旅行'), findsOneWidget);
-    expect(find.byIcon(Icons.queue_music_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.favorite_rounded), findsNothing);
+    expect(find.byIcon(CupertinoIcons.list_bullet), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.heart_fill), findsNothing);
   });
 
   testWidgets('主卡的计数与榜首行随歌曲落地，拼贴三格', (tester) async {

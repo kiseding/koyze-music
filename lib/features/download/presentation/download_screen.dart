@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:koyze/l10n/app_strings.dart';
@@ -7,6 +7,7 @@ import '../../../core/animations/micro_animations.dart';
 import '../../../core/audio/playback_cache_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
@@ -67,17 +68,17 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
+        color: AppColors.scaffold(context),
       ),
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: KoyzePageAppBar(
+      child: CupertinoPageScaffold(
+        backgroundColor: kTransparent,
+        navigationBar: KoyzePageAppBar(
           title: S.of(context).downloadsTitle,
           actions: [
             KoyzePopupMenuButton<String>(
               tooltip: S.of(context).more,
               icon: Icon(
-                Icons.more_vert_rounded,
+                CupertinoIcons.ellipsis,
                 color: AppColors.secondaryText(context),
               ),
               color: AppColors.card(context),
@@ -112,11 +113,10 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
             ),
           ],
         ),
-        extendBodyBehindAppBar: true,
-        body: tasks.isEmpty
+        child: tasks.isEmpty
             ? KoyzeAppBarBody(
                 child: EmptyWidget(
-                  icon: Icons.download_done_rounded,
+                  icon: CupertinoIcons.checkmark_circle_fill,
                   message: S.of(context).noDownloadTasks,
                 ),
               )
@@ -150,7 +150,7 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
                         SliverFillRemaining(
                           hasScrollBody: false,
                           child: EmptyWidget(
-                            icon: Icons.inbox_outlined,
+                            icon: CupertinoIcons.tray,
                             message: S.of(context).noTasks,
                           ),
                         )
@@ -212,7 +212,7 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
                             SliverFillRemaining(
                               hasScrollBody: false,
                               child: EmptyWidget(
-                                icon: Icons.inbox_outlined,
+                                icon: CupertinoIcons.tray,
                                 message: S.of(context).noTasks,
                               ),
                             )
@@ -427,14 +427,12 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
             ),
             const SizedBox(height: 14),
             // 进度条
-            ClipRRect(
+            CupertinoLinearProgress(
+              value: progress,
+              backgroundColor: AppColors.fill2(context),
+              color: accent,
+              minHeight: 6,
               borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: progress,
-                backgroundColor: AppColors.fill2(context),
-                valueColor: AlwaysStoppedAnimation<Color>(accent),
-                minHeight: 6,
-              ),
             ),
             const SizedBox(height: 14),
             // 操作按钮
@@ -443,31 +441,42 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
                 Expanded(
                   child: SizedBox(
                     height: 42,
-                    child: TextButton.icon(
+                    child: CupertinoButton(
+                      padding: EdgeInsets.zero,
                       onPressed: () {
                         HapticFeedback.selectionClick();
                         _pauseAll(ref);
                       },
-                      style: TextButton.styleFrom(
-                        backgroundColor: AppColors.fill(context),
-                        foregroundColor: AppColors.onScaffold(context),
-                        side: BorderSide(color: AppColors.hairline(context)),
-                        shape: const StadiumBorder(),
+                      child: Container(
+                        height: 42,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      icon: Icon(
-                        Icons.pause_rounded,
-                        size: 16,
-                        color: AppColors.secondaryText(context),
-                      ),
-                      label: Text(
-                        S.of(context).pauseAll,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.onScaffold(context),
+                        decoration: BoxDecoration(
+                          color: AppColors.fill(context),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: AppColors.hairline(context)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              CupertinoIcons.pause_fill,
+                              size: 16,
+                              color: AppColors.secondaryText(context),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                S.of(context).pauseAll,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.onScaffold(context),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -477,30 +486,34 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
                 Expanded(
                   child: SizedBox(
                     height: 42,
-                    child: TextButton(
+                    child: CupertinoButton(
+                      padding: EdgeInsets.zero,
                       onPressed: () {
                         HapticFeedback.selectionClick();
                         _clearCompleted(context, ref);
                       },
-                      style: TextButton.styleFrom(
-                        backgroundColor: AppColors.error.withValues(
-                          alpha: isDark ? 0.14 : 0.08,
-                        ),
-                        foregroundColor: AppColors.error,
-                        side: BorderSide(
-                          color: AppColors.error.withValues(alpha: 0.28),
-                        ),
-                        shape: const StadiumBorder(),
+                      child: Container(
+                        height: 42,
+                        alignment: Alignment.center,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      child: Text(
-                        S.of(context).deleteFinishedDownloads,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.error,
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(
+                            alpha: isDark ? 0.14 : 0.08,
+                          ),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: AppColors.error.withValues(alpha: 0.28),
+                          ),
+                        ),
+                        child: Text(
+                          S.of(context).deleteFinishedDownloads,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.error,
+                          ),
                         ),
                       ),
                     ),
@@ -573,45 +586,42 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
               child: Semantics(
                 button: true,
                 selected: _tabIndex == i,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    onTap: () {
-                      if (_tabIndex == i) return;
-                      HapticFeedback.selectionClick();
-                      setState(() => _tabIndex = i);
-                    },
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: _tabIndex == i
-                            ? accent.withValues(alpha: 0.14)
-                            : AppColors.fill(context),
-                        border: Border.fromBorderSide(
-                          AppGlass.hairline(
-                            context,
-                            emphasized: _tabIndex == i,
-                          ),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (_tabIndex == i) return;
+                    HapticFeedback.selectionClick();
+                    setState(() => _tabIndex = i);
+                  },
+                  child: Container(
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: _tabIndex == i
+                          ? accent.withValues(alpha: 0.14)
+                          : AppColors.fill(context),
+                      border: Border.fromBorderSide(
+                        AppGlass.hairline(
+                          context,
+                          emphasized: _tabIndex == i,
                         ),
-                        borderRadius: BorderRadius.circular(999),
                       ),
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        tabs[i],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: _tabIndex == i
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                          color: _tabIndex == i
-                              ? accentText
-                              : AppColors.secondaryText(context),
-                          fontFeatures: AppText.tabular,
-                        ),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      tabs[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: _tabIndex == i
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        color: _tabIndex == i
+                            ? accentText
+                            : AppColors.secondaryText(context),
+                        fontFeatures: AppText.tabular,
                       ),
                     ),
                   ),
@@ -643,96 +653,89 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
         border: Border.fromBorderSide(
           AppGlass.hairline(context, emphasized: isDownloading),
         ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: task.status == DownloadStatus.completed
-                ? () => _playDownloaded(ref, task)
-                : null,
-            borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  // 缩略图
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: _getThumbColor(task),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppColors.hairline(context),
-                        width: 0.6,
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.music_note_rounded,
-                      color: Colors.white.withValues(alpha: 0.85),
-                      size: 20,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: task.status == DownloadStatus.completed
+              ? () => _playDownloaded(ref, task)
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                // 缩略图
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: _getThumbColor(task),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppColors.hairline(context),
+                      width: 0.6,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  // 信息
-                  Expanded(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 44),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            task.name,
-                            textHeightBehavior: koyzeFlushTextHeightBehavior,
-                            style: AppText.body(
-                              isFailed
-                                  ? AppColors.error
-                                  : AppColors.onScaffold(context),
-                            ).copyWith(fontWeight: FontWeight.w600, height: 1.18),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                  child: Icon(
+                    CupertinoIcons.music_note,
+                    color: CupertinoColors.white.withValues(alpha: 0.85),
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // 信息
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          task.name,
+                          textHeightBehavior: koyzeFlushTextHeightBehavior,
+                          style: AppText.body(
+                            isFailed
+                                ? AppColors.error
+                                : AppColors.onScaffold(context),
+                          ).copyWith(fontWeight: FontWeight.w600, height: 1.18),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          _buildMetaText(task),
+                          textHeightBehavior: koyzeFlushTextHeightBehavior,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.2,
+                            color: isFailed
+                                ? AppColors.error
+                                : AppColors.mutedText(context),
+                            fontFeatures: AppText.tabular,
                           ),
-                          const SizedBox(height: 5),
-                          Text(
-                            _buildMetaText(task),
-                            textHeightBehavior: koyzeFlushTextHeightBehavior,
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.2,
-                              color: isFailed
-                                  ? AppColors.error
-                                  : AppColors.mutedText(context),
-                              fontFeatures: AppText.tabular,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        // 下载进度条
+                        if (isDownloading ||
+                            task.status == DownloadStatus.paused) ...[
+                          const SizedBox(height: 6),
+                          CupertinoLinearProgress(
+                            value: task.progress,
+                            backgroundColor: AppColors.fill2(context),
+                            color: accent,
+                            minHeight: 3,
+                            borderRadius: BorderRadius.circular(2),
                           ),
-                          // 下载进度条
-                          if (isDownloading ||
-                              task.status == DownloadStatus.paused) ...[
-                            const SizedBox(height: 6),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(2),
-                              child: LinearProgressIndicator(
-                                value: task.progress,
-                                backgroundColor: AppColors.fill2(context),
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  accent,
-                                ),
-                                minHeight: 3,
-                              ),
-                            ),
-                          ],
                         ],
-                      ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  // 右侧状态
-                  _buildStatusWidget(context, ref, task),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                // 右侧状态
+                _buildStatusWidget(context, ref, task),
+              ],
             ),
           ),
         ),
@@ -782,7 +785,7 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
     final action = ref.read(downloadActionProvider);
     switch (task.status) {
       case DownloadStatus.completed:
-        return const Icon(Icons.check_circle, color: AppColors.success, size: 18);
+        return const Icon(CupertinoIcons.checkmark_circle_fill, color: AppColors.success, size: 18);
       case DownloadStatus.downloading:
         return SizedBox(
           width: 18,
@@ -797,7 +800,7 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
         return FxIconButton(
           tooltip: S.of(context).play,
           icon: const Icon(
-            Icons.play_circle_filled_rounded,
+            CupertinoIcons.play_circle_fill,
             color: AppColors.success,
             size: 24,
           ),
@@ -807,31 +810,32 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
         );
       case DownloadStatus.pending:
         return Icon(
-          Icons.circle_outlined,
+          CupertinoIcons.circle,
           color: AppColors.mutedText(context),
           size: 18,
         );
       case DownloadStatus.failed:
         final accentText = AppColors.accentTextOf(context);
-        return TextButton(
+        return CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(0, 36),
           onPressed: () => action('retry', task.id),
-          style: TextButton.styleFrom(
+          child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            minimumSize: const Size(0, 36),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            backgroundColor: AppColors.accentOf(context).withValues(alpha: 0.12),
-            side: BorderSide(
-              color: AppColors.accentOf(context).withValues(alpha: 0.30),
+            decoration: BoxDecoration(
+              color: AppColors.accentOf(context).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: AppColors.accentOf(context).withValues(alpha: 0.30),
+              ),
             ),
-            shape: const StadiumBorder(),
-            foregroundColor: accentText,
-          ),
-          child: Text(
-            S.of(context).retry,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: accentText,
+            child: Text(
+              S.of(context).retry,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: accentText,
+              ),
             ),
           ),
         );
@@ -908,14 +912,17 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
           style: TextStyle(color: AppColors.mutedText(context)),
         ),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               S.of(context).cancel,
               style: TextStyle(color: AppColors.mutedText(context)),
             ),
           ),
-          FilledButton(
+          CupertinoButton(
+            color: AppColors.error,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             onPressed: () {
               final action = ref.read(downloadActionProvider);
               for (final task in completed) {
@@ -923,10 +930,10 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
               }
               Navigator.pop(ctx);
             },
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+            child: Text(
+              S.of(context).deleteFiles,
+              style: const TextStyle(color: CupertinoColors.white),
             ),
-            child: Text(S.of(context).deleteFiles),
           ),
         ],
       ),
@@ -953,14 +960,17 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
           style: TextStyle(color: AppColors.mutedText(context)),
         ),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               S.of(context).cancel,
               style: TextStyle(color: AppColors.mutedText(context)),
             ),
           ),
-          FilledButton(
+          CupertinoButton(
+            color: AppColors.error,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             onPressed: () {
               final action = ref.read(downloadActionProvider);
               for (final task in failed) {
@@ -968,10 +978,10 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
               }
               Navigator.pop(ctx);
             },
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+            child: Text(
+              S.of(context).clearFailedAction,
+              style: const TextStyle(color: CupertinoColors.white),
             ),
-            child: Text(S.of(context).clearFailedAction),
           ),
         ],
       ),

@@ -1,9 +1,10 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../theme/app_colors.dart';
 import 'windows_caption_bar.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
 
@@ -105,7 +106,7 @@ class _WindowsCloseHandlerState extends State<WindowsCloseHandler> {
           title: const Text('无法最小化到托盘'),
           content: const Text('系统托盘暂时不可用，Koyze 将保持打开。'),
           actions: [
-            FilledButton(
+            CupertinoButton.filled(
               onPressed: () => Navigator.pop(context),
               child: const Text('知道了'),
             ),
@@ -138,9 +139,9 @@ class _WindowsCloseDialogState extends State<_WindowsCloseDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final accent = AppColors.accentOf(context);
     return KoyzeDialog(
-      icon: Icon(Icons.music_note_rounded, color: colors.primary, size: 30),
+      icon: Icon(CupertinoIcons.music_note, color: accent, size: 30),
       title: const Text('关闭 Koyze？'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
@@ -150,37 +151,60 @@ class _WindowsCloseDialogState extends State<_WindowsCloseDialog> {
           children: [
             const Text('你可以让音乐继续在后台播放，或完全退出应用。'),
             const SizedBox(height: 16),
-            CheckboxListTile(
-              value: _remember,
-              onChanged: (value) => setState(() => _remember = value ?? false),
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('下次不再询问'),
-              dense: true,
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _remember = !_remember),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CupertinoCheckbox(
+                    value: _remember,
+                    onChanged: (value) =>
+                        setState(() => _remember = value ?? false),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text('下次不再询问'),
+                ],
+              ),
             ),
           ],
         ),
       ),
       actions: [
-        TextButton(
+        CupertinoButton(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           onPressed: () => Navigator.pop(context),
           child: const Text('取消'),
         ),
-        TextButton.icon(
+        CupertinoButton(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           onPressed: () => Navigator.pop(
             context,
             _CloseSelection(_WindowsCloseAction.exit, _remember),
           ),
-          icon: const Icon(Icons.power_settings_new_rounded),
-          label: const Text('退出'),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(CupertinoIcons.power, size: 16),
+              SizedBox(width: 6),
+              Text('退出'),
+            ],
+          ),
         ),
-        FilledButton.icon(
+        CupertinoButton.filled(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           onPressed: () => Navigator.pop(
             context,
             _CloseSelection(_WindowsCloseAction.tray, _remember),
           ),
-          icon: const Icon(Icons.keyboard_arrow_down_rounded),
-          label: const Text('最小化到托盘'),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(CupertinoIcons.chevron_down, size: 16),
+              SizedBox(width: 6),
+              Text('最小化到托盘'),
+            ],
+          ),
         ),
       ],
     );

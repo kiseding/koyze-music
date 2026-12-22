@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,11 +37,10 @@ class SubsonicPlaylistDetailScreen extends ConsumerWidget {
         ? playlistName!
         : S.of(context).nasPlaylistTitle('NAS');
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      extendBodyBehindAppBar: true,
-      appBar: KoyzePageAppBar(title: title),
-      body: songsAsync.when(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(title: title),
+      child: songsAsync.when(
         loading: () => ShellContentFrame(
           child: SingleChildScrollView(
             physics: const NeverScrollableScrollPhysics(),
@@ -51,7 +50,7 @@ class SubsonicPlaylistDetailScreen extends ConsumerWidget {
         ),
         error: (error, _) => KoyzeAppBarBody(
           child: EmptyWidget(
-            icon: Icons.error_outline_rounded,
+            icon: CupertinoIcons.exclamationmark_circle,
             iconColor: AppColors.error,
             message: S.of(context).loadFailed,
             subtitle: '$error',
@@ -64,7 +63,7 @@ class SubsonicPlaylistDetailScreen extends ConsumerWidget {
           if (songs.isEmpty) {
             return KoyzeAppBarBody(
               child: EmptyWidget(
-                icon: Icons.queue_music_rounded,
+                icon: CupertinoIcons.list_bullet,
                 message: S.of(context).playlistEmptyNas,
               ),
             );

@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../settings/presentation/settings_section_card.dart';
 
 /// 本地音乐的导航和操作共用同一条文字基线。只有路径可以省略，长按可读完整路径。
@@ -53,9 +54,8 @@ class LocalMusicSettingsRow extends StatelessWidget {
                 if (detail != null) ...[
                   const SizedBox(height: 3),
                   if (isPath)
-                    Tooltip(
+                    CupertinoTooltip(
                       message: detail,
-                      excludeFromSemantics: true,
                       child: Text(
                         detail,
                         maxLines: 1,
@@ -75,14 +75,14 @@ class LocalMusicSettingsRow extends StatelessWidget {
           if (trailing != null || onTap != null) ...[
             const SizedBox(width: 8),
             trailing ??
-                Icon(Icons.chevron_right_rounded, size: 20, color: muted),
+                Icon(CupertinoIcons.chevron_right, size: 20, color: muted),
           ],
         ],
       ),
     );
     if (onTap == null) return row;
-    return InkWell(
-      borderRadius: borderRadius ?? settingsRowBorderRadiusOf(context),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: enabled ? onTap : null,
       child: row,
     );
@@ -113,13 +113,30 @@ class LocalFileActionRow extends StatelessWidget {
         final stack =
             constraints.maxWidth <
             100 + MediaQuery.textScalerOf(context).scale(14) * 13;
-        final button = FilledButton.tonal(
+        final button = CupertinoButton(
           onPressed: onPressed,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(64, 40),
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(64, 40),
+          child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: onPressed == null
+                  ? AppColors.fill(context)
+                  : AppColors.accentOf(context).withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: onPressed == null
+                    ? AppColors.mutedText(context)
+                    : AppColors.accentTextOf(context),
+              ),
+            ),
           ),
-          child: Text(label, textAlign: TextAlign.center),
         );
         final row = LocalMusicSettingsRow(
           icon: icon,

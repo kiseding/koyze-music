@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/platform_colors.dart';
 
@@ -37,14 +37,10 @@ void main() {
     Future<Map<String, Color>> ctxFor(Brightness brightness) async {
       late Map<String, Color> resolved;
       await tester.pumpWidget(
-        MaterialApp(
-          // brightness 单独传不生效：ThemeData.brightness 是从 colorScheme
-          // 反推的，colorScheme 默认是亮色，两种主题会读到同一个值。
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF31C27C),
-              brightness: brightness,
-            ),
+        CupertinoApp(
+          theme: CupertinoThemeData(
+            brightness: brightness,
+            primaryColor: const Color(0xFF31C27C),
           ),
           // 色值必须在这次 build 里就地取走。BuildContext 是个活的 element
           // 引用，等下一轮换了主题再回头读，拿到的会是新主题的颜色。

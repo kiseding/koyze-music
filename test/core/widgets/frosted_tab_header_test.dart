@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/effect_policy.dart';
 import 'package:koyze/core/theme/glass_config.dart';
@@ -16,16 +16,15 @@ import 'package:koyze/core/widgets/root_tab_bar.dart';
 /// 「tab 栏没用上虚化」。这些用例把「有没有建 BackdropFilter」钉住：虚化
 /// 关掉时可以退回平涂，虚化打开时必须和独立页面的标题栏一样真的采样。
 Widget _host(Widget child) {
-  return MaterialApp(
+  return CupertinoApp(
     home: MediaQuery(
       data: const MediaQueryData(
         size: Size(393, 852),
         padding: EdgeInsets.only(top: 59),
         viewPadding: EdgeInsets.only(top: 59),
       ),
-      child: Scaffold(
-        extendBodyBehindAppBar: true,
-        body: Stack(
+      child: CupertinoPageScaffold(
+        child: Stack(
           children: [
             child,
             // 顶上盖一段彩色内容，采样才有东西可糊。
@@ -147,7 +146,7 @@ void main() {
       );
 
       await tester.pumpWidget(
-        _host(const GradientAppBarBackground(background: Colors.transparent)),
+        _host(const GradientAppBarBackground(background: Color(0x00000000))),
       );
       expect(find.byType(GradientFrost), findsOneWidget);
     });
@@ -167,24 +166,25 @@ void main() {
 
       await tester.pumpWidget(
         _host(
-          const Scaffold(
-            extendBodyBehindAppBar: true,
-            appBar: KoyzePageAppBar(title: 'Title'),
-            body: SizedBox.expand(),
+          const CupertinoPageScaffold(
+            navigationBar: KoyzePageAppBar(title: 'Title'),
+            child: SizedBox.expand(),
           ),
         ),
       );
-      final appBar = tester.widget<AppBar>(find.byType(AppBar));
+      final appBar = tester.widget<KoyzePageAppBar>(
+        find.byType(KoyzePageAppBar),
+      );
       final appBarFrost = _frost(tester);
       final appBarBackdrop = tester.widget<GlassBackdrop>(
         find.descendant(
-          of: find.byType(AppBar),
+          of: find.byType(CupertinoNavigationBar),
           matching: find.byType(GlassBackdrop),
         ),
       );
       final appBarTint = _tintLayer(tester);
 
-      expect(appBar.toolbarHeight, koyzeToolbarHeight);
+      expect(appBar.preferredSize.height, kMinInteractiveDimensionCupertino);
       expect(appBarFrost.sigma, tabFrost.sigma);
       expect(appBarFrost.base, tabFrost.base);
       expect(appBarFrost.shareBackdrop, tabFrost.shareBackdrop);
@@ -220,8 +220,8 @@ void main() {
 
     testWidgets('Tab 栏与独立标题栏使用全尺寸玻璃，折射仅在底缘', (tester) async {
       GlassEffectConfig.setSurfaceBlur(1);
-      final appBar = const GradientAppBarBackground(
-        background: Colors.transparent,
+      const appBar = GradientAppBarBackground(
+        background: Color(0x00000000),
       );
       for (final header in [_tabHeader(), appBar]) {
         await tester.pumpWidget(_host(header));
@@ -253,29 +253,23 @@ void main() {
       expect(find.byType(GlassBackdrop), findsOneWidget);
 
       await tester.pumpWidget(
-        MaterialApp(
+        const CupertinoApp(
           home: MediaQuery(
-            data: const MediaQueryData(
+            data: MediaQueryData(
               padding: EdgeInsets.only(top: statusBar),
             ),
-            child: Scaffold(
-              appBar: AppBar(
-                toolbarHeight: koyzeToolbarHeight,
-                title: const Text('Title'),
-                flexibleSpace: const GradientAppBarBackground(
-                  background: Colors.transparent,
-                ),
-              ),
-              body: const SizedBox.expand(),
+            child: CupertinoPageScaffold(
+              navigationBar: KoyzePageAppBar(title: 'Title'),
+              child: SizedBox.expand(),
             ),
           ),
         ),
       );
-      expect(tester.getSize(find.byType(AppBar)).height, height);
+      expect(tester.getSize(find.byType(CupertinoNavigationBar)).height, height);
       expect(find.byType(GlassBackdrop), findsOneWidget);
       expect(
         tester.getRect(find.byType(GlassBackdrop)),
-        tester.getRect(find.byType(AppBar)),
+        tester.getRect(find.byType(CupertinoNavigationBar)),
       );
     });
 
@@ -307,7 +301,7 @@ void main() {
               title: '',
               actions: [
                 FrostedHeaderButton(
-                  icon: Icons.playlist_add_rounded,
+                  icon: CupertinoIcons.text_badge_plus,
                   label: '导入',
                   semanticLabel: '导入歌单',
                   onTap: () => tapped++,
@@ -320,7 +314,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('导入'), findsOneWidget);
-      expect(find.byIcon(Icons.playlist_add_rounded), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.text_badge_plus), findsOneWidget);
       expect(
         tester.getSize(find.byType(FrostedHeaderButton)).height,
         kRootTabBarHeight,
@@ -348,22 +342,21 @@ void main() {
     testWidgets('320px 窄屏下 Tab 栏与右侧带字按钮并排不溢出', (tester) async {
       GlassEffectConfig.setSurfaceBlur(1);
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: MediaQuery(
             data: const MediaQueryData(
               size: Size(320, 568),
               padding: EdgeInsets.only(top: 20),
               viewPadding: EdgeInsets.only(top: 20),
             ),
-            child: Scaffold(
-              body: RootTabScope(
+            child: CupertinoPageScaffold(child: RootTabScope(
                 selectedIndex: 0,
                 onTap: (_) {},
                 child: FrostedTabHeader(
                   title: '',
                   actions: [
                     FrostedHeaderButton(
-                      icon: Icons.tune_rounded,
+                      icon: CupertinoIcons.slider_horizontal_3,
                       label: '卡片',
                       emphasized: true,
                       onTap: () {},

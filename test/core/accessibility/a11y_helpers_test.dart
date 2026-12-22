@@ -2,50 +2,52 @@
 // Licensed under the Apache License, Version 2.0
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/core/accessibility/a11y_helpers.dart';
+import 'package:koyze/core/theme/app_colors.dart';
+import 'package:koyze/core/theme/app_theme.dart';
 
 void main() {
   group('A11yHelper', () {
     test('should calculate contrast ratio correctly', () {
       // Black on white
-      final ratio1 = A11yHelper.calculateContrastRatio(Colors.black, Colors.white);
+      final ratio1 = A11yHelper.calculateContrastRatio(CupertinoColors.black, CupertinoColors.white);
       expect(ratio1, greaterThan(20.0)); // Should be 21:1
 
       // White on black
-      final ratio2 = A11yHelper.calculateContrastRatio(Colors.white, Colors.black);
+      final ratio2 = A11yHelper.calculateContrastRatio(CupertinoColors.white, CupertinoColors.black);
       expect(ratio2, greaterThan(20.0)); // Should be 21:1
 
       // Same color
-      final ratio3 = A11yHelper.calculateContrastRatio(Colors.blue, Colors.blue);
+      final ratio3 = A11yHelper.calculateContrastRatio(CupertinoColors.systemBlue, CupertinoColors.systemBlue);
       expect(ratio3, equals(1.0)); // 1:1
     });
 
     test('should validate WCAG AA compliance (4.5:1)', () {
       // Black on white passes
-      expect(A11yHelper.meetsWcagAa(Colors.black, Colors.white), isTrue);
+      expect(A11yHelper.meetsWcagAa(CupertinoColors.black, CupertinoColors.white), isTrue);
 
       // Light grey on white fails
-      expect(A11yHelper.meetsWcagAa(Colors.grey[300]!, Colors.white), isFalse);
+      expect(A11yHelper.meetsWcagAa(const Color(0xFFE0E0E0), CupertinoColors.white), isFalse);
 
       // Dark blue on white passes
-      expect(A11yHelper.meetsWcagAa(const Color(0xFF0000AA), Colors.white), isTrue);
+      expect(A11yHelper.meetsWcagAa(const Color(0xFF0000AA), CupertinoColors.white), isTrue);
     });
 
     test('should validate WCAG AAA compliance (7:1)', () {
       // Black on white passes
-      expect(A11yHelper.meetsWcagAaa(Colors.black, Colors.white), isTrue);
+      expect(A11yHelper.meetsWcagAaa(CupertinoColors.black, CupertinoColors.white), isTrue);
 
       // Medium grey on white fails
-      expect(A11yHelper.meetsWcagAaa(Colors.grey[600]!, Colors.white), isFalse);
+      expect(A11yHelper.meetsWcagAaa(const Color(0xFF757575), CupertinoColors.white), isFalse);
 
       // Very dark text on white passes
-      expect(A11yHelper.meetsWcagAaa(Colors.grey[900]!, Colors.white), isTrue);
+      expect(A11yHelper.meetsWcagAaa(const Color(0xFF212121), CupertinoColors.white), isTrue);
     });
 
     testWidgets('should scale text based on accessibility settings', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: Builder(
             builder: (context) {
               final scaledSize = A11yHelper.getAccessibleTextSize(context, 16.0);
@@ -68,9 +70,8 @@ void main() {
   group('AccessibleButton', () {
     testWidgets('should have semantic label', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: AccessibleButton(
+        CupertinoApp(
+          home: CupertinoPageScaffold(child: AccessibleButton(
               semanticLabel: '播放音乐',
               onPressed: () {},
               child: const Text('Play'),
@@ -90,9 +91,8 @@ void main() {
 
     testWidgets('should be marked as button in semantics tree', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: AccessibleButton(
+        CupertinoApp(
+          home: CupertinoPageScaffold(child: AccessibleButton(
               semanticLabel: 'Test Button',
               onPressed: () {},
               child: const Text('Click me'),
@@ -111,9 +111,8 @@ void main() {
   group('AccessibleTextField', () {
     testWidgets('should have semantic label', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: AccessibleTextField(
+        const CupertinoApp(
+          home: CupertinoPageScaffold(child: AccessibleTextField(
               labelText: '用户名',
               semanticLabel: '请输入用户名',
             ),
@@ -130,9 +129,8 @@ void main() {
       final controller = TextEditingController();
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: AccessibleTextField(
+        CupertinoApp(
+          home: CupertinoPageScaffold(child: AccessibleTextField(
               controller: controller,
               labelText: 'Name',
               semanticLabel: 'Enter your name',
@@ -144,7 +142,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Enter text
-      await tester.enterText(find.byType(TextField), 'John Doe');
+      await tester.enterText(find.byType(CupertinoTextField), 'John Doe');
       expect(controller.text, equals('John Doe'));
     });
   });
@@ -152,9 +150,8 @@ void main() {
   group('AccessibleMusicPlayerControls', () {
     testWidgets('should announce current song', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: AccessibleMusicPlayerControls(
+        CupertinoApp(
+          home: CupertinoPageScaffold(child: AccessibleMusicPlayerControls(
               isPlaying: true,
               currentSongTitle: '测试歌曲',
               onPlayPause: () {},
@@ -178,9 +175,8 @@ void main() {
       bool tapped = false;
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: AccessibleMusicPlayerControls(
+        CupertinoApp(
+          home: CupertinoPageScaffold(child: AccessibleMusicPlayerControls(
               isPlaying: false,
               currentSongTitle: 'Test Song',
               onPlayPause: () => tapped = true,
@@ -202,11 +198,10 @@ void main() {
       bool isPlaying = false;
 
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: StatefulBuilder(
             builder: (context, setState) {
-              return Scaffold(
-                body: AccessibleMusicPlayerControls(
+              return CupertinoPageScaffold(child: AccessibleMusicPlayerControls(
                   isPlaying: isPlaying,
                   currentSongTitle: 'Test',
                   onPlayPause: () => setState(() => isPlaying = !isPlaying),
@@ -237,33 +232,32 @@ void main() {
     test('should detect insufficient contrast', () {
       // Light text on light background
       final passes = A11yHelper.meetsWcagAa(
-        Colors.grey[400]!,
-        Colors.white,
+        const Color(0xFFBDBDBD),
+        CupertinoColors.white,
       );
       
       expect(passes, isFalse);
     });
 
-    test('should validate Material theme colors', () {
-      final colorScheme = ColorScheme.fromSeed(
+    test('should validate Cupertino theme colors', () {
+      final theme = AppTheme.lightTheme(
         seedColor: const Color(0xFF6750A4),
-        brightness: Brightness.light,
       );
 
-      // Primary text on surface
+      // Primary text on scaffold background
       expect(
         A11yHelper.meetsWcagAa(
-          colorScheme.onSurface,
-          colorScheme.surface,
+          AppColors.lightText,
+          theme.scaffoldBackgroundColor,
         ),
         isTrue,
       );
 
-      // Primary text on primary container
+      // Contrasting text on primary color
       expect(
         A11yHelper.meetsWcagAa(
-          colorScheme.onPrimaryContainer,
-          colorScheme.primaryContainer,
+          theme.primaryContrastingColor,
+          theme.primaryColor,
         ),
         isTrue,
       );

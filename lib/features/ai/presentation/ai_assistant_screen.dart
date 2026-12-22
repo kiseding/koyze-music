@@ -1,7 +1,7 @@
 // Copyright 2024 Koyze Contributors
 // Licensed under the Apache License, Version 2.0
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_themes.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
@@ -80,9 +81,9 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       }
     });
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: KoyzePageAppBar(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(
         title: s.aiAssistantTitle,
         centerTitle: false,
         subtitle: _ModelLine(config: config, s: s),
@@ -90,7 +91,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           FxIconButton(
             tooltip: s.aiAssistantNewChat,
             icon: Icon(
-              Icons.add_comment_outlined,
+              CupertinoIcons.chat_bubble_text,
               color: onSurface.withValues(alpha: chat.isEmpty ? 0.32 : 1.0),
             ),
             onPressed: chat.isEmpty
@@ -102,19 +103,18 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           ),
           FxIconButton(
             tooltip: s.aiSchedulesTitle,
-            icon: Icon(Icons.schedule_rounded, color: onSurface),
+            icon: Icon(CupertinoIcons.clock_fill, color: onSurface),
             onPressed: () => context.push('/ai-schedules'),
           ),
           FxIconButton(
             tooltip: s.aiSettingsTitle,
-            icon: Icon(Icons.tune_rounded, color: onSurface),
+            icon: Icon(CupertinoIcons.slider_horizontal_3, color: onSurface),
             onPressed: () => context.push('/ai-settings'),
           ),
           const SizedBox(width: 4),
         ],
       ),
-      extendBodyBehindAppBar: true,
-      body: Column(
+      child: Column(
         children: [
           Expanded(
             child: ShellContentFrame(
@@ -122,58 +122,56 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 builder: (context, constraints) {
                   final maxBubbleWidth = (constraints.maxWidth * 0.84)
                       .clamp(0.0, 560.0);
-                  return SelectionArea(
-                    child: CustomScrollView(
-                      controller: _scroll,
-                      slivers: [
-                        SliverToBoxAdapter(
-                          child: SizedBox(height: koyzeAppBarExtent(context)),
-                        ),
-                        if (!config.isConfigured)
-                          SliverToBoxAdapter(child: _configBanner(context, s)),
-                        if (chat.entries.isEmpty && !chat.busy)
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(20, 36, 20, 24),
-                            sliver: SliverList.list(
-                              children: _emptyState(context, s),
-                            ),
-                          )
-                        else
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                            sliver: SliverList.builder(
-                              itemCount:
-                                  chat.entries.length + (chat.busy ? 1 : 0),
-                              itemBuilder: (context, index) {
-                                if (index >= chat.entries.length) {
-                                  return _busyBubble(
-                                    context,
-                                    s,
-                                    chat.activeTool,
-                                  );
-                                }
-                                final entry = chat.entries[index];
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: entry.isUser
-                                      ? _userBubble(
-                                          context,
-                                          s,
-                                          entry,
-                                          maxBubbleWidth,
-                                        )
-                                      : _assistantBubble(
-                                          context,
-                                          s,
-                                          entry,
-                                          maxBubbleWidth,
-                                        ),
-                                );
-                              },
-                            ),
+                  return CustomScrollView(
+                    controller: _scroll,
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: SizedBox(height: koyzeAppBarExtent(context)),
+                      ),
+                      if (!config.isConfigured)
+                        SliverToBoxAdapter(child: _configBanner(context, s)),
+                      if (chat.entries.isEmpty && !chat.busy)
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(20, 36, 20, 24),
+                          sliver: SliverList.list(
+                            children: _emptyState(context, s),
                           ),
-                      ],
-                    ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                          sliver: SliverList.builder(
+                            itemCount:
+                                chat.entries.length + (chat.busy ? 1 : 0),
+                            itemBuilder: (context, index) {
+                              if (index >= chat.entries.length) {
+                                return _busyBubble(
+                                  context,
+                                  s,
+                                  chat.activeTool,
+                                );
+                              }
+                              final entry = chat.entries[index];
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: entry.isUser
+                                    ? _userBubble(
+                                        context,
+                                        s,
+                                        entry,
+                                        maxBubbleWidth,
+                                      )
+                                    : _assistantBubble(
+                                        context,
+                                        s,
+                                        entry,
+                                        maxBubbleWidth,
+                                      ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
                   );
                 },
               ),
@@ -206,7 +204,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline_rounded, size: 17, color: accentText),
+          Icon(CupertinoIcons.info_circle, size: 17, color: accentText),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -217,15 +215,17 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
               ),
             ),
           ),
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            minimumSize: const Size(0, 38),
             onPressed: () => context.push('/ai-settings'),
-            style: TextButton.styleFrom(
-              foregroundColor: accentText,
-              minimumSize: const Size(0, 38),
-            ),
             child: Text(
               s.aiSettingsTitle,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: accentText,
+              ),
             ),
           ),
         ],
@@ -245,32 +245,33 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       s.aiAssistantExample6,
     ];
     Widget buildPromptCard(String example) {
-      return OutlinedButton(
+      return CupertinoButton(
+        padding: EdgeInsets.zero,
+        minimumSize: Size.zero,
         onPressed: () => _send(example),
-        style: OutlinedButton.styleFrom(
-          alignment: Alignment.centerLeft,
-          backgroundColor: AppColors.cardSurface(context),
+        child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          side: BorderSide(color: AppColors.cardBorder(context)),
-          shape: RoundedRectangleBorder(
+          decoration: BoxDecoration(
+            color: AppColors.cardSurface(context),
             borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.cardBorder(context)),
           ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.north_east_rounded,
-              size: 14,
-              color: AppColors.mutedText(context),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                example,
-                style: TextStyle(fontSize: 13, height: 1.35, color: onSurface),
+          child: Row(
+            children: [
+              Icon(
+                CupertinoIcons.arrow_up_right,
+                size: 14,
+                color: AppColors.mutedText(context),
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  example,
+                  style: TextStyle(fontSize: 13, height: 1.35, color: onSurface),
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -285,7 +286,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: accent.withValues(alpha: 0.22)),
           ),
-          child: Icon(Icons.auto_awesome, size: 28, color: accent),
+          child: Icon(CupertinoIcons.sparkles, size: 28, color: accent),
         ),
       ),
       const SizedBox(height: 16),
@@ -403,7 +404,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
     final onSurface = AppColors.onScaffold(context);
     final failure = entry.failure;
     final isError = failure != null;
-    final errorColor = Theme.of(context).colorScheme.error;
+    final errorColor = AppColors.error;
     final summary = isError
         ? const <({AiToolCategory category, int count, bool ok})>[]
         : _summarize(entry.toolRuns);
@@ -452,7 +453,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
-                    Icons.error_outline_rounded,
+                    CupertinoIcons.exclamationmark_circle,
                     size: 15,
                     color: errorColor,
                   ),
@@ -512,7 +513,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.alarm_rounded, size: 12, color: accentText),
+          Icon(CupertinoIcons.alarm, size: 12, color: accentText),
           const SizedBox(width: 4),
           Text(
             s.aiSchedulePill(title),
@@ -534,7 +535,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   ) {
     final color = item.ok
         ? AppColors.accentTextOf(context)
-        : Theme.of(context).colorScheme.error;
+        : AppColors.error;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -606,10 +607,6 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
 
   Widget _composer(BuildContext context, S s, AiChatState chat) {
     final accent = AppColors.accentOf(context);
-    final outline = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(22),
-      borderSide: BorderSide(color: AppColors.hairline(context), width: 0.8),
-    );
     return SafeArea(
       top: false,
       child: Padding(
@@ -618,30 +615,32 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
-              child: TextField(
+              child: CupertinoTextField(
                 controller: _input,
                 enabled: !chat.busy,
                 minLines: 1,
                 maxLines: 4,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(),
-                decoration: InputDecoration(
-                  hintText: s.aiAssistantPlaceholder,
-                  filled: true,
-                  fillColor: AppColors.fill(context),
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  border: outline,
-                  enabledBorder: outline,
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(22),
-                    borderSide: BorderSide(
-                      color: accent.withValues(alpha: 0.65),
-                      width: 1.2,
-                    ),
+                placeholder: s.aiAssistantPlaceholder,
+                placeholderStyle: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.mutedText(context),
+                ),
+                style: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.onScaffold(context),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.fill(context),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: AppColors.hairline(context),
+                    width: 0.8,
                   ),
                 ),
               ),
@@ -654,22 +653,33 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 final ready = value.text.trim().isNotEmpty;
                 return IgnorePointer(
                   ignoring: chat.busy || !ready,
-                  child: IconButton.filled(
-                    tooltip: s.en ? 'Send' : '发送',
-                    onPressed: ready
-                        ? () {
-                            HapticFeedback.selectionClick();
-                            _send();
-                          }
-                        : null,
-                    style: IconButton.styleFrom(
+                  child: CupertinoTooltip(
+                    message: s.en ? 'Send' : '发送',
+                    child: CupertinoButton(
+                      padding: EdgeInsets.zero,
                       minimumSize: const Size(44, 44),
-                      backgroundColor: ready
-                          ? accent
-                          : accent.withValues(alpha: 0.32),
-                      foregroundColor: AppThemes.onAccentColor(accent),
+                      onPressed: ready
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              _send();
+                            }
+                          : null,
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: ready
+                              ? accent
+                              : accent.withValues(alpha: 0.32),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          CupertinoIcons.arrow_up,
+                          size: 20,
+                          color: AppThemes.onAccentColor(accent),
+                        ),
+                      ),
                     ),
-                    icon: const Icon(Icons.arrow_upward_rounded, size: 20),
                   ),
                 );
               },
@@ -702,13 +712,13 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
   }
 
   static IconData _categoryIcon(AiToolCategory category) => switch (category) {
-    AiToolCategory.library => Icons.search_rounded,
-    AiToolCategory.playback => Icons.play_arrow_rounded,
-    AiToolCategory.playlist => Icons.queue_music_rounded,
-    AiToolCategory.download => Icons.download_rounded,
-    AiToolCategory.source => Icons.extension_rounded,
-    AiToolCategory.recommendation => Icons.auto_awesome_rounded,
-    AiToolCategory.settings => Icons.tune_rounded,
+    AiToolCategory.library => CupertinoIcons.search,
+    AiToolCategory.playback => CupertinoIcons.play_fill,
+    AiToolCategory.playlist => CupertinoIcons.list_bullet,
+    AiToolCategory.download => CupertinoIcons.arrow_down_to_line,
+    AiToolCategory.source => CupertinoIcons.cube_fill,
+    AiToolCategory.recommendation => CupertinoIcons.sparkles,
+    AiToolCategory.settings => CupertinoIcons.slider_horizontal_3,
   };
 
   static String _categoryLabel(S s, AiToolCategory category) =>
@@ -737,7 +747,7 @@ class _ModelLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = AppColors.mutedText(context);
     final (color, label) = config.model.trim().isEmpty
-        ? (Theme.of(context).colorScheme.error, s.aiNotConfigured)
+        ? (AppColors.error, s.aiNotConfigured)
         : config.allowActions
         ? (AppColors.accentOf(context), config.model.trim())
         : (muted, s.aiAssistantReadOnly);

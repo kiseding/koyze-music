@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:koyze/core/theme/app_colors.dart';
 
 import '../../../core/motion/motion_tokens.dart';
 import '../../../core/performance/low_memory.dart';
@@ -299,7 +300,7 @@ class _PlayerBackdropArtworkState extends State<PlayerBackdropArtwork>
   Widget build(BuildContext context) {
     final url = widget.artwork;
     if (url == null || url.isEmpty) {
-      return const ColoredBox(color: Colors.transparent);
+      return const ColoredBox(color: const Color(0x00000000));
     }
 
     final Widget content;
@@ -332,7 +333,7 @@ class _PlayerBackdropArtworkState extends State<PlayerBackdropArtwork>
         ),
       );
     } else {
-      return const ColoredBox(color: Colors.transparent);
+      return const ColoredBox(color: const Color(0x00000000));
     }
 
     final layer = RepaintBoundary(child: SizedBox.expand(child: content));
@@ -375,7 +376,7 @@ class PlayerBackdropSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final brightness = CupertinoTheme.brightnessOf(context);
     final uniformScrim = GlassEffectConfig.playerBackdropScrimFor(
       brightness,
       opacity: scrim,
@@ -383,7 +384,7 @@ class PlayerBackdropSurface extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
+        ColoredBox(color: AppColors.scaffold(context)),
         PlayerBackdropArtwork(artwork: artwork, blur: blur, flowing: flowing),
         ColoredBox(color: uniformScrim),
       ],

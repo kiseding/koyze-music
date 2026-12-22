@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:koyze/core/audio/equalizer_bridge.dart';
 import 'package:koyze/core/card_expand.dart';
 import 'package:koyze/core/storage/storage_service.dart';
+import 'package:koyze/core/widgets/koyze_sheet.dart';
 import 'package:koyze/features/equalizer/presentation/equalizer_provider.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/features/settings/presentation/settings_screen.dart';
@@ -57,7 +58,7 @@ void main() {
                 GoRoute(
                   path: '/',
                   builder: (context, state) =>
-                      const Scaffold(body: Center(child: Text('home'))),
+                      const CupertinoPageScaffold(child: Center(child: Text('home'))),
                 ),
               ],
             ),
@@ -76,7 +77,7 @@ void main() {
           parentNavigatorKey: rootNavigatorKey,
           pageBuilder: (context, state) => expandablePage(
             state.pageKey,
-            const Scaffold(body: Center(child: Text('条款页'))),
+            const CupertinoPageScaffold(child: Center(child: Text('条款页'))),
           ),
         ),
         for (final path in ['/platform-apis', '/download', '/custom-source'])
@@ -85,7 +86,11 @@ void main() {
             parentNavigatorKey: rootNavigatorKey,
             pageBuilder: (context, state) => expandablePage(
               state.pageKey,
-              Scaffold(key: ValueKey(path), appBar: AppBar()),
+              CupertinoPageScaffold(
+                key: ValueKey(path),
+                navigationBar: const CupertinoNavigationBar(),
+                child: const SizedBox.shrink(),
+              ),
             ),
           ),
       ],
@@ -95,7 +100,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp.router(routerConfig: router),
+        child: CupertinoApp.router(routerConfig: router),
       ),
     );
     await tester.pumpAndSettle();
@@ -117,7 +122,7 @@ void main() {
     await tester.tap(find.text(group));
     await tester.pumpAndSettle();
     final entry = find.descendant(
-      of: find.byType(BottomSheet),
+      of: find.byType(KoyzeDragToDismiss),
       matching: find.text(row),
     );
     await tester.runAsync(() => tester.tap(entry));
@@ -126,7 +131,7 @@ void main() {
     final window = find.byKey(const ValueKey('card-reveal-window'));
     expect(tester.getSize(window).height, lessThan(844), reason: '入场仍从弹窗行展开');
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(KoyzeDragToDismiss), findsNothing);
     final page = find.byKey(ValueKey(path));
     expect(tester.getRect(page), const Rect.fromLTWH(0, 0, 390, 844));
     return page;
@@ -140,7 +145,7 @@ void main() {
     ]) {
       await tester.runAsync(() => tester.tap(find.text(label)));
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(KoyzeDragToDismiss), findsNothing);
       expect(find.byKey(ValueKey(path)), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
@@ -160,7 +165,7 @@ void main() {
     await tester.pumpAndSettle();
     router.pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byType(CupertinoNavigationBarBackButton));
     await tester.pump();
     var left = 0.0;
     for (var i = 0; i < 5; i++) {

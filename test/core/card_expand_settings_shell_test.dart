@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/card_expand.dart';
@@ -33,7 +33,7 @@ void main() {
                 GoRoute(
                   path: '/',
                   builder: (context, state) =>
-                      const Scaffold(body: Center(child: Text('home'))),
+                      const CupertinoPageScaffold(child: Center(child: Text('home'))),
                 ),
               ],
             ),
@@ -41,8 +41,7 @@ void main() {
               routes: [
                 GoRoute(
                   path: '/settings',
-                  builder: (context, state) => Scaffold(
-                    body: ListView(
+                  builder: (context, state) => CupertinoPageScaffold(child: ListView(
                       children: [
                         // _SettingsNavTile 的同款结构：外层
                         // CardExpandSourceVisibility + 内层 RepaintBoundary。
@@ -50,7 +49,7 @@ void main() {
                           sourceKey: rowAnchor,
                           child: RepaintBoundary(
                             key: rowAnchor,
-                            child: ListTile(
+                            child: CupertinoListTile(
                               key: const ValueKey('terms-row'),
                               title: const Text('条款行'),
                               onTap: () {},
@@ -69,13 +68,13 @@ void main() {
           path: '/terms',
           parentNavigatorKey: rootNavigatorKey,
           pageBuilder: (context, state) =>
-              expandablePage(state.pageKey, const Scaffold(body: Text('条款页'))),
+              expandablePage(state.pageKey, const CupertinoPageScaffold(child: Text('条款页'))),
         ),
       ],
     );
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(CupertinoApp.router(routerConfig: router));
     await tester.pumpAndSettle();
 
     // _SettingsNavTile 的点击序列：先等捕获（含 GPU 快照）完成，再 push。

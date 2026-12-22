@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import '../theme/app_colors.dart';
 
@@ -79,7 +79,7 @@ class _DefaultErrorWidget extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: AppColors.error.withAlpha(60)),
               ),
-              child: const Icon(Icons.error_outline, size: 34, color: AppColors.error),
+              child: const Icon(CupertinoIcons.exclamationmark_circle, size: 34, color: AppColors.error),
             ),
             const SizedBox(height: 16),
             Text(
@@ -99,17 +99,19 @@ class _DefaultErrorWidget extends StatelessWidget {
             const SizedBox(height: 24),
             SizedBox(
               height: 38,
-              child: ElevatedButton(
+              child: CupertinoButton(
                 onPressed: onRetry,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accentOf(context),
-                  foregroundColor: AppColors.onAccentOf(context),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
+                color: AppColors.accentOf(context),
+                minimumSize: const Size(0, 38),
+                borderRadius: BorderRadius.circular(999),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Text(
+                  S.of(context).retry,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.onAccentOf(context),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
                 ),
-                child: Text(S.of(context).retry, style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
             ),
           ],

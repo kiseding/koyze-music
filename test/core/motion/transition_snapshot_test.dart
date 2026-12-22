@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/motion/transition_snapshot.dart';
 
@@ -98,11 +98,11 @@ void main() {
       final stateKey = GlobalKey();
 
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: TransitionSnapshot(
             key: stateKey,
             animations: <Animation<double>>[controller],
-            child: const Scaffold(body: Center(child: Text('收尾'))),
+            child: const CupertinoPageScaffold(child: Center(child: Text('收尾'))),
           ),
         ),
       );
@@ -135,10 +135,10 @@ void main() {
       addTearDown(controller.dispose);
 
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: TransitionSnapshot(
             animations: <Animation<double>>[controller],
-            child: const Scaffold(body: Center(child: Text('页面'))),
+            child: const CupertinoPageScaffold(child: Center(child: Text('页面'))),
           ),
         ),
       );

@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/koyze_menu.dart';
 import 'package:koyze/features/sync/presentation/sync_server_field.dart';
 
 void main() {
@@ -8,9 +9,8 @@ void main() {
   ) async {
     var address = '';
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: SizedBox(
             width: 255,
             child: SyncServerField(
               initialAddress: '',
@@ -21,9 +21,9 @@ void main() {
         ),
       ),
     );
-    final field = find.byType(TextField);
+    final field = find.byType(CupertinoTextField);
     Future<void> select(String text) async {
-      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.tap(find.byType(KoyzePopupMenuButton<String>));
       await tester.pumpAndSettle();
       await tester.tap(find.text(text).last);
       await tester.pumpAndSettle();
@@ -35,14 +35,14 @@ void main() {
     await tester.pump();
     expect(address, 'http://192.168.1.10:8787/');
     expect(
-      tester.widget<TextField>(field).controller!.text,
+      tester.widget<CupertinoTextField>(field).controller!.text,
       '192.168.1.10:8787/',
     );
     await select('None');
     expect(address, '192.168.1.10:8787/');
     await tester.enterText(field, 'https://sync.example.org');
     expect(address, 'https://sync.example.org');
-    expect(tester.widget<TextField>(field).controller!.text, address);
+    expect(tester.widget<CupertinoTextField>(field).controller!.text, address);
     await select('http://');
     expect(address, 'http://sync.example.org');
     await tester.enterText(field, '');

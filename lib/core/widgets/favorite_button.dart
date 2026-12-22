@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koyze/core/theme/app_colors.dart';
@@ -188,7 +188,7 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton>
       icon: ScaleTransition(
         scale: _scale,
         child: Icon(
-          isFavorite ? Icons.favorite : Icons.favorite_border,
+          isFavorite ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
           color: heartColor,
           size: widget.iconSize,
         ),

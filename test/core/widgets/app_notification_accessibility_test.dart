@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/app_notification.dart';
@@ -8,8 +8,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: AppNotificationHost(child: Scaffold(body: Text('content'))),
+      const CupertinoApp(
+        home: AppNotificationHost(child: CupertinoPageScaffold(child: Text('content'))),
       ),
     );
 
@@ -24,7 +24,7 @@ void main() {
         .singleWhere((widget) => widget.properties.liveRegion == true);
     expect(liveRegion.properties.label, 'Error: 无法收藏');
     expect(liveRegion.properties.onDismiss, isNotNull);
-    expect(find.byIcon(Icons.close), findsNothing);
+    expect(find.byIcon(CupertinoIcons.xmark), findsNothing);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -40,10 +40,10 @@ void main() {
   /// 一直是通过的——这个用例专门按生产的结构挡回归。
   testWidgets('banner survives without an Overlay ancestor', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         builder: (context, child) =>
             AppNotificationHost(child: child ?? const SizedBox.shrink()),
-        home: const Scaffold(body: Text('content')),
+        home: const CupertinoPageScaffold(child: Text('content')),
       ),
     );
 
@@ -56,7 +56,11 @@ void main() {
 
   testWidgets('只有从通知区域上滑才关闭，短拖回弹，下滑和区域外滑动都不关闭', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(home: AppNotificationHost(child: Scaffold())),
+      const CupertinoApp(
+        home: AppNotificationHost(
+          child: CupertinoPageScaffold(child: SizedBox.shrink()),
+        ),
+      ),
     );
     showAppNotification('上滑关闭');
     await tester.pumpAndSettle();
@@ -73,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getCenter(banner), original);
     await tester.drag(
-      find.byIcon(Icons.info_outline_rounded),
+      find.byIcon(CupertinoIcons.info_circle),
       const Offset(0, -65),
     );
     await tester.pumpAndSettle();
@@ -82,8 +86,8 @@ void main() {
 
   testWidgets('notification timeout pauses while focused', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: AppNotificationHost(child: Scaffold(body: Text('content'))),
+      const CupertinoApp(
+        home: AppNotificationHost(child: CupertinoPageScaffold(child: Text('content'))),
       ),
     );
 
@@ -99,8 +103,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: AppNotificationHost(child: Scaffold(body: Text('content'))),
+      const CupertinoApp(
+        home: AppNotificationHost(child: CupertinoPageScaffold(child: Text('content'))),
       ),
     );
 

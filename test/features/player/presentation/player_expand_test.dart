@@ -1,5 +1,5 @@
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show StackParentData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,23 +81,19 @@ void main() {
           playerSpectrumSupportedProvider.overrideWithValue(true),
         ],
       ],
-      child: MaterialApp(
+      child: CupertinoApp(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,
           ).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF111111),
-            brightness: Brightness.light,
-          ),
-          scaffoldBackgroundColor: Colors.white,
+        theme: const CupertinoThemeData(
+          brightness: Brightness.light,
+          primaryColor: Color(0xFF111111),
+          scaffoldBackgroundColor: CupertinoColors.white,
         ),
-        home: const Scaffold(
-          body: Stack(
+        home: const CupertinoPageScaffold(child: Stack(
             fit: StackFit.expand,
             children: [
               ColoredBox(color: Color(0xFFB8D4FF)),

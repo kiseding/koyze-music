@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/storage/storage_service.dart';
@@ -50,7 +50,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
+        child: CupertinoApp(
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -110,7 +110,7 @@ void main() {
       expect(find.text('2'), findsOneWidget);
       final rowOverflowIcons = find.descendant(
         of: find.byType(KoyzeSwipeActionTile),
-        matching: find.byIcon(Icons.more_vert),
+        matching: find.byIcon(CupertinoIcons.ellipsis),
       );
       expect(rowOverflowIcons, findsNothing);
 
@@ -122,7 +122,7 @@ void main() {
 
       if (playlistId == 'favorites') {
         expect(find.text('Remove'), findsNothing);
-        await tester.tap(find.byIcon(Icons.playlist_add_rounded));
+        await tester.tap(find.byIcon(CupertinoIcons.text_badge_plus));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Road Trip'));
         await tester.pumpAndSettle();

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/fx_switch.dart';
@@ -149,7 +149,7 @@ class _SettingsSearchLayerState extends State<SettingsSearchLayer> {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
+        color: AppColors.scaffold(context),
       ),
       // 页面底层还挂着设置列表：没有这层不透明的手势，落在空白处的点击会
       // 穿到被盖住的行上，看着什么都没点，实际已经进了别的页面。
@@ -183,10 +183,8 @@ class _SearchResultTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entry = item.entry;
-    final rowRadius = settingsRowBorderRadiusOf(context);
-    return InkWell(
-      // 卡片不再裁剪内容（见 SettingsSectionCard），水波纹按该行位置圆角收边。
-      customBorder: RoundedRectangleBorder(borderRadius: rowRadius),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -243,7 +241,7 @@ class _SearchResultTile extends StatelessWidget {
               // 「取消」，没自定义的直接给箭头。
               entry.trailing ??
                   Icon(
-                    Icons.chevron_right_rounded,
+                    CupertinoIcons.chevron_right,
                     size: 20,
                     color: AppColors.mutedText(context),
                   ),
@@ -268,7 +266,7 @@ class _EmptyResult extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.search_off_rounded,
+              CupertinoIcons.search,
               size: 30,
               color: AppColors.mutedText(context).withValues(alpha: 0.7),
             ),

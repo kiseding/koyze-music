@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,7 +95,7 @@ void main() {
   testWidgets('预览的 Text 拿到满宽约束，对齐切换才真的看得见', (tester) async {
     Future<double> lineWidthAt(int align) async {
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: SizedBox(
             width: 320,
             child: LyricPreview(

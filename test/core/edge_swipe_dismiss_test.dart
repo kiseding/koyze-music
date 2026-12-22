@@ -1,20 +1,20 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/card_expand.dart';
 import 'package:koyze/core/performance/low_memory.dart';
 
 /// 把 EdgeSwipeDismiss 放进一个透明（无系统手势）的路由里，测试自绘手势。
 Widget _dismissHarness() {
-  return MaterialApp(
-    theme: ThemeData(platform: TargetPlatform.iOS),
+  return CupertinoApp(
+    theme: const CupertinoThemeData(),
     home: Builder(
-      builder: (context) => TextButton(
+      builder: (context) => CupertinoButton(
         onPressed: () => Navigator.of(context).push(
           PageRouteBuilder<void>(
             opaque: false,
             pageBuilder: (_, _, _) => const EdgeSwipeDismiss(
-              child: ColoredBox(key: ValueKey('content'), color: Colors.black),
+              child: ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
             ),
           ),
         ),
@@ -64,15 +64,15 @@ void main() {
 
   testWidgets('plain page enters by sliding in from the right', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Builder(
-          builder: (context) => TextButton(
+          builder: (context) => CupertinoButton(
             onPressed: () => Navigator.of(context).push(
               expandablePage(
                 const ValueKey('plain-page'),
                 const ColoredBox(
                   key: ValueKey('plain-content'),
-                  color: Colors.black,
+                  color: CupertinoColors.black,
                 ),
               ).createRoute(context),
             ),
@@ -102,7 +102,7 @@ void main() {
   ) async {
     final key = GlobalKey();
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Center(child: SizedBox(key: key, width: 120, height: 80)),
       ),
     );
@@ -141,12 +141,12 @@ void main() {
   testWidgets('edge swipe wraps the complete card transition', (tester) async {
     final page = expandablePage(
       const ValueKey('detail'),
-      const ColoredBox(key: ValueKey('content'), color: Colors.black),
+      const ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
       expandRect: const Rect.fromLTWH(20, 20, 120, 80),
     );
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Builder(
           builder: (context) => page.transitionsBuilder(
             context,
@@ -225,11 +225,11 @@ void main() {
     tester,
   ) async {
     final observer = _PopObserver();
-    final app = MaterialApp(
-      theme: ThemeData(platform: TargetPlatform.iOS),
+    final app = CupertinoApp(
+      theme: const CupertinoThemeData(),
       navigatorObservers: [observer],
       home: Builder(
-        builder: (context) => TextButton(
+        builder: (context) => CupertinoButton(
           onPressed: () => Navigator.of(context).push(
             PageRouteBuilder<void>(
               opaque: false,
@@ -238,7 +238,7 @@ void main() {
               pageBuilder: (_, _, _) => const EdgeSwipeDismiss(
                 child: ColoredBox(
                   key: ValueKey('content'),
-                  color: Colors.black,
+                  color: CupertinoColors.black,
                 ),
               ),
             ),
@@ -269,11 +269,11 @@ void main() {
     tester,
   ) async {
     final observer = _PopObserver();
-    final app = MaterialApp(
-      theme: ThemeData(platform: TargetPlatform.iOS),
+    final app = CupertinoApp(
+      theme: const CupertinoThemeData(),
       navigatorObservers: [observer],
       home: Builder(
-        builder: (context) => TextButton(
+        builder: (context) => CupertinoButton(
           onPressed: () => Navigator.of(context).push(
             PageRouteBuilder<void>(
               opaque: false,
@@ -282,7 +282,7 @@ void main() {
               pageBuilder: (_, _, _) => const EdgeSwipeDismiss(
                 child: ColoredBox(
                   key: ValueKey('content'),
-                  color: Colors.black,
+                  color: CupertinoColors.black,
                 ),
               ),
             ),
@@ -311,16 +311,16 @@ void main() {
     (tester) async {
       final observer = _PopObserver();
       await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(platform: TargetPlatform.iOS),
+        CupertinoApp(
+          theme: const CupertinoThemeData(),
           navigatorObservers: [observer],
           home: Builder(
-            builder: (context) => TextButton(
+            builder: (context) => CupertinoButton(
               onPressed: () => Navigator.of(context).push(
                 PageRouteBuilder<void>(
                   opaque: true,
                   pageBuilder: (_, _, _) => const EdgeSwipeDismiss(
-                    child: ColoredBox(color: Colors.black),
+                    child: ColoredBox(color: CupertinoColors.black),
                   ),
                 ),
               ),
@@ -352,16 +352,16 @@ void main() {
     final observer = _PopObserver();
     final page = expandablePage(
       const ValueKey('settings-child'),
-      const ColoredBox(color: Colors.black),
+      const ColoredBox(color: CupertinoColors.black),
     );
     expect(page.opaque, isTrue);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(platform: TargetPlatform.iOS),
+      CupertinoApp(
+        theme: const CupertinoThemeData(),
         navigatorObservers: [observer],
         home: Builder(
-          builder: (context) => TextButton(
+          builder: (context) => CupertinoButton(
             onPressed: () =>
                 Navigator.of(context).push(page.createRoute(context)),
             child: const Text('open'),
@@ -388,13 +388,13 @@ void main() {
     final route = PageRouteBuilder<void>(
       opaque: true,
       pageBuilder: (_, _, _) =>
-          const EdgeSwipeDismiss(child: ColoredBox(color: Colors.black)),
+          const EdgeSwipeDismiss(child: ColoredBox(color: CupertinoColors.black)),
     );
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(platform: TargetPlatform.iOS),
+      CupertinoApp(
+        theme: const CupertinoThemeData(),
         home: Builder(
-          builder: (context) => TextButton(
+          builder: (context) => CupertinoButton(
             onPressed: () => Navigator.of(context).push(route),
             child: const Text('open'),
           ),
@@ -422,16 +422,16 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(platform: TargetPlatform.iOS),
+      CupertinoApp(
+        theme: const CupertinoThemeData(),
         home: Builder(
-          builder: (context) => TextButton(
+          builder: (context) => CupertinoButton(
             onPressed: () => Navigator.of(context).push(
               PageRouteBuilder<void>(
                 opaque: true,
                 pageBuilder: (_, _, _) => const EdgeSwipeDismiss(
                   fullWidthSwipe: true,
-                  child: ColoredBox(color: Colors.black),
+                  child: ColoredBox(color: CupertinoColors.black),
                 ),
               ),
             ),
@@ -466,12 +466,12 @@ void main() {
   ) async {
     final page = expandablePage(
       const ValueKey('full-width-card-motion'),
-      const ColoredBox(color: Colors.black),
+      const ColoredBox(color: CupertinoColors.black),
       fullWidthSwipe: true,
     );
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Builder(
           builder: (context) => page.transitionsBuilder(
             context,
@@ -498,17 +498,17 @@ void main() {
       final progress = ValueNotifier<double>(1);
       addTearDown(progress.dispose);
       await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(platform: TargetPlatform.iOS),
+        CupertinoApp(
+          theme: const CupertinoThemeData(),
           home: Builder(
-            builder: (context) => TextButton(
+            builder: (context) => CupertinoButton(
               onPressed: () => Navigator.of(context).push(
                 PageRouteBuilder<void>(
                   opaque: false,
                   pageBuilder: (_, _, _) => EdgeSwipeDismiss(
                     progress: progress,
                     invertProgress: true,
-                    child: const ColoredBox(color: Colors.black),
+                    child: const ColoredBox(color: CupertinoColors.black),
                   ),
                 ),
               ),
@@ -547,12 +547,12 @@ void main() {
       const source = Rect.fromLTWH(20, 400, 352, 80);
       final page = expandablePage(
         const ValueKey('detail'),
-        const ColoredBox(key: ValueKey('content'), color: Colors.black),
+        const ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
         expandRect: source,
       );
 
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: Builder(
             builder: (context) => page.transitionsBuilder(
               context,
@@ -564,7 +564,7 @@ void main() {
         ),
       );
 
-      final media = tester.getSize(find.byType(MaterialApp));
+      final media = tester.getSize(find.byType(CupertinoApp));
       final curvedT = Curves.easeOutCubic.transform(0.5);
       final expected = Rect.lerp(source, Offset.zero & media, curvedT)!;
       final positioned = tester
@@ -626,9 +626,9 @@ void main() {
       edgeDragActive = true;
 
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: Builder(
-            builder: (context) => TextButton(
+            builder: (context) => CupertinoButton(
               onPressed: () {
                 Navigator.of(context).push<Object?>(
                   expandablePage(
@@ -657,27 +657,25 @@ void main() {
     'popping a full-width settings page does not collapse the library underneath',
     (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: Builder(
-            builder: (context) => TextButton(
+            builder: (context) => CupertinoButton(
               onPressed: () {
                 Navigator.of(context).push<Object?>(
                   expandablePage(
                     const ValueKey('library-page'),
-                    Scaffold(
-                      body: Column(
+                    CupertinoPageScaffold(child: Column(
                         children: [
                           const Expanded(
                             child: Center(child: Text('library-live')),
                           ),
                           Builder(
-                            builder: (inner) => TextButton(
+                            builder: (inner) => CupertinoButton(
                               onPressed: () {
                                 Navigator.of(inner).push<Object?>(
                                   expandablePage(
                                     const ValueKey('settings-page'),
-                                    const Scaffold(
-                                      body: Center(
+                                    const CupertinoPageScaffold(child: Center(
                                         child: Text('settings-live'),
                                       ),
                                     ),
@@ -722,21 +720,20 @@ void main() {
     'dragging a full-width settings page does not shrink the library underneath',
     (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: Builder(
-            builder: (context) => TextButton(
+            builder: (context) => CupertinoButton(
               onPressed: () {
                 Navigator.of(context).push<Object?>(
                   expandablePage(
                     const ValueKey('library-page'),
-                    Scaffold(
-                      body: Column(
+                    CupertinoPageScaffold(child: Column(
                         children: [
                           const Expanded(
                             child: Center(child: Text('library-live')),
                           ),
                           Builder(
-                            builder: (inner) => TextButton(
+                            builder: (inner) => CupertinoButton(
                               onPressed: () {
                                 Navigator.of(inner).push<Object?>(
                                   expandablePage(
@@ -792,22 +789,22 @@ void main() {
 
       libraryPage() => expandablePage(
         pageKey,
-        const Scaffold(body: Center(child: Text('library-live'))),
+        const CupertinoPageScaffold(child: Center(child: Text('library-live'))),
         expandRect: includeSettings ? source : null,
       );
 
       settingsPage() => expandablePage(
         const ValueKey('settings-page'),
-        const Scaffold(body: Center(child: Text('settings-live'))),
+        const CupertinoPageScaffold(child: Center(child: Text('settings-live'))),
         fullWidthSwipe: true,
       );
 
       Widget app() {
-        return MaterialApp(
-          theme: ThemeData(platform: TargetPlatform.iOS),
+        return CupertinoApp(
+          theme: const CupertinoThemeData(),
           home: Navigator(
             pages: [
-              const MaterialPage<void>(
+              const CupertinoPage<void>(
                 key: ValueKey('home'),
                 child: SizedBox.shrink(),
               ),
@@ -851,9 +848,9 @@ void main() {
     const pageKey = ValueKey('library-page');
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Builder(
-          builder: (context) => TextButton(
+          builder: (context) => CupertinoButton(
             onPressed: () {
               Navigator.of(context).push<Object?>(
                 expandablePage(
@@ -883,13 +880,13 @@ void main() {
       const source = Rect.fromLTWH(20, 400, 120, 80);
       final page = expandablePage(
         const ValueKey('detail'),
-        const ColoredBox(key: ValueKey('content'), color: Colors.black),
+        const ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
         expandRect: source,
         fullWidthSwipe: true,
       );
 
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: Builder(
             builder: (context) => page.transitionsBuilder(
               context,
@@ -919,13 +916,13 @@ void main() {
       const source = Rect.fromLTWH(210, 300, 120, 80);
       final page = expandablePage(
         const ValueKey('detail'),
-        const ColoredBox(key: ValueKey('content'), color: Colors.black),
+        const ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
         expandRect: source,
       );
 
       // 路由反向动画完成（t=1）：卡片必须回到源卡片原位，不能飞到左缘。
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: Builder(
             builder: (context) => page.transitionsBuilder(
               context,
@@ -951,7 +948,7 @@ void main() {
     (tester) async {
       final page = expandablePage(
         const ValueKey('detail'),
-        const ColoredBox(key: ValueKey('content'), color: Colors.black),
+        const ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
         expandRect: const Rect.fromLTWH(20, 20, 120, 80),
       );
 
@@ -959,7 +956,7 @@ void main() {
       // 全屏内容或独立淡出的半透明背景（各自不同步）。
       for (final t in [0.4, 0.7, 0.9]) {
         await tester.pumpWidget(
-          MaterialApp(
+          CupertinoApp(
             home: Builder(
               builder: (context) => page.transitionsBuilder(
                 context,

@@ -1,12 +1,13 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../l10n/app_strings.dart';
 import '../../local_music/domain/local_file_system.dart';
 import '../../local_music/presentation/local_file_manager_provider.dart';
@@ -108,10 +109,10 @@ class _ExportDownloadsCardState extends ConsumerState<ExportDownloadsCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Tooltip(
+        CupertinoTooltip(
           message: exportDownloadsExplanation(s),
           child: LocalFileActionRow(
-            icon: Icons.save_alt_rounded,
+            icon: CupertinoIcons.square_arrow_down,
             title: s.downloadLocationExport,
             subtitle: _exporting
                 ? s.downloadLocationExporting
@@ -122,7 +123,7 @@ class _ExportDownloadsCardState extends ConsumerState<ExportDownloadsCard> {
             onPressed: enabled ? _export : null,
           ),
         ),
-        if (_exporting) const LinearProgressIndicator(),
+        if (_exporting) const CupertinoLinearProgress(),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

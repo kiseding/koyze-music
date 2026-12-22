@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../motion/motion_tokens.dart';
 import '../performance/low_memory.dart';
@@ -22,7 +22,7 @@ Future<T?> showKoyzeDialog<T>({
   final reduce =
       (MediaQuery.maybeOf(context)?.disableAnimations ?? false) ||
       LowMemory.active;
-  final scrim = (isDark ? Colors.black : const Color(0xFF11131A)).withValues(
+  final scrim = (isDark ? CupertinoColors.black : const Color(0xFF11131A)).withValues(
     alpha: isDark ? 0.26 : 0.12,
   );
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -35,16 +35,14 @@ Future<T?> showKoyzeDialog<T>({
       barrierDismissible: barrierDismissible,
       barrierLabel:
           barrierLabel ??
-          MaterialLocalizations.of(context).modalBarrierDismissLabel,
+          CupertinoLocalizations.of(context).modalBarrierDismissLabel,
       scrim: scrim,
       reduce: reduce,
       // 这里必须自己补一层 Material。`RawDialogRoute` 不会给页面包
       // Material，而 `MaterialApp` 装在根部的是 debug 用的 `_errorTextStyle`
       // ——红色等宽字，外加一条黄色双下划线。弹窗内容只要没自带 Material，
       // 这套兜底样式就会 merge 到每一行文字上。
-      pageBuilder: (context, _, _) => capturedThemes.wrap(
-        Material(type: MaterialType.transparency, child: builder(context)),
-      ),
+      pageBuilder: (context, _, _) => capturedThemes.wrap(builder(context)),
     ),
   );
 }
@@ -59,7 +57,7 @@ class _KoyzeDialogRoute<T> extends RawDialogRoute<T> {
     required this.scrim,
     required this.reduce,
   }) : super(
-         barrierColor: Colors.transparent,
+         barrierColor: const Color(0x00000000),
          transitionDuration: reduce ? Duration.zero : MotionDuration.dialog,
        );
 
@@ -281,37 +279,34 @@ class KoyzeDialog extends StatelessWidget {
               namesRoute: title != null,
               // 对话框不在页面里，没有 Material 祖先时 Text 会退回
               // DefaultTextStyle.fallback（丢掉主题字体，中文直接变方块）。
-              child: Material(
-                type: MaterialType.transparency,
-                child: GlassSurface(
-                  // iOS modal material: the page remains visible through the
-                  // blur; the edge, not a heavy drop shadow, defines the panel.
-                  style: AppGlassStyle.sheet,
-                  borderRadius: BorderRadius.circular(radius),
-                  emphasized: true,
-                  color: backgroundColor,
-                  border: Border.all(
-                    color: AppGlass.hairline(context, emphasized: true).color,
-                    width: 0.7,
-                  ),
-                  boxShadow: const <BoxShadow>[],
-                  child: scrollable
-                      ? ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxHeight: maxHeight - 48,
-                          ),
-                          child: SingleChildScrollView(child: padded),
-                        )
-                      : ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxHeight: maxHeight - 48,
-                          ),
-                          child: SingleChildScrollView(
-                            physics: const ClampingScrollPhysics(),
-                            child: padded,
-                          ),
-                        ),
+              child: GlassSurface(
+                // iOS modal material: the page remains visible through the
+                // blur; the edge, not a heavy drop shadow, defines the panel.
+                style: AppGlassStyle.sheet,
+                borderRadius: BorderRadius.circular(radius),
+                emphasized: true,
+                color: backgroundColor,
+                border: Border.all(
+                  color: AppGlass.hairline(context, emphasized: true).color,
+                  width: 0.7,
                 ),
+                boxShadow: const <BoxShadow>[],
+                child: scrollable
+                    ? ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: maxHeight - 48,
+                        ),
+                        child: SingleChildScrollView(child: padded),
+                      )
+                    : ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: maxHeight - 48,
+                        ),
+                        child: SingleChildScrollView(
+                          physics: const ClampingScrollPhysics(),
+                          child: padded,
+                        ),
+                      ),
               ),
             ),
           ),
@@ -348,17 +343,14 @@ class KoyzeDialogActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: dialogActionsTheme(context),
-      child: Padding(
-        padding: padding ?? EdgeInsets.zero,
-        child: Wrap(
-          alignment: alignment,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: children,
-        ),
+    return Padding(
+      padding: padding ?? EdgeInsets.zero,
+      child: Wrap(
+        alignment: alignment,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: children,
       ),
     );
   }
@@ -375,72 +367,6 @@ WrapAlignment _wrapAlignment(MainAxisAlignment alignment) {
     MainAxisAlignment.spaceEvenly => WrapAlignment.spaceEvenly,
     MainAxisAlignment.spaceAround => WrapAlignment.spaceAround,
   };
-}
-
-/// Dialog actions sit on a smaller type scale than page buttons and use a
-/// pill radius, so the same `TextButton`/`FilledButton` call sites read as
-/// iOS-style actions without being rewritten one by one.
-///
-/// 动作语言：取消/次要 = 扁平 [TextButton]（secondary 色）；主操作 =
-/// [FilledButton]（accent 实底 + 白字）；破坏性确认 = [FilledButton] 加
-/// `styleFrom(backgroundColor: colorScheme.error)`（error 实底 + 白字）。
-ThemeData dialogActionsTheme(BuildContext context) {
-  final theme = Theme.of(context);
-  final scheme = theme.colorScheme;
-  const size = Size(64, 38);
-  const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 9);
-  // 必须从主题的 label 样式派生：裸 TextStyle 没有 fontFamily，
-  // 中文会掉进引擎兜底字体（渲染成方块）。
-  final label = theme.textTheme.labelLarge ?? const TextStyle();
-  return theme.copyWith(
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: AppColors.secondaryText(context),
-        minimumSize: size,
-        padding: padding,
-        textStyle: label.copyWith(
-          fontSize: 13.5,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.1,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(13),
-        ),
-      ),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: scheme.primary,
-        foregroundColor: scheme.onPrimary,
-        minimumSize: size,
-        padding: padding,
-        elevation: 0,
-        textStyle: label.copyWith(
-          fontSize: 13.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.1,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(13),
-        ),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.onScaffold(context),
-        minimumSize: size,
-        padding: padding,
-        side: BorderSide(color: AppColors.hairline(context)),
-        textStyle: label.copyWith(
-          fontSize: 13.5,
-          fontWeight: FontWeight.w600,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(13),
-        ),
-      ),
-    ),
-  );
 }
 
 class _IconBadge extends StatelessWidget {

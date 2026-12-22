@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:koyze/core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/player_route_progress.dart';
@@ -127,7 +128,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final brightness = Theme.of(context).brightness;
+    final brightness = CupertinoTheme.brightnessOf(context);
     ref.watch(themeModeProvider);
     final side = shouldUseSideNavigation(
       size: media.size,
@@ -227,7 +228,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
     // 栏这一列在页面导航器之外，底下没有任何东西——不铺色就是窗口默认的
     // 黑，浅色主题下白卡片会被套一圈黑框，连状态栏那一段也是黑的。
     // 铺页面底色，栏才像是浮在同一张纸上。
-    final backdrop = Theme.of(context).scaffoldBackgroundColor;
+    final backdrop = AppColors.scaffold(context);
 
         final railLeading = leadingInset +
             (media.size.width >= 1500 ? 22.0 : _railLeadingInset);
@@ -296,36 +297,33 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
                             // blur 0 走实色分支：浅色白、深色比页面亮一档，
                             // 配合 0.8px 亮边和投影，浮起关系才是对的。
                             blur: 0,
-                            child: Material(
-                              type: MaterialType.transparency,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 2,
-                                ),
-                                child: ListenableBuilder(
-                                  // 和竖屏顶栏用同一个「视觉当前页」：页面一
-                                  // 滑进来，侧栏的高亮与该页的动作就跟着到位，
-                                  // 不用等路由补完。
-                                  listenable: rootHeaderBranchIndex,
-                                  builder: (context, _) {
-                                    return RootSideNav(
-                                      selectedIndex: rootHeaderBranchIndex.value,
-                                      headers: rootHeaderController,
-                                      currentPath: _path,
-                                      onTap: selectRootBranch,
-                                      onOpenSync: () {
-                                        if (!routerMatchIs('/sync')) {
-                                          unawaited(appRouter.push('/sync'));
-                                        }
-                                      },
-                                      onPushLocation: (location) {
-                                        if (!routerMatchIs(location)) {
-                                          unawaited(appRouter.push(location));
-                                        }
-                                      },
-                                    );
-                                  },
-                                ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2,
+                              ),
+                              child: ListenableBuilder(
+                                // 和竖屏顶栏用同一个「视觉当前页」：页面一
+                                // 滑进来，侧栏的高亮与该页的动作就跟着到位，
+                                // 不用等路由补完。
+                                listenable: rootHeaderBranchIndex,
+                                builder: (context, _) {
+                                  return RootSideNav(
+                                    selectedIndex: rootHeaderBranchIndex.value,
+                                    headers: rootHeaderController,
+                                    currentPath: _path,
+                                    onTap: selectRootBranch,
+                                    onOpenSync: () {
+                                      if (!routerMatchIs('/sync')) {
+                                        unawaited(appRouter.push('/sync'));
+                                      }
+                                    },
+                                    onPushLocation: (location) {
+                                      if (!routerMatchIs(location)) {
+                                        unawaited(appRouter.push(location));
+                                      }
+                                    },
+                                  );
+                                },
                               ),
                             ),
                           ),

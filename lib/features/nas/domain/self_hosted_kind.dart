@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import 'nas_kind.dart';
 
@@ -75,7 +75,7 @@ enum SelfHostedKind {
   };
 
   IconData get icon => switch (this) {
-    subsonic => Icons.cloud_queue_rounded,
+    subsonic => CupertinoIcons.cloud,
     emby => NasKind.emby.icon,
     jellyfin => NasKind.jellyfin.icon,
     plex => NasKind.plex.icon,

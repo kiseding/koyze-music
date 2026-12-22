@@ -21,6 +21,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  cupertino_icons: ^1.0.8
   
   # 状态管理
   flutter_riverpod: ^2.6.1
@@ -74,7 +75,6 @@ dependencies:
     path: third_party/live_activities
   audio_metadata_reader: ^1.7.1
   permission_handler: ^12.0.3
-  animations: ^2.2.0
   pinyin: ^3.3.0
   flutter_octicons: ^1.88.0
 
@@ -103,7 +103,6 @@ flutter_launcher_icons:
     icon_size: 256
 
 flutter:
-  uses-material-design: true
   # 液态玻璃的背景滤镜着色器。由 `LiquidGlassShader.init()` 在启动时编译，
   # 只有 Impeller 后端可用；编译失败时设置里的开关自动置灰、材质退回普通毛玻璃。
   shaders:

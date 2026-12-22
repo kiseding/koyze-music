@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -145,14 +145,28 @@ class _LyricCardDialogState extends State<_LyricCardDialog> {
             KoyzeDialogActions(
               alignment: WrapAlignment.center,
               children: [
-                TextButton(
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                   onPressed: () => Navigator.pop(context),
                   child: Text(s.cancel),
                 ),
-                FilledButton.icon(
+                CupertinoButton.filled(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 10,
+                  ),
                   onPressed: _saving ? null : _save,
-                  icon: const Icon(Icons.download_rounded, size: 18),
-                  label: Text(_saving ? s.savingNow : s.lyricShareSave),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(CupertinoIcons.arrow_down_to_line, size: 18),
+                      const SizedBox(width: 6),
+                      Text(_saving ? s.savingNow : s.lyricShareSave),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -234,7 +248,7 @@ class LyricShareCard extends StatelessWidget {
         border: Border.all(color: foreground.withValues(alpha: 0.08)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
+            color: CupertinoColors.black.withValues(alpha: dark ? 0.45 : 0.16),
             blurRadius: 28,
             offset: const Offset(0, 12),
           ),
@@ -387,9 +401,9 @@ class _Artwork extends StatelessWidget {
         ),
       ),
       child: Icon(
-        Icons.graphic_eq_rounded,
+        CupertinoIcons.waveform,
         size: 20,
-        color: Colors.white.withValues(alpha: 0.92),
+        color: CupertinoColors.white.withValues(alpha: 0.92),
       ),
     );
     final source = url?.trim() ?? '';

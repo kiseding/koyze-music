@@ -1,12 +1,13 @@
 // Copyright 2024 Koyze Contributors
 // Licensed under the Apache License, Version 2.0
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/music_source/platform/imported_platform_store.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../l10n/app_strings.dart';
 import '../../custom_source/domain/custom_source.dart';
@@ -41,16 +42,16 @@ class SourceCheckStrip extends ConsumerWidget {
     final total = report?.perPlatform.length ?? 0;
     final ok = report?.okPlatformCount ?? 0;
     final (Color tone, IconData icon) = running
-        ? (AppColors.accentOf(context), Icons.hourglass_top)
+        ? (AppColors.accentOf(context), CupertinoIcons.hourglass)
         : !ran
-        ? (AppColors.mutedText(context), Icons.help_outline)
+        ? (AppColors.mutedText(context), CupertinoIcons.question_circle)
         : !tested
-        ? (AppColors.warning, Icons.warning_amber)
+        ? (AppColors.warning, CupertinoIcons.exclamationmark_triangle)
         : ok == total
-        ? (AppColors.success, Icons.verified)
+        ? (AppColors.success, CupertinoIcons.checkmark_seal_fill)
         : ok == 0
-        ? (AppColors.error, Icons.error_outline)
-        : (AppColors.warning, Icons.warning_amber);
+        ? (AppColors.error, CupertinoIcons.exclamationmark_circle)
+        : (AppColors.warning, CupertinoIcons.exclamationmark_triangle);
 
     String platformNames(Iterable<String> ids) => ids
         .map((id) => ImportedPlatformRegistry.displayName(id) ?? id)
@@ -118,7 +119,7 @@ class SourceCheckStrip extends ConsumerWidget {
                   const SizedBox(height: 6),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(
+                    child: CupertinoLinearProgress(
                       value: state.total > 0 ? state.fraction : null,
                       minHeight: 3,
                       color: tone,
@@ -131,30 +132,38 @@ class SourceCheckStrip extends ConsumerWidget {
           ),
           const SizedBox(width: 6),
           if (running)
-            TextButton(
+            CupertinoButton(
               onPressed: ref
                   .read(sourceCheckControllerProvider.notifier)
                   .cancel,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.secondaryText(context),
-                minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(
+                s.cancel,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.secondaryText(context),
+                ),
               ),
-              child: Text(s.cancel),
             )
           else ...[
-            TextButton(
+            CupertinoButton(
               onPressed: blocked
                   ? null
                   : () => ref
                         .read(sourceCheckControllerProvider.notifier)
                         .runSource(source),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.accentTextOf(context),
-                minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(
+                tested ? s.sourceCheckRerun : s.sourceCheckStart,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: blocked
+                      ? AppColors.mutedText(context)
+                      : AppColors.accentTextOf(context),
+                ),
               ),
-              child: Text(tested ? s.sourceCheckRerun : s.sourceCheckStart),
             ),
             // 检测完成后才出现：点开看每个平台、每一档音质的明细。
             if (report != null)
@@ -217,42 +226,39 @@ class _DetailsBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    return Tooltip(
+    return CupertinoTooltip(
       message: s.sourceCheckDetailsOpen,
       child: Semantics(
         button: true,
         label: s.sourceCheckDetailsOpen,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Center(
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    // 用卡片底色而不是 fill2：这枚按钮本身就在 fill2 的条上，
-                    // 同色会让它看起来只是块描边，像「挖」出来的按钮更清楚。
-                    color: AppColors.card(context),
-                    border: Border.all(
-                      color: AppColors.hairline(context),
-                      width: 0.8,
-                    ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  // 用卡片底色而不是 fill2：这枚按钮本身就在 fill2 的条上，
+                  // 同色会让它看起来只是块描边，像「挖」出来的按钮更清楚。
+                  color: AppColors.card(context),
+                  border: Border.all(
+                    color: AppColors.hairline(context),
+                    width: 0.8,
                   ),
-                  child: Text(
-                    '?',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      height: 1.1,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.secondaryText(context),
-                    ),
+                ),
+                child: Text(
+                  '?',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.1,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.secondaryText(context),
                   ),
                 ),
               ),

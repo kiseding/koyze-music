@@ -1,6 +1,7 @@
+import 'package:koyze/core/theme/app_theme.dart';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/card_expand.dart';
@@ -43,7 +44,7 @@ void main() {
     Widget body = const ColoredBox(color: Color(0xFF2B7A3D)),
     Widget? backdrop,
     Key? captureKey,
-    ThemeData? theme,
+    CupertinoThemeData? theme,
   }) async {
     final page = expandablePage(
       pageKey,
@@ -52,20 +53,19 @@ void main() {
       fullWidthSwipe: fullWidthSwipe,
     );
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         theme: theme,
         builder: captureKey == null
             ? null
             : (context, child) =>
                   RepaintBoundary(key: captureKey, child: child),
         home: Builder(
-          builder: (context) => Scaffold(
-            body: Stack(
+          builder: (context) => CupertinoPageScaffold(child: Stack(
               fit: StackFit.expand,
               children: [
                 if (backdrop != null) backdrop,
                 Center(
-                  child: ElevatedButton(
+                  child: CupertinoButton(
                     onPressed: () =>
                         Navigator.of(context).push(page.createRoute(context)),
                     child: const Text('open'),
@@ -257,7 +257,7 @@ void main() {
   testWidgets('收拢页的玻璃不采样下层 Tab 栏', (tester) async {
     debugResetCardExpandOrigins();
     const captureKey = ValueKey('capture-closing-card');
-    final barColor = ValueNotifier(Colors.red);
+    final barColor = ValueNotifier(CupertinoColors.systemRed);
     addTearDown(barColor.dispose);
     await pushExpandable(
       tester,
@@ -322,7 +322,7 @@ void main() {
     }
 
     final red = await pixels();
-    barColor.value = Colors.blue;
+    barColor.value = CupertinoColors.systemBlue;
     await tester.pump(); // Same animation timestamp, different Tab backdrop.
     final blue = await pixels();
     expect(red.$2, isNot(blue.$2), reason: '下层 Tab 栏仍正常绘制');
@@ -365,12 +365,11 @@ void main() {
         sourceRect: sourceRect,
         fullWidthSwipe: fullWidthSwipe,
         captureKey: captureKey,
-        theme: ThemeData.dark(),
-        body: const Scaffold(
+        theme: AppTheme.darkTheme(),
+        body: const CupertinoPageScaffold(
           backgroundColor: background,
-          extendBodyBehindAppBar: true,
-          appBar: KoyzePageAppBar(key: titleKey, title: 'Detail'),
-          body: SizedBox.expand(
+          navigationBar: KoyzePageAppBar(key: titleKey, title: 'Detail'),
+          child: SizedBox.expand(
             key: bodyKey,
             child: ColoredBox(color: background),
           ),
@@ -420,7 +419,7 @@ void main() {
       expect(tester.getTopLeft(find.byKey(bodyKey)), Offset.zero);
       await expectAlignedEdge();
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byType(CupertinoNavigationBarBackButton));
       await tester.pump();
       await tester.pump(Duration(milliseconds: elapsed));
       expect(tester.getTopLeft(find.byKey(bodyKey)).dx, greaterThan(0));

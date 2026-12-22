@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
 
@@ -13,9 +13,9 @@ import 'package:koyze/core/widgets/koyze_modal.dart';
 /// 覆盖到，只要样式链断了就会红。
 Future<void> _openDialogWithText(WidgetTester tester) async {
   await tester.pumpWidget(
-    MaterialApp(
+    CupertinoApp(
       home: Builder(
-        builder: (context) => TextButton(
+        builder: (context) => CupertinoButton(
           onPressed: () => showKoyzeDialog<void>(
             context: context,
             builder: (_) => const Center(

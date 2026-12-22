@@ -1,7 +1,7 @@
 // Copyright 2024 Koyze Contributors
 // Licensed under the Apache License, Version 2.0
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/music_source/platform/imported_platform_store.dart';
@@ -253,9 +253,9 @@ class SourceCheckDetailsPanel extends ConsumerWidget {
       sizeMb >= 10 ? sizeMb.toStringAsFixed(0) : sizeMb.toStringAsFixed(1);
 
   static IconData _iconOf(SourceCheckVerdict verdict) => switch (verdict) {
-    SourceCheckVerdict.ok => Icons.check_circle,
-    SourceCheckVerdict.softFail => Icons.schedule,
-    SourceCheckVerdict.hardFail => Icons.error,
+    SourceCheckVerdict.ok => CupertinoIcons.checkmark_circle_fill,
+    SourceCheckVerdict.softFail => CupertinoIcons.clock,
+    SourceCheckVerdict.hardFail => CupertinoIcons.exclamationmark_circle_fill,
   };
 
   static Color _toneOf(SourceCheckVerdict verdict) => switch (verdict) {

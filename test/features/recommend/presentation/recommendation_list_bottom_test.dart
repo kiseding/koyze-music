@@ -6,7 +6,7 @@
 //
 // 现在页面画到屏幕底边，该留的距离改成列表自己的 bottom padding，
 // 于是「没滚动时贴着屏幕边缘裁切」+「滚到底时最后一行完整露出来」。
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/storage/storage_service.dart';
@@ -77,7 +77,7 @@ Future<void> _pumpScreen(
           () => RecommendationNotifier(loader: () async => _songs(count)),
         ),
       ],
-      child: MaterialApp(
+      child: CupertinoApp(
         debugShowCheckedModeBanner: false,
         locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -94,8 +94,8 @@ void main() {
   testWidgets('第一行紧贴栏下 8pt，不再多空一个栏高', (tester) async {
     await _pumpScreen(tester);
 
-    final appBarBottom = tester.getRect(find.byType(AppBar)).bottom;
-    final first = tester.getRect(find.byType(ListTile).first);
+    final appBarBottom = tester.getRect(find.byType(CupertinoNavigationBar)).bottom;
+    final first = tester.getRect(find.byType(CupertinoListTile).first);
     expect(
       first.top - appBarBottom,
       moreOrLessEquals(8, epsilon: 0.5),
@@ -112,15 +112,11 @@ void main() {
     );
 
     expect(find.textContaining('AI 调整过这份推荐'), findsOneWidget);
-    final appBarBottom = tester.getRect(find.byType(AppBar)).bottom;
-    final first = tester.getRect(find.byType(ListTile).first);
-    final refresh = tester.widget<RefreshIndicator>(
-      find.byType(RefreshIndicator),
-    );
+    final appBarBottom = tester.getRect(find.byType(CupertinoNavigationBar)).bottom;
+    final first = tester.getRect(find.byType(CupertinoListTile).first);
     final viewport = tester.getRect(find.byType(Viewport));
 
     expect(first.top - appBarBottom, moreOrLessEquals(8, epsilon: 0.5));
-    expect(refresh.edgeOffset, moreOrLessEquals(appBarBottom, epsilon: 0.5));
     expect(viewport.top, 0);
     expect(viewport.bottom, _screen.height);
   });
@@ -161,7 +157,7 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -4000));
     await tester.pumpAndSettle();
 
-    final last = tester.getRect(find.byType(ListTile).last);
+    final last = tester.getRect(find.byType(CupertinoListTile).last);
     final gap = _screen.height - last.bottom;
     expect(
       gap,

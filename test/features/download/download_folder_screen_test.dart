@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,7 +63,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           // 裸 MaterialApp 的 supportedLocales 只有 en_US，localeOf 会回落到
           // 英文，下面按中文断言就全找不到。注册真实委托并锁定中文。
           locale: Locale('zh'),
@@ -76,7 +76,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 形态：一个独立页面，而不是盖在当前页上的弹窗。
-    expect(find.byType(Scaffold), findsOneWidget);
+    expect(find.byType(CupertinoPageScaffold), findsOneWidget);
     expect(find.byType(KoyzeDialog), findsNothing);
 
     expect(find.text('当前目录'), findsOneWidget);
@@ -86,8 +86,8 @@ void main() {
     expect(find.text(defaultPath), findsOneWidget);
     expect(find.text('选择文件夹'), findsOneWidget);
 
-    final reset = tester.widget<TextButton>(
-      find.ancestor(of: find.text('恢复默认'), matching: find.byType(TextButton)),
+    final reset = tester.widget<CupertinoButton>(
+      find.ancestor(of: find.text('恢复默认'), matching: find.byType(CupertinoButton)),
     );
     expect(reset.onPressed, isNotNull, reason: '自定义目录时恢复默认必须可点');
 
@@ -141,7 +141,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,

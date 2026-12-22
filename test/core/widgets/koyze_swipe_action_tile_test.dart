@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/koyze_swipe_action_tile.dart';
 
@@ -12,16 +12,15 @@ void main() {
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: SizedBox(
             height: 76,
             child: KoyzeSwipeActionTile(
               itemKey: 'row-1',
               controller: controller,
               actionLabel: 'Remove',
               onAction: () => removed++,
-              child: ListTile(
+              child: CupertinoListTile(
                 title: const Text('Midnight Rain'),
                 onTap: () => tapped++,
               ),
@@ -62,9 +61,8 @@ void main() {
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Column(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: Column(
             children: [
               SizedBox(
                 height: 76,
@@ -73,7 +71,7 @@ void main() {
                   controller: controller,
                   actionLabel: 'Remove 1',
                   onAction: () {},
-                  child: const ListTile(title: Text('Song 1')),
+                  child: const CupertinoListTile(title: Text('Song 1')),
                 ),
               ),
               SizedBox(
@@ -83,7 +81,7 @@ void main() {
                   controller: controller,
                   actionLabel: 'Remove 2',
                   onAction: () {},
-                  child: const ListTile(title: Text('Song 2')),
+                  child: const CupertinoListTile(title: Text('Song 2')),
                 ),
               ),
             ],
@@ -107,16 +105,15 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: SizedBox(
             height: 76,
             child: KoyzeSwipeActionTile(
               itemKey: 'row-disabled',
               enabled: false,
               actionLabel: 'Remove',
               onAction: () {},
-              child: const ListTile(title: Text('Locked Song')),
+              child: const CupertinoListTile(title: Text('Locked Song')),
             ),
           ),
         ),

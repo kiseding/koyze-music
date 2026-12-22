@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
@@ -33,7 +33,7 @@ Future<void> _pump(WidgetTester tester, AlbumTrackList tracks) async {
         albumTracksProvider.overrideWith((ref, query) async => tracks),
         currentMusicProvider.overrideWithValue(null),
       ],
-      child: const MaterialApp(locale: _locale, home: _page),
+      child: const CupertinoApp(locale: _locale, home: _page),
     ),
   );
   await tester.pumpAndSettle();

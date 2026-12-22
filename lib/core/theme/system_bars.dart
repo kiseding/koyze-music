@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 /// 状态栏 / 导航栏图标配色。
@@ -30,15 +30,15 @@ class KoyzeSystemBars extends StatelessWidget {
   static SystemUiOverlayStyle styleFor(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     return SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
+      statusBarColor: const Color(0x00000000),
       statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
       statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
       // 导航栏跟着走，否则浅色主题下三键导航也会是白图标压白底。
       systemNavigationBarIconBrightness: isDark
           ? Brightness.light
           : Brightness.dark,
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarColor: const Color(0x00000000),
+      systemNavigationBarDividerColor: const Color(0x00000000),
       // 透明状态下 Android 10+ 会自动垫一层半透明遮罩保证对比度，那层
       // 遮罩在浅色页面上是一道灰带，很难看；关掉它，对比度由我们自己
       // 用图标颜色保证。
@@ -52,7 +52,7 @@ class KoyzeSystemBars extends StatelessWidget {
     // 用 Theme.of 而不是 MediaQuery.platformBrightness：应用内的主题
     // 可以手动指定深浅（themeMode），和系统亮度不一定一致。页面底色是
     // 由应用主题决定的，图标就得跟着应用主题走。
-    final brightness = Theme.of(context).brightness;
+    final brightness = CupertinoTheme.brightnessOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: styleFor(brightness),
       child: child,

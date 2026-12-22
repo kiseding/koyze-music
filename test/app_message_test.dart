@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,10 +16,10 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           home: AppNotificationHost(
             child: PlayerMessageListener(
-              child: Scaffold(body: SizedBox.expand()),
+              child: CupertinoPageScaffold(child: SizedBox.expand()),
             ),
           ),
         ),
@@ -44,8 +44,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: AppNotificationHost(child: Scaffold(body: SizedBox.expand())),
+      const CupertinoApp(
+        home: AppNotificationHost(child: CupertinoPageScaffold(child: SizedBox.expand())),
       ),
     );
 
@@ -63,10 +63,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      const CupertinoApp(
         home: DefaultTextStyle(
           style: TextStyle(decoration: TextDecoration.underline),
-          child: AppNotificationHost(child: Scaffold(body: SizedBox.expand())),
+          child: AppNotificationHost(child: CupertinoPageScaffold(child: SizedBox.expand())),
         ),
       ),
     );
@@ -82,8 +82,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: AppNotificationHost(child: Scaffold(body: SizedBox.expand())),
+      const CupertinoApp(
+        home: AppNotificationHost(child: CupertinoPageScaffold(child: SizedBox.expand())),
       ),
     );
 
@@ -123,8 +123,8 @@ void main() {
     });
     const fullMessage = '这是一条很长的通知，界面最多显示两行，但点击后必须复制没有经过省略的完整原始内容。';
     await tester.pumpWidget(
-      const MaterialApp(
-        home: AppNotificationHost(child: Scaffold(body: SizedBox.expand())),
+      const CupertinoApp(
+        home: AppNotificationHost(child: CupertinoPageScaffold(child: SizedBox.expand())),
       ),
     );
 

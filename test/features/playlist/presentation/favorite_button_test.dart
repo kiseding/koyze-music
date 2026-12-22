@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -133,7 +133,7 @@ void main() {
     expect(normalList, contains('KoyzeSwipeActionTile('));
     expect(normalList, contains('FavoriteButton('));
     expect(normalList, contains('song: song'));
-    expect(normalList, isNot(contains('Icons.more_vert')));
+    expect(normalList, isNot(contains('CupertinoIcons.ellipsis')));
     expect(source, contains('removeSongOccurrence('));
   });
 
@@ -196,14 +196,13 @@ void main() {
             return PlaylistSongPage(total: 0, offset: 0, songs: const []);
           }),
         ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: StatefulBuilder(
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(child: StatefulBuilder(
               builder: (context, setState) {
                 return Column(
                   children: [
                     FavoriteButton(song: song, isFavorite: true),
-                    TextButton(
+                    CupertinoButton(
                       onPressed: () => setState(() => song = second),
                       child: const Text('skip'),
                     ),
@@ -216,15 +215,15 @@ void main() {
       ),
     );
 
-    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.heart_fill), findsOneWidget);
     await tester.tap(find.byType(FavoriteButton));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));
-    expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.heart), findsOneWidget);
 
     await tester.tap(find.text('skip'));
     await tester.pump();
-    expect(find.byIcon(Icons.favorite), findsOneWidget);
-    expect(find.byIcon(Icons.favorite_border), findsNothing);
+    expect(find.byIcon(CupertinoIcons.heart_fill), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.heart), findsNothing);
   });
 }

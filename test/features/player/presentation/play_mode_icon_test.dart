@@ -1,5 +1,5 @@
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 
@@ -39,14 +39,14 @@ void main() {
     });
 
     test('图标语义与模式一致', () {
-      expect(playModeIcon(PlayMode.repeatOne), Icons.repeat_one);
-      expect(playModeIcon(PlayMode.sequential), Icons.repeat);
-      expect(playModeIcon(PlayMode.shuffle), Icons.shuffle);
+      expect(playModeIcon(PlayMode.repeatOne), CupertinoIcons.repeat_1);
+      expect(playModeIcon(PlayMode.sequential), CupertinoIcons.repeat);
+      expect(playModeIcon(PlayMode.shuffle), CupertinoIcons.shuffle);
     });
 
     test('顺序播放不用 trending_flat 之类的方向箭头', () {
       // 曾经用过 trending_flat，语义不对：它是"趋势"不是"列表循环"。
-      expect(playModeIcon(PlayMode.sequential), isNot(Icons.trending_flat));
+      expect(playModeIcon(PlayMode.sequential), isNot(CupertinoIcons.arrow_right));
     });
   });
 

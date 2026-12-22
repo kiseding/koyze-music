@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -59,19 +59,19 @@ List<SettingsEntry> miniPlayerOptions(
   return [
     toggle(
       s.miniHideIdle,
-      Icons.visibility_off_outlined,
+      CupertinoIcons.eye_slash,
       settings.hideIdle,
       (p, v) => p.copyWith(hideIdle: v),
     ),
     toggle(
       s.miniProgress,
-      Icons.linear_scale_rounded,
+      CupertinoIcons.slider_horizontal_3,
       settings.progress,
       (p, v) => p.copyWith(progress: v),
     ),
     SettingsEntry(
       title: s.miniSubtitle,
-      icon: Icons.subtitles_outlined,
+      icon: CupertinoIcons.captions_bubble,
       iconTone: tone,
       keywords: [
         for (final mode in MiniSubtitle.values) _subtitleLabel(s, mode),
@@ -93,7 +93,7 @@ List<SettingsEntry> miniPlayerOptions(
             ),
           ),
           Icon(
-            Icons.chevron_right_rounded,
+            CupertinoIcons.chevron_right,
             size: 20,
             color: AppColors.mutedText(context),
           ),
@@ -111,12 +111,21 @@ List<SettingsEntry> miniPlayerOptions(
                 onClose: () => Navigator.pop(sheet),
               ),
               for (final mode in MiniSubtitle.values)
-                ListTile(
-                  title: Text(_subtitleLabel(s, mode)),
-                  selected: settings.subtitle == mode,
+                CupertinoListTile(
+                  title: Text(
+                    _subtitleLabel(s, mode),
+                    style: TextStyle(
+                      color: settings.subtitle == mode
+                          ? AppColors.accentOf(sheet)
+                          : AppColors.onScaffold(sheet),
+                      fontWeight: settings.subtitle == mode
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                    ),
+                  ),
                   trailing: settings.subtitle == mode
                       ? Icon(
-                          Icons.check_rounded,
+                          CupertinoIcons.checkmark,
                           color: AppColors.accentOf(sheet),
                         )
                       : null,
@@ -133,7 +142,7 @@ List<SettingsEntry> miniPlayerOptions(
     ),
     SettingsEntry(
       title: s.miniControls,
-      icon: Icons.tune_rounded,
+      icon: CupertinoIcons.slider_horizontal_3,
       iconTone: tone,
       keywords: [
         for (final button in MiniControl.values) _controlLabel(s, button),
@@ -153,19 +162,19 @@ List<SettingsEntry> miniPlayerOptions(
     ),
     toggle(
       s.miniSwipeTrack,
-      Icons.swipe_rounded,
+      CupertinoIcons.hand_draw,
       settings.swipeTrack,
       (p, v) => p.copyWith(swipeTrack: v),
     ),
     toggle(
       s.miniSwipeExpand,
-      Icons.swipe_up_rounded,
+      CupertinoIcons.chevron_up,
       settings.swipeExpand,
       (p, v) => p.copyWith(swipeExpand: v),
     ),
     toggle(
       s.miniHoldQueue,
-      Icons.touch_app_outlined,
+      CupertinoIcons.hand_point_right,
       settings.holdQueue,
       (p, v) => p.copyWith(holdQueue: v),
     ),
@@ -193,7 +202,9 @@ class _ControlPickerState extends State<_ControlPicker> {
         KoyzeSheetTitle(
           title: s.miniControls,
           onClose: () => Navigator.pop(context),
-          action: TextButton(
+          action: CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            minimumSize: const Size(0, 34),
             onPressed: () => Navigator.pop(
               context,
               widget.settings.copyWith(order: order, enabled: enabled),
@@ -212,39 +223,49 @@ class _ControlPickerState extends State<_ControlPicker> {
           ),
         ),
         Flexible(
-          child: ReorderableListView.builder(
+          child: ReorderableList(
             shrinkWrap: true,
-            buildDefaultDragHandles: false,
             itemCount: order.length,
             onReorderItem: (from, to) =>
                 setState(() => order.insert(to, order.removeAt(from))),
             itemBuilder: (context, index) {
               final button = order[index];
-              return CheckboxListTile(
-                key: ValueKey(button),
-                controlAffinity: ListTileControlAffinity.leading,
-                activeColor: AppColors.accentOf(context),
-                title: Text(_controlLabel(s, button)),
-                value: enabled.contains(button),
-                onChanged: (checked) => setState(() {
+              final isChecked = enabled.contains(button);
+              void toggle(bool? checked) {
+                setState(() {
                   if (checked == true) {
                     enabled.add(button);
                   } else {
                     enabled.remove(button);
                   }
-                }),
-                secondary: ReorderableDragStartListener(
+                });
+              }
+
+              return CupertinoListTile(
+                key: ValueKey(button),
+                onTap: () => toggle(!isChecked),
+                leading: CupertinoCheckbox(
+                  value: isChecked,
+                  activeColor: AppColors.accentOf(context),
+                  onChanged: toggle,
+                ),
+                title: Text(
+                  _controlLabel(s, button),
+                  style: TextStyle(color: AppColors.onScaffold(context)),
+                ),
+                trailing: ReorderableDragStartListener(
                   index: index,
                   child: const SizedBox.square(
                     dimension: 44,
-                    child: Icon(Icons.drag_handle_rounded),
+                    child: Icon(CupertinoIcons.line_horizontal_3),
                   ),
                 ),
               );
             },
           ),
         ),
-        TextButton(
+        CupertinoButton(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           onPressed: () => setState(() {
             order
               ..clear()

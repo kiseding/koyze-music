@@ -1,3 +1,4 @@
+import 'package:koyze/core/widgets/cupertino_kit.dart';
 // 音源卡片「开始检测」的细进度、取消跟手与取样超时。
 //
 // - 进度：取样阶段显示「正在准备样本曲：平台」，测试阶段显示
@@ -6,7 +7,7 @@
 // - 取样超时：搜索挂住时 8 秒放弃该平台，报告照常落盘。
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/music_source/platform/imported_platform_store.dart';
@@ -104,12 +105,11 @@ class _OkProbe implements MediaProbe {
   );
 }
 
-Widget _host(Widget child) => MaterialApp(
+Widget _host(Widget child) => CupertinoApp(
   locale: const Locale('zh'),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
-  home: Scaffold(
-    body: Center(child: SizedBox(width: 400, child: child)),
+  home: CupertinoPageScaffold(child: Center(child: SizedBox(width: 400, child: child)),
   ),
 );
 
@@ -161,7 +161,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('正在测试：音乐甲 · 默认音质（0/1）'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byType(CupertinoLinearProgress), findsOneWidget);
 
     // 没有取消中止的话，这里要陪在途取链等满 8s+25s；中止后立刻收工。
     await tester.tap(find.text('取消'));

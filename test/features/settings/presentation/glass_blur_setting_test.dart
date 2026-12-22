@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/core/theme/app_tokens.dart';
@@ -157,8 +157,8 @@ void main() {
     late Color sharp;
     late Color frosted;
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(brightness: Brightness.dark),
+      CupertinoApp(
+        theme: const CupertinoThemeData(brightness: Brightness.dark),
         home: Builder(
           builder: (context) {
             GlassEffectConfig.setSurfaceOpacity(0.8);

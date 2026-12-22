@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,7 +38,7 @@ void main() {
     await _open(tester);
 
     final fields = tester
-        .widgetList<TextField>(find.byType(TextField))
+        .widgetList<CupertinoTextField>(find.byType(CupertinoTextField))
         .toList(growable: false);
     expect(fields[0].controller!.text, 'https://api.deepseek.com/v1');
     expect(fields[1].controller!.text, 'deepseek-chat');
@@ -50,8 +50,8 @@ void main() {
     await tester.pumpWidget(_app(storage, tokens));
     await _open(tester);
 
-    await tester.enterText(find.byType(TextField).first, 'api.deepseek.com');
-    await tester.enterText(find.byType(TextField).at(1), 'deepseek-chat');
+    await tester.enterText(find.byType(CupertinoTextField).first, 'api.deepseek.com');
+    await tester.enterText(find.byType(CupertinoTextField).at(1), 'deepseek-chat');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
@@ -65,11 +65,11 @@ void main() {
     await _open(tester);
 
     await tester.enterText(
-      find.byType(TextField).first,
+      find.byType(CupertinoTextField).first,
       'https://api.deepseek.com',
     );
-    await tester.enterText(find.byType(TextField).at(1), 'deepseek-chat');
-    await tester.enterText(find.byType(TextField).at(2), 'sk-test');
+    await tester.enterText(find.byType(CupertinoTextField).at(1), 'deepseek-chat');
+    await tester.enterText(find.byType(CupertinoTextField).at(2), 'sk-test');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
@@ -95,9 +95,9 @@ void main() {
     await tester.pumpWidget(_app(storage, tokens));
     await _open(tester);
 
-    await tester.enterText(find.byType(TextField).first, 'https://api.test');
-    await tester.enterText(find.byType(TextField).at(1), 'm');
-    await tester.enterText(find.byType(TextField).at(2), 'sk-test');
+    await tester.enterText(find.byType(CupertinoTextField).first, 'https://api.test');
+    await tester.enterText(find.byType(CupertinoTextField).at(1), 'm');
+    await tester.enterText(find.byType(CupertinoTextField).at(2), 'sk-test');
     await tester.tap(find.text('Test connection'));
     await tester.pumpAndSettle();
 
@@ -111,9 +111,9 @@ void main() {
     await tester.pumpWidget(_app(storage, tokens, status: 401));
     await _open(tester);
 
-    await tester.enterText(find.byType(TextField).first, 'https://api.test');
-    await tester.enterText(find.byType(TextField).at(1), 'm');
-    await tester.enterText(find.byType(TextField).at(2), 'sk-wrong');
+    await tester.enterText(find.byType(CupertinoTextField).first, 'https://api.test');
+    await tester.enterText(find.byType(CupertinoTextField).at(1), 'm');
+    await tester.enterText(find.byType(CupertinoTextField).at(2), 'sk-wrong');
     await tester.tap(find.text('Test connection'));
     await tester.pumpAndSettle();
 
@@ -143,7 +143,7 @@ Widget _app(
   addTearDown(container.dispose);
   return UncontrolledProviderScope(
     container: container,
-    child: const MaterialApp(home: _Host()),
+    child: const CupertinoApp(home: _Host()),
   );
 }
 
@@ -159,12 +159,11 @@ class _Host extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: TextButton(
+    return CupertinoPageScaffold(child: Center(
+        child: CupertinoButton(
           onPressed: () => Navigator.push(
             context,
-            MaterialPageRoute<void>(
+            CupertinoPageRoute<void>(
               builder: (_) => const AiSettingsScreen(),
             ),
           ),

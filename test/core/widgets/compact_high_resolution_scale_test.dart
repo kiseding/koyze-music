@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/compact_high_resolution_scale.dart';
 
@@ -219,7 +219,7 @@ void main() {
 
     Future<void> pumpScale(LandscapeUiScale scale) async {
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: CompactHighResolutionFrame(
             landscapeScale: scale,
             child: Builder(

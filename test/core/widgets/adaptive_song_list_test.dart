@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/adaptive_song_list.dart';
 
@@ -14,9 +14,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: AdaptiveSongList.builder(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: AdaptiveSongList.builder(
             itemCount: 4,
             itemBuilder: (context, index) => Text('song-$index'),
           ),
@@ -40,9 +39,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: AdaptiveSongList.builder(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: AdaptiveSongList.builder(
             itemCount: 2,
             itemBuilder: (context, index) => Text('song-$index'),
           ),

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:koyze/l10n/app_strings.dart';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, KeyDownEvent;
 
@@ -276,13 +276,13 @@ class _AppNotificationBanner extends StatelessWidget {
       AppNotificationType.error => AppColors.error,
     };
     final icon = switch (notification.type) {
-      AppNotificationType.info => Icons.info_outline_rounded,
-      AppNotificationType.success => Icons.check_circle_outline_rounded,
-      AppNotificationType.warning => Icons.warning_amber_rounded,
-      AppNotificationType.error => Icons.error_outline_rounded,
+      AppNotificationType.info => CupertinoIcons.info_circle,
+      AppNotificationType.success => CupertinoIcons.checkmark_circle,
+      AppNotificationType.warning => CupertinoIcons.exclamationmark_triangle_fill,
+      AppNotificationType.error => CupertinoIcons.exclamationmark_circle,
     };
     final dark = AppColors.isDark(context);
-    final shadowColor = Colors.black.withValues(alpha: dark ? 0.42 : 0.16);
+    final shadowColor = CupertinoColors.black.withValues(alpha: dark ? 0.42 : 0.16);
 
     final s = S.of(context);
     final shown = localizeUserMessage(notification.message, s);
@@ -314,40 +314,38 @@ class _AppNotificationBanner extends StatelessWidget {
               offset: const Offset(0, 10),
             ),
           ],
-          child: Material(
-            color: Colors.transparent,
-            // 类型色用一层薄染色铺在玻璃之上。把带色的 fill 直接当基底会被
-            // GlassSurface 当成颜色提示（只偏移 5%），提示条就失去了语义色。
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: dark ? 0.10 : 0.07),
+          // 类型色用一层薄染色铺在玻璃之上。把带色的 fill 直接当基底会被
+          // GlassSurface 当成颜色提示（只偏移 5%），提示条就失去了语义色。
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: dark ? 0.10 : 0.07),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ExcludeSemantics(
-                      child: Container(
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.18),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(icon, size: 15, color: accent),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.18),
+                        shape: BoxShape.circle,
                       ),
+                      child: Icon(icon, size: 15, color: accent),
                     ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: ExcludeSemantics(
-                        child: Text(
-                          shown,
-                          maxLines: 4,
-                          overflow: TextOverflow.fade,
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: ExcludeSemantics(
+                      child: Text(
+                        shown,
+                        maxLines: 4,
+                        overflow: TextOverflow.fade,
                           style: TextStyle(
                             color: AppColors.onScaffold(context),
                             fontSize: 14,
@@ -364,7 +362,6 @@ class _AppNotificationBanner extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

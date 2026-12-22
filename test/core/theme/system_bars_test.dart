@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/system_bars.dart';
@@ -57,7 +57,7 @@ void main() {
         final style = KoyzeSystemBars.styleFor(brightness);
         expect(style.systemStatusBarContrastEnforced, isFalse);
         expect(style.systemNavigationBarContrastEnforced, isFalse);
-        expect(style.statusBarColor, Colors.transparent);
+        expect(style.statusBarColor, const Color(0x00000000));
       }
     });
 
@@ -66,9 +66,9 @@ void main() {
       // 修复前图层树里根本没有 overlay style，Flutter 不调
       // setSystemUIOverlayStyle，引擎停在默认的亮色图标上。
       await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(brightness: Brightness.light),
-          home: const KoyzeSystemBars(child: Scaffold(body: SizedBox.expand())),
+        const CupertinoApp(
+          theme: CupertinoThemeData(brightness: Brightness.light),
+          home: KoyzeSystemBars(child: CupertinoPageScaffold(child: SizedBox.expand())),
         ),
       );
       await tester.pumpAndSettle();
@@ -80,9 +80,9 @@ void main() {
 
     testWidgets('深色主题的根页面用亮色图标', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(brightness: Brightness.dark),
-          home: const KoyzeSystemBars(child: Scaffold(body: SizedBox.expand())),
+        const CupertinoApp(
+          theme: CupertinoThemeData(brightness: Brightness.dark),
+          home: KoyzeSystemBars(child: CupertinoPageScaffold(child: SizedBox.expand())),
         ),
       );
       await tester.pumpAndSettle();
@@ -97,15 +97,15 @@ void main() {
       // 兜底不能把子页面标题栏的判断压掉。深色 AppBar 上应当继续用亮色图标，
       // 哪怕外层兜底是浅色主题的深色图标。
       await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(brightness: Brightness.light),
+        const CupertinoApp(
+          theme: CupertinoThemeData(brightness: Brightness.light),
           home: KoyzeSystemBars(
-            child: Scaffold(
-              appBar: AppBar(
-                backgroundColor: Colors.black,
-                systemOverlayStyle: SystemUiOverlayStyle.light,
+            child: CupertinoPageScaffold(
+              navigationBar: CupertinoNavigationBar(
+                backgroundColor: CupertinoColors.black,
+                brightness: Brightness.dark,
               ),
-              body: const SizedBox.expand(),
+              child: SizedBox.expand(),
             ),
           ),
         ),
@@ -121,10 +121,10 @@ void main() {
     testWidgets('DarkSystemBars 在浅色主题里也强制亮色图标', (tester) async {
       // 播放页就是这种情况：主题是浅色，但背景是封面压暗后的深色。
       await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(brightness: Brightness.light),
-          home: const KoyzeSystemBars(
-            child: DarkSystemBars(child: Scaffold(body: SizedBox.expand())),
+        const CupertinoApp(
+          theme: CupertinoThemeData(brightness: Brightness.light),
+          home: KoyzeSystemBars(
+            child: DarkSystemBars(child: CupertinoPageScaffold(child: SizedBox.expand())),
           ),
         ),
       );

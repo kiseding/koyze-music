@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,9 +30,8 @@ void main() {
     final activated = <String>[];
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SettingsSearchLayer(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: SettingsSearchLayer(
             sections: const [
               SettingsSectionSpec(
                 title: 'Playback',
@@ -78,27 +77,27 @@ void main() {
     expect(find.text('Language'), findsOneWidget);
     expect(find.text('Playback'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'sleep');
+    await tester.enterText(find.byType(CupertinoTextField), 'sleep');
     await tester.pumpAndSettle();
     expect(find.text('Sleep timer'), findsOneWidget);
     expect(find.text('Audio quality'), findsNothing);
     expect(find.text('Appearance'), findsNothing);
 
     // 中文关键词也能命中，不必是标题里的字。
-    await tester.enterText(find.byType(TextField), '睡眠');
+    await tester.enterText(find.byType(CupertinoTextField), '睡眠');
     await tester.pumpAndSettle();
     expect(find.text('Sleep timer'), findsOneWidget);
     expect(find.text('Language'), findsNothing);
 
-    await tester.enterText(find.byType(TextField), 'kbps');
+    await tester.enterText(find.byType(CupertinoTextField), 'kbps');
     await tester.pumpAndSettle();
     expect(find.text('Audio quality'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.enterText(find.byType(CupertinoTextField), 'zzz');
     await tester.pumpAndSettle();
     expect(find.text('No matching settings'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'language');
+    await tester.enterText(find.byType(CupertinoTextField), 'language');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Language'));
     await tester.pumpAndSettle();
@@ -112,10 +111,10 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     addTearDown(tester.view.resetViewInsets);
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
+      const CupertinoApp(
+        home: CupertinoPageScaffold(
           resizeToAvoidBottomInset: true,
-          body: RootShellLayout(
+          child: RootShellLayout(
             usesSideNavigation: false,
             obscuredBottom: 96,
             child: SettingsSearchLayer(
@@ -151,9 +150,8 @@ void main() {
     final activated = <String>[];
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SettingsSearchLayer(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: SettingsSearchLayer(
             sections: [
               SettingsSectionSpec(
                 title: 'Appearance',
@@ -178,7 +176,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'dark');
+    await tester.enterText(find.byType(CupertinoTextField), 'dark');
     await tester.pumpAndSettle();
     expect(find.text('Dark mode'), findsOneWidget);
 
@@ -197,9 +195,8 @@ void main() {
     ) async {
       _setViewport(tester, size);
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SettingsSearchLayer(
+        const CupertinoApp(
+          home: CupertinoPageScaffold(child: SettingsSearchLayer(
               sections: [
                 SettingsSectionSpec(
                   title: 'Playback',
@@ -230,7 +227,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       // 有输入时输入框右侧还会长出一对圆形按钮，这是最挤的状态。
-      await tester.enterText(find.byType(TextField), 'reduce');
+      await tester.enterText(find.byType(CupertinoTextField), 'reduce');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Reduce effects'), findsOneWidget);
@@ -262,7 +259,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
+        child: CupertinoApp(
           home: RootHeaderScope(
             controller: headers,
             child: Column(
@@ -281,14 +278,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.search_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.search));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsSearchLayer), findsOneWidget);
     expect(find.byType(SearchFieldBar), findsOneWidget);
     // 开着搜索时，右上角那颗按钮变成关闭。
-    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.xmark), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'audio focus');
+    await tester.enterText(find.byType(CupertinoTextField), 'audio focus');
     await tester.pumpAndSettle();
     expect(
       find.descendant(
@@ -297,7 +294,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.enterText(find.byType(TextField), 'download quality');
+    await tester.enterText(find.byType(CupertinoTextField), 'download quality');
     await tester.pumpAndSettle();
     final results = find.byType(SettingsSearchLayer);
     expect(
@@ -341,7 +338,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
+        child: CupertinoApp(
           home: RootHeaderScope(
             controller: headers,
             child: Column(
@@ -360,21 +357,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.search_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.search));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'language');
+    await tester.enterText(find.byType(CupertinoTextField), 'language');
     await tester.pumpAndSettle();
 
     // 有输入时输入框里也有一颗清除叉，顶栏那颗要按容器认。
     await tester.tap(
       find.descendant(
         of: find.byType(FrostedHeaderButton),
-        matching: find.byIcon(Icons.close_rounded),
+        matching: find.byIcon(CupertinoIcons.xmark),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.byType(SettingsSearchLayer), findsNothing);
-    expect(find.byIcon(Icons.search_rounded), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.search), findsOneWidget);
     // 列表还在原处：第一屏那一行没被搜索层带走。
     // （用首行做锚点，分组调整不会把它挪出首屏。）
     expect(find.text('Cloud account'), findsOneWidget);

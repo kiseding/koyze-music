@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'dart:ui' show Tristate;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/page_navigation_bar.dart';
@@ -13,13 +13,12 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: MediaQuery(
           data: const MediaQueryData().copyWith(
             textScaler: const TextScaler.linear(2),
           ),
-          child: Scaffold(
-            body: PageNavigationBar(
+          child: CupertinoPageScaffold(child: PageNavigationBar(
               pageIndex: 1,
               pageCount: 3,
               onPageChanged: (_) {},
@@ -45,9 +44,8 @@ void main() {
   ) async {
     var activated = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Pressable(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: Pressable(
             semanticLabel: '歌单',
             selected: true,
             onTap: () => activated++,
@@ -71,13 +69,12 @@ void main() {
   ) async {
     var value = false;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: StatefulBuilder(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: StatefulBuilder(
             builder: (context, setState) => Row(
               children: [
                 const Text('仅 WiFi 下载'),
-                Switch(
+                CupertinoSwitch(
                   value: value,
                   onChanged: (next) => setState(() => value = next),
                 ),
@@ -87,9 +84,9 @@ void main() {
         ),
       ),
     );
-    final node = tester.getSemantics(find.byType(Switch));
+    final node = tester.getSemantics(find.byType(CupertinoSwitch));
     expect(node.flagsCollection.isToggled, isNot(Tristate.none));
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(CupertinoSwitch));
     await tester.pump();
     expect(value, isTrue);
   });

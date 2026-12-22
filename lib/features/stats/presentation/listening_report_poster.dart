@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -148,14 +148,28 @@ class _ListeningReportDialogState extends State<_ListeningReportDialog> {
             KoyzeDialogActions(
               alignment: WrapAlignment.center,
               children: [
-                TextButton(
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                   onPressed: () => Navigator.pop(context),
                   child: Text(s.cancel),
                 ),
-                FilledButton.icon(
+                CupertinoButton.filled(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 10,
+                  ),
                   onPressed: _saving ? null : _save,
-                  icon: const Icon(Icons.download_rounded, size: 18),
-                  label: Text(_saving ? s.savingNow : s.lyricShareSave),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(CupertinoIcons.arrow_down_to_line, size: 18),
+                      const SizedBox(width: 6),
+                      Text(_saving ? s.savingNow : s.lyricShareSave),
+                    ],
+                  ),
                 ),
               ],
             ),

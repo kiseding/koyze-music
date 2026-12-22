@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -330,16 +330,19 @@ class _SubsonicSettingsScreenState
         title: Text(s.deleteServer),
         content: Text(s.deleteServerConfirm(server.label)),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(s.cancel),
           ),
-          FilledButton(
+          CupertinoButton(
+            color: AppColors.error,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            child: Text(
+              s.deleteServer,
+              style: const TextStyle(color: CupertinoColors.white),
             ),
-            child: Text(s.deleteServer),
           ),
         ],
       ),
@@ -389,17 +392,17 @@ class _SubsonicSettingsScreenState
     final muted = AppColors.mutedText(context);
     final accent = AppColors.accentOf(context);
     final selected = server.baseUrl == currentBaseUrl;
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: _busy || selected ? null : () => _selectServer(server.baseUrl),
-      borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
         child: Row(
           children: [
             Icon(
               selected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
+                  ? CupertinoIcons.checkmark_circle_fill
+                  : CupertinoIcons.circle,
               size: 16,
               color: selected ? accent : muted,
             ),
@@ -430,7 +433,7 @@ class _SubsonicSettingsScreenState
             ),
             FxIconButton(
               tooltip: S.of(context).deleteServer,
-              icon: Icon(Icons.delete_outline, size: 16, color: muted),
+              icon: Icon(CupertinoIcons.trash, size: 16, color: muted),
               onPressed: _busy ? null : () => _deleteServer(server),
             ),
           ],
@@ -559,11 +562,10 @@ class _SubsonicSettingsScreenState
         : nasConfig!.username;
     final on = AppColors.onScaffold(context);
     final muted = AppColors.mutedText(context);
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: KoyzePageAppBar(title: S.of(context).nasServerTitle),
-      extendBodyBehindAppBar: true,
-      body: ListView(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(title: S.of(context).nasServerTitle),
+      child: ListView(
         padding: koyzeAppBarContentPadding(context, bottom: 32),
         children: [
           Stack(
@@ -584,305 +586,351 @@ class _SubsonicSettingsScreenState
                   ),
                 ),
               ),
-              Material(
-                type: MaterialType.transparency,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final option in SelfHostedKind.values)
-                            KoyzeChoicePill(
-                              label: option.chipLabel,
-                              icon: option.icon,
-                              selected: kind == option,
-                              onPressed: _busy
-                                  ? null
-                                  : () => _selectKind(option),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        kind.intro,
-                        style: TextStyle(
-                          color: muted,
-                          fontSize: 13,
-                          height: 1.4,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              S.of(context).savedServers,
-                              style: TextStyle(
-                                color: muted,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          TextButton.icon(
-                            onPressed: _busy ? null : _addServer,
-                            icon: const Icon(Icons.add, size: 16),
-                            label: Text(
-                              S.of(context).addServer,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              minimumSize: const Size(0, 30),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (savedServers.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            S.of(context).noServersYet,
-                            style: TextStyle(color: muted, fontSize: 12),
-                          ),
-                        )
-                      else
-                        for (final server in savedServers)
-                          _serverTile(context, server, currentBaseUrl),
-                      const SizedBox(height: 12),
-                      _field(
-                        label: S.of(context).serverAddress,
-                        child: TextField(
-                          controller: _urlController,
-                          focusNode: _urlFocus,
-                          enabled: !_busy,
-                          keyboardType: desktopSafeKeyboardType(
-                            TextInputType.url,
-                          ),
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          style: TextStyle(color: on, fontSize: 14),
-                          decoration: _decoration(hint: kind.urlHint),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      if (_isWebDav) ...[
-                        _field(
-                          label: S.of(context).webDavRootPath,
-                          child: TextField(
-                            controller: _rootPathController,
-                            enabled: !_busy,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            style: TextStyle(color: on, fontSize: 14),
-                            decoration:
-                                _decoration(
-                                  hint: S.of(context).webDavRootPathHint,
-                                ).copyWith(
-                                  suffixIcon: TextButton.icon(
-                                    onPressed: _busy ? null : _browseWebDavRoot,
-                                    icon: const Icon(
-                                      Icons.folder_open_outlined,
-                                      size: 16,
-                                    ),
-                                    label: Text(S.of(context).browseDirectory),
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: AppColors.accentOf(
-                                        context,
-                                      ),
-                                      textStyle: const TextStyle(fontSize: 12),
-                                    ),
-                                  ),
-                                ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        _field(
-                          label: S.of(context).webDavAuthMethod,
-                          child: SegmentedButton<NasAuthMethod>(
-                            segments: [
-                              ButtonSegment(
-                                value: NasAuthMethod.basic,
-                                label: Text(S.of(context).webDavBasicAuth),
-                                icon: const Icon(
-                                  Icons.password_outlined,
-                                  size: 16,
-                                ),
-                              ),
-                              ButtonSegment(
-                                value: NasAuthMethod.bearer,
-                                label: Text(S.of(context).webDavBearerAuth),
-                                icon: const Icon(Icons.key_outlined, size: 16),
-                              ),
-                            ],
-                            selected: {_webDavAuth},
-                            onSelectionChanged: _busy
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final option in SelfHostedKind.values)
+                          KoyzeChoicePill(
+                            label: option.chipLabel,
+                            icon: option.icon,
+                            selected: kind == option,
+                            onPressed: _busy
                                 ? null
-                                : (selection) => setState(
-                                    () => _webDavAuth = selection.first,
-                                  ),
-                            showSelectedIcon: false,
-                            style: ButtonStyle(
-                              visualDensity: VisualDensity.compact,
-                              textStyle: WidgetStatePropertyAll(
-                                TextStyle(fontSize: 12, color: on),
+                                : () => _selectKind(option),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      kind.intro,
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            S.of(context).savedServers,
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        CupertinoButton(
+                          onPressed: _busy ? null : _addServer,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 30),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(CupertinoIcons.add, size: 16),
+                              const SizedBox(width: 4),
+                              Text(
+                                S.of(context).addServer,
+                                style: const TextStyle(fontSize: 12),
                               ),
-                            ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 12),
                       ],
-                      if (!_isWebDav || _webDavAuth == NasAuthMethod.basic) ...[
-                        _field(
-                          label: kind == SelfHostedKind.plex
-                              ? S.of(context).usernameOptional
-                              : S.of(context).username,
-                          child: TextField(
-                            controller: _usernameController,
-                            enabled: !_busy,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            style: TextStyle(color: on, fontSize: 14),
-                            decoration: _decoration(
-                              hint: kind == SelfHostedKind.plex
-                                  ? S.of(context).plexAccountHint
-                                  : S.of(context).serverLoginName,
-                            ),
-                          ),
+                    ),
+                    if (savedServers.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          S.of(context).noServersYet,
+                          style: TextStyle(color: muted, fontSize: 12),
                         ),
-                        const SizedBox(height: 12),
-                      ],
+                      )
+                    else
+                      for (final server in savedServers)
+                        _serverTile(context, server, currentBaseUrl),
+                    const SizedBox(height: 12),
+                    _field(
+                      label: S.of(context).serverAddress,
+                      child: CupertinoTextField(
+                        controller: _urlController,
+                        focusNode: _urlFocus,
+                        enabled: !_busy,
+                        keyboardType: desktopSafeKeyboardType(
+                          TextInputType.url,
+                        ),
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        style: TextStyle(color: on, fontSize: 14),
+                        placeholder: kind.urlHint,
+                        placeholderStyle: TextStyle(color: muted, fontSize: 13),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: _fieldDecoration(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_isWebDav) ...[
                       _field(
-                        label: _isWebDav && _webDavAuth == NasAuthMethod.bearer
-                            ? S.of(context).webDavBearerAuth
-                            : kind == SelfHostedKind.plex
-                            ? S.of(context).passwordOrToken
-                            : S.of(context).password,
-                        child: TextField(
-                          controller: _passwordController,
+                        label: S.of(context).webDavRootPath,
+                        child: CupertinoTextField(
+                          controller: _rootPathController,
                           enabled: !_busy,
-                          obscureText: _obscurePassword,
                           autocorrect: false,
                           enableSuggestions: false,
                           style: TextStyle(color: on, fontSize: 14),
-                          decoration:
-                              _decoration(
-                                hint: connected
-                                    ? S.of(context).passwordSaved
-                                    : _isWebDav &&
-                                          _webDavAuth == NasAuthMethod.bearer
-                                    ? S.of(context).webDavTokenHint
-                                    : kind == SelfHostedKind.plex
-                                    ? S.of(context).passwordOrPlexToken
-                                    : S.of(context).serverPassword,
-                              ).copyWith(
-                                suffixIcon: FxIconButton(
-                                  tooltip: _obscurePassword
-                                      ? S.of(context).showPassword
-                                      : S.of(context).hidePassword,
-                                  icon: Icon(
-                                    _obscurePassword
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                    size: 18,
-                                    color: muted,
-                                  ),
-                                  onPressed: () => setState(
-                                    () => _obscurePassword = !_obscurePassword,
+                          placeholder: S.of(context).webDavRootPathHint,
+                          placeholderStyle: TextStyle(
+                            color: muted,
+                            fontSize: 13,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: _fieldDecoration(),
+                          suffix: CupertinoButton(
+                            onPressed: _busy ? null : _browseWebDavRoot,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            minimumSize: const Size(0, 32),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.folder_open,
+                                  size: 16,
+                                  color: AppColors.accentOf(context),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  S.of(context).browseDirectory,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.accentOf(context),
                                   ),
                                 ),
-                              ),
-                        ),
-                      ),
-                      if (kind == SelfHostedKind.plex) ...[
-                        const SizedBox(height: 6),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: _busy ? null : _loginWithPlex,
-                            icon: const Icon(Icons.login_outlined, size: 16),
-                            label: Text(
-                              S.of(context).plexPinLogin,
-                              style: const TextStyle(fontSize: 13),
+                              ],
                             ),
                           ),
                         ),
-                      ],
-                      if (kind == SelfHostedKind.subsonic) ...[
-                        const SizedBox(height: 8),
-                        GlassSurface(
-                          style: AppGlassStyle.regular,
-                          solidBehind: true,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.fromBorderSide(
-                            AppGlass.hairline(context, emphasized: false),
+                      ),
+                      const SizedBox(height: 12),
+                      _field(
+                        label: S.of(context).webDavAuthMethod,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child:
+                              CupertinoSlidingSegmentedControl<NasAuthMethod>(
+                                groupValue: _webDavAuth,
+                                children: {
+                                  NasAuthMethod.basic: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    child: Text(
+                                      S.of(context).webDavBasicAuth,
+                                      style: TextStyle(fontSize: 12, color: on),
+                                    ),
+                                  ),
+                                  NasAuthMethod.bearer: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    child: Text(
+                                      S.of(context).webDavBearerAuth,
+                                      style: TextStyle(fontSize: 12, color: on),
+                                    ),
+                                  ),
+                                },
+                                onValueChanged: _busy
+                                    ? (_) {}
+                                    : (value) {
+                                        if (value != null) {
+                                          setState(() => _webDavAuth = value);
+                                        }
+                                      },
+                              ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (!_isWebDav || _webDavAuth == NasAuthMethod.basic) ...[
+                      _field(
+                        label: kind == SelfHostedKind.plex
+                            ? S.of(context).usernameOptional
+                            : S.of(context).username,
+                        child: CupertinoTextField(
+                          controller: _usernameController,
+                          enabled: !_busy,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          style: TextStyle(color: on, fontSize: 14),
+                          placeholder: kind == SelfHostedKind.plex
+                              ? S.of(context).plexAccountHint
+                              : S.of(context).serverLoginName,
+                          placeholderStyle: TextStyle(
+                            color: muted,
+                            fontSize: 13,
                           ),
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: _fieldDecoration(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    _field(
+                      label: _isWebDav && _webDavAuth == NasAuthMethod.bearer
+                          ? S.of(context).webDavBearerAuth
+                          : kind == SelfHostedKind.plex
+                          ? S.of(context).passwordOrToken
+                          : S.of(context).password,
+                      child: CupertinoTextField(
+                        controller: _passwordController,
+                        enabled: !_busy,
+                        obscureText: _obscurePassword,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        style: TextStyle(color: on, fontSize: 14),
+                        placeholder: connected
+                            ? S.of(context).passwordSaved
+                            : _isWebDav && _webDavAuth == NasAuthMethod.bearer
+                            ? S.of(context).webDavTokenHint
+                            : kind == SelfHostedKind.plex
+                            ? S.of(context).passwordOrPlexToken
+                            : S.of(context).serverPassword,
+                        placeholderStyle: TextStyle(color: muted, fontSize: 13),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: _fieldDecoration(),
+                        suffix: FxIconButton(
+                          tooltip: _obscurePassword
+                              ? S.of(context).showPassword
+                              : S.of(context).hidePassword,
+                          icon: Icon(
+                            _obscurePassword
+                                ? CupertinoIcons.eye
+                                : CupertinoIcons.eye_slash,
+                            size: 18,
+                            color: muted,
+                          ),
+                          onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (kind == SelfHostedKind.plex) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: CupertinoButton(
+                          onPressed: _busy ? null : _loginWithPlex,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      S.of(context).legacyAuth,
-                                      style: TextStyle(
-                                        color: on,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      S.of(context).legacyAuthHint,
-                                      style: TextStyle(
-                                        color: muted,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                              const Icon(
+                                CupertinoIcons.square_arrow_right,
+                                size: 16,
                               ),
-                              FxSwitch(
-                                value: _legacyAuth,
-                                onChanged: _busy
+                              const SizedBox(width: 4),
+                              Text(
+                                S.of(context).plexPinLogin,
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (kind == SelfHostedKind.subsonic) ...[
+                      const SizedBox(height: 8),
+                      GlassSurface(
+                        style: AppGlassStyle.regular,
+                        solidBehind: true,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.fromBorderSide(
+                          AppGlass.hairline(context, emphasized: false),
+                        ),
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    S.of(context).legacyAuth,
+                                    style: TextStyle(
+                                      color: on,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    S.of(context).legacyAuthHint,
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            FxSwitch(
+                              value: _legacyAuth,
+                              onChanged: _busy
+                                  ? null
+                                  : (value) =>
+                                        setState(() => _legacyAuth = value),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (_supportsTranscoding) ...[
+                      const SizedBox(height: 12),
+                      _field(
+                        label: S.of(context).streamQuality,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final quality in kNasQualityOptions)
+                              KoyzeChoicePill(
+                                label: _qualityLabel(context, quality),
+                                selected: currentQuality == quality,
+                                onPressed: _busy
                                     ? null
-                                    : (value) =>
-                                          setState(() => _legacyAuth = value),
+                                    : () => _setQuality(quality),
                               ),
-                            ],
-                          ),
+                          ],
                         ),
-                      ],
-                      if (_supportsTranscoding) ...[
-                        const SizedBox(height: 12),
-                        _field(
-                          label: S.of(context).streamQuality,
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final quality in kNasQualityOptions)
-                                KoyzeChoicePill(
-                                  label: _qualityLabel(context, quality),
-                                  selected: currentQuality == quality,
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _setQuality(quality),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      FilledButton(
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: CupertinoButton.filled(
                         onPressed: _busy ? null : _connect,
                         child: _busy
                             ? const SizedBox(
@@ -896,35 +944,55 @@ class _SubsonicSettingsScreenState
                                     : S.of(context).connect,
                               ),
                       ),
-                      if (connected) ...[
-                        const SizedBox(height: 8),
-                        OutlinedButton(
+                    ),
+                    if (connected) ...[
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: CupertinoButton(
+                          padding: EdgeInsets.zero,
                           onPressed: _busy ? null : _disconnect,
-                          child: Text(S.of(context).disconnect),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          S
-                              .of(context)
-                              .currentConnection(
-                                kind.title,
-                                hostLabel,
-                                username.isEmpty ? null : username,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: AppColors.cardBorder(context),
                               ),
+                            ),
+                            child: Text(
+                              S.of(context).disconnect,
+                              style: TextStyle(
+                                color: AppColors.accentOf(context),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        S
+                            .of(context)
+                            .currentConnection(
+                              kind.title,
+                              hostLabel,
+                              username.isEmpty ? null : username,
+                            ),
+                        style: TextStyle(color: muted, fontSize: 12),
+                      ),
+                      if (_isWebDav) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          '${S.of(context).webDavRootPath}: ${nasConfig?.rootPath ?? '/'}'
+                          ' · ${S.of(context).webDavAuthMethod}: '
+                          '${(nasConfig?.authMethod ?? NasAuthMethod.basic) == NasAuthMethod.bearer ? S.of(context).webDavBearerAuth : S.of(context).webDavBasicAuth}',
                           style: TextStyle(color: muted, fontSize: 12),
                         ),
-                        if (_isWebDav) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            '${S.of(context).webDavRootPath}: ${nasConfig?.rootPath ?? '/'}'
-                            ' · ${S.of(context).webDavAuthMethod}: '
-                            '${(nasConfig?.authMethod ?? NasAuthMethod.basic) == NasAuthMethod.bearer ? S.of(context).webDavBearerAuth : S.of(context).webDavBasicAuth}',
-                            style: TextStyle(color: muted, fontSize: 12),
-                          ),
-                        ],
                       ],
                     ],
-                  ),
+                  ],
                 ),
               ),
             ],
@@ -952,25 +1020,13 @@ class _SubsonicSettingsScreenState
     );
   }
 
-  InputDecoration _decoration({required String hint}) {
-    final border = OutlineInputBorder(
+  BoxDecoration _fieldDecoration() {
+    return BoxDecoration(
+      color: AppGlass.fill(context, style: AppGlassStyle.chrome),
       borderRadius: BorderRadius.circular(14),
-      borderSide: AppGlass.hairline(context, emphasized: false),
-    );
-    final focusedBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: AppGlass.hairline(context, emphasized: true),
-    );
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(color: AppColors.mutedText(context), fontSize: 13),
-      filled: true,
-      fillColor: AppGlass.fill(context, style: AppGlassStyle.chrome),
-      border: border,
-      enabledBorder: border,
-      focusedBorder: focusedBorder,
-      disabledBorder: border,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: Border.fromBorderSide(
+        AppGlass.hairline(context, emphasized: false),
+      ),
     );
   }
 }

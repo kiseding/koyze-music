@@ -1,13 +1,14 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_version.dart';
 import '../../../core/platform/app_clipboard.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/koyze_modal.dart';
 import '../../../l10n/app_strings.dart';
 import '../domain/hot_update_service.dart';
@@ -197,10 +198,8 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
         : s.updateLatest;
     final progress = _progress;
     final bytes = update?.delta?.size ?? update?.sizeBytes ?? 0;
-    final secondaryStyle = TextButton.styleFrom(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
-      minimumSize: const Size(48, 38),
-    );
+    const secondaryPadding = EdgeInsets.symmetric(horizontal: 9, vertical: 9);
+    const secondaryMinSize = Size(48, 38);
     return KoyzeDialog(
       scrollable: true,
       maxWidth: 500,
@@ -224,7 +223,7 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
           const SizedBox(height: 14),
           if (patchFailed && !_checking) Text(s.hotUpdateCheckFailed),
           if (_checking)
-            const LinearProgressIndicator()
+            const CupertinoLinearProgress()
           else if (update == null) ...[
             if (_failed)
               Text(s.updateCheckFailed)
@@ -243,7 +242,9 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
               if (update.hasAsset)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
+                  child: CupertinoButton(
+                    padding: secondaryPadding,
+                    minimumSize: secondaryMinSize,
                     onPressed: () => openProject(context, tag: update.tag),
                     child: Text(s.openRelease),
                   ),
@@ -257,7 +258,7 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
             ],
             if (progress != null) ...[
               const SizedBox(height: 8),
-              LinearProgressIndicator(value: progress == 0 ? null : progress),
+              CupertinoLinearProgress(value: progress == 0 ? null : progress),
               Text(s.updateDownloading((progress * 100).round())),
             ],
             if (_failed)
@@ -266,21 +267,29 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
         ],
       ),
       actions: [
-        TextButton(
-          style: secondaryStyle,
+        CupertinoButton(
+          padding: secondaryPadding,
+          minimumSize: secondaryMinSize,
           onPressed: _ignoring ? null : () => Navigator.pop(context),
           child: Text(progress == null ? s.close : s.cancel),
         ),
         if (update != null && !update.isCurrent && progress == null)
-          TextButton(
-            style: secondaryStyle,
+          CupertinoButton(
+            padding: secondaryPadding,
+            minimumSize: secondaryMinSize,
             onPressed: _ignoring ? null : () => _ignoreVersion(update),
             child: Text(s.updateIgnoreVersion),
           ),
         if (!_checking && ((update == null && _failed) || patchFailed))
-          TextButton(onPressed: _check, child: Text(s.retry)),
+          CupertinoButton(
+            padding: secondaryPadding,
+            minimumSize: secondaryMinSize,
+            onPressed: _check,
+            child: Text(s.retry),
+          ),
         if (update != null && progress == null)
-          FilledButton(
+          CupertinoButton.filled(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
             onPressed: _ignoring
                 ? null
                 : update.hasAsset
@@ -316,9 +325,8 @@ Future<void> showSourceUpdates(
             mainAxisSize: MainAxisSize.min,
             children: [
               for (final item in updates)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: selected.contains(item),
+                CupertinoListTile(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
                   title: Text(
                     '${item.fields.isEmpty ? s.customSources : s.platform} · ${item.name}',
                   ),
@@ -333,22 +341,34 @@ Future<void> showSourceUpdates(
                       if (item.notes.isNotEmpty) item.notes,
                     ].join('\n'),
                   ),
-                  onChanged: (value) => change(() {
-                    if (value == true) {
-                      selected.add(item);
-                    } else {
+                  trailing: CupertinoCheckbox(
+                    value: selected.contains(item),
+                    onChanged: (value) => change(() {
+                      if (value == true) {
+                        selected.add(item);
+                      } else {
+                        selected.remove(item);
+                      }
+                    }),
+                  ),
+                  onTap: () => change(() {
+                    if (selected.contains(item)) {
                       selected.remove(item);
+                    } else {
+                      selected.add(item);
                     }
                   }),
                 ),
             ],
           ),
           actions: [
-            TextButton(
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               onPressed: () => Navigator.pop(context),
               child: Text(s.cancel),
             ),
-            FilledButton(
+            CupertinoButton.filled(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               onPressed: selected.isEmpty
                   ? null
                   : () => Navigator.pop(context, true),

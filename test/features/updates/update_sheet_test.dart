@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/app_version.dart';
@@ -39,11 +39,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [updateServiceProvider.overrideWithValue(updater)],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: Text('home')),
+          home: CupertinoPageScaffold(child: Text('home')),
         ),
       ),
     );
@@ -98,9 +98,9 @@ void main() {
             UpdateService(storage: () async => storage),
           ),
         ],
-        child: MaterialApp(
+        child: CupertinoApp(
           builder: (_, child) => AppNotificationHost(child: child!),
-          home: const Scaffold(body: Text('home')),
+          home: const CupertinoPageScaffold(child: Text('home')),
         ),
       ),
     );
@@ -160,7 +160,7 @@ ${'- 支持自定义迷你播放器。\n' * 18}
         overrides: [
           updateServiceProvider.overrideWithValue(UpdateService(dio: dio)),
         ],
-        child: const MaterialApp(home: Scaffold(body: Text('home'))),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: Text('home'))),
       ),
     );
     final context = tester.element(find.text('home'));
@@ -191,9 +191,8 @@ ${'- 支持自定义迷你播放器。\n' * 18}
   testWidgets('无可用说明时仍可打开 GitHub 及下载已匹配的安装包', (tester) async {
     await tester.pumpWidget(
       const ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(
-            body: UpdateSheet(
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(child: UpdateSheet(
               update: AppUpdate(
                 version: '1.2.3',
                 tag: 'v1.2.3',

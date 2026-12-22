@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/card_expand.dart';
@@ -25,8 +25,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (context, _) => Scaffold(
-            body: TextButton(
+          builder: (context, _) => CupertinoPageScaffold(child: CupertinoButton(
               onPressed: () => context.push('/next'),
               child: const Text('open-page'),
             ),
@@ -36,8 +35,7 @@ void main() {
           path: '/next',
           pageBuilder: (_, state) => expandablePage(
             state.pageKey,
-            Scaffold(
-              body: TextButton(
+            CupertinoPageScaffold(child: CupertinoButton(
                 onPressed: () => taps++,
                 child: const Text('page-action'),
               ),
@@ -48,7 +46,7 @@ void main() {
     );
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(CupertinoApp.router(routerConfig: router));
     await tester.tap(find.text('open-page'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -65,16 +63,15 @@ void main() {
     LowMemory.active = true;
     var taps = 0;
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
+          builder: (context) => CupertinoPageScaffold(child: CupertinoButton(
               onPressed: () {
                 Navigator.of(context).push(
                   PageRouteBuilder<void>(
                     opaque: false,
                     barrierDismissible: true,
-                    barrierColor: Colors.black54,
+                    barrierColor: const Color(0x8A000000),
                     transitionDuration: effectsDuration(
                       const Duration(milliseconds: 240),
                     ),
@@ -82,7 +79,7 @@ void main() {
                       const Duration(milliseconds: 180),
                     ),
                     pageBuilder: (_, _, _) => Center(
-                      child: TextButton(
+                      child: CupertinoButton(
                         onPressed: () => taps++,
                         child: const Text('dialog-action'),
                       ),
@@ -123,14 +120,13 @@ void main() {
     LowMemory.active = true;
     var taps = 0;
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
+          builder: (context) => CupertinoPageScaffold(child: CupertinoButton(
               onPressed: () {
                 showKoyzeSheet<void>(
                   context: context,
-                  builder: (_) => TextButton(
+                  builder: (_) => CupertinoButton(
                     onPressed: () => taps++,
                     child: const Text('sheet-action'),
                   ),

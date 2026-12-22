@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -263,32 +263,55 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
             ),
           );
 
-    final tile = ListTile(
-      dense: false,
-      minTileHeight: 62,
-      minVerticalPadding: 4,
-      horizontalTitleGap: 12,
-      shape: RoundedRectangleBorder(borderRadius: radius),
-      contentPadding:
-          widget.contentPadding ??
-          EdgeInsets.fromLTRB(
-            widget.index != null ? 10 : 12,
-            0,
-            composedTrailing != null ? 6 : 12,
-            0,
-          ),
+    final padding =
+        widget.contentPadding ??
+        EdgeInsets.fromLTRB(
+          widget.index != null ? 10 : 12,
+          0,
+          composedTrailing != null ? 6 : 12,
+          0,
+        );
+    final Widget titleArea = widget.showArtwork
+        ? KoyzeCoverAlignedText(
+            title: titleWidget,
+            subtitle: subtitleWidget,
+            coverExtent: AppSong.coverExtent,
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              titleWidget,
+              if (subtitleWidget != null) ...[
+                const SizedBox(height: 2),
+                subtitleWidget,
+              ],
+            ],
+          );
+
+    final tile = GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: widget.onTap == null ? null : _handleTap,
       onLongPress: widget.onLongPress,
-      leading: leading,
-      title: widget.showArtwork
-          ? KoyzeCoverAlignedText(
-              title: titleWidget,
-              subtitle: subtitleWidget,
-              coverExtent: AppSong.coverExtent,
-            )
-          : titleWidget,
-      subtitle: widget.showArtwork ? null : subtitleWidget,
-      trailing: composedTrailing,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 62),
+        child: Padding(
+          padding: padding,
+          child: Row(
+            children: [
+              if (leading != null) ...[
+                leading,
+                const SizedBox(width: 12),
+              ],
+              Expanded(child: titleArea),
+              if (composedTrailing != null) ...[
+                const SizedBox(width: 8),
+                composedTrailing,
+              ],
+            ],
+          ),
+        ),
+      ),
     );
 
     final Color? stateFill = widget.selected
@@ -395,8 +418,7 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
         child: surface,
       );
     } else {
-      surface = Material(
-        type: MaterialType.transparency,
+      surface = ClipRRect(
         borderRadius: radius,
         child: surface,
       );
@@ -509,7 +531,7 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
       width: 28,
       child: Center(
         child: effectivePlaying
-            ? Icon(Icons.graphic_eq_rounded, size: 18, color: accentText)
+            ? Icon(CupertinoIcons.waveform, size: 18, color: accentText)
             : FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -568,12 +590,12 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
                   ),
                   if (effectivePlaying && showOverlayPlayingBadge)
                     ColoredBox(
-                      color: Colors.black.withValues(alpha: 0.44),
+                      color: CupertinoColors.black.withValues(alpha: 0.44),
                       child: const Center(
                         child: Icon(
-                          Icons.graphic_eq_rounded,
+                          CupertinoIcons.waveform,
                           size: 19,
-                          color: Colors.white,
+                          color: CupertinoColors.white,
                         ),
                       ),
                     ),
@@ -609,7 +631,7 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
                 ),
                 alignment: Alignment.center,
                 child: Icon(
-                  Icons.play_arrow_rounded,
+                  CupertinoIcons.play_fill,
                   size: 16,
                   color: AppColors.onAccentOf(context),
                 ),

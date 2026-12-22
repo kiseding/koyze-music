@@ -8,7 +8,7 @@
 // 给出 20~40px 的 delta 时两边在同一帧双双越界，arena 按命中顺序派发（内层
 // 列表先拿到），这一下就彻底没有反应：页面不动，列表也不动（它只认纵向）。
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/home/presentation/main_scaffold.dart';
 
@@ -28,7 +28,7 @@ Future<void> _pump(
   double? platformSlop,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
+    CupertinoApp(
       home: MediaQuery(
         data: MediaQueryData(
           size: const Size(390, 844),

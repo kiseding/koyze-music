@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,7 +10,7 @@ void main() {
   ) async {
     var value = const Duration(seconds: 5);
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: StatefulBuilder(
           builder: (context, setState) {
             final seconds = value.inSeconds;

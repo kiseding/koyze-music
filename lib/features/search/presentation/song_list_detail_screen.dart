@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
@@ -72,14 +72,10 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
     final favoriteSongs =
         ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        // 列表可滚动到栏内部（栏高度不变），顶栏磨砂才可见。
-        extendBodyBehindAppBar: true,
-        appBar: KoyzePageAppBar(title: widget.songList.name),
-        body: ShellContentFrame(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(title: widget.songList.name),
+      child: ShellContentFrame(
           maxWidth: 1180,
           child: _isLoading
               ? SingleChildScrollView(
@@ -93,7 +89,7 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
                 )
               : _error != null
               ? EmptyWidget(
-                  icon: Icons.error_outline_rounded,
+                  icon: CupertinoIcons.exclamationmark_circle,
                   iconColor: AppColors.error,
                   message: S.of(context).loadFailed,
                   subtitle: _error,
@@ -102,7 +98,7 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
                 )
               : _songs.isEmpty
               ? EmptyWidget(
-                  icon: Icons.queue_music_rounded,
+                  icon: CupertinoIcons.list_bullet,
                   message: S.of(context).playlistEmpty,
                 )
               : _buildSongList(
@@ -115,7 +111,6 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
                   ),
                 ),
         ),
-      ),
     );
   }
 

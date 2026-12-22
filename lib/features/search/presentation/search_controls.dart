@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../core/motion/motion_tokens.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 
 /// 搜索页和设置搜索共用的胶囊输入行。
 ///
@@ -97,10 +98,10 @@ class _SearchFieldBarState extends State<SearchFieldBar> {
     // 输入行的底子直接画在这层玻璃上，不再套第二个 BackdropFilter：
     // 两层模糊叠在一起会把面板的层次糊平，聚焦时还会出现"环套环"。
     final fill = isDark
-        ? Colors.white.withValues(alpha: _focused ? 0.105 : 0.07)
+        ? CupertinoColors.white.withValues(alpha: _focused ? 0.105 : 0.07)
         : const Color(0xFF3C3C43).withValues(alpha: _focused ? 0.075 : 0.05);
     final edge = isDark
-        ? Colors.white.withValues(alpha: _focused ? 0.24 : 0.14)
+        ? CupertinoColors.white.withValues(alpha: _focused ? 0.24 : 0.14)
         : const Color(0xFF3C3C43).withValues(alpha: _focused ? 0.20 : 0.13);
 
     return Row(
@@ -119,7 +120,7 @@ class _SearchFieldBarState extends State<SearchFieldBar> {
                       border: Border.all(color: edge, width: 0.9),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(
+                          color: CupertinoColors.black.withValues(
                             alpha: isDark
                                 ? (_focused ? 0.22 : 0.14)
                                 : (_focused ? 0.07 : 0.04),
@@ -133,13 +134,13 @@ class _SearchFieldBarState extends State<SearchFieldBar> {
                 children: [
                   const SizedBox(width: 15),
                   Icon(
-                    Icons.search_rounded,
+                    CupertinoIcons.search,
                     size: 17,
                     color: _focused ? accentText : muted,
                   ),
                   const SizedBox(width: 9),
                   Expanded(
-                    child: TextField(
+                    child: CupertinoTextField(
                       controller: widget.controller,
                       focusNode: widget.focusNode,
                       autofocus: widget.autofocus,
@@ -156,29 +157,15 @@ class _SearchFieldBarState extends State<SearchFieldBar> {
                         fontWeight: FontWeight.w500,
                         letterSpacing: -0.1,
                       ),
-                      decoration: InputDecoration(
-                        hintText: widget.hintText,
-                        hintStyle: TextStyle(
-                          color: muted.withValues(alpha: 0.86),
-                          fontSize: 15,
-                          height: 1.2,
-                          fontWeight: FontWeight.w400,
-                        ),
-                        // 主题里的 focusedBorder 会盖掉 border，所以每个状态
-                        // 都要显式清空——否则聚焦时会在胶囊内部再描一圈
-                        // 主题色的圆角框，看着像套了个塑料壳。
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        errorBorder: InputBorder.none,
-                        focusedErrorBorder: InputBorder.none,
-                        isDense: true,
-                        filled: false,
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 14,
-                        ),
+                      placeholder: widget.hintText,
+                      placeholderStyle: TextStyle(
+                        color: muted.withValues(alpha: 0.86),
+                        fontSize: 15,
+                        height: 1.2,
+                        fontWeight: FontWeight.w400,
                       ),
+                      decoration: null,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                   ),
                   // 清除 / 提交都用直径小于行高的圆形按钮：靠右对齐时
@@ -202,7 +189,7 @@ class _SearchFieldBarState extends State<SearchFieldBar> {
                                   hitSize: 36,
                                   background: primary.withValues(alpha: 0.10),
                                   icon: Icon(
-                                    Icons.close_rounded,
+                                    CupertinoIcons.xmark,
                                     size: 13,
                                     color: primary.withValues(alpha: 0.72),
                                   ),
@@ -216,7 +203,7 @@ class _SearchFieldBarState extends State<SearchFieldBar> {
                                     hitSize: 36,
                                     background: accent,
                                     icon: Icon(
-                                      Icons.arrow_forward_rounded,
+                                      CupertinoIcons.arrow_right,
                                       size: 16,
                                       color: AppColors.onAccentOf(context),
                                     ),
@@ -266,32 +253,28 @@ class _CircleAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final targetExtent = hitSize ?? size;
-    final button = Material(
-      type: MaterialType.transparency,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: targetExtent,
-          height: targetExtent,
-          child: Center(
-            child: Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                color: background,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: icon,
+    final button = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: targetExtent,
+        height: targetExtent,
+        child: Center(
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: background,
+              shape: BoxShape.circle,
             ),
+            alignment: Alignment.center,
+            child: icon,
           ),
         ),
       ),
     );
     if (tooltip.isEmpty) return button;
-    return Tooltip(message: tooltip, child: button);
+    return CupertinoTooltip(message: tooltip, child: button);
   }
 }
 
@@ -316,24 +299,19 @@ class SearchCancelButton extends StatelessWidget {
       child: GlassSurface(
         style: AppGlassStyle.chrome,
         borderRadius: BorderRadius.circular(SearchFieldBar.defaultHeight / 2),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(
-              SearchFieldBar.defaultHeight / 2,
-            ),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Center(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: AppColors.secondaryText(context),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.1,
-                  ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: AppColors.secondaryText(context),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.1,
                 ),
               ),
             ),

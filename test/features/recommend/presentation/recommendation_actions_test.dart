@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/app_colors.dart';
@@ -35,7 +35,7 @@ void main() {
     await _pumpScreen(tester, const AiConfig());
 
     expect(find.byType(FavoriteButton), findsOneWidget);
-    expect(find.byIcon(Icons.play_circle_outline), findsNothing);
+    expect(find.byIcon(CupertinoIcons.play_circle), findsNothing);
 
     final aiButton = find.byTooltip('让 AI 改进猜你喜欢');
     expect(aiButton, findsOneWidget);
@@ -58,7 +58,7 @@ void main() {
     await _pumpScreen(tester, config, apiKey: 'test-key');
 
     final button = tester.widget<FxIconButton>(
-      find.widgetWithIcon(FxIconButton, Icons.auto_awesome_rounded),
+      find.widgetWithIcon(FxIconButton, CupertinoIcons.sparkles),
     );
     expect(
       button.color,
@@ -107,7 +107,7 @@ Future<void> _pumpScreen(
         aiApiKeyProvider.overrideWith((ref) async => apiKey),
         aiChatProvider.overrideWith(AiChatNotifier.new),
       ],
-      child: MaterialApp(
+      child: CupertinoApp(
         locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

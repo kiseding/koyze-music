@@ -33,8 +33,8 @@ void main() {
   });
 
   test('添加入口与已排除列表都带文件夹图标', () {
-    expect(source, contains('Icons.folder_open_rounded'));
-    expect(source, contains('Icons.folder_outlined'));
+    expect(source, contains('CupertinoIcons.folder_open'));
+    expect(source, contains('CupertinoIcons.folder'));
   });
 
   test('弹窗布局与其它面板一致：统一标题 + 动作行，没有抓手和裸 Chip/Switch', () {
@@ -50,7 +50,7 @@ void main() {
     expect(source, contains('_showOptionSheet('));
     expect(source, contains('options: _durationOptions'));
     expect(source, contains('options: _sizeOptions'));
-    expect(source, contains('Icons.check_rounded'));
-    expect(source, contains('Icons.chevron_right_rounded'));
+    expect(source, contains('CupertinoIcons.checkmark'));
+    expect(source, contains('CupertinoIcons.chevron_right'));
   });
 }

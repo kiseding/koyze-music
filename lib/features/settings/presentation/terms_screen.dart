@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
@@ -19,59 +19,56 @@ class TermsScreen extends StatelessWidget {
     final secondary = AppColors.secondaryText(context);
     final bodyStyle = TextStyle(fontSize: 13.5, height: 1.85, color: secondary);
 
-    return Scaffold(
+    return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
-      appBar: KoyzePageAppBar(title: s.termsTitle),
-      extendBodyBehindAppBar: true,
-      body: SafeArea(
+      navigationBar: KoyzePageAppBar(title: s.termsTitle),
+      child: SafeArea(
         top: false,
-        child: SelectionArea(
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              22,
-              koyzeAppBarExtent(context) + 10,
-              22,
-              44,
-            ),
-            children: [
-              Text(
-                s.termsUpdated,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.4,
-                  letterSpacing: 0.3,
-                  color: AppColors.mutedText(context),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(s.termsPreamble, style: bodyStyle),
-              for (final section in s.termsSections) ...[
-                const SizedBox(height: 26),
-                Text(
-                  section.title,
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onScaffold(context),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(section.body, style: bodyStyle),
-              ],
-              const SizedBox(height: 30),
-              Container(height: 1, color: AppColors.cardBorder(context)),
-              const SizedBox(height: 16),
-              Text(
-                s.termsFooter,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.7,
-                  color: AppColors.mutedText(context),
-                ),
-              ),
-            ],
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            22,
+            koyzeAppBarExtent(context) + 10,
+            22,
+            44,
           ),
+          children: [
+            Text(
+              s.termsUpdated,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                letterSpacing: 0.3,
+                color: AppColors.mutedText(context),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(s.termsPreamble, style: bodyStyle),
+            for (final section in s.termsSections) ...[
+              const SizedBox(height: 26),
+              Text(
+                section.title,
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.onScaffold(context),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(section.body, style: bodyStyle),
+            ],
+            const SizedBox(height: 30),
+            Container(height: 1, color: AppColors.cardBorder(context)),
+            const SizedBox(height: 16),
+            Text(
+              s.termsFooter,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.7,
+                color: AppColors.mutedText(context),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -4,7 +4,7 @@
 // 接口根本不给封面（要按单曲调 songDetail 补），于是列表永远只有占位图标，
 // 同一首歌进了播放页才有封面——「大图有、小图没有」。现在行内用 SongArtwork，
 // 缺封面时自动问平台要。
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/artwork_image.dart';
@@ -45,11 +45,11 @@ void main() {
             }),
           ),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
 
-    await tester.enterText(find.byType(TextField), '晴天');
+    await tester.enterText(find.byType(CupertinoTextField), '晴天');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
     // 结果行渲染、补图请求发出、结果落地——都走微任务，推两帧即可。

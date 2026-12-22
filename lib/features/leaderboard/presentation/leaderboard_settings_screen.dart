@@ -1,12 +1,13 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koyze/core/music_source/platform/music_platform.dart';
 import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/theme/platform_colors.dart';
 import 'package:koyze/features/leaderboard/presentation/leaderboard_provider.dart';
 import '../../../l10n/app_strings.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
@@ -158,7 +159,7 @@ class _LeaderboardSettingsViewState
                 // 顶栏空间留在滚动视口内，只给平台标签铺底色。
                 SizedBox(height: koyzeAppBarExtent(context)),
                 ColoredBox(
-                  color: Theme.of(context).scaffoldBackgroundColor,
+                  color: AppColors.scaffold(context),
                   child: tabs,
                 ),
               ],
@@ -218,7 +219,7 @@ class _LeaderboardSettingsViewState
                 color: color.withValues(alpha: 0.13),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.library_music_rounded, color: color, size: 20),
+              child: Icon(CupertinoIcons.music_albums_fill, color: color, size: 20),
             ),
             const SizedBox(width: 11),
             Expanded(
@@ -260,7 +261,7 @@ class _LeaderboardSettingsViewState
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(
             children: [
-              Icon(Icons.visibility_off_rounded, size: 14, color: muted),
+              Icon(CupertinoIcons.eye_slash_fill, size: 14, color: muted),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -308,7 +309,7 @@ class _LeaderboardSettingsViewState
                     },
                   ),
                   if (index < charts.length - 1)
-                    Divider(
+                    CupertinoDivider(
                       height: 1,
                       indent: 46,
                       endIndent: 14,
@@ -326,7 +327,7 @@ class _LeaderboardSettingsViewState
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.info_outline_rounded, size: 14, color: muted),
+            Icon(CupertinoIcons.info_circle, size: 14, color: muted),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -388,7 +389,7 @@ class _PlatformTabs extends StatelessWidget {
                 border: Border.all(
                   color: active
                       ? color.withValues(alpha: 0.45)
-                      : Colors.transparent,
+                      : const Color(0x00000000),
                   width: 1,
                 ),
               ),
@@ -406,7 +407,7 @@ class _PlatformTabs extends StatelessWidget {
                   if (hidden) ...[
                     const SizedBox(width: 4),
                     Icon(
-                      Icons.visibility_off_rounded,
+                      CupertinoIcons.eye_slash_fill,
                       size: 12,
                       color: AppColors.mutedText(context),
                     ),
@@ -455,7 +456,7 @@ class _CategoryVisibilityTile extends StatelessWidget {
               width: 22,
               height: 22,
               decoration: BoxDecoration(
-                color: visible ? color : Colors.transparent,
+                color: visible ? color : const Color(0x00000000),
                 borderRadius: BorderRadius.circular(7),
                 border: Border.all(
                   color: visible ? color : muted.withValues(alpha: 0.45),
@@ -464,8 +465,8 @@ class _CategoryVisibilityTile extends StatelessWidget {
               ),
               child: visible
                   ? const Icon(
-                      Icons.check_rounded,
-                      color: Colors.white,
+                      CupertinoIcons.checkmark,
+                      color: CupertinoColors.white,
                       size: 14,
                     )
                   : null,
@@ -486,7 +487,7 @@ class _CategoryVisibilityTile extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Icon(
-              visible ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+              visible ? CupertinoIcons.eye_fill : CupertinoIcons.eye_slash_fill,
               size: 16,
               color: visible ? color : muted.withValues(alpha: 0.7),
             ),
@@ -507,22 +508,26 @@ class _RestoreAllButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
-    return TextButton.icon(
+    return CupertinoButton(
       onPressed: onPressed,
-      icon: const Icon(Icons.done_all_rounded, size: 15),
-      // 字号写在 label 上而不是 styleFrom(textStyle:)：后者会整体替换按钮
-      // 的文本样式，把主题字体族一起丢掉。
-      label: Text(
-        S.of(context).showAll,
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-      ),
-      style: TextButton.styleFrom(
-        foregroundColor: accent,
-        backgroundColor: accent.withValues(alpha: 0.10),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: const StadiumBorder(),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      minimumSize: Size.zero,
+      color: accent.withValues(alpha: 0.10),
+      borderRadius: BorderRadius.circular(999),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(CupertinoIcons.checkmark_alt, size: 15, color: accent),
+          const SizedBox(width: 4),
+          Text(
+            S.of(context).showAll,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: accent,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -599,30 +604,33 @@ class LeaderboardSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        // 列表可滚动到栏内部（栏高度不变），顶栏磨砂才可见。
-        extendBodyBehindAppBar: true,
-        appBar: KoyzePageAppBar(
-          title: S.of(context).chartSettings,
-          actions: [
-            TextButton.icon(
-              onPressed: () {
-                ref.read(leaderboardLayoutProvider.notifier).restoreAll();
-              },
-              icon: const Icon(Icons.visibility_rounded, size: 17),
-              label: Text(S.of(context).showAll),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.accentOf(context),
-                textStyle: const TextStyle(fontSize: 13),
-              ),
+    final accent = AppColors.accentOf(context);
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(
+        title: S.of(context).chartSettings,
+        actions: [
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: Size.zero,
+            onPressed: () {
+              ref.read(leaderboardLayoutProvider.notifier).restoreAll();
+            },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(CupertinoIcons.eye_fill, size: 17, color: accent),
+                const SizedBox(width: 4),
+                Text(
+                  S.of(context).showAll,
+                  style: TextStyle(fontSize: 13, color: accent),
+                ),
+              ],
             ),
-          ],
-        ),
-        body: const LeaderboardSettingsView(scrollUnderAppBar: true),
+          ),
+        ],
       ),
+      child: const LeaderboardSettingsView(scrollUnderAppBar: true),
     );
   }
 }

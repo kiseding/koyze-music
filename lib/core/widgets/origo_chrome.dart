@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../motion/motion_tokens.dart';
 import '../theme/app_colors.dart';
@@ -151,41 +151,38 @@ class KoyzeChoicePill extends StatelessWidget {
             AppGlass.hairline(context, emphasized: selected),
           ),
         ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: radius,
-            child: Padding(
-              padding:
-                  padding ??
-                  EdgeInsets.symmetric(
-                    horizontal: dense ? 10 : 12,
-                    vertical: dense ? 7 : 9,
-                  ),
-              child: Row(
-                mainAxisSize:
-                    centerLabel ? MainAxisSize.max : MainAxisSize.min,
-                mainAxisAlignment:
-                    centerLabel ? MainAxisAlignment.center : MainAxisAlignment.start,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: dense ? 16 : 18, color: foreground),
-                    const SizedBox(width: 6),
-                  ],
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: centerLabel ? TextAlign.center : TextAlign.start,
-                    style: TextStyle(
-                      color: foreground,
-                      fontSize: dense ? 11.5 : 13,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    ),
-                  ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onPressed,
+          child: Padding(
+            padding:
+                padding ??
+                EdgeInsets.symmetric(
+                  horizontal: dense ? 10 : 12,
+                  vertical: dense ? 7 : 9,
+                ),
+            child: Row(
+              mainAxisSize:
+                  centerLabel ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment:
+                  centerLabel ? MainAxisAlignment.center : MainAxisAlignment.start,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: dense ? 16 : 18, color: foreground),
+                  const SizedBox(width: 6),
                 ],
-              ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: centerLabel ? TextAlign.center : TextAlign.start,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: dense ? 11.5 : 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -352,7 +349,7 @@ class GradientFrost extends StatelessWidget {
         if (solidBehind)
           Positioned.fill(
             child: IgnorePointer(
-              child: ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
+              child: ColoredBox(color: AppColors.scaffold(context)),
             ),
           )
         else if (frosted)

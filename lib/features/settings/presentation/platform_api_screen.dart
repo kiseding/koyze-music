@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../router/app_routes.dart';
@@ -20,6 +20,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/platform_colors.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/auto_text_input.dart';
+import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_menu.dart';
 import '../../../core/widgets/koyze_modal.dart';
@@ -252,7 +254,12 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      TextButton(
+                      CupertinoButton(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        minimumSize: const Size(0, 32),
                         onPressed: count == apis.length
                             ? null
                             : () => setDialogState(
@@ -260,13 +267,24 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                                   apis.map((e) => e.platformId),
                                 ),
                               ),
-                        child: Text(s.platformApiConfirmAll),
+                        child: Text(
+                          s.platformApiConfirmAll,
+                          style: const TextStyle(fontSize: 13),
+                        ),
                       ),
-                      TextButton(
+                      CupertinoButton(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        minimumSize: const Size(0, 32),
                         onPressed: count == 0
                             ? null
                             : () => setDialogState(picked.clear),
-                        child: Text(s.platformApiConfirmNone),
+                        child: Text(
+                          s.platformApiConfirmNone,
+                          style: const TextStyle(fontSize: 13),
+                        ),
                       ),
                       const Spacer(),
                       Text(
@@ -279,10 +297,9 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                     ],
                   ),
                   Flexible(
-                    child: ReorderableListView.builder(
+                    child: ReorderableList(
                       shrinkWrap: true,
                       physics: const ClampingScrollPhysics(),
-                      buildDefaultDragHandles: false,
                       itemCount: ordered.length,
                       onReorderItem: (oldIndex, newIndex) {
                         setDialogState(() {
@@ -313,9 +330,9 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                     const SizedBox(height: 8),
                     Text(
                       s.platformApiConfirmEmpty,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
-                        color: Theme.of(dialogContext).colorScheme.error,
+                        color: AppColors.error,
                       ),
                     ),
                   ],
@@ -323,14 +340,22 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
               ),
             ),
             actions: [
-              TextButton(
+              CupertinoButton(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 onPressed: () => Navigator.pop(dialogContext),
                 child: Text(
                   s.cancel,
                   style: TextStyle(color: AppColors.mutedText(dialogContext)),
                 ),
               ),
-              FilledButton(
+              CupertinoButton.filled(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 onPressed: count == 0
                     ? null
                     : () => Navigator.pop(dialogContext, [
@@ -368,11 +393,13 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
         title: Text(message),
         content: Text(s.platformApiSourcePrompt),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(s.platformApiSourceLater),
           ),
-          FilledButton(
+          CupertinoButton.filled(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(s.platformApiOpenSources),
           ),
@@ -462,7 +489,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
       final api = item.api;
       (links[url] ??= []).add(api.shortName.isEmpty ? api.name : api.shortName);
     }
-    const icon = Icon(Icons.refresh_rounded);
+    const icon = Icon(CupertinoIcons.refresh);
     if (links.length > 1 && !_refreshing) {
       return KoyzePopupMenuButton<String>(
         icon: icon,
@@ -475,7 +502,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
         onSelected: _loadSavedLink,
       );
     }
-    return IconButton(
+    return FxIconButton(
       icon: _refreshing
           ? SizedBox.square(
               dimension: 19,
@@ -514,18 +541,23 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
     final names = entry.value.join(S.of(context).en ? ', ' : '、');
     return PopupMenuItem<String>(
       value: entry.key,
-      child: ListTile(
-        title: Text(
-          fileName ?? (host.isEmpty ? names : host),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          fileName == null ? names : '$host · $names',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 12, color: AppColors.mutedText(context)),
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            fileName ?? (host.isEmpty ? names : host),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            fileName == null ? names : '$host · $names',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: AppColors.mutedText(context)),
+          ),
+        ],
       ),
     );
   }
@@ -539,20 +571,24 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
     final apis = _apisOf(imported);
     if (apis.isEmpty) {
       // 零内置：用户还没导入任何平台配置。给出空状态和导入入口。
-      return Scaffold(
+      return CupertinoPageScaffold(
         backgroundColor: AppColors.scaffold(context),
-        appBar: KoyzePageAppBar(title: s.platformApis, centerTitle: false),
-        body: Center(
+        navigationBar: KoyzePageAppBar(title: s.platformApis, centerTitle: false),
+        child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.extension_off_outlined, size: 48),
+                const Icon(CupertinoIcons.cube, size: 48),
                 const SizedBox(height: 16),
                 Text(
                   s.en ? 'No platform imported' : '还没有导入平台',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.onScaffold(context),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -560,14 +596,24 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                       ? 'Import a platform API configuration to search and browse charts. One file can bundle several platforms.'
                       : '导入平台接口配置后即可搜索与查看榜单，一份配置可带多个平台。',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: AppColors.secondaryText(context)),
                 ),
                 if (widget.apis == null) ...[
                   const SizedBox(height: 20),
-                  FilledButton.icon(
+                  CupertinoButton.filled(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 10,
+                    ),
                     onPressed: _showImportSheet,
-                    icon: const Icon(Icons.add_rounded),
-                    label: Text(s.platformApiImport),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(CupertinoIcons.add, size: 18),
+                        const SizedBox(width: 6),
+                        Text(s.platformApiImport),
+                      ],
+                    ),
                   ),
                 ],
               ],
@@ -580,23 +626,22 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
     final importedEntry = _importedOf(imported, api.platformId);
     // 平台全部来自导入配置：每个平台都能用文件或链接重新导入同 id 的配置。
     final editable = widget.apis == null && importedEntry != null;
-    return Scaffold(
+    return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
-      appBar: KoyzePageAppBar(
+      navigationBar: KoyzePageAppBar(
         title: s.platformApis,
         centerTitle: false,
         actions: [
           if (widget.apis == null)
-            IconButton(
-              icon: const Icon(Icons.add_rounded),
+            FxIconButton(
+              icon: const Icon(CupertinoIcons.add),
               tooltip: s.platformApiImport,
               onPressed: _showImportSheet,
             ),
           if (imported.isNotEmpty) _refreshButton(imported),
         ],
       ),
-      extendBodyBehindAppBar: true,
-      body: SafeArea(
+      child: SafeArea(
         // 底部不裁：列表画到屏幕下缘，尾项下方的留白由列表自己补系统
         // 安全区高度。让 SafeArea 截断会在 home indicator 处留下一条
         // 没有内容的底色带，滑到底时看起来像被空白挡住。
@@ -736,7 +781,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                   ),
                 ),
                 _ImportOption(
-                  icon: Icons.file_open_rounded,
+                  icon: CupertinoIcons.doc_fill,
                   title: scoped
                       ? s.platformApiReplaceFromFile
                       : s.platformApiImportFile,
@@ -750,7 +795,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                 ),
                 const SizedBox(height: 8),
                 _ImportOption(
-                  icon: Icons.link_rounded,
+                  icon: CupertinoIcons.link,
                   title: scoped
                       ? s.platformApiReplaceFromLink
                       : s.platformApiImportLink,
@@ -912,31 +957,27 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  CupertinoTextField(
                     controller: controller,
                     focusNode: focus,
                     keyboardType: desktopSafeKeyboardType(TextInputType.url),
                     textInputAction: TextInputAction.done,
                     autocorrect: false,
                     onSubmitted: (_) => loading ? null : submit(),
+                    placeholder: 'https://...',
+                    placeholderStyle: TextStyle(
+                      color: AppColors.mutedText(dialogContext),
+                    ),
                     style: TextStyle(
                       color: AppColors.onScaffold(dialogContext),
                     ),
-                    decoration: InputDecoration(
-                      hintText: 'https://...',
-                      hintStyle: TextStyle(
-                        color: AppColors.mutedText(dialogContext),
-                      ),
-                      filled: true,
-                      fillColor: AppColors.fill2(dialogContext),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide.none,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.fill2(dialogContext),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                   if (loading) ...[
@@ -955,7 +996,11 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                 ],
               ),
               actions: [
-                TextButton(
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   onPressed: loading
                       ? null
                       : () => Navigator.pop(dialogContext),
@@ -964,7 +1009,11 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                     style: TextStyle(color: AppColors.mutedText(dialogContext)),
                   ),
                 ),
-                TextButton(
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   onPressed: loading
                       ? null
                       : () async {
@@ -993,7 +1042,11 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                         },
                   child: Text(s.clipboard),
                 ),
-                FilledButton(
+                CupertinoButton.filled(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   onPressed: loading ? null : submit,
                   child: Text(
                     title == null ? s.importAction : s.platformApiReplaceAction,
@@ -1015,16 +1068,19 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
         title: Text(s.platformApiDelete),
         content: Text(s.platformApiDeleteConfirm(entry.api.name)),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(s.cancel),
           ),
-          FilledButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: AppColors.error,
             onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            child: Text(
+              s.delete,
+              style: const TextStyle(color: CupertinoColors.white),
             ),
-            child: Text(s.delete),
           ),
         ],
       ),
@@ -1137,12 +1193,14 @@ class _ImportPlatformTile extends StatelessWidget {
       if (title != api.name) api.name,
       s.platformApiCallsCount(api.calls.length),
     ].join(' · ');
-    return CheckboxListTile(
-      value: checked,
-      onChanged: (value) => onChanged(value ?? false),
-      dense: true,
-      controlAffinity: ListTileControlAffinity.leading,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+    return CupertinoListTile(
+      onTap: () => onChanged(!checked),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      leading: CupertinoCheckbox(
+        value: checked,
+        activeColor: AppColors.accentOf(context),
+        onChanged: (value) => onChanged(value ?? false),
+      ),
       // 「替换现有」标注紧跟平台名：它是这个平台自身的属性，和副标题里
       // 的「全名 · 接口数」不是一回事，挤在一行里互相抢注意力。
       title: Row(
@@ -1181,14 +1239,14 @@ class _ImportPlatformTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(fontSize: 11.5, color: AppColors.mutedText(context)),
       ),
-      secondary: ReorderableDragStartListener(
+      trailing: ReorderableDragStartListener(
         index: index,
         child: Padding(
           // 命中区放宽一点：图标配窄边距时手指经常擦边抓空，
           // 拖动排序变成要瞄准的苦差事。
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Icon(
-            Icons.drag_handle_rounded,
+            CupertinoIcons.line_horizontal_3,
             size: 22,
             color: AppColors.mutedText(context),
           ),
@@ -1244,53 +1302,50 @@ class _PlatformChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = platformBrandColor(context, api.platformId);
     final fill = platformBrandFill(api.platformId);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: selected ? fill : AppColors.card(context),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected
-                  ? fill
-                  : AppColors.cardBorder(context).withValues(alpha: 0.7),
-            ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? fill : AppColors.card(context),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected
+                ? fill
+                : AppColors.cardBorder(context).withValues(alpha: 0.7),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 有图标用图标，没有才退回品牌色点。
-              if (api.iconUrl.isEmpty) ...[
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: selected ? Colors.white : brand,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 7),
-              ] else ...[
-                PlatformIcon(url: api.iconUrl, size: 16),
-                const SizedBox(width: 7),
-              ],
-              Text(
-                api.shortName,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected
-                      ? Colors.white
-                      : AppColors.onScaffold(context),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 有图标用图标，没有才退回品牌色点。
+            if (api.iconUrl.isEmpty) ...[
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: selected ? CupertinoColors.white : brand,
+                  shape: BoxShape.circle,
                 ),
               ),
+              const SizedBox(width: 7),
+            ] else ...[
+              PlatformIcon(url: api.iconUrl, size: 16),
+              const SizedBox(width: 7),
             ],
-          ),
+            Text(
+              api.shortName,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected
+                    ? CupertinoColors.white
+                    : AppColors.onScaffold(context),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1377,45 +1432,42 @@ class _PlatformSummary extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               border: Border.fromBorderSide(AppGlass.hairline(context)),
             ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _SummaryAction(
-                    icon: Icons.system_update_alt_rounded,
-                    label: s.update,
-                    color: accent,
-                    busy: updating,
-                    onPressed: onUpdate,
-                  ),
-                  _actionDivider(context),
-                  _SummaryAction(
-                    icon: Icons.swap_horiz_rounded,
-                    label: s.platformApiReplace,
-                    onPressed: onReplace,
-                  ),
-                  _actionDivider(context),
-                  _SummaryAction(
-                    icon: Icons.file_upload_outlined,
-                    label: s.export,
-                    onPressed: onExport,
-                  ),
-                  _actionDivider(context),
-                  _SummaryAction(
-                    icon: Icons.edit_outlined,
-                    label: s.edit,
-                    onPressed: onEdit,
-                  ),
-                  _actionDivider(context),
-                  _SummaryAction(
-                    icon: Icons.delete_outline_rounded,
-                    label: s.delete,
-                    color: AppColors.error,
-                    onPressed: onDelete,
-                  ),
-                ],
-              ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SummaryAction(
+                  icon: CupertinoIcons.arrow_down_circle,
+                  label: s.update,
+                  color: accent,
+                  busy: updating,
+                  onPressed: onUpdate,
+                ),
+                _actionDivider(context),
+                _SummaryAction(
+                  icon: CupertinoIcons.arrow_right_arrow_left,
+                  label: s.platformApiReplace,
+                  onPressed: onReplace,
+                ),
+                _actionDivider(context),
+                _SummaryAction(
+                  icon: CupertinoIcons.arrow_up_doc,
+                  label: s.export,
+                  onPressed: onExport,
+                ),
+                _actionDivider(context),
+                _SummaryAction(
+                  icon: CupertinoIcons.pencil,
+                  label: s.edit,
+                  onPressed: onEdit,
+                ),
+                _actionDivider(context),
+                _SummaryAction(
+                  icon: CupertinoIcons.trash,
+                  label: s.delete,
+                  color: AppColors.error,
+                  onPressed: onDelete,
+                ),
+              ],
             ),
           ),
         ],
@@ -1451,7 +1503,7 @@ class _PlatformSummary extends StatelessWidget {
           fontSize: 16,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.4,
-          color: Colors.white,
+          color: CupertinoColors.white,
         ),
       ),
     );
@@ -1498,7 +1550,8 @@ class _SummaryAction extends StatelessWidget {
         ? color ?? AppColors.secondaryText(context)
         : AppColors.mutedText(context).withValues(alpha: 0.55);
     return Expanded(
-      child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: enabled ? onPressed : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 9),
@@ -1510,7 +1563,7 @@ class _SummaryAction extends StatelessWidget {
                 width: 17,
                 height: 17,
                 child: busy
-                    ? CircularProgressIndicator(strokeWidth: 2, color: tint)
+                    ? CupertinoActivityIndicator(radius: 8, color: tint)
                     : Icon(icon, size: 17, color: tint),
               ),
               const SizedBox(height: 4),
@@ -1588,12 +1641,14 @@ class _ImportOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.card(context),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.card(context),
+          borderRadius: BorderRadius.circular(14),
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
@@ -1662,7 +1717,8 @@ class _ApiCallCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: onToggle,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(13, 12, 10, 12),
@@ -1696,8 +1752,8 @@ class _ApiCallCard extends StatelessWidget {
                   ),
                   Icon(
                     expanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
+                        ? CupertinoIcons.chevron_up
+                        : CupertinoIcons.chevron_down,
                     size: 20,
                     color: AppColors.mutedText(context),
                   ),
@@ -1773,7 +1829,7 @@ class _CallDetails extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Divider(
+          CupertinoDivider(
             height: 1,
             color: AppColors.cardBorder(context).withValues(alpha: 0.5),
           ),
@@ -1883,13 +1939,27 @@ class _CallDetails extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              TextButton.icon(
+              CupertinoButton(
                 onPressed: onCopy,
-                icon: const Icon(Icons.copy_rounded, size: 15),
-                label: Text(s.platformApiCopyCall),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: const Size(0, 30),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      CupertinoIcons.doc_on_doc,
+                      size: 15,
+                      color: AppColors.accentOf(context),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      s.platformApiCopyCall,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.accentOf(context),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -1944,7 +2014,7 @@ class _CodeBox extends StatelessWidget {
         color: AppColors.fill(context),
         borderRadius: BorderRadius.circular(9),
       ),
-      child: SelectableText(
+      child: Text(
         text,
         style: TextStyle(
           fontSize: 11.5,
@@ -1986,7 +2056,7 @@ class _LabelValue extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: SelectableText(
+            child: Text(
               value,
               style: TextStyle(
                 fontSize: 11.5,
@@ -2031,7 +2101,7 @@ class _KeyValueTable extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: SelectableText(
+                  child: Text(
                     _displayValue(entry.value),
                     style: TextStyle(
                       fontSize: 11.5,

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../l10n/app_strings.dart';
@@ -12,6 +12,7 @@ import '../../../core/widgets/adaptive_song_list.dart';
 import '../../../core/widgets/artwork_image.dart';
 import '../../../core/widgets/card_play_button.dart';
 import '../../../core/widgets/favorite_button.dart';
+import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/frosted_tab_header.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
@@ -97,24 +98,21 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
         RootShellLayout.usesSideNavigationOf(context) ||
         (widget.standalone && wideViewport);
     void openSettings() => showLeaderboardSettingsSheet(context);
-    return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: widget.standalone,
-        appBar: widget.standalone
-            ? KoyzePageAppBar(
-                title: s.charts,
-                actions: [
-                  IconButton(
-                    icon: const Icon(Icons.dashboard_customize_rounded),
-                    tooltip: s.chartSettings,
-                    onPressed: openSettings,
-                  ),
-                ],
-              )
-            : null,
-        body: LayoutBuilder(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: widget.standalone
+          ? KoyzePageAppBar(
+              title: s.charts,
+              actions: [
+                FxIconButton(
+                  icon: const Icon(CupertinoIcons.square_grid_2x2),
+                  tooltip: s.chartSettings,
+                  onPressed: openSettings,
+                ),
+              ],
+            )
+          : null,
+      child: LayoutBuilder(
           builder: (context, constraints) {
             final isUltraWide = isUltraWideCockpitOf(context);
             final contentWidth = isLandscapeShell
@@ -142,7 +140,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
                           ),
                         ),
                         error: (error, _) => EmptyWidget(
-                          icon: Icons.error_outline_rounded,
+                          icon: CupertinoIcons.exclamationmark_circle,
                           iconColor: AppColors.error,
                           message: S.of(context).loadSongsFailed,
                           subtitle: '$error',
@@ -153,7 +151,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
                         data: (categories) {
                           if (categories.isEmpty) {
                             return EmptyWidget(
-                              icon: Icons.leaderboard_outlined,
+                              icon: CupertinoIcons.chart_bar,
                               message: S.of(context).noChartData,
                             );
                           }
@@ -218,7 +216,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
                           title: s.charts,
                           actions: [
                             FrostedHeaderButton(
-                              icon: Icons.dashboard_customize_rounded,
+                              icon: CupertinoIcons.square_grid_2x2,
                               label: s.chartSettingsShort,
                               semanticLabel: s.chartSettings,
                               onTap: openSettings,
@@ -232,7 +230,6 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
             );
           },
         ),
-      ),
     );
   }
 
@@ -490,7 +487,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
                     ),
                     const Spacer(),
                     FrostedHeaderButton(
-                      icon: Icons.dashboard_customize_rounded,
+                      icon: CupertinoIcons.square_grid_2x2,
                       label: S.of(context).chartSettingsShort,
                       semanticLabel: S.of(context).chartSettings,
                       onTap: () => showLeaderboardSettingsSheet(context),
@@ -1055,7 +1052,7 @@ class _HeroCollage extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
+            color: CupertinoColors.black.withValues(alpha: 0.22),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -1151,8 +1148,8 @@ class _HalfChartCard extends ConsumerWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Colors.black.withValues(alpha: 0.52),
-                        Colors.transparent,
+                        CupertinoColors.black.withValues(alpha: 0.52),
+                        const Color(0x00000000),
                       ],
                     ),
                   ),
@@ -1172,8 +1169,8 @@ class _HalfChartCard extends ConsumerWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.68),
+                        const Color(0x00000000),
+                        CupertinoColors.black.withValues(alpha: 0.68),
                       ],
                     ),
                   ),
@@ -1194,7 +1191,7 @@ class _HalfChartCard extends ConsumerWidget {
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.1,
                   height: 1.2,
-                  color: Colors.white,
+                  color: CupertinoColors.white,
                   shadows: [_overlayTextShadow],
                 ),
               ),
@@ -1223,7 +1220,7 @@ class _HalfChartCard extends ConsumerWidget {
                           fontSize: 10.5,
                           height: 1.2,
                           fontWeight: FontWeight.w400,
-                          color: Colors.white.withValues(alpha: 0.78),
+                          color: CupertinoColors.white.withValues(alpha: 0.78),
                           shadows: const [_overlayTextShadow],
                         ),
                       ),
@@ -1316,8 +1313,8 @@ class _PlaceholderChartCard extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Colors.black.withValues(alpha: 0.52),
-                        Colors.transparent,
+                        CupertinoColors.black.withValues(alpha: 0.52),
+                        const Color(0x00000000),
                       ],
                     ),
                   ),
@@ -1336,8 +1333,8 @@ class _PlaceholderChartCard extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.68),
+                        const Color(0x00000000),
+                        CupertinoColors.black.withValues(alpha: 0.68),
                       ],
                     ),
                   ),
@@ -1357,7 +1354,7 @@ class _PlaceholderChartCard extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.1,
                   height: 1.2,
-                  color: Colors.white,
+                  color: CupertinoColors.white,
                   shadows: [_overlayTextShadow],
                 ),
               ),
@@ -1375,7 +1372,7 @@ class _PlaceholderChartCard extends StatelessWidget {
                   fontSize: 10.5,
                   height: 1.2,
                   fontWeight: FontWeight.w400,
-                  color: Colors.white.withValues(alpha: 0.78),
+                  color: CupertinoColors.white.withValues(alpha: 0.78),
                   shadows: const [_overlayTextShadow],
                 ),
               ),
@@ -1388,12 +1385,12 @@ class _PlaceholderChartCard extends StatelessWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.black.withValues(alpha: 0.35),
+                  color: CupertinoColors.black.withValues(alpha: 0.35),
                 ),
                 child: Icon(
-                  Icons.tune_rounded,
+                  CupertinoIcons.slider_horizontal_3,
                   size: 18,
-                  color: Colors.white.withValues(alpha: 0.95),
+                  color: CupertinoColors.white.withValues(alpha: 0.95),
                 ),
               ),
             ),
@@ -1708,9 +1705,9 @@ class _TilePlayButton extends ConsumerWidget {
     final background = isNowPlaying
         ? accent
         : onOverlay
-        ? Colors.black.withValues(alpha: 0.35)
+        ? CupertinoColors.black.withValues(alpha: 0.35)
         : onColor.withValues(alpha: 0.06);
-    final iconColor = isNowPlaying || onOverlay ? Colors.white : onColor;
+    final iconColor = isNowPlaying || onOverlay ? CupertinoColors.white : onColor;
     return CardPlayButton(
       size: diameter,
       tooltip: isNowPlaying
@@ -1723,13 +1720,13 @@ class _TilePlayButton extends ConsumerWidget {
           ? _NowPlayingSpin(
               spinning: isPlaying,
               child: Icon(
-                Icons.music_note_rounded,
-                color: Colors.white,
+                CupertinoIcons.music_note,
+                color: CupertinoColors.white,
                 size: diameter * 0.62,
               ),
             )
           : Icon(
-              Icons.play_arrow_rounded,
+              CupertinoIcons.play_fill,
               color: iconColor,
               size: diameter * 0.78,
             ),
@@ -1943,7 +1940,7 @@ class _PlatformTab extends StatelessWidget {
               url: iconUrl,
               size: iconSize,
               fallback: Icon(
-                Icons.music_note_rounded,
+                CupertinoIcons.music_note,
                 size: iconSize,
                 color: selected
                     ? onTint
@@ -2004,8 +2001,8 @@ class _PlatformTab extends StatelessWidget {
   Color _textOnTint(BuildContext context, Color tint) {
     final blended = Color.alphaBlend(tint, AppColors.scaffold(context));
     final white = 1.05 / (blended.computeLuminance() + 0.05);
-    if (white >= 4.5) return Colors.white;
-    return Color.lerp(platformBrandFill(platform), Colors.black, 0.62)!;
+    if (white >= 4.5) return CupertinoColors.white;
+    return Color.lerp(platformBrandFill(platform), CupertinoColors.black, 0.62)!;
   }
 }
 
@@ -2073,7 +2070,7 @@ class _PlatformTabsHeader extends SliverPersistentHeaderDelegate {
                 ListenableBuilder(
                   listenable: GlassEffectConfig.surfaceBlurListenable,
                   builder: (context, _) {
-                    final canvas = Theme.of(context).scaffoldBackgroundColor;
+                    final canvas = AppColors.scaffold(context);
                     // 不模糊时彻底挡住榜单文字；模糊时压低封面明暗对平台名的影响。
                     if (!GlassEffectConfig.userBlurEnabled) {
                       return ColoredBox(color: canvas);
@@ -2173,7 +2170,7 @@ class _LeaderboardPlaceholder extends StatelessWidget {
     final baseColor = palette[(seed + variant) % palette.length];
     final accentColor = palette[(seed + variant + 1) % palette.length];
     final highlightColor = Color.alphaBlend(
-      Colors.white.withValues(alpha: 0.24),
+      CupertinoColors.white.withValues(alpha: 0.24),
       baseColor,
     );
 
@@ -2207,8 +2204,8 @@ class _LeaderboardPlaceholder extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    Colors.white.withValues(alpha: 0.3),
-                    Colors.white.withValues(alpha: 0),
+                    CupertinoColors.white.withValues(alpha: 0.3),
+                    CupertinoColors.white.withValues(alpha: 0),
                   ],
                 ),
               ),
@@ -2216,8 +2213,8 @@ class _LeaderboardPlaceholder extends StatelessWidget {
           ),
           Center(
             child: Icon(
-              Icons.bar_chart_rounded,
-              color: Colors.white.withValues(alpha: 0.94),
+              CupertinoIcons.chart_bar_fill,
+              color: CupertinoColors.white.withValues(alpha: 0.94),
               size: iconSize,
               shadows: const [
                 Shadow(
@@ -2319,16 +2316,10 @@ class LeaderboardDetailScreenById extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final songsAsync = ref.watch(leaderboardSongsProvider(id));
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-      ),
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        // 列表可滚动到栏内部（栏高度不变），顶栏磨砂才可见。
-        extendBodyBehindAppBar: true,
-        appBar: KoyzePageAppBar(title: name),
-        body: songsAsync.when(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(title: name),
+      child: songsAsync.when(
           loading: () => ShellContentFrame(
             maxWidth: 1180,
             child: SingleChildScrollView(
@@ -2338,7 +2329,7 @@ class LeaderboardDetailScreenById extends ConsumerWidget {
             ),
           ),
           error: (e, _) => EmptyWidget(
-            icon: Icons.error_outline_rounded,
+            icon: CupertinoIcons.exclamationmark_circle,
             iconColor: AppColors.error,
             message: S.of(context).loadSongsFailed,
             subtitle: '$e',
@@ -2348,7 +2339,7 @@ class LeaderboardDetailScreenById extends ConsumerWidget {
           data: (songs) {
             if (songs.isEmpty) {
               return EmptyWidget(
-                icon: Icons.music_off_rounded,
+                icon: CupertinoIcons.music_note,
                 message: S.of(context).noSongData,
               );
             }
@@ -2391,7 +2382,6 @@ class LeaderboardDetailScreenById extends ConsumerWidget {
             );
           },
         ),
-      ),
     );
   }
 }

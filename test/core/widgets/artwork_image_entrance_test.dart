@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/artwork_image.dart';
 
@@ -12,15 +12,13 @@ void main() {
   });
 
   Widget app({required bool defer}) {
-    return MaterialApp(
+    return CupertinoApp(
       home: Builder(
-        builder: (context) => Scaffold(
-          body: Center(
-            child: TextButton(
+        builder: (context) => CupertinoPageScaffold(child: Center(
+            child: CupertinoButton(
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => Scaffold(
-                    body: Center(
+                CupertinoPageRoute<void>(
+                  builder: (_) => CupertinoPageScaffold(child: Center(
                       child: SizedBox(
                         width: 48,
                         height: 48,
@@ -51,12 +49,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
 
     expect(find.byType(Image), findsNothing);
-    expect(find.byIcon(Icons.music_note_rounded), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.music_note), findsOneWidget);
 
     await tester.pumpAndSettle();
 
     expect(find.byType(Image), findsOneWidget);
-    expect(find.byIcon(Icons.music_note_rounded), findsNothing);
+    expect(find.byIcon(CupertinoIcons.music_note), findsNothing);
   });
 
   testWidgets('deferDuringEntrance: false 时立刻建 Image', (tester) async {
@@ -72,9 +70,8 @@ void main() {
 
   testWidgets('不在路由里时立刻建 Image', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: Center(
             child: SizedBox(
               width: 48,
               height: 48,

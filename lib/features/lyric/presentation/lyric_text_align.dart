@@ -4,7 +4,7 @@
 // 却是另一个样子。索引与 LyricTextAlignNotifier 的常量一一对应：
 // 0 靠左 / 1 居中 / 2 靠右；越界值退回靠左（默认值），不崩溃。
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 /// 普通 Text 行（歌词行、翻译行、预览行）用的对齐。
 TextAlign lyricTextAlignOf(int index) => switch (index) {

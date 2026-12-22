@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_theme_mode.dart';
 import '../../lyric/presentation/lyric_provider.dart';
 import '../../settings/presentation/settings_provider.dart';
 import '../presentation/player_provider.dart';

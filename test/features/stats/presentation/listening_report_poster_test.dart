@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/stats/data/play_history_store.dart';
 import 'package:koyze/features/stats/presentation/listening_report_poster.dart';
@@ -7,16 +7,12 @@ import 'package:koyze/l10n/generated/app_localizations.dart';
 /// 海报会被导出成 1080×1920 的 PNG，画错之后用户保存下来的图修不回来。
 /// 这里钉住最容易悄悄回归的两类问题：继承外层下划线、时段条超出卡片。
 Widget _host(ListeningReportData data) {
-  return MaterialApp(
+  return CupertinoApp(
     locale: const Locale('zh'),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    theme: ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1DB954)),
-    ),
-    home: Scaffold(
-      body: Center(
+    theme: const CupertinoThemeData(primaryColor: Color(0xFF1DB954)),
+    home: CupertinoPageScaffold(child: Center(
         child: DefaultTextStyle(
           style: const TextStyle(
             decoration: TextDecoration.underline,

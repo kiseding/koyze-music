@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -154,11 +154,13 @@ class _PlexPinDialogState extends State<_PlexPinDialog> {
       ),
       actions: [
         if (_error != null)
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: _start,
             child: Text(S.of(context).retry),
           ),
-        TextButton(
+        CupertinoButton(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           onPressed: () => Navigator.of(context).pop(),
           child: Text(S.of(context).cancel),
         ),

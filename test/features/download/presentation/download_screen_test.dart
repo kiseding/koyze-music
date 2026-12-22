@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/download/domain/download_task.dart';
@@ -28,13 +28,13 @@ void main() {
               ),
           ]),
         ],
-        child: const MaterialApp(home: DownloadScreen()),
+        child: const CupertinoApp(home: DownloadScreen()),
       ),
     );
     await tester.pumpAndSettle();
     final scroll = find.byType(CustomScrollView);
     final task = find.text('Track 0');
-    final barBottom = tester.getBottomLeft(find.byType(AppBar)).dy;
+    final barBottom = tester.getBottomLeft(find.byType(CupertinoNavigationBar)).dy;
     expect(tester.getTopLeft(scroll).dy, 0);
     expect(tester.getTopLeft(task).dy, greaterThan(barBottom));
 

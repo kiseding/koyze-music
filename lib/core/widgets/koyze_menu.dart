@@ -1,11 +1,66 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../motion/motion_tokens.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
+import 'cupertino_kit.dart';
+import 'fx_icon_button.dart';
+
+/// 纯 Cupertino 菜单项抽象基类。
+abstract class PopupMenuEntry<T> {
+  const PopupMenuEntry({this.key});
+  final Key? key;
+}
+
+/// 纯 Cupertino 菜单项。
+class PopupMenuItem<T> extends PopupMenuEntry<T> {
+  const PopupMenuItem({
+    super.key,
+    this.value,
+    this.onTap,
+    this.enabled = true,
+    this.height = 44,
+    this.padding,
+    required this.child,
+  });
+
+  final T? value;
+  final VoidCallback? onTap;
+  final bool enabled;
+  final double height;
+  final EdgeInsets? padding;
+  final Widget? child;
+}
+
+/// 带勾选状态的纯 Cupertino 菜单项。
+class CheckedPopupMenuItem<T> extends PopupMenuItem<T> {
+  const CheckedPopupMenuItem({
+    super.key,
+    super.value,
+    this.checked = false,
+    super.enabled = true,
+    super.padding,
+    super.height = 44,
+    super.onTap,
+    required super.child,
+  });
+
+  final bool checked;
+}
+
+/// 纯 Cupertino 菜单分割线。
+class PopupMenuDivider extends PopupMenuEntry<Never> {
+  const PopupMenuDivider({super.key, this.height = 11});
+  final double height;
+}
+
+typedef PopupMenuItemBuilder<T> =
+    List<PopupMenuEntry<T>> Function(BuildContext context);
+typedef PopupMenuItemSelected<T> = void Function(T value);
 
 /// Koyze 的锚点菜单按钮。
 ///
@@ -83,24 +138,26 @@ class _KoyzePopupMenuButtonState<T> extends State<KoyzePopupMenuButton<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final tooltip =
-        widget.tooltip ?? MaterialLocalizations.of(context).moreButtonTooltip;
-    final iconButton = IconButton(
+    final tooltip = widget.tooltip ?? 'More';
+    final iconButton = FxIconButton(
       tooltip: tooltip,
       onPressed: widget.enabled ? _show : null,
       padding: widget.padding,
       constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       iconSize: widget.iconSize,
-      icon: widget.icon ?? const Icon(Icons.more_vert_rounded),
+      icon: widget.icon ?? const Icon(CupertinoIcons.ellipsis),
     );
     final trigger = widget.child == null
         ? iconButton
-        : Tooltip(
+        : CupertinoTooltip(
             message: tooltip,
-            child: InkWell(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: widget.enabled ? _show : null,
-              borderRadius: BorderRadius.circular(widget.anchorRadius ?? 24),
-              child: widget.child,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(widget.anchorRadius ?? 24),
+                child: widget.child,
+              ),
             ),
           );
     // The modal barrier owns dismissal while open; the original anchor stays
@@ -131,7 +188,7 @@ Future<T?> showKoyzeMenu<T>({
     anchorRadius: anchorRadius ?? anchor.shortestSide / 2,
     media: MediaQuery.of(context),
     themes: InheritedTheme.capture(from: context, to: navigator.context),
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierLabel: CupertinoLocalizations.of(context).modalBarrierDismissLabel,
   );
   final result = await navigator.push<T>(route);
   await route.completed;
@@ -169,7 +226,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
   bool get barrierDismissible => true;
 
   @override
-  Color? get barrierColor => Colors.transparent;
+  Color? get barrierColor => const Color(0x00000000);
 
   @override
   Duration get transitionDuration => media.disableAnimations
@@ -233,7 +290,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
                       animation.value,
                     );
                     final clipper = _KoyzeMenuClipper(geometry, progress);
-                    final scheme = Theme.of(context).colorScheme;
+                    final shadowColor = CupertinoColors.black;
                     final reveal = const Interval(
                       0.18,
                       0.78,
@@ -243,7 +300,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
                       key: const ValueKey('koyze-menu-morph-surface'),
                       painter: _KoyzeMenuShadow(
                         clipper,
-                        scheme.shadow,
+                        shadowColor,
                         progress,
                       ),
                       foregroundPainter: _KoyzeMenuBorder(
@@ -275,13 +332,10 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
                           border: const Border.fromBorderSide(BorderSide.none),
                           boxShadow: const <BoxShadow>[],
                           clipContent: false,
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: IgnorePointer(
-                              ignoring:
-                                  animation.status != AnimationStatus.completed,
-                              child: Opacity(opacity: reveal, child: child),
-                            ),
+                          child: IgnorePointer(
+                            ignoring:
+                                animation.status != AnimationStatus.completed,
+                            child: Opacity(opacity: reveal, child: child),
                           ),
                         ),
                       ),
@@ -344,7 +398,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
     return [
       for (final item in items)
         if (item is PopupMenuDivider)
-          const Divider(height: 11, indent: 12, endIndent: 12)
+          const CupertinoDivider(height: 11, indent: 12, endIndent: 12)
         else if (item is PopupMenuItem<T>)
           _KoyzeMenuTile<T>(
             key: item.key,
@@ -383,77 +437,53 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final accent = AppColors.accentOf(context);
+    final primaryText = AppColors.onScaffold(context);
+    final mutedText = AppColors.secondaryText(context);
     final content = item.child;
-    final tile = content is ListTile ? content : null;
     return Semantics(
       selected: selected,
       enabled: item.enabled,
       button: true,
-      child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        autofocus: autofocus,
-        borderRadius: BorderRadius.circular(14),
         child: AnimatedContainer(
           duration: motionDuration(context, MotionDuration.micro),
           curve: MotionCurve.easeOut,
-          constraints: BoxConstraints(minHeight: math.max(48, item.height)),
+          constraints: BoxConstraints(minHeight: math.max(44, item.height)),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: selected ? scheme.primary.withValues(alpha: 0.10) : null,
+            color: selected ? accent.withValues(alpha: 0.10) : null,
             borderRadius: BorderRadius.circular(14),
           ),
           child: Opacity(
             opacity: item.enabled ? 1 : 0.42,
             child: IconTheme.merge(
-              data: IconThemeData(color: scheme.onSurfaceVariant, size: 21),
+              data: IconThemeData(color: mutedText, size: 21),
               child: DefaultTextStyle.merge(
                 style: _menuLabelStyle.copyWith(
-                  color: scheme.onSurface,
+                  color: primaryText,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
                 child: Row(
                   children: [
-                    if (tile?.leading != null) ...[
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: scheme.primary.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Center(child: tile!.leading),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
                     Expanded(
-                      child: tile == null
-                          // 菜单宽度是按这一行量出来的，这里再兜一层单行省略：
-                          // 万一字体量宽差一点，也是截断而不是折成两行。
-                          ? DefaultTextStyle.merge(
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                              child: content ?? const SizedBox.shrink(),
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                tile.title ?? const SizedBox.shrink(),
-                                if (tile.subtitle != null) tile.subtitle!,
-                              ],
-                            ),
+                      child: DefaultTextStyle.merge(
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        child: content ?? const SizedBox.shrink(),
+                      ),
                     ),
                     if (selected) ...[
                       const SizedBox(width: 8),
                       Icon(
-                        Icons.check_rounded,
-                        color: scheme.primary,
+                        CupertinoIcons.checkmark,
+                        color: accent,
                         size: 19,
                       ),
-                    ] else if (tile?.trailing != null)
-                      tile!.trailing!,
+                    ],
                   ],
                 ),
               ),

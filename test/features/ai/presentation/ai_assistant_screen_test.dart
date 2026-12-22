@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -20,7 +20,10 @@ void main() {
     addTearDown(tester.view.reset);
     final router = GoRouter(
       routes: [
-        GoRoute(path: '/', builder: (_, _) => const Scaffold()),
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const CupertinoPageScaffold(child: SizedBox.shrink()),
+        ),
         GoRoute(
           path: '/ai-assistant',
           builder: (_, _) => const AiAssistantScreen(),
@@ -35,7 +38,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: _container(),
-        child: MaterialApp.router(
+        child: CupertinoApp.router(
           locale: const Locale('en'),
           routerConfig: router,
         ),
@@ -45,28 +48,28 @@ void main() {
     final chat = router.push<void>('/ai-assistant');
     await tester.pumpAndSettle();
 
-    final back = tester.getRect(find.byType(BackButton));
+    final back = tester.getRect(find.byType(CupertinoNavigationBarBackButton));
     final title = tester.getRect(find.text('AI assistant'));
     final status = tester.getRect(
       find.descendant(
-        of: find.byType(AppBar),
+        of: find.byType(CupertinoNavigationBar),
         matching: find.text('Configure the AI endpoint first'),
       ),
     );
     expect(title.left - back.right, inInclusiveRange(0, 8));
     expect(status.left, closeTo(title.left + 10, 1)); // 状态圆点与间距
     expect(status.top, greaterThanOrEqualTo(title.bottom));
-    final add = tester.getCenter(find.byIcon(Icons.add_comment_outlined));
-    final tasks = find.byIcon(Icons.schedule_rounded);
-    final settings = tester.getCenter(find.byIcon(Icons.tune_rounded));
+    final add = tester.getCenter(find.byIcon(CupertinoIcons.chat_bubble_text));
+    final tasks = find.byIcon(CupertinoIcons.clock_fill);
+    final settings = tester.getCenter(find.byIcon(CupertinoIcons.slider_horizontal_3));
     expect(tester.getCenter(tasks).dx, closeTo((add.dx + settings.dx) / 2, 1));
     await tester.tap(tasks);
     await tester.pumpAndSettle();
     expect(find.byType(AiSchedulesScreen), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byType(CupertinoNavigationBarBackButton));
     await tester.pumpAndSettle();
     expect(find.text('AI assistant'), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byType(CupertinoNavigationBarBackButton));
     await tester.pumpAndSettle();
     await chat;
   });
@@ -76,7 +79,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('en'),
           home: AiAssistantScreen(),
         ),
@@ -126,7 +129,7 @@ ProviderContainer _container([List<Override> extra = const []]) {
 
 Widget _app([List<Override> extra = const []]) => UncontrolledProviderScope(
   container: _container(extra),
-  child: const MaterialApp(locale: Locale('en'), home: AiAssistantScreen()),
+  child: const CupertinoApp(locale: Locale('en'), home: AiAssistantScreen()),
 );
 
 /// 固定返回一条失败回复，用来验气泡的文案。

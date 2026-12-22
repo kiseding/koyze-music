@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/storage/storage_service.dart';
@@ -118,7 +118,7 @@ void main() {
           ),
           localMusicLibraryProvider.overrideWith((ref) async => library),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -141,11 +141,11 @@ void main() {
     // 否则路径条会压着标题（修复前 y≈18，直接在栏底下）。
     expect(
       tester.getTopLeft(find.text(root)).dy,
-      greaterThanOrEqualTo(kToolbarHeight),
+      greaterThanOrEqualTo(kMinInteractiveDimensionCupertino),
     );
     expect(
       tester.getTopLeft(find.text('a.mp3')).dy,
-      greaterThan(kToolbarHeight),
+      greaterThan(kMinInteractiveDimensionCupertino),
     );
   });
 
@@ -153,7 +153,7 @@ void main() {
     await pumpScreen(tester);
 
     // 未选中时没有勾选标记，路径条上给的是「全选」。
-    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsNothing);
     expect(find.text('Select all'), findsOneWidget);
 
     await tester.tap(find.text('a.mp3'));
@@ -162,31 +162,31 @@ void main() {
     await tester.pumpAndSettle();
 
     // 多选的关键是「点了有反馈」——修复前只有一层几乎看不出的底纹。
-    expect(find.byIcon(Icons.check_circle_rounded), findsNWidgets(2));
+    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsNWidgets(2));
     expect(find.text('2 selected'), findsOneWidget);
 
     // 全选：三个文件全选上，子目录不算。
     await tester.tap(find.text('Select all'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check_circle_rounded), findsNWidgets(3));
+    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsNWidgets(3));
     expect(find.text('3 selected'), findsOneWidget);
     expect(find.text('Deselect all'), findsOneWidget);
 
     await tester.tap(find.text('Deselect all'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsNothing);
     expect(find.text('Select all'), findsOneWidget);
   });
 
   testWidgets('重命名对话框退场时不会用到已释放的 controller', (tester) async {
     await pumpScreen(tester);
 
-    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.tap(find.byIcon(CupertinoIcons.ellipsis).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'renamed.mp3');
+    await tester.enterText(find.byType(CupertinoTextField), 'renamed.mp3');
     await tester.tap(find.text('Save'));
 
     // 关键窗口：pop 之后对话框还在播退场动画，TextField 仍在树里。
@@ -200,7 +200,7 @@ void main() {
     expect(tester.takeException(), isNull);
     // 对话框确实关掉了（这里不查通知：通知由 AppNotificationHost 渲染，
     // 本用例的树里没挂它）。
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(CupertinoAlertDialog), findsNothing);
   });
 
   testWidgets('选中后再点一次取消，目录行只有文件夹图标', (tester) async {
@@ -208,15 +208,15 @@ void main() {
 
     await tester.tap(find.text('a.mp3'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsOneWidget);
 
     await tester.tap(find.text('a.mp3'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
+    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsNothing);
     // 动作栏随选中出现，取消后应消失。
     expect(find.text('1 selected'), findsNothing);
 
     // 目录行没有勾选圈，只有文件夹图标。
-    expect(find.byIcon(Icons.folder_rounded), findsWidgets);
+    expect(find.byIcon(CupertinoIcons.folder_fill), findsWidgets);
   });
 }

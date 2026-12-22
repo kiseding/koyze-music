@@ -3,7 +3,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,7 +109,7 @@ Future<void> _mount(
       key: _frameKey,
       child: UncontrolledProviderScope(
         container: container,
-        child: MaterialApp.router(
+        child: CupertinoApp.router(
           theme: brightness == Brightness.dark
               ? AppTheme.darkTheme()
               : AppTheme.lightTheme(),
@@ -164,7 +164,7 @@ Finder get _tabBackdrop => find.descendant(
 );
 
 Finder get _searchSurface => find.ancestor(
-  of: find.byType(TextField),
+  of: find.byType(CupertinoTextField),
   matching: find.byType(OrigoChromeSurface),
 );
 
@@ -253,7 +253,7 @@ void main() {
         expect(padding.top, headerRect.bottom + 68);
         expect(outermostViewport(tester), Offset.zero & _screen);
 
-        await tester.tap(find.byType(TextField));
+        await tester.tap(find.byType(CupertinoTextField));
         await tester.pump();
         expect(tester.testTextInput.isVisible, isTrue);
         const keyboardHeight = 280.0;
@@ -455,14 +455,14 @@ void main() {
     // 面板打开后的出厂值，先还原成默认的半档。
     GlassEffectConfig.setSurfaceBlur(GlassEffectConfig.defaultSurfaceBlur);
     await _mount(tester, playlists: _samplePlaylists());
-    final field = find.byType(TextField);
+    final field = find.byType(CupertinoTextField);
     final context = tester.element(field);
     final strings = S.of(context);
     unawaited(showGlassEffectSheet(context));
     await tester.pumpAndSettle();
 
     final sheet = find.byType(GlassEffectSheet);
-    final sliders = find.descendant(of: sheet, matching: find.byType(Slider));
+    final sliders = find.descendant(of: sheet, matching: find.byType(CupertinoSlider));
     expect(sliders, findsNWidgets(2));
     // 液态玻璃开关必须出现在这一面板里。测试环境没有背景着色器滤镜，它是
     // 置灰不可点的（IgnorePointer 包着），但看不见就等于这一档不存在——
@@ -557,7 +557,7 @@ void main() {
 
     await tester.tap(find.byTooltip(strings.clearSearch));
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    expect(tester.widget<CupertinoTextField>(field).controller!.text, isEmpty);
     expect(find.text('Sample 1'), findsOneWidget);
 
     final searchRect = tester.getRect(_searchSurface);

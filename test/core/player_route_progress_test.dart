@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/player_route_progress.dart';
 
@@ -30,9 +30,9 @@ void main() {
 
       final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           navigatorKey: navigatorKey,
-          home: const Scaffold(body: ColoredBox(color: shell)),
+          home: const CupertinoPageScaffold(child: ColoredBox(color: shell)),
         ),
       );
       await tester.pump();
@@ -78,7 +78,7 @@ class _PlayerLikeRoute extends PageRoute<void> {
   bool get barrierDismissible => true;
 
   @override
-  Color? get barrierColor => Colors.transparent;
+  Color? get barrierColor => const Color(0x00000000);
 
   @override
   String? get barrierLabel => null;

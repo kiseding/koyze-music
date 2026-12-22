@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/app_strings.dart';
 import '../motion/motion_tokens.dart';
+import 'cupertino_kit.dart';
 
 /// Compact play button with immediate, visible feedback for content cards.
 class CardPlayButton extends StatefulWidget {
@@ -165,7 +166,7 @@ class _CardPlayButtonState extends State<CardPlayButton>
         label: widget.tooltip ?? S.of(context).playAll,
         onTap: enabled ? _activate : null,
         child: ExcludeSemantics(
-          child: Tooltip(
+          child: CupertinoTooltip(
             message: widget.tooltip ?? S.of(context).playAll,
             child: button,
           ),

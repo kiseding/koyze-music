@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/performance/low_memory.dart';
 import 'package:koyze/core/theme/app_tokens.dart';
@@ -48,15 +48,14 @@ Widget _host(
   bool highContrast = false,
   bool disableAnimations = false,
 }) {
-  return MaterialApp(
+  return CupertinoApp(
     home: Builder(
       builder: (context) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
           highContrast: highContrast,
           disableAnimations: disableAnimations,
         ),
-        child: Scaffold(
-          body: Center(child: SizedBox(width: 320, height: 72, child: child)),
+        child: CupertinoPageScaffold(child: Center(child: SizedBox(width: 320, height: 72, child: child)),
         ),
       ),
     ),
@@ -133,8 +132,8 @@ void main() {
     testWidgets('染色直接取滑杆上的那一档', (tester) async {
       late Color fill;
       await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(brightness: Brightness.dark),
+        CupertinoApp(
+          theme: const CupertinoThemeData(brightness: Brightness.dark),
           home: Builder(
             builder: (context) {
               GlassEffectConfig.setSurfaceOpacity(0.55);

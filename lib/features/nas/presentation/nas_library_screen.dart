@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/fx_icon_button.dart';
@@ -48,14 +49,14 @@ class _NasLibraryScreenState extends ConsumerState<NasLibraryScreen> {
     final on = AppColors.onScaffold(context);
     final accent = AppColors.accentOf(context);
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: KoyzePageAppBar(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(
         title: kind.libraryTitle,
         actions: [
           FxIconButton(
             tooltip: S.of(context).connectionSettings,
-            icon: Icon(Icons.settings_outlined, color: on),
+            icon: Icon(CupertinoIcons.gear, color: on),
             onPressed: () => context.push(kind.settingsRoute),
           ),
           if (connected)
@@ -67,7 +68,7 @@ class _NasLibraryScreenState extends ConsumerState<NasLibraryScreen> {
                           ? S.of(context).scraping
                           : S.of(context).scrapeArtworkLyrics,
                       icon: Icon(
-                        Icons.auto_fix_high_outlined,
+                        CupertinoIcons.wand_stars,
                         color: _scraping ? accent : on,
                       ),
                       onPressed: _scraping ? null : () => _scrape(songs),
@@ -77,15 +78,14 @@ class _NasLibraryScreenState extends ConsumerState<NasLibraryScreen> {
           if (connected)
             FxIconButton(
               tooltip: S.of(context).refresh,
-              icon: Icon(Icons.refresh, color: on),
+              icon: Icon(CupertinoIcons.refresh, color: on),
               onPressed: _scraping
                   ? null
                   : () => ref.invalidate(nasLibrarySongsProvider(kind)),
             ),
         ],
       ),
-      extendBodyBehindAppBar: true,
-      body: NasLibraryScrollView(
+      child: NasLibraryScrollView(
         scrapeProgress: _scraping
             ? (done: _scrapeDone, total: _scrapeTotal)
             : null,
@@ -95,7 +95,7 @@ class _NasLibraryScreenState extends ConsumerState<NasLibraryScreen> {
               hasScrollBody: false,
               child: _empty(
                 context,
-                icon: Icons.cloud_off_outlined,
+                icon: CupertinoIcons.wifi_slash,
                 title: S.of(context).notConnected(kind.title),
                 subtitle: kind.settingsSubtitle,
                 actionLabel: S.of(context).goConnect,
@@ -120,7 +120,7 @@ class _NasLibraryScreenState extends ConsumerState<NasLibraryScreen> {
                 hasScrollBody: false,
                 child: _empty(
                   context,
-                  icon: Icons.error_outline,
+                  icon: CupertinoIcons.exclamationmark_circle,
                   title: S.of(context).loadSongsFailed,
                   subtitle: '$error',
                   actionLabel: S.of(context).retry,
@@ -133,7 +133,7 @@ class _NasLibraryScreenState extends ConsumerState<NasLibraryScreen> {
                     hasScrollBody: false,
                     child: _empty(
                       context,
-                      icon: Icons.library_music_outlined,
+                      icon: CupertinoIcons.music_albums,
                       title: S.of(context).noSongsOnServer,
                       subtitle: S.of(context).connectedHost(config.hostLabel),
                       actionLabel: S.of(context).refresh,
@@ -226,7 +226,7 @@ class _NasLibraryScreenState extends ConsumerState<NasLibraryScreen> {
   }) {
     return EmptyWidget(
       icon: icon,
-      iconColor: icon == Icons.error_outline
+      iconColor: icon == CupertinoIcons.exclamationmark_circle
           ? AppColors.error
           : const Color(0xFF38BDF8),
       message: title,
@@ -275,7 +275,7 @@ class NasLibraryScrollView extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      LinearProgressIndicator(
+                      CupertinoLinearProgress(
                         value: progress.total == 0
                             ? null
                             : progress.done / progress.total,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
@@ -51,7 +51,7 @@ Widget swipeToAddSong({
   controller: controller,
   margin: margin,
   actionLabel: S.of(context).addToPlaylist,
-  actionIcon: Icons.playlist_add_rounded,
+  actionIcon: CupertinoIcons.text_badge_plus,
   iconOnly: true,
   actionExtent: 64,
   actionColor: AppColors.accentOf(context),
@@ -180,7 +180,7 @@ class _PlaylistPickerContentState
                               width: 0.9,
                             ),
                           ),
-                          child: TextField(
+                          child: CupertinoTextField(
                             controller: _newPlaylistController,
                             focusNode: _newPlaylistFocus,
                             textInputAction: TextInputAction.done,
@@ -188,45 +188,32 @@ class _PlaylistPickerContentState
                               color: AppColors.onScaffold(context),
                               fontSize: 14.5,
                             ),
-                            decoration: InputDecoration(
-                              hintText: S.of(context).newPlaylistName,
-                              hintStyle: TextStyle(
-                                color: AppColors.mutedText(context),
-                                fontSize: 14.5,
-                              ),
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              errorBorder: InputBorder.none,
-                              disabledBorder: InputBorder.none,
-                              isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 13,
-                              ),
+                            placeholder: S.of(context).newPlaylistName,
+                            placeholderStyle: TextStyle(
+                              color: AppColors.mutedText(context),
+                              fontSize: 14.5,
                             ),
+                            decoration: null,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
                             onSubmitted: (_) async => _createAndAdd(),
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      TextButton(
+                      CupertinoButton(
                         onPressed: _createAndAdd,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(64, 44),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          backgroundColor: AppColors.accentOf(
-                            context,
-                          ).withValues(alpha: 0.14),
-                          foregroundColor: AppColors.accentOf(context),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
+                        minimumSize: const Size(64, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        color: AppColors.accentOf(
+                          context,
+                        ).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
                         child: Text(
                           S.of(context).create,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
+                            color: AppColors.accentOf(context),
                           ),
                         ),
                       ),
@@ -238,8 +225,8 @@ class _PlaylistPickerContentState
         ...userPlaylists.map(
           (playlist) => KoyzeSheetAction(
             icon: playlist.id == 'favorites'
-                ? Icons.favorite_rounded
-                : Icons.queue_music_rounded,
+                ? CupertinoIcons.heart_fill
+                : CupertinoIcons.list_bullet,
             label: S
                 .of(context)
                 .builtinPlaylistName(playlist.id, playlist.name),
@@ -261,37 +248,33 @@ class _PlaylistPickerContentState
       label: _showCreateField
           ? S.of(context).collapseNewPlaylist
           : S.of(context).newPlaylist,
-      child: Material(
-        type: MaterialType.transparency,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            final shouldShow = !_showCreateField;
-            setState(() => _showCreateField = shouldShow);
-            if (shouldShow) {
-              requestTextInput(
-                _newPlaylistFocus,
-                initialDelay: const Duration(milliseconds: 220),
-                retryDelay: const Duration(milliseconds: 180),
-              );
-            }
-          },
-          child: Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: accent.withValues(
-                alpha: AppColors.isDark(context) ? 0.20 : 0.13,
-              ),
-              shape: BoxShape.circle,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          final shouldShow = !_showCreateField;
+          setState(() => _showCreateField = shouldShow);
+          if (shouldShow) {
+            requestTextInput(
+              _newPlaylistFocus,
+              initialDelay: const Duration(milliseconds: 220),
+              retryDelay: const Duration(milliseconds: 180),
+            );
+          }
+        },
+        child: Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: accent.withValues(
+              alpha: AppColors.isDark(context) ? 0.20 : 0.13,
             ),
-            child: Icon(
-              _showCreateField ? Icons.close_rounded : Icons.add_rounded,
-              size: 20,
-              color: accent,
-            ),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            _showCreateField ? CupertinoIcons.xmark : CupertinoIcons.add,
+            size: 20,
+            color: accent,
           ),
         ),
       ),

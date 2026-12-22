@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import 'app_colors.dart';
 import 'effect_policy.dart';
@@ -127,7 +127,7 @@ abstract final class AppGlass {
     return switch (style) {
       AppGlassStyle.chrome =>
         isDark ? const Color(0xFF1C1F25) : const Color(0xFFF7F7FB),
-      _ => isDark ? const Color(0xFF14161B) : Colors.white,
+      _ => isDark ? const Color(0xFF1C1C1E) : CupertinoColors.white,
     };
   }
 
@@ -153,7 +153,7 @@ abstract final class AppGlass {
     final base = tintBase(context, style: style);
     final isDark = AppColors.isDark(context);
     final lifted = emphasized
-        ? Color.lerp(base, Colors.white, isDark ? 0.05 : 0.14)!
+        ? Color.lerp(base, CupertinoColors.white, isDark ? 0.05 : 0.14)!
         : base;
     final (alpha, _) = overlayAlphas();
     return lifted.withValues(alpha: (alpha * alphaScale).clamp(0.0, 1.0));
@@ -170,7 +170,7 @@ abstract final class AppGlass {
     final isDark = AppColors.isDark(context);
     if (isDark) {
       return BorderSide(
-        color: Colors.white.withValues(alpha: emphasized ? 0.16 : 0.10),
+        color: CupertinoColors.white.withValues(alpha: emphasized ? 0.16 : 0.10),
         width: 0.8,
       );
     }
@@ -190,8 +190,8 @@ abstract final class AppGlass {
   }) {
     final isDark = AppColors.isDark(context);
     final color = isDark
-        ? Colors.black.withValues(alpha: emphasized ? 0.22 : 0.14)
-        : Colors.black.withValues(alpha: emphasized ? 0.10 : 0.06);
+        ? CupertinoColors.black.withValues(alpha: emphasized ? 0.22 : 0.14)
+        : CupertinoColors.black.withValues(alpha: emphasized ? 0.10 : 0.06);
     return [
       BoxShadow(
         color: color,
@@ -394,7 +394,7 @@ class GlassSurface extends StatelessWidget {
     // 玻璃是有底色的 DecoratedBox，ListTile 的水波纹要画在最近的 Material 上。
     // 不给它一层透明 Material，Flutter 会直接断言"ink 可能不可见"，而且点击
     // 反馈会被这层底色盖住。
-    final material = Material(type: MaterialType.transparency, child: content);
+    final material = content;
     // 圆角裁剪只在需要时加，见 [clipContent]。
     Widget clipped(Widget inner) => clipContent
         ? ClipRRect(

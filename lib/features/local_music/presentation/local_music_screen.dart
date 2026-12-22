@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -29,6 +29,7 @@ import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
 import 'package:koyze/features/settings/presentation/settings_section_card.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:koyze/router/app_routes.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
@@ -95,10 +96,10 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
       ],
     ].join(' · ');
 
-    return Scaffold(
-      appBar: KoyzePageAppBar(title: s.localMusicSettings),
-      extendBodyBehindAppBar: true,
-      body: ShellContentFrame(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(title: s.localMusicSettings),
+      child: ShellContentFrame(
         child: ListView(
           padding: koyzeAppBarContentPadding(
             context,
@@ -155,8 +156,8 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
   }) {
     final s = S.of(context);
     final accent = AppColors.accentOf(context);
-    final heading = InkWell(
-      borderRadius: BorderRadius.circular(12),
+    final heading = GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: hasSongs
           ? () => context.push(AppRoutes.playlistDetailUri('local'))
           : null,
@@ -170,7 +171,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(
-              Icons.library_music_rounded,
+              CupertinoIcons.music_albums_fill,
               color: AppColors.accentTextOf(context),
             ),
           ),
@@ -197,7 +198,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
           ),
           if (hasSongs)
             Icon(
-              Icons.chevron_right_rounded,
+              CupertinoIcons.chevron_right,
               color: AppColors.mutedText(context),
               semanticLabel: s.openLocalPlaylist,
             ),
@@ -235,9 +236,9 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
             ),
           ),
           if (_busy || _lastResult != null) _buildFeedback(context),
-          Divider(height: 1, color: AppColors.hairline(context)),
+          CupertinoDivider(height: 1, color: AppColors.hairline(context)),
           LocalMusicSettingsRow(
-            icon: Icons.refresh_rounded,
+            icon: CupertinoIcons.refresh,
             title: s.rescanEntryTitle,
             subtitle: s.rescanEntrySubtitle,
             enabled: !_busy,
@@ -245,14 +246,14 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
             borderRadius: BorderRadius.zero,
           ),
           if (hasSongs) ...[
-            Divider(
+            CupertinoDivider(
               height: 1,
               indent: 58,
               endIndent: 16,
               color: AppColors.hairline(context),
             ),
             LocalMusicSettingsRow(
-              icon: Icons.auto_awesome_rounded,
+              icon: CupertinoIcons.sparkles,
               title: s.scrapeArtworkLyrics,
               subtitle: s.localScrapeSubtitle,
               enabled: !_busy,
@@ -270,39 +271,69 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
     const padding = EdgeInsets.symmetric(horizontal: 10, vertical: 10);
     const size = Size(0, 44);
     const textStyle = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600);
-    final primary = FilledButton.icon(
+    final primary = CupertinoButton.filled(
       onPressed: _busy
           ? null
           : canImport
           ? _importAudioFiles
           : _pickDirectory,
-      style: FilledButton.styleFrom(
-        padding: padding,
-        minimumSize: size,
-        textStyle: textStyle,
-      ),
-      icon: Icon(
-        canImport
-            ? Icons.audio_file_outlined
-            : Icons.create_new_folder_outlined,
-        size: 18,
-      ),
-      label: Text(
-        canImport ? s.importAudioFiles : s.addLocalMusicFolder,
-        textAlign: TextAlign.center,
+      padding: padding,
+      minimumSize: size,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            canImport
+                ? CupertinoIcons.music_note_2
+                : CupertinoIcons.folder_badge_plus,
+            size: 18,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              canImport ? s.importAudioFiles : s.addLocalMusicFolder,
+              textAlign: TextAlign.center,
+              style: textStyle,
+            ),
+          ),
+        ],
       ),
     );
     if (!canImport) return primary;
-    final folder = OutlinedButton.icon(
+    final folder = CupertinoButton(
       onPressed: _busy ? null : _pickDirectory,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.accentTextOf(context),
+      padding: EdgeInsets.zero,
+      minimumSize: size,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
         padding: padding,
-        minimumSize: size,
-        textStyle: textStyle,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.cardBorder(context)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              CupertinoIcons.folder_badge_plus,
+              size: 18,
+              color: AppColors.accentTextOf(context),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                s.addLocalMusicFolder,
+                textAlign: TextAlign.center,
+                style: textStyle.copyWith(
+                  color: AppColors.accentTextOf(context),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-      icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-      label: Text(s.addLocalMusicFolder, textAlign: TextAlign.center),
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -328,19 +359,19 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
   Widget _buildFeedback(BuildContext context) {
     final (icon, color) = switch (_resultType) {
       AppNotificationType.info => (
-        Icons.info_outline_rounded,
+        CupertinoIcons.info_circle,
         AppColors.accentTextOf(context),
       ),
       AppNotificationType.success => (
-        Icons.check_circle_outline_rounded,
+        CupertinoIcons.checkmark_circle,
         AppColors.success,
       ),
       AppNotificationType.warning => (
-        Icons.warning_amber_rounded,
+        CupertinoIcons.exclamationmark_triangle_fill,
         AppColors.warning,
       ),
       AppNotificationType.error => (
-        Icons.error_outline_rounded,
+        CupertinoIcons.exclamationmark_circle,
         AppColors.error,
       ),
     };
@@ -369,14 +400,14 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
               if (!_busy)
                 FxIconButton(
                   tooltip: S.of(context).close,
-                  icon: const Icon(Icons.close_rounded, size: 18),
+                  icon: const Icon(CupertinoIcons.xmark, size: 18),
                   onPressed: () => setState(() => _lastResult = null),
                 ),
             ],
           ),
           if (_busy) ...[
             const SizedBox(height: 10),
-            LinearProgressIndicator(
+            CupertinoLinearProgress(
               value: _total > 0 ? _scanned / _total : null,
               borderRadius: BorderRadius.circular(4),
               backgroundColor: AppColors.fill2(context),
@@ -404,14 +435,14 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
       horizontalMargin: 0,
       children: [
         LocalMusicSettingsRow(
-          icon: Icons.tune_rounded,
+          icon: CupertinoIcons.slider_horizontal_3,
           title: s.scanRules,
           subtitle: s.scanRulesSubtitle,
           onTap: () => showScanRulesSheet(context, ref),
         ),
         if (mediaStore)
           LocalMusicSettingsRow(
-            icon: Icons.album_rounded,
+            icon: CupertinoIcons.music_albums_fill,
             title: s.androidMediaStore,
           ),
         for (final path in dirs.take(visible - (mediaStore ? 1 : 0)))
@@ -419,7 +450,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
             Builder(
               builder: (rowContext) => RepaintBoundary(
                 child: LocalMusicSettingsRow(
-                  icon: Icons.download_rounded,
+                  icon: CupertinoIcons.arrow_down_to_line,
                   title: s.downloadFolder,
                   subtitle: path,
                   isPath: true,
@@ -437,18 +468,26 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
         if (sourceCount > previewCount)
           SizedBox(
             width: double.infinity,
-            child: TextButton.icon(
+            child: CupertinoButton(
               onPressed: () =>
                   setState(() => _showAllSources = !_showAllSources),
-              icon: Icon(
-                _showAllSources
-                    ? Icons.expand_less_rounded
-                    : Icons.expand_more_rounded,
-              ),
-              label: Text(
-                _showAllSources
-                    ? s.collapseMusicSources
-                    : s.showAllMusicSources(sourceCount),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    _showAllSources
+                        ? CupertinoIcons.chevron_up
+                        : CupertinoIcons.chevron_down,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _showAllSources
+                        ? s.collapseMusicSources
+                        : s.showAllMusicSources(sourceCount),
+                  ),
+                ],
               ),
             ),
           ),
@@ -465,13 +504,13 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
     final title = imported ? s.importedFiles : _folderName(path);
     return LocalMusicSettingsRow(
       key: ValueKey(path),
-      icon: imported ? Icons.audio_file_outlined : Icons.folder_rounded,
+      icon: imported ? CupertinoIcons.music_note_2 : CupertinoIcons.folder_fill,
       title: title,
       subtitle: imported || title == path ? null : path,
       isPath: true,
       trailing: FxIconButton(
         tooltip: '${s.remove} · $title',
-        icon: Icon(Icons.close, size: 18, color: AppColors.mutedText(context)),
+        icon: Icon(CupertinoIcons.xmark, size: 18, color: AppColors.mutedText(context)),
         onPressed: _busy ? null : () => _removeDirectory(path),
       ),
     );
@@ -506,7 +545,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
           child: RepaintBoundary(
             key: _fileManagerAnchorKey,
             child: LocalMusicSettingsRow(
-              icon: Icons.folder_copy_rounded,
+              icon: CupertinoIcons.folder_fill,
               title: s.fileManagerEntry,
               subtitle: s.fileManagerEntrySubtitle,
               onTap: () {
@@ -522,7 +561,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
         if (fs.supportsPublicDownloadsExport) const ExportDownloadsCard(),
         if (hasSongs)
           LocalFileActionRow(
-            icon: Icons.edit_note_rounded,
+            icon: CupertinoIcons.pencil_ellipsis_rectangle,
             title: s.writeTags,
             subtitle: _tagWriting ? _status : s.writeTagsHint,
             label: s.writeTagsAction,

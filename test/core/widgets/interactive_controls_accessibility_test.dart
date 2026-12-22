@@ -1,6 +1,6 @@
 import 'dart:ui' show Tristate;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/play_pulse_button.dart';
@@ -13,12 +13,11 @@ void main() {
   ) async {
     var taps = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Pressable(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: Pressable(
             semanticLabel: '下一首',
             onTap: () => taps++,
-            child: const Icon(Icons.skip_next),
+            child: const Icon(CupertinoIcons.forward_end_fill),
           ),
         ),
       ),
@@ -37,9 +36,8 @@ void main() {
   ) async {
     var taps = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: PlayPulseButton(isPlaying: true, onPressed: () => taps++),
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: PlayPulseButton(isPlaying: true, onPressed: () => taps++),
         ),
       ),
     );
@@ -58,9 +56,8 @@ void main() {
   ) async {
     var value = false;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: StatefulBuilder(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: StatefulBuilder(
             builder: (context, setState) => FxSwitch(
               value: value,
               onChanged: (next) => setState(() => value = next),
@@ -70,7 +67,7 @@ void main() {
       ),
     );
 
-    var semantics = tester.getSemantics(find.byType(Switch));
+    var semantics = tester.getSemantics(find.byType(CupertinoSwitch));
     expect(semantics.flagsCollection.isEnabled, Tristate.isTrue);
     expect(semantics.flagsCollection.isToggled, Tristate.isFalse);
 
@@ -89,7 +86,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(value, isTrue);
-    semantics = tester.getSemantics(find.byType(Switch));
+    semantics = tester.getSemantics(find.byType(CupertinoSwitch));
     expect(semantics.flagsCollection.isToggled, Tristate.isTrue);
   });
 }

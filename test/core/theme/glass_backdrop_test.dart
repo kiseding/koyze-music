@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/glass_backdrop.dart';
@@ -10,7 +10,7 @@ RenderBackdropFilter _render(WidgetTester tester) {
   );
 }
 
-Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
+Widget _host(Widget child) => CupertinoApp(home: CupertinoPageScaffold(child: child));
 
 void main() {
   group('GlassBackdrop 背景采样', () {

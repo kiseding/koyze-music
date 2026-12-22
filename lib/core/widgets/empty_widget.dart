@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
@@ -18,7 +18,7 @@ class EmptyWidget extends StatelessWidget {
     this.subtitle,
     this.actionText,
     this.onAction,
-    this.icon = Icons.inbox_outlined,
+    this.icon = CupertinoIcons.tray,
     this.iconColor,
   });
 
@@ -72,23 +72,18 @@ class EmptyWidget extends StatelessWidget {
                 const SizedBox(height: 20),
                 SizedBox(
                   height: 40,
-                  child: FilledButton(
+                  child: CupertinoButton(
                     onPressed: onAction,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.accentOf(context),
-                      foregroundColor: AppColors.onAccentOf(context),
-                      elevation: 0,
-                      minimumSize: const Size(124, 40),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 22),
-                    ),
+                    color: AppColors.accentOf(context),
+                    minimumSize: const Size(124, 40),
+                    borderRadius: BorderRadius.circular(999),
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
                     child: Text(
                       actionText!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
+                        color: AppColors.onAccentOf(context),
                       ),
                     ),
                   ),

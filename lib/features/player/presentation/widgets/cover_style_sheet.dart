@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -39,7 +39,7 @@ class _CoverStyleSheet extends ConsumerWidget {
           colors: [Color(0xFFEDB18C), Color(0xFF98668F), Color(0xFF364D78)],
         ),
       ),
-      child: Icon(Icons.music_note_rounded, color: Colors.white, size: 28),
+      child: Icon(CupertinoIcons.music_note, color: CupertinoColors.white, size: 28),
     );
     final artwork = url == null || url.isEmpty
         ? fallback
@@ -116,17 +116,20 @@ class _CoverOption extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      child: Material(
-        color: selected ? accent.withValues(alpha: 0.09) : Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: selected ? accent : AppColors.cardBorder(context),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: selected
+                ? accent.withValues(alpha: 0.09)
+                : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? accent : AppColors.cardBorder(context),
+            ),
           ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
           child: Stack(
             children: [
               Padding(
@@ -159,7 +162,7 @@ class _CoverOption extends StatelessWidget {
                   top: 5,
                   end: 5,
                   child: Icon(
-                    Icons.check_circle_rounded,
+                    CupertinoIcons.checkmark_circle_fill,
                     color: accent,
                     size: 18,
                   ),

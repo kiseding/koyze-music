@@ -6,7 +6,7 @@
 //   3. 明细里的数字来自落盘报告本身，不重新请求。
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/music_source/platform/imported_platform_store.dart';
@@ -81,11 +81,11 @@ void main() {
 
   Widget wrap(Widget child) {
     return ProviderScope(
-      child: MaterialApp(
+      child: CupertinoApp(
         locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: Center(child: child)),
+        home: CupertinoPageScaffold(child: Center(child: child)),
       ),
     );
   }

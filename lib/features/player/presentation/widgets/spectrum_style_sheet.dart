@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:koyze/core/motion/motion_tokens.dart';
@@ -193,7 +193,7 @@ class _SpectrumStyleTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: selected
                   ? accent.withValues(alpha: 0.10)
-                  : Colors.transparent,
+                  : const Color(0x00000000),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: selected
@@ -229,10 +229,13 @@ class _SpectrumStyleTile extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.onScaffold(context),
+                    ),
                   ),
                 ),
-                if (selected) Icon(Icons.check, size: 18, color: accent),
+                if (selected) Icon(CupertinoIcons.checkmark, size: 18, color: accent),
               ],
             ),
           ),

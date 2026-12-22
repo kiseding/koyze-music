@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/lyric/presentation/lyric_share_card.dart';
 
@@ -20,13 +20,9 @@ Widget _host({
     appName: 'Koyze',
     artwork: artwork,
   );
-  return MaterialApp(
-    theme: ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1DB954)),
-    ),
-    home: Scaffold(
-      body: Center(
+  return CupertinoApp(
+    theme: const CupertinoThemeData(primaryColor: Color(0xFF1DB954)),
+    home: CupertinoPageScaffold(child: Center(
         child: inheritedStyle == null
             ? card
             : DefaultTextStyle(style: inheritedStyle, child: card),
@@ -97,7 +93,7 @@ void main() {
 
   testWidgets('没有封面时不留下空洞', (tester) async {
     await tester.pumpWidget(_host(dark: false));
-    expect(find.byIcon(Icons.graphic_eq_rounded), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.waveform), findsOneWidget);
   });
 
   testWidgets('三段歌词与曲目信息都在卡片里', (tester) async {

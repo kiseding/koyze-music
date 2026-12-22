@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/stats/data/play_history_store.dart';
@@ -26,7 +26,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [playHistoryStoreProvider.overrideWithValue(store)],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -67,7 +67,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [playHistoryStoreProvider.overrideWithValue(store)],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -109,7 +109,7 @@ void main() {
             size: Size(420, 900),
             padding: EdgeInsets.only(top: 44, bottom: 34),
           ),
-          child: MaterialApp(
+          child: CupertinoApp(
             locale: Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -157,7 +157,7 @@ void main() {
             size: Size(420, 900),
             padding: EdgeInsets.only(top: 44, bottom: 34),
           ),
-          child: MaterialApp(
+          child: CupertinoApp(
             locale: Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -171,7 +171,7 @@ void main() {
     // 空态整个 Column 中心应为屏幕中心（450），而不是 SafeArea 裁出的
     // 866 的中心（433）。
     final column = find.ancestor(
-      of: find.byIcon(Icons.bar_chart),
+      of: find.byIcon(CupertinoIcons.chart_bar),
       matching: find.byType(Column),
     );
     final box = tester.renderObject<RenderBox>(column.first);
@@ -188,7 +188,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [playHistoryStoreProvider.overrideWithValue(store)],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,

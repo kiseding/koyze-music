@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../core/motion/motion_tokens.dart';
 import '../../../core/music_source/platform/imported_platform_store.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/platform_colors.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/koyze_menu.dart';
 import '../../../core/widgets/platform_icon.dart';
 import 'search_provider.dart';
@@ -122,57 +123,54 @@ class _SearchSourceSelectButtonState extends State<SearchSourceSelectButton> {
     final selected = _selectedSource;
     return SizedBox(
       height: widget.height,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: _show,
-          borderRadius: radius,
-          child: Container(
-            padding: const EdgeInsets.only(left: 11, right: 8),
-            decoration: BoxDecoration(
-              // 与输入行同一族的半透明填充，不额外叠模糊：标题栏本身
-              // 已经是玻璃面，第二层模糊只会把层次糊平。
-              color: primary.withValues(alpha: isDark ? 0.07 : 0.05),
-              borderRadius: radius,
-              border: Border.all(
-                color: AppColors.cardBorder(context).withValues(alpha: 0.7),
-                width: 0.9,
-              ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _show,
+        child: Container(
+          padding: const EdgeInsets.only(left: 11, right: 8),
+          decoration: BoxDecoration(
+            // 与输入行同一族的半透明填充，不额外叠模糊：标题栏本身
+            // 已经是玻璃面，第二层模糊只会把层次糊平。
+            color: primary.withValues(alpha: isDark ? 0.07 : 0.05),
+            borderRadius: radius,
+            border: Border.all(
+              color: AppColors.cardBorder(context).withValues(alpha: 0.7),
+              width: 0.9,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (selected != null) ...[
-                  _SearchSourceIcon(source: selected, size: 17),
-                  const SizedBox(width: 7),
-                ],
-                Flexible(
-                  child: Text(
-                    selected?.name ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: primary,
-                      fontSize: 13.5,
-                      height: 1.1,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.1,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                AnimatedRotation(
-                  turns: _open ? 0.5 : 0,
-                  duration: motionDuration(context, MotionDuration.micro),
-                  curve: MotionCurve.easeOutQuart,
-                  child: Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: AppColors.secondaryText(context),
-                  ),
-                ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected != null) ...[
+                _SearchSourceIcon(source: selected, size: 17),
+                const SizedBox(width: 7),
               ],
-            ),
+              Flexible(
+                child: Text(
+                  selected?.name ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: primary,
+                    fontSize: 13.5,
+                    height: 1.1,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.1,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              AnimatedRotation(
+                turns: _open ? 0.5 : 0,
+                duration: motionDuration(context, MotionDuration.micro),
+                curve: MotionCurve.easeOutQuart,
+                child: Icon(
+                  CupertinoIcons.chevron_down,
+                  size: 18,
+                  color: AppColors.secondaryText(context),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -202,11 +200,11 @@ class _SearchSourceIcon extends StatelessWidget {
 
   Widget _fallbackIcon(BuildContext context) {
     final (IconData icon, Color color) = switch (source.id) {
-      'all' => (Icons.public_rounded, AppColors.accentOf(context)),
-      'local' => (Icons.folder_rounded, const Color(0xFFAF6BFF)),
-      'favorites' => (Icons.favorite_rounded, const Color(0xFFFF453A)),
-      'subsonic' => (Icons.cloud_queue_rounded, const Color(0xFF06B6D4)),
-      _ => (Icons.music_note_rounded, platformBrandColor(context, source.id)),
+      'all' => (CupertinoIcons.globe, AppColors.accentOf(context)),
+      'local' => (CupertinoIcons.folder_fill, const Color(0xFFAF6BFF)),
+      'favorites' => (CupertinoIcons.heart_fill, const Color(0xFFFF453A)),
+      'subsonic' => (CupertinoIcons.cloud, const Color(0xFF06B6D4)),
+      _ => (CupertinoIcons.music_note, platformBrandColor(context, source.id)),
     };
     return SizedBox.square(
       dimension: size,
@@ -238,26 +236,21 @@ class SearchGoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
+    return CupertinoTooltip(
       message: tooltip,
-      child: Material(
-        // 与输入栏共用外层 controlBar 材质，输入状态只改变图标，不遮挡玻璃。
-        type: MaterialType.transparency,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: Center(
-              child: Icon(
-                Icons.search_rounded,
-                size: 21,
-                color: enabled
-                    ? AppColors.onScaffold(context)
-                    : AppColors.mutedText(context).withValues(alpha: 0.8),
-              ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Center(
+            child: Icon(
+              CupertinoIcons.search,
+              size: 21,
+              color: enabled
+                  ? AppColors.onScaffold(context)
+                  : AppColors.mutedText(context).withValues(alpha: 0.8),
             ),
           ),
         ),

@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../l10n/app_strings.dart';
 import '../../local_music/presentation/local_music_provider.dart';
@@ -66,14 +67,14 @@ class SmartPlaylistActions extends ConsumerWidget {
       children: [
         // 最近播放包含在线歌曲，不依赖本地曲库的加载结果。
         KoyzeSheetAction(
-          icon: Icons.history_rounded,
+          icon: CupertinoIcons.clock,
           tone: const Color(0xFF3E8BFF),
           label: s.recentPlays,
           subtitle: s.songCount(recent?.songCount ?? 0),
           onTap: onOpenRecent,
-          trailing: IconButton(
+          trailing: FxIconButton(
             tooltip: s.playAll,
-            icon: const Icon(Icons.play_circle_fill_rounded, size: 28),
+            icon: const Icon(CupertinoIcons.play_circle_fill, size: 28),
             color: AppColors.accentOf(context),
             onPressed: recent == null || recent.songCount == 0
                 ? null
@@ -110,10 +111,10 @@ class _LibraryRules extends ConsumerWidget {
     return library.when(
       loading: () => const SizedBox(
         height: 192,
-        child: Center(child: CircularProgressIndicator.adaptive()),
+        child: Center(child: CupertinoActivityIndicator()),
       ),
       error: (_, _) => KoyzeSheetAction(
-        icon: Icons.refresh_rounded,
+        icon: CupertinoIcons.refresh,
         label: s.loadFailed,
         subtitle: s.retry,
         onTap: () => ref.invalidate(localMusicLibraryProvider),
@@ -148,11 +149,11 @@ class _LibraryRules extends ConsumerWidget {
             trailing: SizedBox.square(
               dimension: 48,
               child: Icon(
-                Icons.play_circle_fill_rounded,
+                CupertinoIcons.play_circle_fill,
                 size: 28,
                 color: enabled
                     ? AppColors.accentOf(context)
-                    : Theme.of(context).disabledColor,
+                    : AppColors.mutedText(context).withValues(alpha: 0.45),
               ),
             ),
             onTap: !enabled
@@ -180,21 +181,21 @@ class _LibraryRules extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             rule(
-              Icons.fiber_new_rounded,
+              CupertinoIcons.sparkles,
               const Color(0xFF30B66D),
               s.smartRecentlyAdded,
               s.smartRecentlyAddedHint,
               songs,
             ),
             rule(
-              Icons.whatshot_rounded,
+              CupertinoIcons.flame_fill,
               const Color(0xFFFF9F2E),
               s.smartMostPlayed,
               s.smartMostPlayedHint,
               played,
             ),
             rule(
-              Icons.music_off_rounded,
+              CupertinoIcons.music_note,
               const Color(0xFFAF6BFF),
               s.smartNeverPlayed,
               s.smartNeverPlayedHint,

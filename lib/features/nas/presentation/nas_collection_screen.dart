@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koyze/l10n/app_strings.dart';
 
@@ -26,20 +26,19 @@ class NasCollectionScreen extends ConsumerWidget {
     final on = AppColors.onScaffold(context);
     final songs = collection.songs;
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: KoyzePageAppBar(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(
         title: collection.title,
         actions: [
           FxIconButton(
             tooltip: S.of(context).downloadCollection,
-            icon: Icon(Icons.download_outlined, color: on),
+            icon: Icon(CupertinoIcons.arrow_down_to_line, color: on),
             onPressed: () => _downloadAll(context, ref, songs),
           ),
         ],
       ),
-      extendBodyBehindAppBar: true,
-      body: NasLibraryScrollView(
+      child: NasLibraryScrollView(
         semanticChildCount: songs.length,
         slivers: [
           NasSongSliver(

@@ -11,7 +11,7 @@
 //   一收一放有节奏，但不会两头一起抖。
 // - 文字从图标方向滑出并淡入，裁剪边界随宽度推进，读起来是「推出来」的。
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../motion/motion_tokens.dart';
@@ -88,17 +88,17 @@ const double _kLightPillMinOpacity = 0.74;
 const double _kTextLeft = _kIconLeft + _kIconSize + _kIconTextGap;
 
 const List<IconData> _icons = [
-  Icons.home_outlined,
-  Icons.leaderboard_outlined,
-  Icons.library_music_outlined,
-  Icons.settings_outlined,
+  CupertinoIcons.house,
+  CupertinoIcons.chart_bar,
+  CupertinoIcons.music_albums,
+  CupertinoIcons.gear,
 ];
 
 const List<IconData> _iconsSelected = [
-  Icons.home_rounded,
-  Icons.leaderboard_rounded,
-  Icons.library_music_rounded,
-  Icons.settings_rounded,
+  CupertinoIcons.house_fill,
+  CupertinoIcons.chart_bar_fill,
+  CupertinoIcons.music_albums_fill,
+  CupertinoIcons.gear_alt_fill,
 ];
 
 /// 文字进场：收起时先不动，等胶囊张开到一半再淡入，避免在窄缝里被裁成碎片。
@@ -290,8 +290,8 @@ class _RootTabBarState extends State<RootTabBar>
     // 选中态用半透明玻璃透镜衬托主题色图标与文字：在深/浅色液态玻璃背板上保留
     // 适度通透度，让下方折射色彩柔和透出，同时确保文字高对比清晰可读。
     final pillBase = isDark
-        ? Theme.of(context).colorScheme.surfaceContainerHigh
-        : Colors.white;
+        ? AppColors.cardAlt(context)
+        : CupertinoColors.white;
     final minPillOpacity = isDark
         ? _kDarkPillMinOpacity
         : _kLightPillMinOpacity;

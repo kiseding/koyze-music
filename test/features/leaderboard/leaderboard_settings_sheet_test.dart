@@ -1,7 +1,7 @@
 // 分类与布局都用固定数据覆写，不依赖网络与磁盘。
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,8 +40,7 @@ void main() {
 
   Future<ProviderContainer> pumpSettings(
     WidgetTester tester, {
-    Widget home = const Scaffold(
-      body: SizedBox(height: 540, child: LeaderboardSettingsSheet()),
+    Widget home = const CupertinoPageScaffold(child: SizedBox(height: 540, child: LeaderboardSettingsSheet()),
     ),
     List<LeaderboardCategory> extraCategories = const [],
     Key? frameKey,
@@ -69,7 +68,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
+        child: CupertinoApp(
           builder: (_, child) => RepaintBoundary(key: frameKey, child: child),
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,

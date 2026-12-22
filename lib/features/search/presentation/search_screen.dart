@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/app_strings.dart';
@@ -23,9 +23,9 @@ import 'search_chrome.dart';
 import 'search_controls.dart';
 import 'search_playlist_provider.dart';
 import 'search_provider.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/favorite_button.dart';
-import 'package:animations/animations.dart';
 import '../../../core/motion/motion_tokens.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/koyze_sheet.dart';
@@ -209,18 +209,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     final controls = _buildControls(fieldHeight: _fieldHeight, floating: floating);
     final progress = searchState.isLoading
-        ? LinearProgressIndicator(
+        ? CupertinoLinearProgress(
             minHeight: 2,
-            backgroundColor: Colors.transparent,
-            valueColor: AlwaysStoppedAnimation<Color>(
-              AppColors.accentOf(context),
-            ),
+            backgroundColor: kTransparent,
+            color: AppColors.accentOf(context),
           )
         : null;
 
-    final page = Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: KoyzePageAppBar(
+    final page = CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(
         title: S.of(context).searchAction,
         // 标题贴着返回键，音源下拉放在同一行最右：换源是整页的前提，
         // 但没必要再单独占一行。
@@ -253,7 +251,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ? null
             : PreferredSize(preferredSize: const Size.fromHeight(2), child: progress),
       ),
-      body: SafeArea(
+      child: SafeArea(
         // 底部不裁：正文一直画到屏幕下缘，最后一格下方由各滚动视图自己
         // 补 [_bottomInset]。用 SafeArea 截断会在底栏位置留下一条什么都
         // 画不到的空白带，上下滑到底时都看得见。
@@ -478,23 +476,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     required List<MusicItem> playlists,
     required bool showsFeed,
   }) {
-    // 状态切换（历史/加载/结果/错误）走 Fade Through：旧内容淡出、新内容淡入。
-    return PageTransitionSwitcher(
+    // 状态切换（历史/加载/结果/错误）走淡入微缩过渡。
+    return AnimatedSwitcher(
       duration: motionDuration(context, MotionDuration.normal),
-      reverse: true,
-      transitionBuilder: (child, primaryAnimation, secondaryAnimation) {
-        final curved = CurvedAnimation(
-          parent: primaryAnimation,
-          curve: MotionCurve.easeOut,
-          reverseCurve: MotionCurve.easeIn,
-        );
+      switchInCurve: MotionCurve.easeOut,
+      switchOutCurve: MotionCurve.easeIn,
+      transitionBuilder: (child, animation) {
         return FadeTransition(
-          opacity: curved,
+          opacity: animation,
           child: ScaleTransition(
             scale: Tween<double>(
               begin: MotionScale.contentIn,
               end: 1,
-            ).animate(curved),
+            ).animate(animation),
             child: child,
           ),
         );
@@ -542,8 +536,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         key: const ValueKey('search-error'),
         child: belowControls(
           _SearchStatePanel(
-            icon: Icons.cloud_off_rounded,
-            tone: Theme.of(context).colorScheme.error,
+            icon: CupertinoIcons.wifi_slash,
+            tone: AppColors.error,
             title: S.of(context).searchErrorTitle,
             hint: S.of(context).searchFailed(searchState.error ?? ''),
             action: _PanelAction(
@@ -976,7 +970,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final query = searchState.query;
     final onAllSources = searchState.sourceId == 'all';
     return _SearchStatePanel(
-      icon: Icons.search_off_rounded,
+      icon: CupertinoIcons.search,
       title: S.of(context).searchEmptyTitle(query),
       hint: S.of(context).searchEmptyHint,
       action: _PanelAction(
@@ -1034,72 +1028,75 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       child: KoyzeSongPlayFeedback(
         borderRadius: BorderRadius.circular(16),
         onPlay: play,
-        child: (context, triggerPlay) => ListTile(
-          minTileHeight: 62,
-          minVerticalPadding: 4,
-          horizontalTitleGap: 10,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          contentPadding: const EdgeInsets.fromLTRB(10, 0, 12, 0),
+        child: (context, triggerPlay) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: triggerPlay,
           onLongPress: () => _showSongMenu(local, localMatches),
-          leading: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ResultIndex(index: index, playing: playing),
-              const SizedBox(width: 4),
-              _ArtworkTile(
-                artwork: local.artwork,
-                size: AppSong.coverExtent,
-                fallbackIcon: Icons.audiotrack_rounded,
-              ),
-            ],
-          ),
-          title: KoyzeCoverAlignedText(
-            title: _HighlightedText(
-              text: local.name,
-              query: query,
-              style: TextStyle(
-                color: playing
-                    ? AppColors.accentTextOf(context)
-                    : AppColors.onScaffold(context),
-                fontSize: 14.5,
-                height: 1.18,
-                fontWeight: playing ? FontWeight.w700 : FontWeight.w600,
-                letterSpacing: -0.1,
-              ),
-            ),
-            // 歌手名只是行内信息，不再是第二个跳转入口：结果行的点击已经
-            // 是「播放这首」，副标题再抢一次点击只会让人误触。副题开头带
-            // 强调色「本地」，和在线曲目区分开。
-            subtitle: Text.rich(
-              TextSpan(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 62),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 12, 4),
+              child: Row(
                 children: [
-                  TextSpan(
-                    text: S.of(context).localTag,
-                    style: TextStyle(
-                      color: AppColors.accentTextOf(context),
-                      fontWeight: FontWeight.w600,
+                  _ResultIndex(index: index, playing: playing),
+                  const SizedBox(width: 4),
+                  _ArtworkTile(
+                    artwork: local.artwork,
+                    size: AppSong.coverExtent,
+                    fallbackIcon: CupertinoIcons.music_note,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: KoyzeCoverAlignedText(
+                      title: _HighlightedText(
+                        text: local.name,
+                        query: query,
+                        style: TextStyle(
+                          color: playing
+                              ? AppColors.accentTextOf(context)
+                              : AppColors.onScaffold(context),
+                          fontSize: 14.5,
+                          height: 1.18,
+                          fontWeight: playing ? FontWeight.w700 : FontWeight.w600,
+                          letterSpacing: -0.1,
+                        ),
+                      ),
+                      // 歌手名只是行内信息，不再是第二个跳转入口：结果行的点击已经
+                      // 是「播放这首」，副标题再抢一次点击只会让人误触。副题开头带
+                      // 强调色「本地」，和在线曲目区分开。
+                      subtitle: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: S.of(context).localTag,
+                              style: TextStyle(
+                                color: AppColors.accentTextOf(context),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (local.singer.trim().isNotEmpty)
+                              TextSpan(text: ' · ${local.singer}'),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textHeightBehavior: koyzeFlushTextHeightBehavior,
+                        style: TextStyle(
+                          color: playing
+                              ? AppColors.secondaryText(context)
+                              : AppColors.mutedText(context),
+                          fontSize: 12,
+                          height: 1.2,
+                        ),
+                      ),
                     ),
                   ),
-                  if (local.singer.trim().isNotEmpty)
-                    TextSpan(text: ' · ${local.singer}'),
+                  const SizedBox(width: 8),
+                  _DurationLabel(duration: local.duration),
                 ],
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textHeightBehavior: koyzeFlushTextHeightBehavior,
-              style: TextStyle(
-                color: playing
-                    ? AppColors.secondaryText(context)
-                    : AppColors.mutedText(context),
-                fontSize: 12,
-                height: 1.2,
               ),
             ),
           ),
-          trailing: _DurationLabel(duration: local.duration),
         ),
       ),
     );
@@ -1119,7 +1116,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       FocusManager.instance.primaryFocus?.unfocus();
       if (isSonglist) {
         // 走路由表：和设置子页一样拿到卡片转场与左缘右滑返回。
-        // 之前用 `Navigator.push(MaterialPageRoute)` 绕过了路由表，
+        // 之前用 `Navigator.push(CupertinoPageRoute)` 绕过了路由表，
         // Android 没有左缘返回，iOS 也只有系统手势那一套。
         final query = Uri(
           queryParameters: {
@@ -1170,107 +1167,111 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         enabled: !isSonglist,
         borderRadius: BorderRadius.circular(16),
         onPlay: open,
-        child: (context, triggerPlay) => ListTile(
-          minTileHeight: 62,
-          minVerticalPadding: 4,
-          horizontalTitleGap: 10,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          contentPadding: EdgeInsets.fromLTRB(10, 0, isSonglist ? 10 : 4, 0),
+        child: (context, triggerPlay) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: triggerPlay,
           onLongPress: menu,
-          leading: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ResultIndex(index: index, playing: playing),
-              const SizedBox(width: 4),
-              _ArtworkTile(
-                artwork: item.artwork,
-                size: AppSong.coverExtent,
-                // 歌单不是「一首歌」，补封面链路按单曲 id 问详情，别拿歌单 id 去打。
-                song: isSonglist ? null : item,
-                fallbackIcon: isSonglist
-                    ? Icons.queue_music_rounded
-                    : Icons.music_note_rounded,
-              ),
-            ],
-          ),
-          title: KoyzeCoverAlignedText(
-            title: _HighlightedText(
-              text: item.name,
-              query: query,
-              style: TextStyle(
-                color: playing
-                    ? AppColors.accentTextOf(context)
-                    : AppColors.onScaffold(context),
-                fontSize: 14.5,
-                height: 1.18,
-                fontWeight: playing ? FontWeight.w700 : FontWeight.w600,
-                letterSpacing: -0.1,
-              ),
-            ),
-            subtitle: isSonglist
-                ? Text(
-                    item.singer,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textHeightBehavior: koyzeFlushTextHeightBehavior,
-                    style: TextStyle(
-                      color: AppColors.mutedText(context),
-                      fontSize: 12,
-                      height: 1.2,
-                    ),
-                  )
-                : Text(
-                    '${item.singer}${item.album.isNotEmpty ? ' · ${item.album}' : ''}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textHeightBehavior: koyzeFlushTextHeightBehavior,
-                    style: TextStyle(
-                      color: playing
-                          ? AppColors.secondaryText(context)
-                          : AppColors.mutedText(context),
-                      fontSize: 12,
-                      height: 1.2,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 62),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(10, 4, isSonglist ? 10 : 4, 4),
+              child: Row(
+                children: [
+                  _ResultIndex(index: index, playing: playing),
+                  const SizedBox(width: 4),
+                  _ArtworkTile(
+                    artwork: item.artwork,
+                    size: AppSong.coverExtent,
+                    // 歌单不是「一首歌」，补封面链路按单曲 id 问详情，别拿歌单 id 去打。
+                    song: isSonglist ? null : item,
+                    fallbackIcon: isSonglist
+                        ? CupertinoIcons.list_bullet
+                        : CupertinoIcons.music_note,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: KoyzeCoverAlignedText(
+                      title: _HighlightedText(
+                        text: item.name,
+                        query: query,
+                        style: TextStyle(
+                          color: playing
+                              ? AppColors.accentTextOf(context)
+                              : AppColors.onScaffold(context),
+                          fontSize: 14.5,
+                          height: 1.18,
+                          fontWeight: playing ? FontWeight.w700 : FontWeight.w600,
+                          letterSpacing: -0.1,
+                        ),
+                      ),
+                      subtitle: isSonglist
+                          ? Text(
+                              item.singer,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textHeightBehavior: koyzeFlushTextHeightBehavior,
+                              style: TextStyle(
+                                color: AppColors.mutedText(context),
+                                fontSize: 12,
+                                height: 1.2,
+                              ),
+                            )
+                          : Text(
+                              '${item.singer}${item.album.isNotEmpty ? ' · ${item.album}' : ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textHeightBehavior: koyzeFlushTextHeightBehavior,
+                              style: TextStyle(
+                                color: playing
+                                    ? AppColors.secondaryText(context)
+                                    : AppColors.mutedText(context),
+                                fontSize: 12,
+                                height: 1.2,
+                              ),
+                            ),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  if (isSonglist)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _DurationLabel(duration: item.duration),
+                        Icon(
+                          CupertinoIcons.chevron_right,
+                          size: 20,
+                          color: AppColors.mutedText(context),
+                        ),
+                      ],
+                    )
+                  else
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _DurationLabel(duration: item.duration),
+                        FavoriteButton(
+                          song: item,
+                          isFavorite: isFavoriteMusic(item, favoriteSongs),
+                        ),
+                        FxIconButton(
+                          tooltip: S.of(context).moreActions,
+                          padding: const EdgeInsets.all(8),
+                          icon: Icon(
+                            CupertinoIcons.ellipsis,
+                            color: AppColors.mutedText(context),
+                            size: 19,
+                          ),
+                          onPressed: () => _showSongMenu(
+                            item,
+                            results.where((e) => e.isPlayable).toList(),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
           ),
-          trailing: isSonglist
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _DurationLabel(duration: item.duration),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
-                      color: AppColors.mutedText(context),
-                    ),
-                  ],
-                )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _DurationLabel(duration: item.duration),
-                    FavoriteButton(
-                      song: item,
-                      isFavorite: isFavoriteMusic(item, favoriteSongs),
-                    ),
-                    FxIconButton(
-                      tooltip: S.of(context).moreActions,
-                      padding: const EdgeInsets.all(8),
-                      icon: Icon(
-                        Icons.more_vert_rounded,
-                        color: AppColors.mutedText(context),
-                        size: 19,
-                      ),
-                      onPressed: () => _showSongMenu(
-                        item,
-                        results.where((e) => e.isPlayable).toList(),
-                      ),
-                    ),
-                  ],
-                ),
         ),
       ),
     );
@@ -1299,32 +1300,29 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         _buildSectionHeader(
           context,
           S.of(context).searchHistory,
-          trailing: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => ref.read(searchHistoryProvider.notifier).clear(),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.delete_outline_rounded,
-                      size: 14,
+          trailing: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => ref.read(searchHistoryProvider.notifier).clear(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    CupertinoIcons.trash,
+                    size: 14,
+                    color: AppColors.secondaryText(context),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    S.of(context).clearHistory,
+                    style: TextStyle(
                       color: AppColors.secondaryText(context),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      S.of(context).clearHistory,
-                      style: TextStyle(
-                        color: AppColors.secondaryText(context),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1380,7 +1378,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       children: [
                         for (var i = 0; i < hots.length; i += 2) ...[
                           if (i > 0)
-                            Divider(
+                            CupertinoDivider(
                               height: 0.6,
                               thickness: 0.6,
                               indent: 10,
@@ -1421,7 +1419,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       children: [
                         for (var i = 0; i < hots.length; i++) ...[
                           if (i > 0)
-                            Divider(
+                            CupertinoDivider(
                               height: 0.6,
                               thickness: 0.6,
                               indent: 40,
@@ -1509,7 +1507,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
             koyzeSheetActionGap,
             KoyzeSheetAction(
-              icon: Icons.play_arrow_rounded,
+              icon: CupertinoIcons.play_fill,
               label: S.of(context).playNow,
               onTap: () {
                 Navigator.pop(ctx);
@@ -1526,7 +1524,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               },
             ),
             KoyzeSheetAction(
-              icon: Icons.playlist_add_rounded,
+              icon: CupertinoIcons.text_badge_plus,
               label: S.of(context).addToPlaylist,
               onTap: () {
                 Navigator.pop(ctx);
@@ -1534,7 +1532,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               },
             ),
             KoyzeSheetAction(
-              icon: Icons.favorite_border_rounded,
+              icon: CupertinoIcons.heart,
               label: S.of(context).favorite,
               onTap: () async {
                 Navigator.pop(ctx);
@@ -1550,7 +1548,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               },
             ),
             KoyzeSheetAction(
-              icon: Icons.download_rounded,
+              icon: CupertinoIcons.arrow_down_to_line,
               label: S.of(context).download,
               onTap: () {
                 Navigator.pop(ctx);
@@ -1582,7 +1580,7 @@ class _ResultIndex extends StatelessWidget {
       child: Center(
         child: playing
             ? Icon(
-                Icons.graphic_eq_rounded,
+                CupertinoIcons.waveform,
                 size: 16,
                 color: AppColors.accentTextOf(context),
               )
@@ -1841,44 +1839,41 @@ class _HistoryChip extends StatelessWidget {
     final isDark = AppColors.isDark(context);
     final primary = AppColors.onScaffold(context);
     final borderRadius = BorderRadius.circular(17);
-    return Material(
-      color: primary.withValues(alpha: isDark ? 0.07 : 0.05),
-      borderRadius: borderRadius,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          // 用纵向内边距撑高而不是 height + alignment：后者会让胶囊在
-          // Wrap 里占到整行宽。
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            borderRadius: borderRadius,
-            border: Border.all(
-              color: AppColors.cardBorder(context),
-              width: 0.7,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        // 用纵向内边距撑高而不是 height + alignment：后者会让胶囊在
+        // Wrap 里占到整行宽。
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: primary.withValues(alpha: isDark ? 0.07 : 0.05),
+          borderRadius: borderRadius,
+          border: Border.all(
+            color: AppColors.cardBorder(context),
+            width: 0.7,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              CupertinoIcons.clock,
+              size: 13.5,
+              color: AppColors.mutedText(context),
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.history_rounded,
-                size: 13.5,
-                color: AppColors.mutedText(context),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: primary.withValues(alpha: 0.88),
+                fontSize: 13,
+                height: 1.0,
+                fontWeight: FontWeight.w500,
+                letterSpacing: -0.1,
               ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: primary.withValues(alpha: 0.88),
-                  fontSize: 13,
-                  height: 1.0,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: -0.1,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1903,53 +1898,50 @@ class _HotRow extends StatelessWidget {
     final primary = AppColors.onScaffold(context);
     final accentText = AppColors.accentTextOf(context);
     final top = index < 3;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          height: 46,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 22,
-                  child: Text(
-                    '${index + 1}',
-                    textAlign: TextAlign.left,
-                    style: TextStyle(
-                      color: top ? accentText : primary.withValues(alpha: 0.62),
-                      fontSize: top ? 15 : 14,
-                      height: 1.0,
-                      fontWeight: top ? FontWeight.w800 : FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        height: 46,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 22,
+                child: Text(
+                  '${index + 1}',
+                  textAlign: TextAlign.left,
+                  style: TextStyle(
+                    color: top ? accentText : primary.withValues(alpha: 0.62),
+                    fontSize: top ? 15 : 14,
+                    height: 1.0,
+                    fontWeight: top ? FontWeight.w800 : FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: primary.withValues(alpha: top ? 0.94 : 0.88),
-                      fontSize: 14.5,
-                      height: 1.0,
-                      fontWeight: top ? FontWeight.w600 : FontWeight.w500,
-                      letterSpacing: -0.1,
-                    ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: primary.withValues(alpha: top ? 0.94 : 0.88),
+                    fontSize: 14.5,
+                    height: 1.0,
+                    fontWeight: top ? FontWeight.w600 : FontWeight.w500,
+                    letterSpacing: -0.1,
                   ),
                 ),
-                Icon(
-                  Icons.north_east_rounded,
-                  size: 14,
-                  color: AppColors.mutedText(context).withValues(alpha: 0.6),
-                ),
-              ],
-            ),
+              ),
+              Icon(
+                CupertinoIcons.arrow_up_right,
+                size: 14,
+                color: AppColors.mutedText(context).withValues(alpha: 0.6),
+              ),
+            ],
           ),
         ),
       ),
@@ -2013,10 +2005,10 @@ class _CompactResultTile extends StatelessWidget {
         enabled: !isSonglist,
         borderRadius: radius,
         onPlay: onTap,
-        child: (context, triggerPlay) => InkWell(
+        child: (context, triggerPlay) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: triggerPlay,
           onLongPress: onMore,
-          borderRadius: radius,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
             child: Row(
@@ -2026,8 +2018,8 @@ class _CompactResultTile extends StatelessWidget {
                   size: 42,
                   song: isSonglist ? null : item,
                   fallbackIcon: isSonglist
-                      ? Icons.queue_music_rounded
-                      : Icons.music_note_rounded,
+                      ? CupertinoIcons.list_bullet
+                      : CupertinoIcons.music_note,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -2109,7 +2101,7 @@ class _CompactResultTile extends StatelessWidget {
                         child: isSonglist
                             ? Center(
                                 child: Icon(
-                                  Icons.chevron_right_rounded,
+                                  CupertinoIcons.chevron_right,
                                   size: 18,
                                   color: AppColors.mutedText(context),
                                 ),
@@ -2118,7 +2110,7 @@ class _CompactResultTile extends StatelessWidget {
                                 tooltip: S.of(context).moreActions,
                                 padding: const EdgeInsets.all(6),
                                 icon: Icon(
-                                  Icons.more_vert_rounded,
+                                  CupertinoIcons.ellipsis,
                                   color: AppColors.mutedText(context),
                                   size: 18,
                                 ),
@@ -2357,7 +2349,7 @@ class _SkeletonRow extends StatelessWidget {
               width: AppSong.coverExtent,
               height: AppSong.coverExtent,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: CupertinoColors.white,
                 borderRadius: BorderRadius.circular(AppSong.coverRadius),
               ),
             ),
@@ -2404,7 +2396,7 @@ class _SkeletonBar extends StatelessWidget {
         child: Container(
           height: height,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: CupertinoColors.white,
             borderRadius: BorderRadius.circular(height / 2),
           ),
         ),
@@ -2509,34 +2501,31 @@ class _PanelAction extends StatelessWidget {
     final accent = AppColors.accentOf(context);
     final ink = AppColors.onAccentOf(context);
     final radius = BorderRadius.circular(999);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            color: accent,
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: 0.28),
-                blurRadius: 14,
-                spreadRadius: -4,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: ink,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.1,
-              ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          color: accent,
+          boxShadow: [
+            BoxShadow(
+              color: accent.withValues(alpha: 0.28),
+              blurRadius: 14,
+              spreadRadius: -4,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.1,
             ),
           ),
         ),
@@ -2624,7 +2613,7 @@ class _FeedSectionHeader extends StatelessWidget {
                     ),
                     const SizedBox(width: 2),
                     Icon(
-                      Icons.arrow_forward_rounded,
+                      CupertinoIcons.arrow_right,
                       size: 15,
                       color: accentText,
                     ),
@@ -2700,7 +2689,7 @@ class _FeedLoadMoreButton extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Icon(
-                        Icons.expand_more_rounded,
+                        CupertinoIcons.chevron_down,
                         size: 16,
                         color: accentText,
                       ),
@@ -2748,7 +2737,7 @@ class _ArtistRail extends StatelessWidget {
                     child: _ArtworkTile(
                       artwork: group.artwork,
                       size: 76,
-                      fallbackIcon: Icons.person_rounded,
+                      fallbackIcon: CupertinoIcons.person_fill,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -2818,7 +2807,7 @@ class _AlbumRail extends StatelessWidget {
                     _ArtworkTile(
                       artwork: group.artwork,
                       size: 104,
-                      fallbackIcon: Icons.album_rounded,
+                      fallbackIcon: CupertinoIcons.music_albums_fill,
                     ),
                     const SizedBox(height: 8),
                     _HighlightedText(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,10 +30,9 @@ void main() {
             ),
           ),
         ],
-        child: MaterialApp(
+        child: CupertinoApp(
           theme: AppTheme.darkTheme(),
-          home: Scaffold(
-            body: SizedBox(
+          home: CupertinoPageScaffold(child: SizedBox(
               width: 200,
               height: railHeight,
               child: RootSideNav(
@@ -56,7 +55,7 @@ void main() {
     await pumpRail(tester, onTap: tapped.add);
 
     // 选中态是实心 home，未选中时是描边；这里 selectedIndex 0，取实心那颗。
-    final home = find.byIcon(Icons.home).first;
+    final home = find.byIcon(CupertinoIcons.house_fill).first;
     final hot = find
         .ancestor(of: home, matching: find.byType(Pressable))
         .first;
@@ -76,7 +75,7 @@ void main() {
     final tapped = <int>[];
     await pumpRail(tester, onTap: tapped.add);
 
-    final homeCenter = tester.getCenter(find.byIcon(Icons.home).first);
+    final homeCenter = tester.getCenter(find.byIcon(CupertinoIcons.house_fill).first);
     // 紧凑档行高 46、间距 6：中心下方 25 已落进下面的缝隙。
     await tester.tapAt(homeCenter + const Offset(0, 25));
     await tester.pumpAndSettle();

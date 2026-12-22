@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/auto_text_input.dart';
+import '../../../core/widgets/koyze_menu.dart';
 import '../../../l10n/app_strings.dart';
 
 /// The parent always receives the complete address, including any manual scheme.
@@ -12,14 +13,14 @@ class SyncServerField extends StatefulWidget {
     required this.onChanged,
     required this.onSubmitted,
     this.textInputAction = TextInputAction.done,
-    this.decoration = const InputDecoration(),
+    this.label,
   });
 
   final String initialAddress;
   final ValueChanged<String> onChanged;
   final VoidCallback onSubmitted;
   final TextInputAction textInputAction;
-  final InputDecoration decoration;
+  final String? label;
 
   @override
   State<SyncServerField> createState() => _SyncServerFieldState();
@@ -87,48 +88,99 @@ class _SyncServerFieldState extends State<SyncServerField> {
         _scheme == 'http' ||
         (_scheme.isEmpty &&
             _prefix.firstMatch(_address)?[1]?.toLowerCase() == 'http');
-    return TextField(
-      controller: _controller,
-      keyboardType: desktopSafeKeyboardType(TextInputType.url),
-      textInputAction: widget.textInputAction,
-      autocorrect: false,
-      onChanged: (_) => _changed(null),
-      onSubmitted: (_) => widget.onSubmitted(),
-      style: TextStyle(color: AppColors.onScaffold(context)),
-      decoration: widget.decoration.copyWith(
-        floatingLabelBehavior: FloatingLabelBehavior.always,
-        hintText: _scheme.isEmpty
-            ? 'https://sync.example.com'
-            : http
-            ? '192.168.1.10:8787'
-            : 'sync.example.com',
-        helperText: http ? copy.syncHttpHint : null,
-        helperMaxLines: 3,
-        prefixIcon: Padding(
-          padding: const EdgeInsets.only(left: 12, right: 6),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: _scheme,
-              isDense: true,
-              borderRadius: BorderRadius.circular(12),
-              style: TextStyle(
-                fontSize: 14,
-                color: AppColors.onScaffold(context),
-              ),
-              items: [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.label != null && widget.label!.isNotEmpty) ...[
+          Text(
+            widget.label!,
+            style: TextStyle(
+              color: AppColors.mutedText(context),
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
+        CupertinoTextField(
+          controller: _controller,
+          keyboardType: desktopSafeKeyboardType(TextInputType.url),
+          textInputAction: widget.textInputAction,
+          autocorrect: false,
+          onChanged: (_) => _changed(null),
+          onSubmitted: (_) => widget.onSubmitted(),
+          style: TextStyle(
+            color: AppColors.onScaffold(context),
+            fontSize: 14,
+          ),
+          placeholder: _scheme.isEmpty
+              ? 'https://sync.example.com'
+              : http
+              ? '192.168.1.10:8787'
+              : 'sync.example.com',
+          placeholderStyle: TextStyle(
+            color: AppColors.mutedText(context),
+            fontSize: 13,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.fill(context),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.cardBorder(context)),
+          ),
+          prefix: Padding(
+            padding: const EdgeInsets.only(left: 10, right: 4),
+            child: KoyzePopupMenuButton<String>(
+              initialValue: _scheme,
+              onSelected: _changed,
+              itemBuilder: (_) => [
                 for (final scheme in _schemes)
-                  DropdownMenuItem(
+                  PopupMenuItem(
                     value: scheme,
                     child: Text(
                       scheme.isEmpty ? copy.syncManualScheme : '$scheme://',
                     ),
                   ),
               ],
-              onChanged: _changed,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _scheme.isEmpty ? copy.syncManualScheme : '$_scheme://',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: AppColors.onScaffold(context),
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      CupertinoIcons.chevron_down,
+                      size: 13,
+                      color: AppColors.mutedText(context),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
-      ),
+        if (http) ...[
+          const SizedBox(height: 6),
+          Text(
+            copy.syncHttpHint,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppColors.mutedText(context),
+              fontSize: 11.5,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -52,7 +52,7 @@ class _CoverPlaceholder extends StatelessWidget {
       color: AppColors.cardAlt(context),
       child: Center(
         child: Icon(
-          Icons.music_note_rounded,
+          CupertinoIcons.music_note,
           color: AppColors.mutedText(context),
           size: (constraints.biggest.shortestSide * 0.46).clamp(0.0, 80.0),
         ),

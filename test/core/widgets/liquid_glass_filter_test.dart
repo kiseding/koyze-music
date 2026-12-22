@@ -1,7 +1,8 @@
+import 'package:koyze/core/theme/app_theme.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/storage/storage_service.dart';
@@ -38,9 +39,8 @@ void main() {
 
     testWidgets('仍画一整块毛玻璃，而不是留一块透明板', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: GlassBackdrop(
+        const CupertinoApp(
+          home: CupertinoPageScaffold(child: GlassBackdrop(
               sigma: 12,
               allowBlur: true,
               radius: 16,
@@ -58,9 +58,8 @@ void main() {
       GlassEffectConfig.setLiquidGlass(true);
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: GlassBackdrop(
+        const CupertinoApp(
+          home: CupertinoPageScaffold(child: GlassBackdrop(
               sigma: 12,
               allowBlur: true,
               radius: 0,
@@ -76,9 +75,8 @@ void main() {
 
     testWidgets('没有圆角信息时不走液态玻璃', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: GlassBackdrop(
+        const CupertinoApp(
+          home: CupertinoPageScaffold(child: GlassBackdrop(
               sigma: 12,
               allowBlur: true,
               child: SizedBox(width: 100, height: 40),
@@ -102,7 +100,7 @@ void main() {
     const surface = ValueKey('moving-glass-surface');
     for (final frost in [0.0, 5.0]) {
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: RepaintBoundary(
             key: frame,
             child: ColoredBox(
@@ -180,8 +178,8 @@ void main() {
     const frame = ValueKey('linked-glass-frame');
     const surface = ValueKey('linked-glass-surface');
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData.dark(),
+      CupertinoApp(
+        theme: AppTheme.darkTheme(),
         home: RepaintBoundary(
           key: frame,
           child: ColoredBox(
@@ -255,7 +253,7 @@ void main() {
 
   testWidgets('卡片等比缩放时玻璃尺寸随变换更新，固定原点不漂移', (tester) async {
     await tester.runAsync(LiquidGlassShader.init);
-    Widget surface(double scale) => MaterialApp(
+    Widget surface(double scale) => CupertinoApp(
       home: Center(
         child: Transform.scale(
           alignment: Alignment.topLeft,
@@ -301,7 +299,7 @@ void main() {
       GlassEffectConfig.setSurfaceBlur(blur);
       GlassScrollActivity.set(scrolling);
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: Center(
             child: RepaintBoundary(
               key: frame,
@@ -333,7 +331,7 @@ void main() {
                         blur: 22,
                         keepBlurWhileScrolling: true,
                         sheen: false,
-                        borderColor: Colors.transparent,
+                        borderColor: const Color(0x00000000),
                         child: const SizedBox.expand(),
                       ),
                     ),
@@ -408,8 +406,8 @@ void main() {
     const barLeft = 18.0;
     const miniLeft = 204.0;
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData.dark(),
+      CupertinoApp(
+        theme: AppTheme.darkTheme(),
         home: RepaintBoundary(
           key: frame,
           child: Stack(
@@ -449,7 +447,7 @@ void main() {
                   saturation: GlassEffectConfig.controlBarSaturation,
                   keepBlurWhileScrolling: true,
                   sheen: false,
-                  borderColor: Colors.transparent,
+                  borderColor: const Color(0x00000000),
                   child: const SizedBox.expand(),
                 ),
               ),
@@ -529,8 +527,8 @@ void main() {
       GlassEffectConfig.setSurfaceBlur(1);
       GlassEffectConfig.setSurfaceOpacity(0);
       GlassEffectConfig.setLiquidGlass(true);
-      Widget toolbarScene({required bool refracted}) => MaterialApp(
-        theme: ThemeData.dark(),
+      Widget toolbarScene({required bool refracted}) => CupertinoApp(
+        theme: AppTheme.darkTheme(),
         home: RepaintBoundary(
           key: frame,
           child: Stack(
@@ -681,13 +679,13 @@ void main() {
     const bar = ValueKey('preview-bar');
     const open = ValueKey('open-preview');
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData.dark(),
+      CupertinoApp(
+        theme: AppTheme.darkTheme(),
         builder: (context, child) => RepaintBoundary(key: frame, child: child),
-        home: Scaffold(
+        home: CupertinoPageScaffold(
           backgroundColor: const Color(0xFF202020),
-          body: Builder(
-            builder: (context) => TextButton(
+          child: Builder(
+            builder: (context) => CupertinoButton(
               key: open,
               onPressed: () => showKoyzeSheet<void>(
                 context: context,
@@ -780,13 +778,13 @@ void main() {
         const frame = ValueKey('modal-frame');
         const open = ValueKey('open-modal');
         await tester.pumpWidget(
-          MaterialApp(
+          CupertinoApp(
             builder: (context, child) =>
                 RepaintBoundary(key: frame, child: child),
-            home: Scaffold(
+            home: CupertinoPageScaffold(
               backgroundColor: const Color(0xFF202020),
-              body: Builder(
-                builder: (context) => TextButton(
+              child: Builder(
+                builder: (context) => CupertinoButton(
                   key: open,
                   onPressed: () {
                     if (sheet) {

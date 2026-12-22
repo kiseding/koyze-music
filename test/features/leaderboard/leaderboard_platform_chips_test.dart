@@ -15,7 +15,8 @@
 import 'dart:convert';
 
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:koyze/core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/music_source/platform/built_in_source_manager.dart';
@@ -168,7 +169,7 @@ void main() {
         // 不包这层的话宽阔尺寸也只会落到竖屏单列。
         child: RootShellLayout(
           usesSideNavigation: sideNavigation,
-          child: const MaterialApp(
+          child: const CupertinoApp(
             // 语言配置照抄 lib/app.dart：不挂 delegate 的话 MaterialApp
             // 只认 en，断言就得写成英文平台名，和产品实际文案对不上。
             locale: Locale('zh'),
@@ -293,7 +294,7 @@ void main() {
     for (final tab in [pill, missing]) {
       final note = find.descendant(
         of: tab,
-        matching: find.byIcon(Icons.music_note_rounded),
+        matching: find.byIcon(CupertinoIcons.music_note),
       );
       expect(note, findsOneWidget);
       expect(tester.getSize(note), const Size.square(16));
@@ -816,7 +817,7 @@ void main() {
 
     expect(position.pixels, 80);
     final frost = tester.widget<GradientAppBarBackground>(backdrop);
-    expect(frost.background, Theme.of(context).scaffoldBackgroundColor);
+    expect(frost.background, AppColors.scaffold(context));
     expect(frost.liquidBottomEdge, isFalse, reason: '筛选条不能再画第二条液态底缘');
     expect(tester.getRect(backdrop), tester.getRect(strip));
     expect(
@@ -846,7 +847,7 @@ void main() {
     GlassEffectConfig.setSurfaceBlur(0);
     await tester.pumpAndSettle();
     expect(filters, findsNothing);
-    final canvas = Theme.of(context).scaffoldBackgroundColor;
+    final canvas = AppColors.scaffold(context);
     final backing = find.descendant(
       of: strip,
       matching: find.byWidgetPredicate(

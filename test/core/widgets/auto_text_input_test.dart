@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/auto_text_input.dart';
 
@@ -11,11 +11,10 @@ void main() {
     addTearDown(focus.dispose);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: Builder(
             builder: (context) {
-              return TextField(focusNode: focus);
+              return CupertinoTextField(focusNode: focus);
             },
           ),
         ),
@@ -39,8 +38,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: TextField(focusNode: focus)),
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: CupertinoTextField(focusNode: focus)),
       ),
     );
     await tester.pump();
@@ -56,7 +55,7 @@ void main() {
     addTearDown(focus.dispose);
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: TextField(focusNode: focus))),
+      CupertinoApp(home: CupertinoPageScaffold(child: CupertinoTextField(focusNode: focus))),
     );
 
     requestTextInput(focus, canRequest: () => false);

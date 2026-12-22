@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,7 +50,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: SettingsScreen()),
+        child: const CupertinoApp(home: SettingsScreen()),
       ),
     );
     await tester.pumpAndSettle();
@@ -102,7 +102,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Iris'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
     await tester.pumpAndSettle();
     expect(storage.getString('player_cover_transition'), 'iris');
     container.invalidate(coverTransitionProvider);
@@ -170,7 +170,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: SettingsScreen()),
+        child: const CupertinoApp(home: SettingsScreen()),
       ),
     );
     await tester.pumpAndSettle();
@@ -200,7 +200,7 @@ void main() {
       await tester.pumpAndSettle();
       // 选项面板统一走底部玻璃弹层：有把手、大标题、圆形关闭键，
       // 左右留白而不是贴边铺满。
-      final sheet = find.byType(BottomSheet);
+      final sheet = find.byType(KoyzeDragToDismiss);
       expect(sheet, findsOneWidget);
       expect(
         find.descendant(of: sheet, matching: find.byType(KoyzeSheetTitle)),
@@ -215,12 +215,12 @@ void main() {
       expect(panel.right, lessThanOrEqualTo(390 - 12));
       final close = find.descendant(
         of: sheet,
-        matching: find.byIcon(Icons.close_rounded),
+        matching: find.byIcon(CupertinoIcons.xmark),
       );
       expect(close, findsOneWidget);
       await tester.tap(close);
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(KoyzeDragToDismiss), findsNothing);
     }
 
     await open('Audio quality');
@@ -253,7 +253,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: SettingsScreen()),
+        child: const CupertinoApp(home: SettingsScreen()),
       ),
     );
     await tester.pumpAndSettle();
@@ -269,7 +269,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(quality);
     await tester.pumpAndSettle();
-    final sheet = find.byType(BottomSheet);
+    final sheet = find.byType(KoyzeDragToDismiss);
     expect(sheet, findsOneWidget);
     expect(
       find.descendant(of: sheet, matching: find.text('High (320 kbps)')),
@@ -292,7 +292,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(audioQualityProvider), AudioQualityOption.lossless);
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(KoyzeDragToDismiss), findsNothing);
   });
 
   test('settings page routes capture their tile expansion origin', () {
@@ -377,7 +377,7 @@ void main() {
       'lib/features/lyric/presentation/lyric_display_screen.dart',
     ).readAsStringSync();
 
-    // 歌词设置页曾用 MaterialPageRoute 直接 push，转场是系统默认整页横推，
+    // 歌词设置页曾用 CupertinoPageRoute 直接 push，转场是系统默认整页横推，
     // 与其它子页的「卡片长成整页 + 右滑收拢」不是一套。现在统一挂到
     // expandablePage 上，这里摁住它别再退回去。
     expect(router, contains("path: '/lyric-display'"));
@@ -388,7 +388,7 @@ void main() {
       isTrue,
       reason: '/lyric-display 必须和其它子页一样走 expandablePage',
     );
-    expect(screen, isNot(contains('MaterialPageRoute(')));
+    expect(screen, isNot(contains('CupertinoPageRoute(')));
   });
 
   test('default search setting is removed while search keeps self-hosted and nas sources', () {

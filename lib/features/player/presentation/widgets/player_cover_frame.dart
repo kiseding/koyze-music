@@ -1,6 +1,6 @@
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../settings/presentation/settings_provider.dart';
@@ -45,7 +45,7 @@ class PlayerCoverFrame extends ConsumerWidget {
         final corners = BorderRadius.circular(radius);
         final lift = scale * progress;
         final shadow = BoxShadow(
-          color: Colors.black.withValues(alpha: 0.08 * progress),
+          color: CupertinoColors.black.withValues(alpha: 0.08 * progress),
           blurRadius: 14 * lift,
           spreadRadius: -2 * lift,
           offset: Offset(0, 4 * lift),
@@ -176,7 +176,7 @@ class _PhotoPrint extends StatelessWidget {
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Colors.white, Color(0xFFFBFAF6), Color(0xFFEDEBE6)],
+        colors: [CupertinoColors.white, Color(0xFFFBFAF6), Color(0xFFEDEBE6)],
       ),
       borderRadius: corners,
       border: Border.all(color: const Color(0x18000000), width: 0.55),
@@ -210,7 +210,7 @@ class _MatPainter extends CustomPainter {
     const paper = LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [Colors.white, Color(0xFFFBFAF7), Color(0xFFF1F0EC)],
+      colors: [CupertinoColors.white, Color(0xFFFBFAF7), Color(0xFFF1F0EC)],
     );
     const cut = LinearGradient(
       begin: Alignment.topLeft,
@@ -218,8 +218,8 @@ class _MatPainter extends CustomPainter {
       colors: [
         Color(0xFFC6C4BE),
         Color(0xFFE1DFD9),
-        Colors.white,
-        Colors.white,
+        CupertinoColors.white,
+        CupertinoColors.white,
       ],
       stops: [0, 0.46, 0.58, 1],
     );
@@ -312,7 +312,7 @@ class _CdCasePainter extends CustomPainter {
     );
     if (detail == 0) return;
     paint
-      ..color = Colors.white.withValues(alpha: 0.26 * detail)
+      ..color = CupertinoColors.white.withValues(alpha: 0.26 * detail)
       ..strokeWidth = side * 0.0023;
     for (var i = 1; i <= 9; i++) {
       final x = spine.left + spine.width * i / 10;
@@ -336,14 +336,14 @@ class _CdCasePainter extends CustomPainter {
           tab,
           paint
             ..style = PaintingStyle.fill
-            ..color = Colors.white.withValues(alpha: 0.23 * detail),
+            ..color = CupertinoColors.white.withValues(alpha: 0.23 * detail),
         );
         canvas.drawRRect(
           tab,
           paint
             ..style = PaintingStyle.stroke
             ..strokeWidth = rim * 0.12
-            ..color = Colors.white.withValues(alpha: 0.64 * detail),
+            ..color = CupertinoColors.white.withValues(alpha: 0.64 * detail),
         );
       }
     }
@@ -363,7 +363,7 @@ class _CdCasePainter extends CustomPainter {
       bounds,
       paint
         ..style = PaintingStyle.fill
-        ..color = Colors.white.withValues(alpha: detail)
+        ..color = CupertinoColors.white.withValues(alpha: detail)
         ..shader = reflection.createShader(bounds),
     );
   }
@@ -433,8 +433,8 @@ class _VinylPainter extends CustomPainter {
       paint
         ..strokeWidth = band * (gap ? 0.025 : 0.012)
         ..color = gap
-            ? Colors.black.withValues(alpha: 0.48 * detail)
-            : Colors.white.withValues(alpha: 0.14 * detail);
+            ? CupertinoColors.black.withValues(alpha: 0.48 * detail)
+            : CupertinoColors.white.withValues(alpha: 0.14 * detail);
       canvas.drawCircle(center, r, paint);
     }
   }

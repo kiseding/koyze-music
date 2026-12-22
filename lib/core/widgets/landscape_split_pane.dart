@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../theme/app_colors.dart';
+import 'cupertino_kit.dart';
 
 /// 横屏/宽屏通用的左右双栏布局基座。
 ///
@@ -70,7 +71,7 @@ class LandscapeSplitPane extends StatelessWidget {
             SizedBox(width: leadingWidth, child: leftChild),
             if (showDivider) ...[
               SizedBox(width: gap / 2),
-              VerticalDivider(
+              CupertinoVerticalDivider(
                 width: 1,
                 thickness: 0.6,
                 color: AppColors.hairline(context),

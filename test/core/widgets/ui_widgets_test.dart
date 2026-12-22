@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/loading_widget.dart';
 import 'package:koyze/core/widgets/empty_widget.dart';
@@ -8,21 +8,19 @@ void main() {
   group('LoadingWidget', () {
     testWidgets('shows loading indicator', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: LoadingWidget(),
+        const CupertinoApp(
+          home: CupertinoPageScaffold(child: LoadingWidget(),
           ),
         ),
       );
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
     });
 
     testWidgets('shows hint text when provided', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: LoadingWidget(hint: '加载中...'),
+        const CupertinoApp(
+          home: CupertinoPageScaffold(child: LoadingWidget(hint: '加载中...'),
           ),
         ),
       );
@@ -34,9 +32,8 @@ void main() {
   group('EmptyWidget', () {
     testWidgets('shows message', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: EmptyWidget(message: '暂无数据'),
+        const CupertinoApp(
+          home: CupertinoPageScaffold(child: EmptyWidget(message: '暂无数据'),
           ),
         ),
       );
@@ -48,9 +45,8 @@ void main() {
       bool actionCalled = false;
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: EmptyWidget(
+        CupertinoApp(
+          home: CupertinoPageScaffold(child: EmptyWidget(
               message: '暂无数据',
               actionText: '刷新',
               onAction: () => actionCalled = true,
@@ -69,7 +65,7 @@ void main() {
   group('ErrorBoundary', () {
     testWidgets('renders child when no error', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
+        const CupertinoApp(
           home: ErrorBoundary(
             child: Text('Normal Content'),
           ),

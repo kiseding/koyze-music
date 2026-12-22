@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/app_theme.dart';
 import 'package:koyze/features/settings/presentation/terms_screen.dart';
@@ -20,7 +20,7 @@ Future<void> _pumpTerms(
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    MaterialApp(
+    CupertinoApp(
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -67,8 +67,8 @@ void main() {
   testWidgets('页面上没有任何同意控件——它只是一份文档', (tester) async {
     await _pumpTerms(tester);
 
-    expect(find.byType(Checkbox), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(CupertinoCheckbox), findsNothing);
+    expect(find.byType(CupertinoButton), findsNothing);
     expect(find.text('同意并继续'), findsNothing);
     expect(find.text('我已阅读并同意上述条款'), findsNothing);
   });

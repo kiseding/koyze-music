@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,7 +63,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -78,7 +78,7 @@ void main() {
   double rowHeight(WidgetTester tester, String label) {
     final row = find.ancestor(
       of: find.text(label),
-      matching: find.byType(InkWell),
+      matching: find.byType(GestureDetector),
     );
     expect(row, findsWidgets, reason: '「$label」不在任何一行里');
     return tester.getSize(row.first).height;
@@ -108,7 +108,7 @@ void main() {
     await tap('控制按钮自定义');
     await tap('收藏');
     await tester.drag(
-      find.byIcon(Icons.drag_handle_rounded).first,
+      find.byIcon(CupertinoIcons.line_horizontal_3).first,
       const Offset(0, 110),
     );
     await tester.pumpAndSettle();
@@ -153,7 +153,7 @@ void main() {
     }
 
     await openPreferences();
-    await tester.enterText(find.byType(TextField), ' Live，伴奏\nlive, DJ Mix, ');
+    await tester.enterText(find.byType(CupertinoTextField), ' Live，伴奏\nlive, DJ Mix, ');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     container.invalidate(searchHiddenKeywordsProvider);
@@ -166,11 +166,11 @@ void main() {
 
     await openPreferences();
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      tester.widget<CupertinoTextField>(find.byType(CupertinoTextField)).controller!.text,
       'Live, 伴奏, DJ Mix',
     );
-    await tester.enterText(find.byType(TextField), 'Remix');
-    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.enterText(find.byType(CupertinoTextField), 'Remix');
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
     await tester.pumpAndSettle();
     expect(container.read(searchHiddenKeywordsProvider), [
       'Live',
@@ -179,7 +179,7 @@ void main() {
     ]);
 
     await openPreferences();
-    await tester.enterText(find.byType(TextField), '');
+    await tester.enterText(find.byType(CupertinoTextField), '');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(container.read(searchHiddenKeywordsProvider), isEmpty);
@@ -204,7 +204,7 @@ void main() {
     await pumpSettings(tester);
 
     // 列表里不再直接摆滑杆。
-    expect(find.byType(Slider), findsNothing);
+    expect(find.byType(CupertinoSlider), findsNothing);
     expect(find.text('界面不透明度'), findsNothing);
     expect(find.text('界面质感'), findsOneWidget);
 
@@ -213,7 +213,7 @@ void main() {
 
     expect(find.text('界面不透明度'), findsOneWidget);
     expect(find.text('虚化'), findsOneWidget);
-    expect(find.byType(Slider), findsNWidgets(2));
+    expect(find.byType(CupertinoSlider), findsNWidgets(2));
   });
 
   testWidgets('拖动面板里的滑杆会即时改掉全局不透明度', (tester) async {
@@ -233,7 +233,7 @@ void main() {
 
     final before = container.read(glassOpacityProvider);
     expect(before, 1);
-    await tester.drag(find.byType(Slider).first, const Offset(-80, 0));
+    await tester.drag(find.byType(CupertinoSlider).first, const Offset(-80, 0));
     await tester.pumpAndSettle();
 
     expect(container.read(glassOpacityProvider), lessThan(before));

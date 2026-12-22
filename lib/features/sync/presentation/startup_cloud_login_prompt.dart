@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -140,11 +140,11 @@ class _StartupCloudLoginPageState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final accent = theme.colorScheme.primary;
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
+    final accent = AppColors.accentOf(context);
+    final onAccent = AppColors.onAccentOf(context);
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
@@ -154,8 +154,8 @@ class _StartupCloudLoginPageState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Icon(
-                    Icons.cloud_sync_rounded,
-                    color: AppColors.accentOf(context),
+                    CupertinoIcons.arrow_2_circlepath_circle,
+                    color: accent,
                     size: 56,
                   ),
                   const SizedBox(height: 18),
@@ -184,43 +184,67 @@ class _StartupCloudLoginPageState
                     onChanged: (value) => _server = value,
                     textInputAction: TextInputAction.next,
                     onSubmitted: _userFocus.requestFocus,
-                    decoration: _decoration(S.of(context).serverAddress, ''),
+                    label: S.of(context).serverAddress,
                   ),
                   const SizedBox(height: 12),
-                  TextField(
-                    controller: _userCtrl,
-                    focusNode: _userFocus,
-                    textInputAction: TextInputAction.next,
-                    onSubmitted: (_) => _passFocus.requestFocus(),
-                    enableInteractiveSelection: true,
-                    contextMenuBuilder: (context, state) =>
-                        AdaptiveTextSelectionToolbar.editableText(
-                          editableTextState: state,
-                        ),
-                    style: TextStyle(color: AppColors.onScaffold(context)),
-                    decoration: _decoration(
-                      S.of(context).username,
-                      S.of(context).syncUsernameHint,
+                  _buildLabeledField(
+                    label: S.of(context).username,
+                    child: CupertinoTextField(
+                      controller: _userCtrl,
+                      focusNode: _userFocus,
+                      textInputAction: TextInputAction.next,
+                      onSubmitted: (_) => _passFocus.requestFocus(),
+                      enableInteractiveSelection: true,
+                      contextMenuBuilder: (context, state) =>
+                          CupertinoAdaptiveTextSelectionToolbar.editableText(
+                            editableTextState: state,
+                          ),
+                      style: TextStyle(
+                        color: AppColors.onScaffold(context),
+                        fontSize: 14,
+                      ),
+                      placeholder: S.of(context).syncUsernameHint,
+                      placeholderStyle: TextStyle(
+                        color: AppColors.mutedText(context),
+                        fontSize: 12,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: _fieldDecoration(),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
-                    controller: _passCtrl,
-                    focusNode: _passFocus,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) {
-                      if (!_busy) _submit();
-                    },
-                    obscureText: true,
-                    enableInteractiveSelection: true,
-                    contextMenuBuilder: (context, state) =>
-                        AdaptiveTextSelectionToolbar.editableText(
-                          editableTextState: state,
-                        ),
-                    style: TextStyle(color: AppColors.onScaffold(context)),
-                    decoration: _decoration(
-                      S.of(context).password,
-                      S.of(context).syncPasswordHint,
+                  _buildLabeledField(
+                    label: S.of(context).password,
+                    child: CupertinoTextField(
+                      controller: _passCtrl,
+                      focusNode: _passFocus,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) {
+                        if (!_busy) _submit();
+                      },
+                      obscureText: true,
+                      enableInteractiveSelection: true,
+                      contextMenuBuilder: (context, state) =>
+                          CupertinoAdaptiveTextSelectionToolbar.editableText(
+                            editableTextState: state,
+                          ),
+                      style: TextStyle(
+                        color: AppColors.onScaffold(context),
+                        fontSize: 14,
+                      ),
+                      placeholder: S.of(context).syncPasswordHint,
+                      placeholderStyle: TextStyle(
+                        color: AppColors.mutedText(context),
+                        fontSize: 12,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: _fieldDecoration(),
                     ),
                   ),
                   if (_error != null) ...[
@@ -235,28 +259,36 @@ class _StartupCloudLoginPageState
                     ),
                   ],
                   const SizedBox(height: 22),
-                  FilledButton.icon(
-                    onPressed: _busy ? null : _submit,
-                    icon: Icon(
-                      _register ? Icons.person_add_alt_1 : Icons.login,
-                    ),
-                    label: Text(
-                      _busy
-                          ? S.of(context).pleaseWait
-                          : (_register
-                                ? S.of(context).registerAndSync
-                                : S.of(context).loginAndSync),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: accent,
-                      foregroundColor: theme.colorScheme.onPrimary,
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                  SizedBox(
+                    height: 50,
+                    child: CupertinoButton.filled(
+                      borderRadius: BorderRadius.circular(14),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      onPressed: _busy ? null : _submit,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _register
+                                ? CupertinoIcons.person_badge_plus
+                                : CupertinoIcons.square_arrow_right,
+                            size: 18,
+                            color: onAccent,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _busy
+                                ? S.of(context).pleaseWait
+                                : (_register
+                                      ? S.of(context).registerAndSync
+                                      : S.of(context).loginAndSync),
+                            style: TextStyle(color: onAccent),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  TextButton(
+                  CupertinoButton(
                     onPressed: _busy
                         ? null
                         : () => setState(() => _register = !_register),
@@ -267,12 +299,25 @@ class _StartupCloudLoginPageState
                     ),
                   ),
                   const SizedBox(height: 6),
-                  TextButton.icon(
+                  CupertinoButton(
                     onPressed: _busy ? null : () => widget.onDone(),
-                    icon: const Icon(Icons.skip_next_rounded),
-                    label: Text(S.of(context).skipStep),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.mutedText(context),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          CupertinoIcons.forward_end_fill,
+                          size: 16,
+                          color: AppColors.mutedText(context),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          S.of(context).skipStep,
+                          style: TextStyle(
+                            color: AppColors.mutedText(context),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -294,22 +339,30 @@ class _StartupCloudLoginPageState
     );
   }
 
-  InputDecoration _decoration(String label, String hint) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      labelStyle: TextStyle(color: AppColors.mutedText(context)),
-      hintStyle: TextStyle(color: AppColors.mutedText(context), fontSize: 12),
-      filled: true,
-      fillColor: AppColors.fill(context),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: AppColors.cardBorder(context)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: AppColors.cardBorder(context)),
-      ),
+  Widget _buildLabeledField({required String label, required Widget child}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: AppColors.mutedText(context),
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 6),
+        child,
+      ],
+    );
+  }
+
+  BoxDecoration _fieldDecoration() {
+    return BoxDecoration(
+      color: AppColors.fill(context),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: AppColors.cardBorder(context)),
     );
   }
 }

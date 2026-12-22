@@ -4,7 +4,7 @@
 // throw；`runScript` 的取样循环不接异常，整次检测被击穿；`runSource` 又把异常
 // 静默吞掉、报告不落盘。于是界面停在「未检测」，用户点按钮看起来就是没反应。
 // 现在取样失败只把该平台记成「没取到样本」，报告照常落盘、界面照常显示。
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/music_source/platform/imported_platform_store.dart';
@@ -83,12 +83,11 @@ void main() {
         overrides: [
           sourceCheckRunnerProvider.overrideWithValue(throwingRunner()),
         ],
-        child: MaterialApp(
+        child: CupertinoApp(
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: Center(
+          home: CupertinoPageScaffold(child: Center(
               child: SizedBox(
                 width: 400,
                 child: SourceCheckStrip(source: source),

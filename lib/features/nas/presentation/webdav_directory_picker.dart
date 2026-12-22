@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/fx_icon_button.dart';
+import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../domain/webdav_client.dart';
 
@@ -13,10 +15,9 @@ Future<String?> showWebDavDirectoryPicker(
   VoidCallback? onDispose,
   String initialPath = '/',
 }) {
-  return showModalBottomSheet<String>(
+  return showKoyzeSheet<String>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (_) => _WebDavDirectoryPicker(
       load: load,
       onDispose: onDispose,
@@ -105,7 +106,7 @@ class _WebDavDirectoryPickerState extends State<_WebDavDirectoryPicker> {
       child: Container(
         height: MediaQuery.of(context).size.height * 0.72,
         decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
+          color: AppColors.scaffold(context),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           border: Border.fromBorderSide(
             AppGlass.hairline(context, emphasized: false),
@@ -126,9 +127,9 @@ class _WebDavDirectoryPickerState extends State<_WebDavDirectoryPicker> {
               padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
               child: Row(
                 children: [
-                  IconButton(
+                  FxIconButton(
                     tooltip: S.of(context).back,
-                    icon: Icon(Icons.arrow_back, color: on),
+                    icon: Icon(CupertinoIcons.back, color: on),
                     onPressed: _path == '/'
                         ? null
                         : () => _load(_parent),
@@ -174,10 +175,9 @@ class _WebDavDirectoryPickerState extends State<_WebDavDirectoryPicker> {
                       itemCount: _directories.length,
                       itemBuilder: (context, index) {
                         final dir = _directories[index];
-                        return ListTile(
-                          dense: true,
+                        return CupertinoListTile(
                           leading: Icon(
-                            Icons.folder_outlined,
+                            CupertinoIcons.folder,
                             color: accent,
                             size: 22,
                           ),
@@ -196,7 +196,7 @@ class _WebDavDirectoryPickerState extends State<_WebDavDirectoryPicker> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               child: SizedBox(
                 width: double.infinity,
-                child: FilledButton(
+                child: CupertinoButton.filled(
                   onPressed: _loading
                       ? null
                       : () => Navigator.of(context).pop(_path),

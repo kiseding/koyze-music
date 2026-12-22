@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,17 +73,12 @@ void main() {
         // 帧与帧之间只有「父级强制重建」，缓存行为才可断言。
         isPlayingProvider.overrideWithValue(const AsyncData(false)),
       ],
-      child: MaterialApp(
-        theme: ThemeData(
-          useMaterial3: true,
+      child: const CupertinoApp(
+        theme: CupertinoThemeData(
           brightness: Brightness.dark,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF1DB954),
-            brightness: Brightness.dark,
-          ),
+          primaryColor: Color(0xFF1DB954),
         ),
-        home: const Scaffold(
-          body: SizedBox(height: 340, child: LyricView(isFullScreen: true)),
+        home: CupertinoPageScaffold(child: SizedBox(height: 340, child: LyricView(isFullScreen: true)),
         ),
       ),
     );
@@ -218,10 +213,10 @@ void main() {
     await tester.pumpWidget(harness(position: settledPos));
     await tester.pumpAndSettle();
 
-    final theme = Theme.of(tester.element(find.byType(LyricView)));
+    final theme = CupertinoTheme.of(tester.element(find.byType(LyricView)));
     // 第：fill=1 → 强调色；句：fill=0 → 暗色（不是强调色）。
-    expect(effectiveColorOf(tester, '第'), theme.colorScheme.primary);
-    expect(effectiveColorOf(tester, '句'), isNot(theme.colorScheme.primary));
+    expect(effectiveColorOf(tester, '第'), theme.primaryColor);
+    expect(effectiveColorOf(tester, '句'), isNot(theme.primaryColor));
   });
 }
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/home/presentation/main_scaffold.dart';
 
@@ -11,28 +11,28 @@ void main() {
     addTearDown(focusNode.dispose);
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: MediaQuery(
           data: const MediaQueryData(size: Size(390, 844)),
           child: SwipeBranchContainer(
             currentIndex: 1,
             onSelect: (_) {},
             children: [
-              const ColoredBox(color: Colors.red),
-              Scaffold(
+              const ColoredBox(color: CupertinoColors.systemRed),
+              CupertinoPageScaffold(
                 resizeToAvoidBottomInset: false,
-                body: Center(
+                child: Center(
                   child: SizedBox(
                     width: 280,
-                    child: TextField(
+                    child: CupertinoTextField(
                       focusNode: focusNode,
-                      decoration: const InputDecoration(hintText: '搜索'),
+                      placeholder: '搜索',
                     ),
                   ),
                 ),
               ),
-              const ColoredBox(color: Colors.green),
-              const ColoredBox(color: Colors.blue),
+              const ColoredBox(color: CupertinoColors.systemGreen),
+              const ColoredBox(color: CupertinoColors.systemBlue),
             ],
           ),
         ),
@@ -40,13 +40,13 @@ void main() {
     );
 
     expect(focusNode.hasFocus, isFalse);
-    await tester.tap(find.byType(TextField));
+    await tester.tap(find.byType(CupertinoTextField));
     await tester.pump();
     // 再泵一帧：若父级 drag 抢 arena，focus 会在随后丢失
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(focusNode.hasFocus, isTrue);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(CupertinoTextField), findsOneWidget);
   });
 
   testWidgets('horizontal drag on non-editable area still switches branch', (
@@ -54,7 +54,7 @@ void main() {
   ) async {
     var selected = 1;
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: MediaQuery(
           data: const MediaQueryData(size: Size(390, 844)),
           child: StatefulBuilder(
@@ -65,22 +65,22 @@ void main() {
                 children: const [
                   ColoredBox(
                     key: Key('home'),
-                    color: Colors.red,
+                    color: CupertinoColors.systemRed,
                     child: SizedBox.expand(),
                   ),
                   ColoredBox(
                     key: Key('search'),
-                    color: Colors.orange,
+                    color: CupertinoColors.systemOrange,
                     child: SizedBox.expand(),
                   ),
                   ColoredBox(
                     key: Key('playlist'),
-                    color: Colors.green,
+                    color: CupertinoColors.systemGreen,
                     child: SizedBox.expand(),
                   ),
                   ColoredBox(
                     key: Key('settings'),
-                    color: Colors.blue,
+                    color: CupertinoColors.systemBlue,
                     child: SizedBox.expand(),
                   ),
                 ],
@@ -104,7 +104,7 @@ void main() {
     final key = GlobalKey<SwipeBranchContainerState>();
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: MediaQuery(
           data: const MediaQueryData(size: Size(390, 844)),
           child: StatefulBuilder(
@@ -114,10 +114,10 @@ void main() {
                 currentIndex: selected,
                 onSelect: (i) => setState(() => selected = i),
                 children: const [
-                  ColoredBox(key: Key('page-0'), color: Colors.red),
-                  ColoredBox(key: Key('page-1'), color: Colors.orange),
-                  ColoredBox(key: Key('page-2'), color: Colors.green),
-                  ColoredBox(key: Key('page-3'), color: Colors.blue),
+                  ColoredBox(key: Key('page-0'), color: CupertinoColors.systemRed),
+                  ColoredBox(key: Key('page-1'), color: CupertinoColors.systemOrange),
+                  ColoredBox(key: Key('page-2'), color: CupertinoColors.systemGreen),
+                  ColoredBox(key: Key('page-3'), color: CupertinoColors.systemBlue),
                 ],
               );
             },
@@ -141,7 +141,7 @@ void main() {
   testWidgets('swipe right on first page wraps to last page', (tester) async {
     var selected = 0;
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: MediaQuery(
           data: const MediaQueryData(size: Size(390, 844)),
           child: StatefulBuilder(
@@ -150,10 +150,10 @@ void main() {
                 currentIndex: selected,
                 onSelect: (i) => setState(() => selected = i),
                 children: const [
-                  ColoredBox(key: Key('home'), color: Colors.red),
-                  ColoredBox(key: Key('second'), color: Colors.orange),
-                  ColoredBox(key: Key('third'), color: Colors.green),
-                  ColoredBox(key: Key('settings'), color: Colors.blue),
+                  ColoredBox(key: Key('home'), color: CupertinoColors.systemRed),
+                  ColoredBox(key: Key('second'), color: CupertinoColors.systemOrange),
+                  ColoredBox(key: Key('third'), color: CupertinoColors.systemGreen),
+                  ColoredBox(key: Key('settings'), color: CupertinoColors.systemBlue),
                 ],
               );
             },
@@ -170,7 +170,7 @@ void main() {
   testWidgets('swipe left on last page wraps to first page', (tester) async {
     var selected = 3;
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: MediaQuery(
           data: const MediaQueryData(size: Size(390, 844)),
           child: StatefulBuilder(
@@ -179,10 +179,10 @@ void main() {
                 currentIndex: selected,
                 onSelect: (i) => setState(() => selected = i),
                 children: const [
-                  ColoredBox(key: Key('home'), color: Colors.red),
-                  ColoredBox(key: Key('second'), color: Colors.orange),
-                  ColoredBox(key: Key('third'), color: Colors.green),
-                  ColoredBox(key: Key('settings'), color: Colors.blue),
+                  ColoredBox(key: Key('home'), color: CupertinoColors.systemRed),
+                  ColoredBox(key: Key('second'), color: CupertinoColors.systemOrange),
+                  ColoredBox(key: Key('third'), color: CupertinoColors.systemGreen),
+                  ColoredBox(key: Key('settings'), color: CupertinoColors.systemBlue),
                 ],
               );
             },

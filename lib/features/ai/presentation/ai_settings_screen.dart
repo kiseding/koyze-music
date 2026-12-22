@@ -1,11 +1,12 @@
 // Copyright 2024 Koyze Contributors
 // Licensed under the Apache License, Version 2.0
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
@@ -214,11 +215,16 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
     _hydrate(config);
 
     final onSurface = AppColors.onScaffold(context);
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: KoyzePageAppBar(title: s.aiSettingsTitle),
-      extendBodyBehindAppBar: true,
-      body: ListView(
+    final muted = AppColors.mutedText(context);
+    final fieldDecoration = BoxDecoration(
+      color: AppColors.fill(context),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: AppColors.hairline(context), width: 0.8),
+    );
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(title: s.aiSettingsTitle),
+      child: ListView(
         padding: koyzeAppBarContentPadding(context),
         children: [
           Text(
@@ -230,46 +236,52 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          TextField(
+          Text(s.aiBaseUrl, style: TextStyle(fontSize: 12, color: muted)),
+          const SizedBox(height: 6),
+          CupertinoTextField(
             controller: _baseUrl,
             enabled: !_busy,
             keyboardType: TextInputType.url,
             autocorrect: false,
-            decoration: InputDecoration(
-              labelText: s.aiBaseUrl,
-              hintText: s.aiBaseUrlHint,
-              border: const OutlineInputBorder(),
-            ),
+            placeholder: s.aiBaseUrlHint,
+            placeholderStyle: TextStyle(color: muted, fontSize: 14),
+            style: TextStyle(color: onSurface, fontSize: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: fieldDecoration,
           ),
           const SizedBox(height: 16),
-          TextField(
+          Text(s.aiModel, style: TextStyle(fontSize: 12, color: muted)),
+          const SizedBox(height: 6),
+          CupertinoTextField(
             controller: _model,
             enabled: !_busy,
             autocorrect: false,
-            decoration: InputDecoration(
-              labelText: s.aiModel,
-              hintText: s.aiModelHint,
-              border: const OutlineInputBorder(),
-            ),
+            placeholder: s.aiModelHint,
+            placeholderStyle: TextStyle(color: muted, fontSize: 14),
+            style: TextStyle(color: onSurface, fontSize: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: fieldDecoration,
           ),
           const SizedBox(height: 16),
-          TextField(
+          Text(s.aiApiKey, style: TextStyle(fontSize: 12, color: muted)),
+          const SizedBox(height: 6),
+          CupertinoTextField(
             controller: _apiKey,
             enabled: !_busy,
             obscureText: _obscure,
             autocorrect: false,
             enableSuggestions: false,
-            decoration: InputDecoration(
-              labelText: s.aiApiKey,
-              hintText: _hasStoredKey ? s.aiApiKeyStoredHint : s.aiApiKeyHint,
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscure ? Icons.visibility_off : Icons.visibility,
-                  size: 20,
-                ),
-                onPressed: () => setState(() => _obscure = !_obscure),
+            placeholder: _hasStoredKey ? s.aiApiKeyStoredHint : s.aiApiKeyHint,
+            placeholderStyle: TextStyle(color: muted, fontSize: 14),
+            style: TextStyle(color: onSurface, fontSize: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: fieldDecoration,
+            suffix: FxIconButton(
+              icon: Icon(
+                _obscure ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                size: 20,
               ),
+              onPressed: () => setState(() => _obscure = !_obscure),
             ),
             onChanged: (value) {
               final has = value.trim().isNotEmpty;
@@ -316,15 +328,47 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
+                child: CupertinoButton(
+                  padding: EdgeInsets.zero,
                   onPressed: _busy ? null : _test,
-                  icon: const Icon(Icons.wifi_tethering, size: 18),
-                  label: Text(_busy ? s.aiTesting : s.aiTestConnection),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.cardBorder(context)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          CupertinoIcons.antenna_radiowaves_left_right,
+                          size: 18,
+                          color: AppColors.accentOf(context),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            _busy ? s.aiTesting : s.aiTestConnection,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: AppColors.accentOf(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: FilledButton(
+                child: CupertinoButton.filled(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   onPressed: _busy ? null : _save,
                   child: Text(s.save),
                 ),

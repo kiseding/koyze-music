@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/app_tokens.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
@@ -17,13 +17,13 @@ Future<Rect> _openSheetAndMeasure(
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    MaterialApp(
+    CupertinoApp(
       home: Builder(
-        builder: (context) => TextButton(
+        builder: (context) => CupertinoButton(
           onPressed: () {
             showKoyzeSheet<void>(
               context: context,
-              backgroundColor: frosted ? null : Colors.transparent,
+              backgroundColor: frosted ? null : const Color(0x00000000),
               builder: (_) =>
                   const SizedBox(key: ValueKey('sheet-body'), height: 200),
             );
@@ -64,14 +64,13 @@ void main() {
     var sheetTaps = 0;
     var miniTaps = 0;
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Stack(
           children: [
             Navigator(
               onGenerateRoute: (settings) {
-                return MaterialPageRoute<void>(
-                  builder: (context) => Scaffold(
-                    body: TextButton(
+                return CupertinoPageRoute<void>(
+                  builder: (context) => CupertinoPageScaffold(child: CupertinoButton(
                       onPressed: () {
                         showKoyzeSheet<void>(
                           context: context,
@@ -79,7 +78,7 @@ void main() {
                             height: 240,
                             child: Align(
                               alignment: Alignment.bottomCenter,
-                              child: TextButton(
+                              child: CupertinoButton(
                                 onPressed: () => sheetTaps++,
                                 child: const Text('sheet-bottom'),
                               ),
@@ -98,7 +97,7 @@ void main() {
               child: SizedBox(
                 height: 66,
                 width: double.infinity,
-                child: TextButton(
+                child: CupertinoButton(
                   onPressed: () => miniTaps++,
                   child: const Text('mini-player'),
                 ),
@@ -126,9 +125,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Builder(
-          builder: (context) => TextButton(
+          builder: (context) => CupertinoButton(
             onPressed: () {
               showKoyzeSheet<void>(
                 context: context,
@@ -202,9 +201,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Builder(
-          builder: (context) => TextButton(
+          builder: (context) => CupertinoButton(
             onPressed: () {
               showKoyzeDialog<void>(
                 context: context,
@@ -212,7 +211,7 @@ void main() {
                   title: const Text('删除播放列表？'),
                   content: const Text('这个操作无法撤销。'),
                   actions: [
-                    TextButton(
+                    CupertinoButton(
                       onPressed: () => Navigator.pop(context),
                       child: const Text('取消'),
                     ),
@@ -246,10 +245,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(platform: platform),
+      CupertinoApp(
         home: Builder(
-          builder: (context) => TextButton(
+          builder: (context) => CupertinoButton(
             onPressed: () => showKoyzeSheet<void>(
               context: context,
               isScrollControlled: isScrollControlled,
@@ -279,9 +277,8 @@ void main() {
   ) async {
     // 标题短时附加控件也跟着标题走，最右边留给关闭键。
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: KoyzeSheetTitle(
+      CupertinoApp(
+        home: CupertinoPageScaffold(child: KoyzeSheetTitle(
             title: '播放列表 (3)',
             titleAction: const SizedBox(
               key: ValueKey('title-action'),
@@ -298,7 +295,7 @@ void main() {
     final actionRect = tester.getRect(
       find.byKey(const ValueKey('title-action')),
     );
-    final closeRect = tester.getRect(find.byIcon(Icons.close_rounded));
+    final closeRect = tester.getRect(find.byIcon(CupertinoIcons.xmark));
 
     expect(actionRect.left - titleRect.right, lessThan(20));
     expect(closeRect.left, greaterThan(actionRect.right));
@@ -448,10 +445,10 @@ void main() {
     ModalRoute<dynamic>? pushedRoute;
     final observer = _CaptureRouteObserver((route) => pushedRoute = route);
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         navigatorObservers: [observer],
         home: Builder(
-          builder: (context) => TextButton(
+          builder: (context) => CupertinoButton(
             onPressed: () => showKoyzeDialog<void>(
               context: context,
               builder: (_) => const KoyzeDialog(title: Text('Confirm')),

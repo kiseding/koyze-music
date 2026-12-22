@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/player/presentation/widgets/player_progress_bar.dart';
 
@@ -6,9 +6,8 @@ const Color _accent = Color(0xFF1DB954);
 const Color _track = Color(0xFF43474E);
 
 Widget _app({required double ratio, Color accent = _accent}) {
-  return MaterialApp(
-    home: Scaffold(
-      body: Center(
+  return CupertinoApp(
+    home: CupertinoPageScaffold(child: Center(
         child: SizedBox(
           width: 300,
           child: PlayerProgressBar(
@@ -174,7 +173,7 @@ void main() {
         find.byKey(PlayerProgressBar.fillKey),
       );
 
-      expect(thumbColor, Colors.white);
+      expect(thumbColor, CupertinoColors.white);
       expect(thumbDecoration.border, isNotNull);
       expect(fill.color, _accent);
       expect(thumbDecoration.boxShadow, isNull);

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/music_source/platform/imported_platform_store.dart';
@@ -49,13 +49,12 @@ void main() {
   Future<void> pumpEditor(WidgetTester tester) async {
     await tester.pumpWidget(ProviderScope(
       overrides: [importedPlatformStoreProvider.overrideWithValue(store)],
-      child: MaterialApp(
+      child: CupertinoApp(
         locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Builder(builder: (context) => Scaffold(
-          body: TextButton(
-            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+        home: Builder(builder: (context) => CupertinoPageScaffold(child: CupertinoButton(
+            onPressed: () => Navigator.push(context, CupertinoPageRoute<void>(
               builder: (_) => const PlatformApiEditScreen(platformId: 'demo'),
             )),
             child: const Text('open'),
@@ -75,7 +74,7 @@ void main() {
   }
 
   Future<void> saveCall(WidgetTester tester) async {
-    final save = find.widgetWithText(FilledButton, '保存');
+    final save = find.widgetWithText(CupertinoButton, '保存');
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();

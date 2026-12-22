@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 
 import '../../../core/logging/app_log.dart';
@@ -106,8 +106,8 @@ class _DiagnosticLogOverlayState extends State<_DiagnosticLogOverlay>
     if (!_minimized) {
       final media = MediaQuery.of(context);
       final compact = media.size.width < 600;
-      return Material(
-        color: Colors.black.withValues(alpha: 0.32),
+      return ColoredBox(
+        color: CupertinoColors.black.withValues(alpha: 0.32),
         child: SafeArea(
           child: Padding(
             padding: EdgeInsets.symmetric(
@@ -175,7 +175,7 @@ class _DiagnosticLogOverlayState extends State<_DiagnosticLogOverlay>
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      Icons.bug_report_outlined,
+                      CupertinoIcons.ant,
                       size: 15,
                       color: AppColors.accentOf(context),
                     ),
@@ -307,8 +307,8 @@ class _AppLogScreenState extends State<AppLogScreen> {
       valueListenable: widget.log.entries,
       builder: (context, entries, _) {
         final visible = _apply(entries);
-        return Material(
-          color: Theme.of(context).scaffoldBackgroundColor,
+        return ColoredBox(
+          color: AppColors.scaffold(context),
           child: Column(
             children: [
               // 复制走的是 visible（当前标签筛出来的那群），不是 entries。
@@ -349,7 +349,7 @@ class _AppLogScreenState extends State<AppLogScreen> {
               borderRadius: BorderRadius.circular(11),
             ),
             child: Icon(
-              Icons.terminal,
+              CupertinoIcons.chevron_left_slash_chevron_right,
               size: 18,
               color: AppColors.accentOf(context),
             ),
@@ -402,19 +402,19 @@ class _AppLogScreenState extends State<AppLogScreen> {
             FxIconButton(
               tooltip: s.minimize,
               onPressed: widget.onMinimize,
-              icon: const Icon(Icons.remove),
+              icon: const Icon(CupertinoIcons.minus),
             ),
           FxIconButton(
             // 文案从「复制全部」改成「复制当前标签」：按钮只复制筛出来的那部分，
             // tooltip 还写「全部」就是在骗人。
             tooltip: s.copyVisible,
             onPressed: visible.isEmpty ? null : () => _copyLogs(visible),
-            icon: const Icon(Icons.copy_all_outlined),
+            icon: const Icon(CupertinoIcons.doc_on_doc),
           ),
           FxIconButton(
             tooltip: s.clearMemoryLog,
             onPressed: entries.isEmpty ? null : widget.log.clear,
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(CupertinoIcons.trash),
           ),
           if (widget.onClose != null)
             FxIconButton(
@@ -423,7 +423,7 @@ class _AppLogScreenState extends State<AppLogScreen> {
               // 关闭键用 error 红：这一排四颗图标都是描边灰，只有位置能区分
               // 「最小化 / 复制 / 清空 / 关闭」，而按错的代价是整块面板消失。
               color: AppColors.error,
-              icon: const Icon(Icons.close),
+              icon: const Icon(CupertinoIcons.xmark),
             ),
         ],
       ),
@@ -478,7 +478,7 @@ class _AppLogScreenState extends State<AppLogScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.inbox_outlined,
+                CupertinoIcons.tray,
                 size: 34,
                 color: AppColors.mutedText(context).withValues(alpha: 0.5),
               ),
@@ -548,18 +548,19 @@ class _AppLogScreenState extends State<AppLogScreen> {
             ),
           ),
           if (!_followLatest)
-            TextButton(
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              minimumSize: const Size(0, 32),
               onPressed: () {
                 setState(() => _followLatest = true);
                 _jumpToLatest();
               },
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                foregroundColor: AppColors.accentOf(context),
-              ),
               child: Text(
                 s.diagnosticsJumpLatest,
-                style: const TextStyle(fontSize: 12),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.accentOf(context),
+                ),
               ),
             ),
         ],
@@ -587,9 +588,9 @@ class _LevelPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = tone ?? AppColors.accentOf(context);
     final dim = count == 0;
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         decoration: BoxDecoration(
@@ -683,7 +684,7 @@ class _LogRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SelectableText(
+                Text(
                   entry.message,
                   style: TextStyle(
                     fontFamily: 'monospace',
@@ -694,9 +695,10 @@ class _LogRow extends StatelessWidget {
                 ),
                 if (hasDetail) ...[
                   const SizedBox(height: 4),
-                  SelectableText(
+                  Text(
                     entry.stackTrace!,
                     maxLines: 6,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 11.5,

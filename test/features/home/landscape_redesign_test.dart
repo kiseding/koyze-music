@@ -1,5 +1,6 @@
+import 'package:koyze/core/widgets/cupertino_kit.dart';
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -114,7 +115,7 @@ void main() {
         ),
         currentLineIndexProvider.overrideWithValue(0),
       ],
-      child: MaterialApp(
+      child: CupertinoApp(
         locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -155,13 +156,13 @@ void main() {
     expect(tester.getTopLeft(rightStage).dx, greaterThan(450));
 
     // 点击顶栏分段胶囊切换到内联队列
-    await tester.tap(find.byIcon(Icons.queue_music_rounded).first);
+    await tester.tap(find.byIcon(CupertinoIcons.list_bullet).first);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('studio-stage-queue')), findsOneWidget);
     expect(find.byType(LyricView), findsNothing);
 
     // 切回歌词
-    await tester.tap(find.byIcon(Icons.lyrics_outlined).first);
+    await tester.tap(find.byIcon(CupertinoIcons.text_quote).first);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('studio-stage-lyrics')), findsOneWidget);
     expect(find.byType(LyricView), findsOneWidget);
@@ -199,13 +200,13 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [playlistsProvider.overrideWithValue(const [])],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: RootShellLayout(
             usesSideNavigation: true,
-            child: Scaffold(body: HomeScreen()),
+            child: CupertinoPageScaffold(child: HomeScreen()),
           ),
         ),
       ),
@@ -239,13 +240,13 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: RootShellLayout(
             usesSideNavigation: true,
-            child: Scaffold(body: PlaylistScreen()),
+            child: CupertinoPageScaffold(child: PlaylistScreen()),
           ),
         ),
       ),
@@ -340,13 +341,13 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: RootShellLayout(
             usesSideNavigation: true,
-            child: Scaffold(body: PlaylistScreen()),
+            child: CupertinoPageScaffold(child: PlaylistScreen()),
           ),
         ),
       ),
@@ -386,12 +387,11 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
+        child: CupertinoApp(
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: SizedBox(
+          home: CupertinoPageScaffold(child: SizedBox(
               width: 260,
               height: 456,
               child: RootSideNav(
@@ -443,13 +443,13 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: RootShellLayout(
             usesSideNavigation: true,
-            child: Scaffold(body: SettingsScreen()),
+            child: CupertinoPageScaffold(child: SettingsScreen()),
           ),
         ),
       ),
@@ -500,7 +500,7 @@ void main() {
           ),
           currentMusicProvider.overrideWithValue(null),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -541,7 +541,7 @@ void main() {
               ),
           ]),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -552,7 +552,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(LandscapeSplitPane), findsOneWidget);
-    final progressBar = find.byType(LinearProgressIndicator);
+    final progressBar = find.byType(CupertinoLinearProgress);
     final downloadTrack = find.text('Download Track 0');
     expect(
       tester.getTopLeft(downloadTrack).dx,
@@ -580,7 +580,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [playHistoryStoreProvider.overrideWithValue(store)],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -662,7 +662,7 @@ void main() {
     expect(stageRect.left, greaterThan(titleRect.left));
 
     // 可一键切换队列且无溢出
-    await tester.tap(find.byIcon(Icons.queue_music_rounded).first);
+    await tester.tap(find.byIcon(CupertinoIcons.list_bullet).first);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('studio-stage-queue')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -709,7 +709,7 @@ void main() {
       ProviderScope(
         key: const ValueKey('verano-home'),
         overrides: [playlistsProvider.overrideWithValue(const [])],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -718,7 +718,7 @@ void main() {
             child: RootShellLayout(
               usesSideNavigation: true,
               obscuredBottom: 88,
-              child: Scaffold(body: HomeScreen()),
+              child: CupertinoPageScaffold(child: HomeScreen()),
             ),
           ),
         ),
@@ -752,7 +752,7 @@ void main() {
           ),
           currentMusicProvider.overrideWithValue(null),
         ],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -797,7 +797,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -805,7 +805,7 @@ void main() {
             isUltraWide: true,
             child: RootShellLayout(
               usesSideNavigation: true,
-              child: Scaffold(body: SettingsScreen()),
+              child: CupertinoPageScaffold(child: SettingsScreen()),
             ),
           ),
         ),
@@ -877,7 +877,7 @@ void main() {
       ProviderScope(
         key: const ValueKey('verano-1x-home'),
         overrides: [playlistsProvider.overrideWithValue(const [])],
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -886,7 +886,7 @@ void main() {
             child: RootShellLayout(
               usesSideNavigation: true,
               obscuredBottom: 94,
-              child: Scaffold(body: HomeScreen()),
+              child: CupertinoPageScaffold(child: HomeScreen()),
             ),
           ),
         ),
@@ -928,11 +928,11 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: SettingsScreen()),
+          home: CupertinoPageScaffold(child: SettingsScreen()),
         ),
       ),
     );
@@ -944,7 +944,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -952,7 +952,7 @@ void main() {
             isUltraWide: true,
             child: RootShellLayout(
               usesSideNavigation: true,
-              child: Scaffold(body: SettingsScreen()),
+              child: CupertinoPageScaffold(child: SettingsScreen()),
             ),
           ),
         ),
@@ -985,7 +985,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: const CupertinoApp(
           locale: Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -994,7 +994,7 @@ void main() {
             rawDevicePixelRatio: 3.0,
             child: RootShellLayout(
               usesSideNavigation: true,
-              child: Scaffold(body: SettingsScreen()),
+              child: CupertinoPageScaffold(child: SettingsScreen()),
             ),
           ),
         ),
@@ -1034,7 +1034,7 @@ void main() {
             () => CloudSessionNotifier(autoRefresh: false),
           ),
         ],
-        child: MaterialApp(
+        child: CupertinoApp(
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -1043,9 +1043,9 @@ void main() {
           home: Builder(
             builder: (context) {
               rightTopPadding = MediaQuery.paddingOf(context).top;
-              return const Scaffold(
-                appBar: KoyzePageAppBar(title: '详情'),
-                body: SizedBox.expand(),
+              return const CupertinoPageScaffold(
+                navigationBar: KoyzePageAppBar(title: '详情'),
+                child: SizedBox.expand(),
               );
             },
           ),
@@ -1082,12 +1082,11 @@ void main() {
               () => CloudSessionNotifier(autoRefresh: false),
             ),
           ],
-          child: MaterialApp(
+          child: CupertinoApp(
             locale: const Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: SizedBox(
+            home: CupertinoPageScaffold(child: SizedBox(
                 width: 268,
                 height: h,
                 child: RootSideNav(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/fx_switch.dart';
@@ -16,7 +16,7 @@ Widget _host({
 }) {
   return ProviderScope(
     overrides: overrides,
-    child: MaterialApp(
+    child: CupertinoApp(
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -68,9 +68,9 @@ void main() {
   testWidgets('是整页而不是弹窗：有返回按钮、没有关闭按钮', (tester) async {
     await _pump(tester);
 
-    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.byType(CupertinoNavigationBar), findsOneWidget);
     // 弹窗才有的关闭图标。
-    expect(find.byIcon(Icons.close), findsNothing);
+    expect(find.byIcon(CupertinoIcons.xmark), findsNothing);
   });
 
   testWidgets('拖动模糊滑杆时预览立即跟着变', (tester) async {
@@ -87,7 +87,7 @@ void main() {
     expect(before, greaterThan(0), reason: '默认 0.4 档，远处几行应该是糊的');
 
     // 拖到最左：0 档。
-    await tester.drag(find.byType(Slider).first, const Offset(-600, 0));
+    await tester.drag(find.byType(CupertinoSlider).first, const Offset(-600, 0));
     await tester.pumpAndSettle();
 
     final after = tester
@@ -217,11 +217,10 @@ void main() {
     // 自己下移一个栏高；漏掉这一步，第一张卡片会钻进标题底下。
     await _pump(tester);
 
-    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-    expect(scaffold.extendBodyBehindAppBar, isTrue);
+    expect(find.byType(CupertinoPageScaffold), findsOneWidget);
 
     final list = tester.widget<ListView>(find.byType(ListView));
     final padding = list.padding! as EdgeInsets;
-    expect(padding.top, greaterThan(kToolbarHeight));
+    expect(padding.top, greaterThan(kMinInteractiveDimensionCupertino));
   });
 }

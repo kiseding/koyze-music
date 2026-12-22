@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/artwork_image.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/koyze_song_tile.dart';
 import '../../../l10n/app_strings.dart';
@@ -109,7 +110,7 @@ class _TagCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.sell_outlined, size: 15, color: AppColors.accentOf(context)),
+              Icon(CupertinoIcons.tag, size: 15, color: AppColors.accentOf(context)),
               const SizedBox(width: 6),
               Text(s.songInfoTags, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.accentOf(context))),
             ],
@@ -184,7 +185,7 @@ class _MemoryCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.place_outlined, size: 15, color: accent),
+              Icon(CupertinoIcons.location, size: 15, color: accent),
               const SizedBox(width: 6),
               Text(
                 s.songInfoMemory,
@@ -238,7 +239,7 @@ class _CommentsSection extends ConsumerWidget {
         async.when(
           loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: LinearProgressIndicator(minHeight: 2),
+            child: CupertinoLinearProgress(minHeight: 2),
           ),
           error: (_, _) => _Hint(text: s.checkNetwork),
           data: (page) {
@@ -253,7 +254,7 @@ class _CommentsSection extends ConsumerWidget {
                   trailing: page.hot.isEmpty
                       ? null
                       : Icon(
-                          Icons.local_fire_department_outlined,
+                          CupertinoIcons.flame,
                           size: 15,
                           color: AppColors.mutedText(context),
                         ),
@@ -263,7 +264,7 @@ class _CommentsSection extends ConsumerWidget {
                 if (page.hot.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 10, bottom: 4),
-                    child: Divider(
+                    child: CupertinoDivider(
                       height: 1,
                       color: AppColors.cardBorder(context),
                     ),
@@ -303,7 +304,7 @@ class _CommentTile extends StatelessWidget {
                     height: 30,
                     color: AppColors.fill(context),
                     child: Icon(
-                      Icons.person_outline,
+                      CupertinoIcons.person,
                       size: 16,
                       color: secondary,
                     ),
@@ -334,7 +335,7 @@ class _CommentTile extends StatelessWidget {
                     if (comment.likedCount > 0) ...[
                       const SizedBox(width: 8),
                       Icon(
-                        Icons.favorite,
+                        CupertinoIcons.heart_fill,
                         size: 10,
                         color: secondary.withValues(alpha: 0.6),
                       ),
@@ -400,7 +401,7 @@ class _SimilarSection extends ConsumerWidget {
         async.when(
           loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: LinearProgressIndicator(minHeight: 2),
+            child: CupertinoLinearProgress(minHeight: 2),
           ),
           error: (_, _) => _Hint(text: s.checkNetwork),
           data: (songs) {
@@ -431,8 +432,8 @@ class _SimilarRow extends ConsumerWidget {
     final secondary = AppColors.secondaryText(context);
     final artwork = song.artwork;
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () {
         ref
             .read(playerServiceProvider)
@@ -450,7 +451,7 @@ class _SimilarRow extends ConsumerWidget {
                       width: 40,
                       height: 40,
                       color: AppColors.fill(context),
-                      child: Icon(Icons.music_note, size: 18, color: secondary),
+                      child: Icon(CupertinoIcons.music_note, size: 18, color: secondary),
                     )
                   : ArtworkImage(
                       artwork,
@@ -489,7 +490,7 @@ class _SimilarRow extends ConsumerWidget {
                 ),
               ),
             ),
-            Icon(Icons.play_arrow_rounded, size: 18, color: secondary),
+            Icon(CupertinoIcons.play_fill, size: 18, color: secondary),
           ],
         ),
       ),

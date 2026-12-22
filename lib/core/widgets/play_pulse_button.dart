@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter/services.dart';
 import '../motion/motion_tokens.dart';
@@ -150,7 +150,7 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
-    final onAccent = Theme.of(context).colorScheme.onPrimary;
+    final onAccent = AppColors.onAccentOf(context);
     final disabled = !widget.enabled || widget.onPressed == null;
     final bg = disabled ? AppColors.fill2(context) : accent;
     final fg = disabled ? AppColors.mutedText(context) : onAccent;
@@ -220,7 +220,7 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
               ),
             ),
             child: Icon(
-              widget.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              widget.isPlaying ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
               key: ValueKey<bool>(widget.isPlaying),
               size: widget.iconSize,
               color: fg,

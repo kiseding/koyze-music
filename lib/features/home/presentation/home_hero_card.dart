@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/state/buildless_notifier.dart';
@@ -57,8 +57,10 @@ class HomeHeroCardOption {
   /// 深色下改用 primaryContainer，浅色下 primary 本身就是深色，正好对应。
   Color colorOf(BuildContext context) {
     if (color != null) return color!;
-    final scheme = Theme.of(context).colorScheme;
-    return AppColors.isDark(context) ? scheme.primaryContainer : scheme.primary;
+    final accent = AppColors.accentOf(context);
+    return AppColors.isDark(context)
+        ? Color.lerp(accent, const Color(0xFF000000), 0.35)!
+        : accent;
   }
 
   String titleFor(S s) => switch (id) {
@@ -74,30 +76,30 @@ const homeHeroCardOptions = <HomeHeroCardOption>[
   HomeHeroCardOption(
     id: HomeHeroCardId.favorites,
     title: '收藏列表',
-    icon: Icons.favorite_rounded,
+    icon: CupertinoIcons.heart_fill,
   ),
   HomeHeroCardOption(
     id: HomeHeroCardId.recommend,
     title: '猜你喜欢',
-    icon: Icons.auto_awesome_rounded,
+    icon: CupertinoIcons.sparkles,
     color: Color(0xFFFF8F1F),
   ),
   HomeHeroCardOption(
     id: HomeHeroCardId.local,
     title: '本地音乐',
-    icon: Icons.library_music_rounded,
+    icon: CupertinoIcons.music_albums_fill,
     color: Color(0xFF7C5CFC),
   ),
   HomeHeroCardOption(
     id: HomeHeroCardId.nas,
     title: 'NAS 乐库',
-    icon: Icons.cloud_queue_rounded,
+    icon: CupertinoIcons.cloud,
     color: Color(0xFFE94B8B),
   ),
   HomeHeroCardOption(
     id: HomeHeroCardId.recent,
     title: '最近播放',
-    icon: Icons.history_rounded,
+    icon: CupertinoIcons.clock,
     color: Color(0xFF2F80ED),
   ),
 ];
@@ -194,9 +196,9 @@ extension HomeHeroPlayModeX on HomeHeroPlayMode {
   };
 
   IconData get icon => switch (this) {
-    HomeHeroPlayMode.sequential => Icons.repeat,
-    HomeHeroPlayMode.shuffle => Icons.shuffle,
-    HomeHeroPlayMode.repeatOne => Icons.repeat_one,
+    HomeHeroPlayMode.sequential => CupertinoIcons.repeat,
+    HomeHeroPlayMode.shuffle => CupertinoIcons.shuffle,
+    HomeHeroPlayMode.repeatOne => CupertinoIcons.repeat_1,
   };
 }
 
@@ -235,42 +237,41 @@ class HomeHeroCardSettings extends ConsumerWidget {
             style: TextStyle(color: muted, fontSize: 12),
           ),
         ),
-        Material(
-          color: Colors.transparent,
-          child: RadioGroup<HomeHeroCardId>(
-            groupValue: selected,
-            onChanged: (value) {
-              if (value != null) {
-                ref.read(homeHeroCardProvider.notifier).select(value);
-              }
-            },
-            child: Column(
-              children: [
-                for (final spec in homeHeroCardOptions)
-                  ListTile(
-                    visualDensity: VisualDensity.compact,
-                    selected: selected == spec.id,
-                    leading: Icon(
-                      spec.icon,
-                      color: spec.colorOf(context),
-                      size: 22,
-                    ),
-                    title: Text(
-                      spec.titleFor(S.of(context)),
-                      style: TextStyle(
-                        color: selected == spec.id ? onSurface : muted,
-                        fontSize: 15,
-                        fontWeight: selected == spec.id
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                      ),
-                    ),
-                    trailing: Radio<HomeHeroCardId>(value: spec.id),
-                    onTap: () =>
-                        ref.read(homeHeroCardProvider.notifier).select(spec.id),
+        RadioGroup<HomeHeroCardId>(
+          groupValue: selected,
+          onChanged: (value) {
+            if (value != null) {
+              ref.read(homeHeroCardProvider.notifier).select(value);
+            }
+          },
+          child: Column(
+            children: [
+              for (final spec in homeHeroCardOptions)
+                CupertinoListTile(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 6,
                   ),
-              ],
-            ),
+                  leading: Icon(
+                    spec.icon,
+                    color: spec.colorOf(context),
+                    size: 22,
+                  ),
+                  title: Text(
+                    spec.titleFor(S.of(context)),
+                    style: TextStyle(
+                      color: selected == spec.id ? onSurface : muted,
+                      fontSize: 15,
+                      fontWeight: selected == spec.id
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                    ),
+                  ),
+                  trailing: CupertinoRadio<HomeHeroCardId>(value: spec.id),
+                  onTap: () =>
+                      ref.read(homeHeroCardProvider.notifier).select(spec.id),
+                ),
+            ],
           ),
         ),
         Padding(
@@ -291,43 +292,42 @@ class HomeHeroCardSettings extends ConsumerWidget {
             style: TextStyle(color: muted, fontSize: 12),
           ),
         ),
-        Material(
-          color: Colors.transparent,
-          child: RadioGroup<HomeHeroPlayMode>(
-            groupValue: playMode,
-            onChanged: (value) {
-              if (value != null) {
-                ref.read(homeHeroPlayModeProvider.notifier).select(value);
-              }
-            },
-            child: Column(
-              children: [
-                for (final mode in HomeHeroPlayMode.values)
-                  ListTile(
-                    visualDensity: VisualDensity.compact,
-                    selected: playMode == mode,
-                    leading: Icon(mode.icon, color: onSurface, size: 22),
-                    title: Text(
-                      mode.titleFor(S.of(context)),
-                      style: TextStyle(
-                        color: playMode == mode ? onSurface : muted,
-                        fontSize: 15,
-                        fontWeight: playMode == mode
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                      ),
-                    ),
-                    subtitle: Text(
-                      mode.captionFor(S.of(context)),
-                      style: TextStyle(color: muted, fontSize: 12),
-                    ),
-                    trailing: Radio<HomeHeroPlayMode>(value: mode),
-                    onTap: () => ref
-                        .read(homeHeroPlayModeProvider.notifier)
-                        .select(mode),
+        RadioGroup<HomeHeroPlayMode>(
+          groupValue: playMode,
+          onChanged: (value) {
+            if (value != null) {
+              ref.read(homeHeroPlayModeProvider.notifier).select(value);
+            }
+          },
+          child: Column(
+            children: [
+              for (final mode in HomeHeroPlayMode.values)
+                CupertinoListTile(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 6,
                   ),
-              ],
-            ),
+                  leading: Icon(mode.icon, color: onSurface, size: 22),
+                  title: Text(
+                    mode.titleFor(S.of(context)),
+                    style: TextStyle(
+                      color: playMode == mode ? onSurface : muted,
+                      fontSize: 15,
+                      fontWeight: playMode == mode
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                    ),
+                  ),
+                  subtitle: Text(
+                    mode.captionFor(S.of(context)),
+                    style: TextStyle(color: muted, fontSize: 12),
+                  ),
+                  trailing: CupertinoRadio<HomeHeroPlayMode>(value: mode),
+                  onTap: () => ref
+                      .read(homeHeroPlayModeProvider.notifier)
+                      .select(mode),
+                ),
+            ],
           ),
         ),
       ],
@@ -461,7 +461,7 @@ class HomeHeroCard extends ConsumerWidget {
     final spec = homeHeroCardOptions.firstWhere((item) => item.id == id);
     final playMode = ref.watch(homeHeroPlayModeProvider);
     final model = _resolve(context, ref, spec, playMode);
-    const onAccent = Colors.white;
+    const onAccent = CupertinoColors.white;
     final color = model.color;
     final title = spec.titleFor(S.of(context));
 
@@ -869,7 +869,7 @@ class _HeroStage extends ConsumerWidget {
     final iconColor = spec.id == HomeHeroCardId.favorites
         ? const Color(0xFFFF8A8A)
         : onAccent;
-    final deep = Color.lerp(color, Colors.black, 0.58)!;
+    final deep = Color.lerp(color, CupertinoColors.black, 0.58)!;
     // 胶囊上写当前播放模式：「随机播放」读作「以随机方式播放」，比一枚
     // 只有循环箭头的圆钮好认。
     final playModeTitle = ref
@@ -939,9 +939,9 @@ class _HeroStage extends ConsumerWidget {
                       // strength across a large surface it reads as neon.
                       // Hold it back ~20% and let the top edge carry the
                       // highlight instead.
-                      Color.lerp(color, Colors.white, 0.07)!,
-                      Color.lerp(color, Colors.black, 0.28)!,
-                      Color.lerp(color, Colors.black, 0.60)!,
+                      Color.lerp(color, CupertinoColors.white, 0.07)!,
+                      Color.lerp(color, CupertinoColors.black, 0.28)!,
+                      Color.lerp(color, CupertinoColors.black, 0.60)!,
                     ],
                   ),
                 ),
@@ -973,12 +973,12 @@ class _HeroStage extends ConsumerWidget {
                     colors: [
                       Color.lerp(
                         color,
-                        Colors.black,
+                        CupertinoColors.black,
                         0.55,
                       )!.withValues(alpha: compact ? 0.16 : 0.30),
                       Color.lerp(
                         color,
-                        Colors.black,
+                        CupertinoColors.black,
                         0.55,
                       )!.withValues(alpha: 0),
                     ],
@@ -997,7 +997,7 @@ class _HeroStage extends ConsumerWidget {
                 right: -constraints.maxHeight * 0.26,
                 bottom: -constraints.maxHeight * 0.26,
                 child: Icon(
-                  Icons.graphic_eq_rounded,
+                  CupertinoIcons.waveform,
                   size: constraints.maxHeight * 0.85,
                   color: onAccent.withValues(
                     alpha: samples.isEmpty ? 0.13 : 0.075,
@@ -1119,7 +1119,7 @@ class _HeroStage extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.play_arrow_rounded,
+                              CupertinoIcons.play_fill,
                               color: deep,
                               size: compact ? 15 : 17,
                             ),

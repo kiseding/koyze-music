@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -77,7 +77,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
     await tester.pumpAndSettle();
@@ -122,14 +122,14 @@ void main() {
             ],
           ),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Trending'), findsOneWidget);
     expect(find.text('热歌1'), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(CupertinoTextField), findsOneWidget);
     expect(find.text('全网'), findsOneWidget);
   });
 
@@ -155,13 +155,12 @@ void main() {
             (ref) => [SearchSourceItem(id: 'tx', name: 'QQ')],
           ),
         ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(child: Builder(
+              builder: (context) => CupertinoButton(
                 onPressed: () => Navigator.of(
                   context,
-                ).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
+                ).push(CupertinoPageRoute(builder: (_) => const SearchScreen())),
                 child: const Text('open search'),
               ),
             ),
@@ -172,16 +171,16 @@ void main() {
     await tester.tap(find.text('open search'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(CupertinoTextField), findsOneWidget);
 
     // 标题贴着返回键；音源下拉在同一行最右，和标题之间自然拉开。
     final select = find.byType(SearchSourceSelectButton);
     expect(select, findsOneWidget);
     expect(
-      find.ancestor(of: select, matching: find.byType(AppBar)),
+      find.ancestor(of: select, matching: find.byType(CupertinoNavigationBar)),
       findsOneWidget,
     );
-    final backButton = find.byType(BackButton);
+    final backButton = find.byType(CupertinoNavigationBarBackButton);
     expect(backButton, findsOneWidget);
     final titleBounds = tester.getRect(find.text('Search'));
     final backBounds = tester.getRect(backButton);
@@ -192,7 +191,7 @@ void main() {
       reason: '标题和返回键同一行',
     );
     final pillBounds = tester.getRect(select);
-    final appBarBounds = tester.getRect(find.byType(AppBar));
+    final appBarBounds = tester.getRect(find.byType(CupertinoNavigationBar));
     expect(
       pillBounds.left,
       greaterThan(titleBounds.right),
@@ -255,10 +254,10 @@ void main() {
             (ref) => [SearchSourceItem(id: 'tx', name: 'QQ')],
           ),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
-    await tester.enterText(find.byType(TextField), 'test');
+    await tester.enterText(find.byType(CupertinoTextField), 'test');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
@@ -301,10 +300,10 @@ void main() {
                 (MusicItem item) async => toggled++,
           ),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
-    await tester.enterText(find.byType(TextField), '稻香');
+    await tester.enterText(find.byType(CupertinoTextField), '稻香');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
@@ -361,14 +360,14 @@ void main() {
           ),
           isSongFavoriteProvider.overrideWith((ref, id) async => false),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
-    await tester.enterText(find.byType(TextField), '晴天');
+    await tester.enterText(find.byType(CupertinoTextField), '晴天');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
-    final resultTile = find.byType(ListTile).first;
+    final resultTile = find.byType(CupertinoListTile).first;
     final coverCenter = tester
         .getRect(
           find.descendant(of: resultTile, matching: find.byType(SongArtwork)),
@@ -403,15 +402,14 @@ void main() {
             (ref) => [SearchSourceItem(id: 'tx', name: 'QQ')],
           ),
         ],
-        child: MaterialApp(
+        child: CupertinoApp(
           navigatorKey: navigator,
           home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
+            builder: (context) => CupertinoPageScaffold(child: Center(
+                child: CupertinoButton(
                   onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const Scaffold(body: SearchScreen()),
+                    CupertinoPageRoute<void>(
+                      builder: (_) => const CupertinoPageScaffold(child: SearchScreen()),
                     ),
                   ),
                   child: const Text('open'),
@@ -461,16 +459,16 @@ void main() {
             (ref) => [SearchSourceItem(id: 'tx', name: 'QQ')],
           ),
         ],
-        child: const MaterialApp(home: SearchScreen()),
+        child: const CupertinoApp(home: SearchScreen()),
       ),
     );
     await tester.pumpAndSettle();
 
     // 标题栏只占一行，搜索框悬浮在滚动内容上。
-    final appBar = tester.getRect(find.byType(AppBar));
+    final appBar = tester.getRect(find.byType(CupertinoNavigationBar));
     expect(appBar.top, 0, reason: '背板要盖住状态栏');
     expect(
-      find.ancestor(of: find.byType(TextField), matching: find.byType(AppBar)),
+      find.ancestor(of: find.byType(CupertinoTextField), matching: find.byType(CupertinoNavigationBar)),
       findsNothing,
     );
 
@@ -530,11 +528,11 @@ void main() {
           ),
           selectedSourceIdProvider.overrideWith((ref) => 'tx'),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
 
-    await tester.enterText(find.byType(TextField), '不存在的歌');
+    await tester.enterText(find.byType(CupertinoTextField), '不存在的歌');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
@@ -590,7 +588,7 @@ void main() {
           hotSearchProvider.overrideWith((ref) async => const []),
           searchHistoryProvider.overrideWith(SearchHistoryNotifier.new),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
     await tester.pumpAndSettle();
@@ -602,7 +600,7 @@ void main() {
 
     await tester.tap(find.text('咪咕'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '周杰伦');
+    await tester.enterText(find.byType(CupertinoTextField), '周杰伦');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
@@ -627,7 +625,7 @@ void main() {
             (ref) => [SearchSourceItem(id: 'tx', name: 'QQ')],
           ),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
 
@@ -641,10 +639,6 @@ void main() {
       expect(submit.blur, field.blur);
       expect(submit.tint, field.tint);
       expect(submit.keepBlurWhileScrolling, field.keepBlurWhileScrolling);
-      final material = tester.widget<Material>(
-        find.descendant(of: button, matching: find.byType(Material)),
-      );
-      expect(material.type, MaterialType.transparency);
     }
 
     // 空输入时按钮只是把焦点交回输入行，不发请求。
@@ -653,11 +647,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(searches, isEmpty);
     expect(
-      tester.widget<TextField>(find.byType(TextField)).focusNode?.hasFocus,
+      tester.widget<CupertinoTextField>(find.byType(CupertinoTextField)).focusNode?.hasFocus,
       isTrue,
     );
 
-    await tester.enterText(find.byType(TextField), '晴天');
+    await tester.enterText(find.byType(CupertinoTextField), '晴天');
     await tester.pump();
     checkGlass();
     await tester.tap(find.byType(SearchGoButton));
@@ -699,10 +693,10 @@ void main() {
             ],
           ),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
-    await tester.enterText(find.byType(TextField), '晴天');
+    await tester.enterText(find.byType(CupertinoTextField), '晴天');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
@@ -772,10 +766,10 @@ void main() {
             (ref) => [SearchSourceItem(id: 'tx', name: 'QQ')],
           ),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
-    await tester.enterText(find.byType(TextField), '周杰伦');
+    await tester.enterText(find.byType(CupertinoTextField), '周杰伦');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
@@ -876,10 +870,10 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
-    await tester.enterText(find.byType(TextField), 'Song');
+    await tester.enterText(find.byType(CupertinoTextField), 'Song');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
     expect(
@@ -948,10 +942,10 @@ void main() {
             (ref) => [SearchSourceItem(id: 'tx', name: 'QQ')],
           ),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
-    await tester.enterText(find.byType(TextField), '周杰伦');
+    await tester.enterText(find.byType(CupertinoTextField), '周杰伦');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
@@ -1043,10 +1037,10 @@ void main() {
           searchHistoryProvider.overrideWith(SearchHistoryNotifier.new),
           currentMusicProvider.overrideWithValue(null),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
-    await tester.enterText(find.byType(TextField), '周杰伦');
+    await tester.enterText(find.byType(CupertinoTextField), '周杰伦');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
@@ -1096,7 +1090,7 @@ void main() {
           hotSearchProvider.overrideWith((ref) async => const []),
           searchHistoryProvider.overrideWith(SearchHistoryNotifier.new),
         ],
-        child: const MaterialApp(home: Scaffold(body: SearchScreen())),
+        child: const CupertinoApp(home: CupertinoPageScaffold(child: SearchScreen())),
       ),
     );
     await tester.pumpAndSettle();
@@ -1107,7 +1101,7 @@ void main() {
     expect(tester.getSize(trigger).width, lessThanOrEqualTo(140));
     // 默认「全网」带地球图标。
     expect(
-      find.descendant(of: trigger, matching: find.byIcon(Icons.public_rounded)),
+      find.descendant(of: trigger, matching: find.byIcon(CupertinoIcons.globe)),
       findsOneWidget,
     );
 
@@ -1131,14 +1125,14 @@ void main() {
     expect(
       find.descendant(
         of: menuSurface,
-        matching: find.byIcon(Icons.folder_rounded),
+        matching: find.byIcon(CupertinoIcons.folder_fill),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
         of: menuSurface,
-        matching: find.byIcon(Icons.favorite_rounded),
+        matching: find.byIcon(CupertinoIcons.heart_fill),
       ),
       findsOneWidget,
     );

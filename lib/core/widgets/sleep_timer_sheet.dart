@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/app_colors.dart';
 import 'app_notification.dart';
@@ -44,10 +44,10 @@ void showSleepTimerSheet(BuildContext context, WidgetRef ref) {
                 onClose: () => Navigator.pop(context),
               ),
               KoyzeSheetAction(
-                icon: Icons.music_note_rounded,
+                icon: CupertinoIcons.music_note,
                 label: s.untilTrackEnd,
                 trailing: untilTrackEnd
-                    ? Icon(Icons.check_rounded, size: 20, color: accent)
+                    ? Icon(CupertinoIcons.checkmark, size: 20, color: accent)
                     : null,
                 onTap: () {
                   Navigator.pop(context);
@@ -62,12 +62,12 @@ void showSleepTimerSheet(BuildContext context, WidgetRef ref) {
               ),
               for (final minutes in options)
                 KoyzeSheetAction(
-                  icon: Icons.timer_outlined,
+                  icon: CupertinoIcons.timer,
                   label: s.minutes(minutes),
                   trailing:
                       state is SleepTimerRunning &&
                           state.duration == Duration(minutes: minutes)
-                      ? Icon(Icons.check_rounded, size: 20, color: accent)
+                      ? Icon(CupertinoIcons.checkmark, size: 20, color: accent)
                       : null,
                   onTap: () {
                     Navigator.pop(context);
@@ -105,7 +105,7 @@ void showSleepTimerSheet(BuildContext context, WidgetRef ref) {
               ),
               if (running || untilTrackEnd)
                 KoyzeSheetAction(
-                  icon: Icons.timer_off_outlined,
+                  icon: CupertinoIcons.timer,
                   label: s.cancelSleepTimer,
                   danger: true,
                   onTap: () {

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:koyze/l10n/app_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -239,7 +239,7 @@ class _LyricViewState extends ConsumerState<LyricView>
 
     if (loadState.error != null) {
       return _buildStatusState(
-        icon: Icon(Icons.error_outline, size: 34, color: muted),
+        icon: Icon(CupertinoIcons.exclamationmark_circle, size: 34, color: muted),
         title: S.of(context).lyricsFailed,
         message: S.of(context).checkNetwork,
         actionLabel: S.of(context).retry,
@@ -252,7 +252,7 @@ class _LyricViewState extends ConsumerState<LyricView>
 
     if (lyrics.isEmpty) {
       return _buildStatusState(
-        icon: Icon(Icons.music_note, size: 34, color: muted),
+        icon: Icon(CupertinoIcons.music_note, size: 34, color: muted),
         title: S.of(context).lyricsEmpty,
         message: currentMusic != null
             ? '${currentMusic.name} - ${currentMusic.singer}'
@@ -614,22 +614,27 @@ class _LyricViewState extends ConsumerState<LyricView>
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 20),
-              OutlinedButton(
+              CupertinoButton(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 38),
                 onPressed: onAction,
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: AppColors.fill(context),
-                  foregroundColor: secondary,
-                  side: BorderSide(color: AppColors.cardBorder(context)),
-                  shape: const StadiumBorder(),
-                  minimumSize: const Size(0, 38),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                ),
-                child: Text(
-                  actionLabel,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: secondary,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.fill(context),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.cardBorder(context)),
+                  ),
+                  child: Text(
+                    actionLabel,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: secondary,
+                    ),
                   ),
                 ),
               ),

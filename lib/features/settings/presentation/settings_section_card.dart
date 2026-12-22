@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 
 /// 分区卡片的圆角。
 ///
@@ -44,7 +45,7 @@ class SettingsRowIconBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
     final base = tone ?? AppColors.accentOf(context);
-    final fg = isDark ? base : Color.lerp(base, Colors.black, 0.14)!;
+    final fg = isDark ? base : Color.lerp(base, CupertinoColors.black, 0.14)!;
     return Container(
       width: 30,
       height: 30,
@@ -141,7 +142,7 @@ class SettingsSectionCard extends StatelessWidget {
                     child: children[i],
                   ),
                   if (i < children.length - 1)
-                    Divider(
+                    CupertinoDivider(
                       height: 1,
                       thickness: 0.5,
                       indent: 58,

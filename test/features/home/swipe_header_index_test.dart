@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/home/presentation/main_scaffold.dart';
 
@@ -17,7 +17,7 @@ void main() {
     required ValueChanged<int> onSelect,
     Key? key,
   }) {
-    return MaterialApp(
+    return CupertinoApp(
       home: MediaQuery(
         data: const MediaQueryData(size: Size(390, 844)),
         child: SwipeBranchContainer(
@@ -25,10 +25,10 @@ void main() {
           currentIndex: currentIndex,
           onSelect: onSelect,
           children: const [
-            ColoredBox(color: Colors.red),
-            ColoredBox(color: Colors.green),
-            ColoredBox(color: Colors.blue),
-            ColoredBox(color: Colors.orange),
+            ColoredBox(color: CupertinoColors.systemRed),
+            ColoredBox(color: CupertinoColors.systemGreen),
+            ColoredBox(color: CupertinoColors.systemBlue),
+            ColoredBox(color: CupertinoColors.systemOrange),
           ],
         ),
       ),

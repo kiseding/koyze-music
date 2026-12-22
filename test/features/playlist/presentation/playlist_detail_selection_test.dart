@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/app_colors.dart';
@@ -51,16 +51,15 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
+        child: CupertinoApp(
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
+            builder: (context) => CupertinoPageScaffold(child: Center(
+                child: CupertinoButton(
                   onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
+                    CupertinoPageRoute<void>(
                       builder: (_) =>
                           PlaylistDetailScreen(playlistId: playlist.id),
                     ),
@@ -88,16 +87,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: '多选工具条出现时不该有 RenderFlex 溢出');
 
-    expect(find.byIcon(Icons.select_all), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.checkmark_square), findsOneWidget);
     expect(find.byTooltip('全选'), findsOneWidget);
 
     // 关键断言：这个按钮必须真的能被点到。位置若落在 leading 盒子外，
     // tap 会因为目标不在命中链上而失败。
-    await tester.tap(find.byIcon(Icons.select_all));
+    await tester.tap(find.byIcon(CupertinoIcons.checkmark_square));
     await tester.pumpAndSettle();
 
     expect(
-      find.byIcon(Icons.deselect),
+      find.byIcon(CupertinoIcons.xmark_square),
       findsOneWidget,
       reason: '全选后按钮应切换成「取消全选」',
     );
@@ -111,18 +110,18 @@ void main() {
     await tester.longPress(find.text('Song 0'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.select_all));
+    await tester.tap(find.byIcon(CupertinoIcons.checkmark_square));
     await tester.pumpAndSettle();
     expect(find.text('已选 30 首'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.deselect));
+    await tester.tap(find.byIcon(CupertinoIcons.xmark_square));
     await tester.pumpAndSettle();
 
     // 取消全选后没有选中项，多选工具条自动收起。
-    expect(find.byIcon(Icons.select_all), findsNothing);
-    expect(find.byIcon(Icons.deselect), findsNothing);
+    expect(find.byIcon(CupertinoIcons.checkmark_square), findsNothing);
+    expect(find.byIcon(CupertinoIcons.xmark_square), findsNothing);
     expect(
-      find.byIcon(Icons.more_vert_rounded),
+      find.byIcon(CupertinoIcons.ellipsis),
       findsOneWidget,
       reason: '回到普通模式的工具栏（收藏页只留三点菜单）',
     );
@@ -140,11 +139,11 @@ void main() {
     await tester.longPress(find.text('Song 0'));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.delete_outline_rounded), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.trash), findsOneWidget);
     final count = tester.getRect(find.text('已选 1 首'));
-    final close = tester.getRect(find.byIcon(Icons.close));
+    final close = tester.getRect(find.byIcon(CupertinoIcons.xmark));
     expect(count.left - close.right, inInclusiveRange(0, 32));
-    await tester.tap(find.byIcon(Icons.select_all));
+    await tester.tap(find.byIcon(CupertinoIcons.checkmark_square));
     await tester.pumpAndSettle();
     expect(find.text('已选 30 首'), findsOneWidget);
 
@@ -225,10 +224,10 @@ void main() {
     expect(find.byTooltip('取消收藏已选歌曲'), findsNothing);
     // 收藏页右上角只有三点菜单：播放键已移除，「播放全部」从菜单进。
     expect(find.byTooltip('播放全部'), findsNothing);
-    expect(find.byIcon(Icons.play_circle_fill), findsNothing);
-    expect(find.byIcon(Icons.more_vert_rounded), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.play_circle_fill), findsNothing);
+    expect(find.byIcon(CupertinoIcons.ellipsis), findsOneWidget);
     // 收藏列表歌曲行尾不再显示三点菜单按钮，仅保留顶栏三点菜单与行尾心形收藏。
-    expect(find.byIcon(Icons.more_vert), findsNothing);
+    expect(find.byIcon(CupertinoIcons.ellipsis), findsNothing);
     expect(find.byTooltip('更多操作'), findsNothing);
   });
 }

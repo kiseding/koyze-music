@@ -1,7 +1,7 @@
 import 'package:koyze/l10n/app_strings.dart';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../../core/io/bounded_input.dart';
@@ -11,6 +11,7 @@ import '../../../core/platform/save_file_target.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_menu.dart';
@@ -45,16 +46,16 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
   Widget build(BuildContext context) {
     final sources = ref.watch(customSourcesProvider);
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: KoyzePageAppBar(
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(
         title: S.of(context).customSourcesTitle,
         // 标题贴着返回键左对齐，与平台接口页一致。
         centerTitle: false,
         actions: [
           FxIconButton(
             icon: Icon(
-              Icons.cloud_download_rounded,
+              CupertinoIcons.cloud_download_fill,
               color: AppColors.onScaffold(context),
             ),
             tooltip: S.of(context).importFromLink,
@@ -63,7 +64,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
           KoyzePopupMenuButton<String>(
             tooltip: S.of(context).addCustomSource,
             icon: Icon(
-              Icons.add_rounded,
+              CupertinoIcons.add,
               color: AppColors.onScaffold(context),
             ),
             color: AppColors.card(context),
@@ -78,7 +79,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.file_open_rounded,
+                      CupertinoIcons.doc_fill,
                       size: 18,
                       color: AppColors.secondaryText(context),
                     ),
@@ -95,7 +96,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.content_paste_rounded,
+                      CupertinoIcons.doc_on_clipboard,
                       size: 18,
                       color: AppColors.secondaryText(context),
                     ),
@@ -112,7 +113,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.edit_note_rounded,
+                      CupertinoIcons.pencil_ellipsis_rectangle,
                       size: 18,
                       color: AppColors.secondaryText(context),
                     ),
@@ -128,11 +129,10 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
           ),
         ],
       ),
-      extendBodyBehindAppBar: true,
-      body: sources.isEmpty
+      child: sources.isEmpty
           ? KoyzeAppBarBody(
               child: EmptyWidget(
-                icon: Icons.code_rounded,
+                icon: CupertinoIcons.chevron_left_slash_chevron_right,
                 message: S.of(context).noCustomSources,
                 subtitle: S.of(context).addCustomSourceHint,
                 actionText: S.of(context).importFromLink,
@@ -182,7 +182,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
             Row(
               children: [
                 SettingsRowIconBadge(
-                  icon: Icons.extension_rounded,
+                  icon: CupertinoIcons.cube_fill,
                   tone: source.isEnabled
                       ? AppColors.accentOf(context)
                       : AppColors.mutedText(context),
@@ -216,7 +216,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                 ),
                 const SizedBox(width: 8),
                 if (source.needsDownload)
-                  const Icon(Icons.cloud_download_outlined)
+                  const Icon(CupertinoIcons.cloud_download)
                 else if (_initializingSources.contains(source.id))
                   const SizedBox(
                     width: 59,
@@ -277,7 +277,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
             else
               SourceCheckStrip(source: source),
             const SizedBox(height: 10),
-            Divider(
+            CupertinoDivider(
               height: 1,
               thickness: 0.6,
               color: AppColors.hairline(context),
@@ -292,60 +292,102 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                 children: [
                   // 只有链接导入的源才记着原链接，也只有它能「更新」。
                   if (source.sourceUrl != null && source.sourceUrl!.isNotEmpty)
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        foregroundColor: accentText,
-                        minimumSize: const Size(0, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      icon: _updatingSources.contains(source.id)
-                          ? const SizedBox(
-                              width: 15,
-                              height: 15,
-                              child: AppLoadingIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.system_update_alt_rounded, size: 16),
-                      label: Text(S.of(context).update),
+                    CupertinoButton(
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       onPressed: _updatingSources.contains(source.id)
                           ? null
                           : () => _updateFromLink(context, ref, source),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _updatingSources.contains(source.id)
+                              ? const SizedBox(
+                                  width: 15,
+                                  height: 15,
+                                  child: AppLoadingIndicator(strokeWidth: 2),
+                                )
+                              : Icon(
+                                  CupertinoIcons.arrow_down_circle,
+                                  size: 16,
+                                  color: accentText,
+                                ),
+                          const SizedBox(width: 5),
+                          Text(
+                            S.of(context).update,
+                            style: TextStyle(fontSize: 13.5, color: accentText),
+                          ),
+                        ],
+                      ),
                     ),
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.secondaryText(context),
-                      minimumSize: const Size(0, 38),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    icon: const Icon(Icons.edit_outlined, size: 16),
-                    label: Text(S.of(context).edit),
+                  CupertinoButton(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     onPressed: () => _showEditDialog(context, ref, source),
-                  ),
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.secondaryText(context),
-                      minimumSize: const Size(0, 38),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          CupertinoIcons.pencil,
+                          size: 16,
+                          color: AppColors.secondaryText(context),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          S.of(context).edit,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: AppColors.secondaryText(context),
+                          ),
+                        ),
+                      ],
                     ),
-                    icon: const Icon(Icons.ios_share_rounded, size: 16),
-                    label: Text(S.of(context).export),
+                  ),
+                  CupertinoButton(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     onPressed: () => _exportSource(context, source),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          CupertinoIcons.share,
+                          size: 16,
+                          color: AppColors.secondaryText(context),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          S.of(context).export,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: AppColors.secondaryText(context),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.error,
-                      minimumSize: const Size(0, 38),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    icon: const Icon(
-                      Icons.delete_outline_rounded,
-                      size: 16,
-                      color: AppColors.error,
-                    ),
-                    label: Text(
-                      S.of(context).delete,
-                      style: const TextStyle(color: AppColors.error),
-                    ),
+                  CupertinoButton(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     onPressed: () => _showDeleteDialog(context, ref, source),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          CupertinoIcons.trash,
+                          size: 16,
+                          color: AppColors.error,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          S.of(context).delete,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: AppColors.error,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -529,14 +571,16 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
             ),
           ),
           actions: [
-            TextButton(
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(
                 S.of(context).cancel,
                 style: TextStyle(color: AppColors.mutedText(dialogContext)),
               ),
             ),
-            FilledButton(
+            CupertinoButton.filled(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               onPressed: () {
                 if (nameController.text.isNotEmpty &&
                     scriptController.text.isNotEmpty) {
@@ -626,14 +670,16 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
             ),
           ),
           actions: [
-            TextButton(
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(
                 S.of(context).cancel,
                 style: TextStyle(color: AppColors.mutedText(dialogContext)),
               ),
             ),
-            FilledButton(
+            CupertinoButton.filled(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               onPressed: () {
                 final updated = source.copyWith(
                   name: nameController.text,
@@ -720,7 +766,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  CupertinoTextField(
                     controller: controller,
                     focusNode: inputFocus,
                     keyboardType: desktopSafeKeyboardType(TextInputType.url),
@@ -728,22 +774,20 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                     autocorrect: false,
                     style: TextStyle(
                       color: AppColors.onScaffold(dialogContext),
+                      fontSize: 14,
                     ),
-                    decoration: InputDecoration(
-                      hintText: 'https://...',
-                      hintStyle: TextStyle(
-                        color: AppColors.mutedText(dialogContext),
-                      ),
-                      filled: true,
-                      fillColor: AppColors.fill2(dialogContext),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide.none,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
+                    placeholder: 'https://...',
+                    placeholderStyle: TextStyle(
+                      color: AppColors.mutedText(dialogContext),
+                      fontSize: 14,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.fill2(dialogContext),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                   if (isLoading) ...[
@@ -762,7 +806,11 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                 ],
               ),
               actions: [
-                TextButton(
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   onPressed: isLoading
                       ? null
                       : () => Navigator.pop(dialogContext),
@@ -771,7 +819,11 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                     style: TextStyle(color: AppColors.mutedText(dialogContext)),
                   ),
                 ),
-                TextButton(
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   onPressed: isLoading
                       ? null
                       : () async {
@@ -800,7 +852,11 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                         },
                   child: Text(S.of(context).clipboard),
                 ),
-                FilledButton(
+                CupertinoButton.filled(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   onPressed: isLoading
                       ? null
                       : () => importUrl(controller.text.trim()),
@@ -853,7 +909,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                TextField(
+                CupertinoTextField(
                   controller: controller,
                   focusNode: inputFocus,
                   textInputAction: TextInputAction.done,
@@ -861,19 +917,18 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                   style: TextStyle(
                     color: AppColors.onScaffold(dialogContext),
                     fontFamily: 'monospace',
+                    fontSize: 13,
                   ),
                   maxLines: 10,
-                  decoration: InputDecoration(
-                    hintText: S.of(context).pasteScriptHint,
-                    hintStyle: TextStyle(
-                      color: AppColors.mutedText(dialogContext),
-                    ),
-                    filled: true,
-                    fillColor: AppColors.fill2(dialogContext),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide.none,
-                    ),
+                  placeholder: S.of(context).pasteScriptHint,
+                  placeholderStyle: TextStyle(
+                    color: AppColors.mutedText(dialogContext),
+                    fontSize: 13,
+                  ),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.fill2(dialogContext),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
                 if (isLoading) ...[
@@ -892,7 +947,11 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
               ],
             ),
             actions: [
-              TextButton(
+              CupertinoButton(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 onPressed: isLoading
                     ? null
                     : () => Navigator.pop(dialogContext),
@@ -901,7 +960,11 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                   style: TextStyle(color: AppColors.mutedText(dialogContext)),
                 ),
               ),
-              FilledButton(
+              CupertinoButton.filled(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 onPressed: isLoading
                     ? null
                     : () async {
@@ -999,22 +1062,25 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
           style: TextStyle(color: AppColors.secondaryText(context)),
         ),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(context),
             child: Text(
               S.of(context).cancel,
               style: TextStyle(color: AppColors.mutedText(context)),
             ),
           ),
-          FilledButton(
+          CupertinoButton(
+            color: AppColors.error,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             onPressed: () {
               ref.read(customSourcesProvider.notifier).deleteSource(source.id);
               Navigator.pop(context);
             },
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+            child: Text(
+              S.of(context).delete,
+              style: const TextStyle(color: CupertinoColors.white),
             ),
-            child: Text(S.of(context).delete),
           ),
         ],
       ),
@@ -1030,21 +1096,33 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
   }) {
     // 这里刻意不开 autofocus：焦点统一由 requestTextInput 在首帧后请求，
     // 两处同时抢焦点会在真机上和 IME 的打开/关闭撞在一起。
-    return TextField(
-      controller: controller,
-      focusNode: focusNode,
-      style: TextStyle(color: AppColors.onScaffold(context)),
-      maxLines: maxLines,
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: TextStyle(color: AppColors.mutedText(context)),
-        filled: true,
-        fillColor: AppColors.fill2(context),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide.none,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: AppColors.mutedText(context),
+          ),
         ),
-      ),
+        const SizedBox(height: 4),
+        CupertinoTextField(
+          controller: controller,
+          focusNode: focusNode,
+          style: TextStyle(
+            color: AppColors.onScaffold(context),
+            fontSize: 14,
+          ),
+          maxLines: maxLines,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.fill2(context),
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+      ],
     );
   }
 }

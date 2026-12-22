@@ -1,5 +1,5 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -125,11 +125,10 @@ class _DownloadFolderScreenState extends ConsumerState<DownloadFolderScreen> {
     final current =
         info?.current ?? ref.watch(downloadServiceProvider).downloadDirectory;
 
-    return Scaffold(
+    return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
-      appBar: KoyzePageAppBar(title: s.downloadLocation),
-      extendBodyBehindAppBar: true,
-      body: SafeArea(
+      navigationBar: KoyzePageAppBar(title: s.downloadLocation),
+      child: SafeArea(
         top: false,
         child: ListView(
           padding: EdgeInsets.fromLTRB(
@@ -160,7 +159,7 @@ class _DownloadFolderScreenState extends ConsumerState<DownloadFolderScreen> {
             // 用户看到「当前目录」是默认位置，会以为自己的选择丢了。
             if (info != null && info.isFallbackActive) ...[
               _DownloadDirectoryHint(
-                icon: Icons.warning_amber_rounded,
+                icon: CupertinoIcons.exclamationmark_triangle_fill,
                 text: s.downloadDirectoryFallbackActive,
                 error: true,
               ),
@@ -174,14 +173,14 @@ class _DownloadFolderScreenState extends ConsumerState<DownloadFolderScreen> {
             ],
             if (canSwitchDirectory)
               _DownloadDirectoryHint(
-                icon: Icons.info_outline,
+                icon: CupertinoIcons.info_circle,
                 text: s.downloadDirectoryNote,
               )
             else
               // 走不到「选择文件夹」的都是移动端，也正是「导出」存在的场景：
               // 先从系统层面解释为什么路径长这样。
               _DownloadDirectoryHint(
-                icon: Icons.info_outline,
+                icon: CupertinoIcons.info_circle,
                 text: exportDownloadsExplanation(s),
               ),
             // 导出按钮不在这页了（它在「本地音乐设置」里），但那些本来有导出
@@ -190,14 +189,14 @@ class _DownloadFolderScreenState extends ConsumerState<DownloadFolderScreen> {
             if (canExport) ...[
               const SizedBox(height: 10),
               _DownloadDirectoryHint(
-                icon: Icons.save_alt_rounded,
+                icon: CupertinoIcons.square_arrow_down,
                 text: s.downloadDirectoryExportMoved,
               ),
             ],
             if (_error != null) ...[
               const SizedBox(height: 12),
               _DownloadDirectoryHint(
-                icon: Icons.error_outline,
+                icon: CupertinoIcons.exclamationmark_circle,
                 text: _error!,
                 error: true,
               ),
@@ -206,14 +205,11 @@ class _DownloadFolderScreenState extends ConsumerState<DownloadFolderScreen> {
               const SizedBox(height: 20),
               SizedBox(
                 height: 44,
-                child: FilledButton(
+                child: CupertinoButton.filled(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   onPressed: _busy ? null : _pick,
                   child: _picking
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const CupertinoActivityIndicator(radius: 8)
                       : Text(s.downloadDirectoryChoose),
                 ),
               ),
@@ -221,7 +217,7 @@ class _DownloadFolderScreenState extends ConsumerState<DownloadFolderScreen> {
               // 文字按钮而不是第二个实心按钮：换目录是主动作，恢复是退路。
               if (custom != null) ...[
                 const SizedBox(height: 4),
-                TextButton(
+                CupertinoButton(
                   onPressed: _busy
                       ? null
                       : () => _apply(null, restoreDefault: true),
@@ -264,8 +260,8 @@ class _DownloadPathBox extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
       decoration: BoxDecoration(
         color: AppColors.isDark(context)
-            ? Colors.white.withValues(alpha: 0.04)
-            : Colors.black.withValues(alpha: 0.028),
+            ? CupertinoColors.white.withValues(alpha: 0.04)
+            : CupertinoColors.black.withValues(alpha: 0.028),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.cardBorder(context), width: 0.7),
       ),

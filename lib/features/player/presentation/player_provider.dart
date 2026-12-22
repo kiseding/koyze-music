@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/material.dart' show IconData, Icons;
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -344,11 +344,11 @@ void applyPlayMode(PlayerService player, PlayMode mode) {
 IconData playModeIcon(PlayMode mode) {
   switch (mode) {
     case PlayMode.repeatOne:
-      return Icons.repeat_one;
+      return CupertinoIcons.repeat_1;
     case PlayMode.sequential:
-      return Icons.repeat;
+      return CupertinoIcons.repeat;
     case PlayMode.shuffle:
-      return Icons.shuffle;
+      return CupertinoIcons.shuffle;
   }
 }
 

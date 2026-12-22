@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
@@ -131,9 +131,9 @@ class _CaptionButtonState extends State<_CaptionButton> {
     // 看起来就是一条灰条。关闭仍用红色，避免和普通悬停混在一起。
     final background = widget.close && hovered
         ? AppColors.error
-        : Colors.transparent;
+        : const Color(0x00000000);
     final iconColor = widget.close && hovered
-        ? Colors.white
+        ? CupertinoColors.white
         : widget.color.withValues(alpha: hovered ? 0.55 : 1);
     return Semantics(
       button: true,

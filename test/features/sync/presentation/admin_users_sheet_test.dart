@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/koyze_sheet.dart';
 import 'package:koyze/features/sync/presentation/admin_users_sheet.dart';
@@ -10,9 +10,9 @@ Future<void> _open(
   Future<void> Function(String, String)? onCreate,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
+    CupertinoApp(
       home: Builder(
-        builder: (context) => TextButton(
+        builder: (context) => CupertinoButton(
           onPressed: () => showKoyzeSheet<String>(
             context: context,
             isScrollControlled: true,
@@ -45,7 +45,7 @@ void main() {
     expect(tester.getSize(find.byType(AdminUsersSheet)).height, lessThan(250));
     expect(find.text('Admin · id=1'), findsOneWidget);
     expect(find.byTooltip('Delete name1'), findsNothing);
-    expect(find.byIcon(Icons.delete_outline_rounded), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.trash), findsOneWidget);
     await tester.tap(find.text('name1'));
     await tester.pumpAndSettle();
     expect(deleted, isEmpty);
@@ -78,7 +78,7 @@ void main() {
     expect(find.text('No data'), findsOneWidget);
     await tester.tap(find.byTooltip('New user'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '  melody  ');
+    await tester.enterText(find.byType(CupertinoTextField).first, '  melody  ');
     await tester.testTextInput.receiveAction(TextInputAction.next);
     await tester.pump();
     tester.testTextInput.enterText('example');

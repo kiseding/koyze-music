@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../l10n/app_strings.dart';
@@ -95,7 +96,7 @@ class PlayerBackdropSheet extends ConsumerWidget {
               ),
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(
+                child: CupertinoButton(
                   onPressed: () {
                     ref
                         .read(playerBackdropBlurProvider.notifier)
@@ -104,18 +105,17 @@ class PlayerBackdropSheet extends ConsumerWidget {
                         .read(playerBackdropScrimProvider.notifier)
                         .commitScrim(PlayerBackdrop.defaultScrim);
                   },
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    foregroundColor: AppColors.mutedText(context),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
                   ),
+                  minimumSize: Size.zero,
                   child: Text(
                     s.resetToDefault,
-                    style: const TextStyle(fontSize: 12.5),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.mutedText(context),
+                    ),
                   ),
                 ),
               ),
@@ -196,14 +196,12 @@ class _BackdropPreview extends ConsumerWidget {
                         ),
                       ],
                       const SizedBox(height: 10),
-                      ClipRRect(
+                      CupertinoLinearProgress(
+                        value: 0.36,
+                        minHeight: 3,
                         borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          value: 0.36,
-                          minHeight: 3,
-                          backgroundColor: foreground.withValues(alpha: 0.18),
-                          valueColor: AlwaysStoppedAnimation<Color>(accent),
-                        ),
+                        backgroundColor: foreground.withValues(alpha: 0.18),
+                        color: accent,
                       ),
                     ],
                   ),
@@ -274,13 +272,15 @@ class _BackdropSlider extends StatelessWidget {
             ),
           ],
         ),
-        Slider(
-          value: clamped,
-          min: min,
-          max: max,
-          activeColor: AppColors.accentOf(context),
-          inactiveColor: AppColors.cardBorder(context),
-          onChanged: onChanged,
+        SizedBox(
+          width: double.infinity,
+          child: CupertinoSlider(
+            value: clamped,
+            min: min,
+            max: max,
+            activeColor: AppColors.accentOf(context),
+            onChanged: onChanged,
+          ),
         ),
       ],
     );

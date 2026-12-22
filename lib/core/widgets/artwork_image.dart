@@ -4,7 +4,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:koyze/core/theme/app_colors.dart';
 
 import '../music_source/platform/platform_artwork.dart';
 import '../network/artwork_auth_registry.dart';
@@ -358,7 +359,7 @@ class ArtworkPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = Theme.of(context).colorScheme.onSurface;
+    final tint = AppColors.onScaffold(context);
     final side = extent.isFinite && extent > 0
         ? (extent * 0.42).clamp(12.0, 40.0)
         : 18.0;
@@ -366,7 +367,7 @@ class ArtworkPlaceholder extends StatelessWidget {
       color: tint.withValues(alpha: 0.06),
       child: Center(
         child: Icon(
-          Icons.music_note_rounded,
+          CupertinoIcons.music_note,
           size: side,
           color: tint.withValues(alpha: 0.3),
         ),

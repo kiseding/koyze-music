@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/logging/app_log.dart';
+import 'package:koyze/core/widgets/fx_icon_button.dart';
 import 'package:koyze/features/settings/presentation/app_log_screen.dart';
 
 void main() {
@@ -11,15 +12,15 @@ void main() {
     final log = AppLog(startRecording: true);
     log.record('audio', 'route changed');
 
-    await tester.pumpWidget(MaterialApp(home: AppLogScreen(log: log)));
+    await tester.pumpWidget(CupertinoApp(home: AppLogScreen(log: log)));
 
     expect(find.textContaining('route changed'), findsOneWidget);
     // 复制按钮只复制当前标签下的日志，文案也随之从「Copy all」改成
     // 「Copy current tab」——写着「全部」而只给一部分是在骗人。
     expect(find.byTooltip('Copy current tab'), findsOneWidget);
-    final copyButton = find.widgetWithIcon(IconButton, Icons.copy_all_outlined);
+    final copyButton = find.widgetWithIcon(FxIconButton, CupertinoIcons.doc_on_doc);
     expect(copyButton, findsOneWidget);
-    expect(tester.widget<IconButton>(copyButton).onPressed, isNotNull);
+    expect(tester.widget<FxIconButton>(copyButton).onPressed, isNotNull);
   });
 
   testWidgets('records nothing until the overlay is opened', (tester) async {
@@ -31,9 +32,9 @@ void main() {
     expect(log.exportText(), isEmpty);
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Builder(
-          builder: (context) => ElevatedButton(
+          builder: (context) => CupertinoButton.filled(
             onPressed: () => showDiagnosticLogOverlay(context),
             child: const Text('open'),
           ),
@@ -60,9 +61,9 @@ void main() {
     'diagnostic overlay minimizes while recording and stops on close',
     (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        CupertinoApp(
           home: Builder(
-            builder: (context) => ElevatedButton(
+            builder: (context) => CupertinoButton.filled(
               onPressed: () => showDiagnosticLogOverlay(context),
               child: const Text('open'),
             ),
@@ -95,7 +96,7 @@ void main() {
     log.record('network', 'slow response', level: AppLogLevel.warning);
     log.record('network', 'request failed', level: AppLogLevel.error);
 
-    await tester.pumpWidget(MaterialApp(home: AppLogScreen(log: log)));
+    await tester.pumpWidget(CupertinoApp(home: AppLogScreen(log: log)));
 
     expect(find.textContaining('quiet info'), findsOneWidget);
 
@@ -135,7 +136,7 @@ void main() {
     log.record('network', 'slow response', level: AppLogLevel.warning);
     log.record('network', 'request failed', level: AppLogLevel.error);
 
-    await tester.pumpWidget(MaterialApp(home: AppLogScreen(log: log)));
+    await tester.pumpWidget(CupertinoApp(home: AppLogScreen(log: log)));
 
     // 先切到「错误」标签，再点复制。
     await tester.tap(find.textContaining('Errors'));
@@ -168,9 +169,9 @@ void main() {
     addTearDown(log.clear);
 
     await tester.pumpWidget(
-      MaterialApp(
+      CupertinoApp(
         home: Builder(
-          builder: (context) => ElevatedButton(
+          builder: (context) => CupertinoButton.filled(
             onPressed: () => showDiagnosticLogOverlay(context),
             child: const Text('open'),
           ),

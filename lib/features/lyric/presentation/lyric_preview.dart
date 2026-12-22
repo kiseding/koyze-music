@@ -4,7 +4,7 @@
 // 否则设置页调完进播放页会发现「不是刚才那样」。所以它直接复用
 // [lyricBlurSigmaFor] 与同一套字号比例，只在外面套一层卡片。
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';

@@ -1,9 +1,10 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/widgets/app_notification.dart';
+import 'package:koyze/core/widgets/cupertino_kit.dart';
 import 'package:koyze/core/widgets/fx_icon_button.dart';
 import 'package:koyze/core/widgets/gradient_bar_backgrounds.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
@@ -162,16 +163,19 @@ class _LocalFileManagerScreenState
         title: Text(S.of(ctx).fileManagerDeleteTitle),
         content: Text(S.of(ctx).fileManagerDeleteConfirm(count)),
         actions: [
-          TextButton(
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(S.of(ctx).cancel),
           ),
-          FilledButton(
+          CupertinoButton(
+            color: AppColors.error,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
+            child: Text(
+              S.of(ctx).delete,
+              style: const TextStyle(color: CupertinoColors.white),
             ),
-            child: Text(S.of(ctx).delete),
           ),
         ],
       ),
@@ -189,7 +193,7 @@ class _LocalFileManagerScreenState
     // 读 controller。在这里直接 dispose 会抛
     // "A TextEditingController was used after being disposed"，
     // debug 下整页变红屏、release 下页面变成灰块。
-    final name = await showDialog<String>(
+    final name = await showKoyzeDialog<String>(
       context: context,
       builder: (ctx) => _RenameDialog(initialName: entry.name),
     );
@@ -311,16 +315,16 @@ class _LocalFileManagerScreenState
   Widget build(BuildContext context) {
     final supported = ref.watch(localFileManagerProvider).isSupported;
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: KoyzePageAppBar(
+      color: AppColors.scaffold(context),
+      child: CupertinoPageScaffold(
+        backgroundColor: kTransparent,
+        navigationBar: KoyzePageAppBar(
           title: S.of(context).fileManagerTitle,
           actions: [
             FxIconButton(
               tooltip: S.of(context).fileManagerPickFolder,
               icon: Icon(
-                Icons.folder_open_rounded,
+                CupertinoIcons.folder_open,
                 color: AppColors.onScaffold(context),
                 size: 22,
               ),
@@ -328,8 +332,7 @@ class _LocalFileManagerScreenState
             ),
           ],
         ),
-        extendBodyBehindAppBar: true,
-        body: !supported
+        child: !supported
             ? KoyzeAppBarBody(child: _buildUnsupported(context))
             : Column(
                 children: [
@@ -378,7 +381,7 @@ class _LocalFileManagerScreenState
       child: Row(
         children: [
           Icon(
-            Icons.folder_rounded,
+            CupertinoIcons.folder_fill,
             size: 18,
             color: AppColors.mutedText(context),
           ),
@@ -408,9 +411,9 @@ class _LocalFileManagerScreenState
   /// 放在路径条右侧而不是动作栏里：动作栏只在有选中项时才出现，把「全选」
   /// 藏在里面就变成「先选一个才能全选」——多选看起来像没做。
   Widget _buildSelectAll(BuildContext context) {
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: _busy ? null : _toggleAll,
-      borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: Text(
@@ -434,7 +437,7 @@ class _LocalFileManagerScreenState
         hasScrollBody: false,
         child: Center(
           child: _loading
-              ? const CircularProgressIndicator()
+              ? const CupertinoActivityIndicator()
               : Text(
                   S.of(context).fileManagerEmpty,
                   style: TextStyle(
@@ -452,45 +455,8 @@ class _LocalFileManagerScreenState
         itemBuilder: (context, index) {
           final entry = _entries[index];
           final selected = _selected.contains(entry.path);
-          return ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-            tileColor: selected
-                ? AppColors.accentOf(context).withValues(alpha: 0.10)
-                : null,
-            // 文件行左边换成勾选圈：`ListTile.selected` 只改一点底色，在这个
-            // 主题里几乎看不出来，用户会以为点了没反应、多选没做。目录行保留
-            // 文件夹图标——点它是「进去」，没有选中这回事。
-            leading: entry.isDirectory
-                ? Icon(Icons.folder_rounded, color: AppColors.accentOf(context))
-                : _SelectionMark(selected: selected),
-            title: Text(
-              entry.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                color: AppColors.onScaffold(context),
-              ),
-            ),
-            subtitle: entry.isDirectory
-                ? null
-                : Text(
-                    _formatSize(entry.size),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.mutedText(context),
-                    ),
-                  ),
-            trailing: entry.isDirectory
-                ? const Icon(Icons.chevron_right, size: 18)
-                : IconButton(
-                    icon: const Icon(Icons.more_vert, size: 18),
-                    onPressed: _busy ? null : () => _showEntryMenu(entry),
-                  ),
-            selected: selected,
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: _busy
                 ? null
                 : (entry.isDirectory
@@ -501,6 +467,67 @@ class _LocalFileManagerScreenState
             onLongPress: (_busy || entry.isDirectory)
                 ? null
                 : () => _showEntryMenu(entry),
+            child: Container(
+              decoration: BoxDecoration(
+                color: selected
+                    ? AppColors.accentOf(context).withValues(alpha: 0.10)
+                    : null,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              child: Row(
+                children: [
+                  // 文件行左边换成勾选圈：`ListTile.selected` 只改一点底色，在这个
+                  // 主题里几乎看不出来，用户会以为点了没反应、多选没做。目录行保留
+                  // 文件夹图标——点它是「进去」，没有选中这回事。
+                  entry.isDirectory
+                      ? Icon(
+                          CupertinoIcons.folder_fill,
+                          color: AppColors.accentOf(context),
+                        )
+                      : _SelectionMark(selected: selected),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          entry.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.onScaffold(context),
+                          ),
+                        ),
+                        if (!entry.isDirectory) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            _formatSize(entry.size),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.mutedText(context),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (entry.isDirectory)
+                    Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 18,
+                      color: AppColors.mutedText(context),
+                    )
+                  else
+                    FxIconButton(
+                      icon: const Icon(CupertinoIcons.ellipsis, size: 18),
+                      onPressed: _busy ? null : () => _showEntryMenu(entry),
+                    ),
+                ],
+              ),
+            ),
           );
         },
       ),
@@ -521,7 +548,7 @@ class _LocalFileManagerScreenState
             ),
             koyzeSheetActionGap,
             KoyzeSheetAction(
-              icon: Icons.drive_file_rename_outline_rounded,
+              icon: CupertinoIcons.pencil,
               label: S.of(context).fileManagerRename,
               onTap: () {
                 Navigator.pop(ctx);
@@ -529,7 +556,7 @@ class _LocalFileManagerScreenState
               },
             ),
             KoyzeSheetAction(
-              icon: Icons.delete_outline_rounded,
+              icon: CupertinoIcons.trash,
               label: S.of(context).delete,
               danger: true,
               onTap: () {
@@ -584,7 +611,7 @@ class _LocalFileManagerScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
-                  Icons.info_outline_rounded,
+                  CupertinoIcons.info_circle,
                   size: 14,
                   color: AppColors.mutedText(context),
                 ),
@@ -606,7 +633,7 @@ class _LocalFileManagerScreenState
             children: [
               Expanded(
                 child: _ActionButton(
-                  icon: Icons.content_copy_rounded,
+                  icon: CupertinoIcons.doc_on_doc,
                   label: S.of(context).fileManagerCopy,
                   onTap: _busy ? null : _copySelected,
                 ),
@@ -614,7 +641,7 @@ class _LocalFileManagerScreenState
               const SizedBox(width: 8),
               Expanded(
                 child: _ActionButton(
-                  icon: Icons.drive_file_move_rounded,
+                  icon: CupertinoIcons.folder,
                   label: S.of(context).fileManagerMove,
                   onTap: _busy ? null : _moveSelected,
                 ),
@@ -622,7 +649,7 @@ class _LocalFileManagerScreenState
               const SizedBox(width: 8),
               Expanded(
                 child: _ActionButton(
-                  icon: Icons.delete_outline_rounded,
+                  icon: CupertinoIcons.trash,
                   label: S.of(context).delete,
                   danger: true,
                   onTap: _busy ? null : _deleteSelected,
@@ -672,34 +699,32 @@ class _RenameDialogState extends State<_RenameDialog> {
   Widget build(BuildContext context) {
     return KoyzeDialog(
       title: Text(S.of(context).fileManagerRename),
-      content: TextField(
+      content: CupertinoTextField(
         controller: _controller,
         autofocus: true,
-        style: TextStyle(color: AppColors.onScaffold(context)),
-        decoration: InputDecoration(
-          hintText: S.of(context).fileManagerFileName,
-          hintStyle: TextStyle(color: AppColors.mutedText(context)),
-          filled: true,
-          fillColor: AppColors.fill2(context),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide.none,
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 8,
-          ),
+        style: TextStyle(color: AppColors.onScaffold(context), fontSize: 14),
+        placeholder: S.of(context).fileManagerFileName,
+        placeholderStyle: TextStyle(
+          color: AppColors.mutedText(context),
+          fontSize: 14,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.fill2(context),
+          borderRadius: BorderRadius.circular(8),
         ),
       ),
       actions: [
-        TextButton(
+        CupertinoButton(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           onPressed: () => Navigator.pop(context),
           child: Text(
             S.of(context).cancel,
             style: TextStyle(color: AppColors.mutedText(context)),
           ),
         ),
-        FilledButton(
+        CupertinoButton.filled(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           onPressed: () => Navigator.pop(context, _controller.text.trim()),
           child: Text(S.of(context).save),
         ),
@@ -717,8 +742,8 @@ class _SelectionMark extends StatelessWidget {
   Widget build(BuildContext context) {
     return Icon(
       selected
-          ? Icons.check_circle_rounded
-          : Icons.radio_button_unchecked_rounded,
+          ? CupertinoIcons.checkmark_circle_fill
+          : CupertinoIcons.circle,
       size: 22,
       color: selected
           ? AppColors.accentOf(context)
@@ -743,13 +768,13 @@ class _ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = danger
-        ? Colors.redAccent
+        ? CupertinoColors.systemRed
         : (onTap == null
               ? AppColors.mutedText(context)
               : AppColors.accentOf(context));
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(

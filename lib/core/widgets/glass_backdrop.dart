@@ -3,7 +3,7 @@
 
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../theme/glass_config.dart';
 import 'liquid_glass_filter.dart';

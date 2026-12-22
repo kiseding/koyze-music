@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/card_expand.dart';
@@ -104,17 +104,13 @@ void main() {
         currentLyricProvider.overrideWithValue(Lyrics.empty()),
         currentLineIndexProvider.overrideWithValue(-1),
       ],
-      child: MaterialApp(
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF111111),
-            brightness: Brightness.light,
-          ),
-          scaffoldBackgroundColor: Colors.white,
+      child: CupertinoApp(
+        theme: const CupertinoThemeData(
+          brightness: Brightness.light,
+          primaryColor: Color(0xFF111111),
+          scaffoldBackgroundColor: CupertinoColors.white,
         ),
-        home: Scaffold(
-          body: Stack(
+        home: CupertinoPageScaffold(child: Stack(
             fit: StackFit.expand,
             children: [
               const ColoredBox(color: Color(0xFFB8D4FF)),
@@ -164,7 +160,7 @@ void main() {
         () => OneFrameImageStreamCompleter(
           ready.then((_) {
             final recorder = ui.PictureRecorder();
-            Canvas(recorder).drawColor(Colors.blue, BlendMode.src);
+            Canvas(recorder).drawColor(CupertinoColors.systemBlue, BlendMode.src);
             final picture = recorder.endRecording();
             final image = picture.toImageSync(8, 8);
             picture.dispose();
@@ -321,7 +317,7 @@ void main() {
         .read(coverTransitionProvider.notifier)
         .setTransition(CoverTransition.slide);
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.skip_previous_rounded));
+    await tester.tap(find.byIcon(CupertinoIcons.backward_end_fill));
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 180));
@@ -473,7 +469,7 @@ void main() {
       final decoration =
           tester.widget<DecoratedBox>(box).decoration as BoxDecoration;
       final shadow = decoration.boxShadow!.single;
-      expect(shadow.color.withAlpha(255), Colors.black);
+      expect(shadow.color.withAlpha(255), CupertinoColors.black);
       expect(shadow.color.a, inInclusiveRange(0.01, 0.10));
       return (decoration.borderRadius! as BorderRadius).topLeft.x;
     }
