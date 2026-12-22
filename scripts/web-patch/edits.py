@@ -206,8 +206,8 @@ EDITS = [
         '封面字节改走同源代理（浏览器没有 dart:io HttpClient）',
         [
             (
-                "import 'package:flutter/material.dart';\n",
-                "import 'package:flutter/material.dart';\n"
+                "import 'package:flutter/cupertino.dart';\n",
+                "import 'package:flutter/cupertino.dart';\n"
                 "import 'package:koyze/core/web/artwork_web.dart';\n",
             ),
             (

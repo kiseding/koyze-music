@@ -861,7 +861,8 @@ void main() {
           .split(RegExp(r'\nflutter:\n'))
           .last;
 
-      expect(flutterSection, contains('uses-material-design: true'));
+      expect(flutterSection, contains('generate: true'));
+      expect(flutterSection, isNot(contains('uses-material-design: true')));
       expect(flutterSection, isNot(contains('assets:')));
       expect(flutterSection, isNot(contains('app_icon.png')));
     }

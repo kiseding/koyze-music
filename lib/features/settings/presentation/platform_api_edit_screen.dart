@@ -380,7 +380,7 @@ class _CallEditorSheetState extends State<_CallEditorSheet> {
               const SizedBox(height: 10),
               Text(
                 _error,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.error,
                 ),

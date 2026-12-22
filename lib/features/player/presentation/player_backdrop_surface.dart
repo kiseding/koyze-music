@@ -300,7 +300,7 @@ class _PlayerBackdropArtworkState extends State<PlayerBackdropArtwork>
   Widget build(BuildContext context) {
     final url = widget.artwork;
     if (url == null || url.isEmpty) {
-      return const ColoredBox(color: const Color(0x00000000));
+      return const ColoredBox(color: Color(0x00000000));
     }
 
     final Widget content;
@@ -333,7 +333,7 @@ class _PlayerBackdropArtworkState extends State<PlayerBackdropArtwork>
         ),
       );
     } else {
-      return const ColoredBox(color: const Color(0x00000000));
+      return const ColoredBox(color: Color(0x00000000));
     }
 
     final layer = RepaintBoundary(child: SizedBox.expand(child: content));
