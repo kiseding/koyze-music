@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/fx_switch.dart';
 
 void main() {
-  Future<CupertinoSwitch> pumpSwitch(
+  Future<LiquidGlassSwitch> pumpSwitch(
     WidgetTester tester, {
     required bool value,
     ValueChanged<bool>? onChanged,
@@ -20,12 +20,12 @@ void main() {
         ),
       ),
     );
-    return tester.widget<CupertinoSwitch>(find.byType(CupertinoSwitch));
+    return tester.widget<LiquidGlassSwitch>(find.byType(LiquidGlassSwitch));
   }
 
   testWidgets('用的是平台开关本身，不再是自绘胶囊', (tester) async {
     await pumpSwitch(tester, value: true, onChanged: (_) {});
-    expect(find.byType(CupertinoSwitch), findsOneWidget);
+    expect(find.byType(LiquidGlassSwitch), findsOneWidget);
   });
 
   testWidgets('强调色与 tap 目标跟「翻译行」那颗保持一致', (tester) async {
@@ -53,7 +53,7 @@ void main() {
   testWidgets('点一下能切，并且只回调一次', (tester) async {
     final values = <bool>[];
     await pumpSwitch(tester, value: false, onChanged: values.add);
-    await tester.tap(find.byType(CupertinoSwitch));
+    await tester.tap(find.byType(LiquidGlassSwitch));
     await tester.pumpAndSettle();
     expect(values, [true]);
   });
@@ -62,10 +62,10 @@ void main() {
     await pumpSwitch(tester, value: true, onChanged: (_) {});
 
     // 布局盒仍是平台的 60×40，缩小发生在绘制矩阵上。
-    expect(tester.getSize(find.byType(CupertinoSwitch)), kSwitchIntrinsicSize);
+    expect(tester.getSize(find.byType(LiquidGlassSwitch)), kSwitchIntrinsicSize);
 
     final painted = MatrixUtils.transformRect(
-      tester.renderObject<RenderBox>(find.byType(CupertinoSwitch)).getTransformTo(null),
+      tester.renderObject<RenderBox>(find.byType(LiquidGlassSwitch)).getTransformTo(null),
       Offset.zero & kSwitchIntrinsicSize,
     );
     expect(painted.width, closeTo(kSwitchIntrinsicSize.width * 0.88, 0.01));
@@ -92,7 +92,7 @@ void main() {
     // 点在未缩放盒子的左上角、缩放后轨道之外的那一圈：仍然要能切。
     // 这一圈在缩放前属于 tap 目标，缩放后视觉上已经空出来，但命中区域
     // 没跟着缩——触屏上点偏一点仍然有效。
-    final rect = tester.getRect(find.byType(CupertinoSwitch));
+    final rect = tester.getRect(find.byType(LiquidGlassSwitch));
     await tester.tapAt(rect.topLeft + const Offset(3, 3));
     await tester.pumpAndSettle();
     expect(value, isTrue);
@@ -125,15 +125,18 @@ void main() {
 
     testWidgets('开关同样是缩小的那一颗', (tester) async {
       await pumpTile(tester, value: true, onChanged: (_) {});
-      expect(find.byType(CupertinoSwitch), findsOneWidget);
+      expect(find.byType(LiquidGlassSwitch), findsOneWidget);
 
       final painted = MatrixUtils.transformRect(
         tester
-            .renderObject<RenderBox>(find.byType(CupertinoSwitch))
+            .renderObject<RenderBox>(find.byType(LiquidGlassSwitch))
             .getTransformTo(null),
         Offset.zero & kSwitchIntrinsicSize,
       );
-      expect(painted.height, closeTo(40 * kSwitchVisualScale, 0.01));
+      expect(
+        painted.height,
+        closeTo(kSwitchIntrinsicSize.height * kSwitchVisualScale, 0.01),
+      );
     });
 
     testWidgets('点标题也能翻转，且只回调一次', (tester) async {
@@ -150,7 +153,7 @@ void main() {
 
       // 开关被 `IgnorePointer` 包着，这一点按会穿透到外层行；`warnIfMissed`
       // 正是要关掉——「点击没打到开关上」就是这里要验证的行为，不是失误。
-      await tester.tap(find.byType(CupertinoSwitch), warnIfMissed: false);
+      await tester.tap(find.byType(LiquidGlassSwitch), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(values, [true]);
     });
@@ -188,7 +191,7 @@ void main() {
 
       await tester.tap(find.text('禁用项'));
       await tester.pumpAndSettle();
-      expect(find.byType(CupertinoSwitch), findsOneWidget);
+      expect(find.byType(LiquidGlassSwitch), findsOneWidget);
     });
   });
 }

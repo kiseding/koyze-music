@@ -10,6 +10,15 @@ export type IncomingSyncEvent = {
   createdAt: number;
 };
 
+type BatchKvBuffer = {
+  settings?: Record<string, string>;
+  settingsDirty: boolean;
+  sources?: Record<string, unknown>[];
+  sourcesDirty: boolean;
+  platforms?: Record<string, unknown>[];
+  platformsDirty: boolean;
+};
+
 export async function appendSyncEvents(
   env: Env,
   userId: number,
@@ -17,6 +26,13 @@ export async function appendSyncEvents(
 ): Promise<{ acceptedEventIds: string[]; cursor: number }> {
   const acceptedEventIds: string[] = [];
   const device = events[0];
+  // 同一批次内合并 KV 写入：Cloudflare KV 对同一 key 限制 1 次/秒写入，
+  // 逐条 setting.set / custom_source / platform_api 直接 put 会触发 429 导致 500。
+  const kvBuffer: BatchKvBuffer = {
+    settingsDirty: false,
+    sourcesDirty: false,
+    platformsDirty: false,
+  };
   for (let index = 0; index < events.length;) {
     const event = events[index];
     if (event.eventType === 'favorite.add') {
@@ -47,7 +63,7 @@ export async function appendSyncEvents(
     if ((result.meta?.changes ?? 0) === 1) {
       const sequence = Number(result.meta.last_row_id);
       try {
-        await applySyncEvent(env, userId, event, sequence);
+        await applySyncEvent(env, userId, event, sequence, kvBuffer);
       } catch (error) {
         await env.DB.prepare('DELETE FROM sync_events WHERE user_id = ? AND event_id = ?')
           .bind(userId, event.eventId).run();
@@ -61,6 +77,7 @@ export async function appendSyncEvents(
       if (existing) acceptedEventIds.push(event.eventId);
     }
   }
+  await flushBatchKv(env, userId, kvBuffer);
   if (device) {
     await env.DB.prepare(
       `INSERT INTO sync_devices (user_id, device_id, local_user_id, last_seen_at)
@@ -71,6 +88,22 @@ export async function appendSyncEvents(
     ).bind(userId, device.deviceId, device.localUserId).run();
   }
   return { acceptedEventIds, cursor: await currentSyncCursor(env, userId) };
+}
+
+async function flushBatchKv(
+  env: Env,
+  userId: number,
+  kvBuffer: BatchKvBuffer,
+): Promise<void> {
+  if (kvBuffer.settingsDirty && kvBuffer.settings) {
+    await env.CACHE.put(`sync:settings:${userId}`, JSON.stringify(kvBuffer.settings));
+  }
+  if (kvBuffer.sourcesDirty && kvBuffer.sources) {
+    await env.CACHE.put(`sync:sources:${userId}`, JSON.stringify(kvBuffer.sources));
+  }
+  if (kvBuffer.platformsDirty && kvBuffer.platforms) {
+    await env.CACHE.put(`sync:platforms:${userId}`, JSON.stringify(kvBuffer.platforms));
+  }
 }
 
 async function appendFavoriteBatch(
@@ -129,6 +162,7 @@ async function applySyncEvent(
   userId: number,
   event: IncomingSyncEvent,
   sequence: number,
+  kvBuffer: BatchKvBuffer,
 ): Promise<void> {
   if (event.eventType === 'favorite.remove') {
     const song = event.payload.song;
@@ -169,7 +203,7 @@ async function applySyncEvent(
     if (!playlistId || !song || typeof song !== 'object' || Array.isArray(song)) return;
     const s = song as Record<string, unknown>;
     await env.DB.prepare(
-      `INSERT INTO playlist_songs
+      `INSERT OR IGNORE INTO playlist_songs
        (playlist_id, user_id, name, singer, source, songmid, album_name, img,
          interval, hash, metadata, position, playlist_item_id)
        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
@@ -236,30 +270,28 @@ async function applySyncEvent(
     return;
   }
   if (event.eventType === 'setting.set') {
-    const settings = await readEventState(env, `sync:settings:${userId}`);
-    settings[event.entityId] = String(event.payload.value ?? '');
-    await env.CACHE.put(`sync:settings:${userId}`, JSON.stringify(settings));
+    kvBuffer.settings ??= await readEventState(env, `sync:settings:${userId}`);
+    kvBuffer.settings[event.entityId] = String(event.payload.value ?? '');
+    kvBuffer.settingsDirty = true;
     return;
   }
   if (event.eventType === 'custom_source.upsert') {
-    const sources = await readEventArray(env, `sync:sources:${userId}`);
+    kvBuffer.sources ??= await readEventArray(env, `sync:sources:${userId}`);
     const source = event.payload.source;
     if (!source || typeof source !== 'object' || Array.isArray(source)) return;
-    const next = sources.filter((item) => item?.id !== event.entityId);
-    next.push(source as Record<string, unknown>);
-    await env.CACHE.put(`sync:sources:${userId}`, JSON.stringify(next));
+    kvBuffer.sources = kvBuffer.sources.filter((item) => item?.id !== event.entityId);
+    kvBuffer.sources.push(source as Record<string, unknown>);
+    kvBuffer.sourcesDirty = true;
     return;
   }
   if (event.eventType === 'custom_source.remove') {
-    const sources = await readEventArray(env, `sync:sources:${userId}`);
-    await env.CACHE.put(
-      `sync:sources:${userId}`,
-      JSON.stringify(sources.filter((item) => item?.id !== event.entityId)),
-    );
+    kvBuffer.sources ??= await readEventArray(env, `sync:sources:${userId}`);
+    kvBuffer.sources = kvBuffer.sources.filter((item) => item?.id !== event.entityId);
+    kvBuffer.sourcesDirty = true;
     return;
   }
   if (event.eventType === 'platform_api.upsert') {
-    const platforms = await readEventArray(env, `sync:platforms:${userId}`);
+    kvBuffer.platforms ??= await readEventArray(env, `sync:platforms:${userId}`);
     const api = event.payload.api as Record<string, unknown> | undefined;
     if (!api || typeof api !== 'object' || Array.isArray(api)) return;
     const record = {
@@ -270,17 +302,15 @@ async function applySyncEvent(
       ...(typeof event.payload.importUrl === 'string' ? { importUrl: event.payload.importUrl } : {}),
       ...(typeof event.payload.origin === 'string' ? { origin: event.payload.origin } : {}),
     };
-    const next = platforms.filter((item) => platformIdOf(item) !== event.entityId);
-    next.push(record);
-    await env.CACHE.put(`sync:platforms:${userId}`, JSON.stringify(next));
+    kvBuffer.platforms = kvBuffer.platforms.filter((item) => platformIdOf(item) !== event.entityId);
+    kvBuffer.platforms.push(record);
+    kvBuffer.platformsDirty = true;
     return;
   }
   if (event.eventType === 'platform_api.remove') {
-    const platforms = await readEventArray(env, `sync:platforms:${userId}`);
-    await env.CACHE.put(
-      `sync:platforms:${userId}`,
-      JSON.stringify(platforms.filter((item) => platformIdOf(item) !== event.entityId)),
-    );
+    kvBuffer.platforms ??= await readEventArray(env, `sync:platforms:${userId}`);
+    kvBuffer.platforms = kvBuffer.platforms.filter((item) => platformIdOf(item) !== event.entityId);
+    kvBuffer.platformsDirty = true;
   }
 }
 

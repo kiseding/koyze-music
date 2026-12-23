@@ -104,22 +104,26 @@ void main() {
   float coverage = 1.0 - smoothstep(-0.5, 0.5, sd);
   float tintAmount = uTint * uOpacity * 0.8;
   float edgeFactor = 0.0;
-  if (depth < thickness) {
+  if (bottomEdge) {
+    // 连续的纵向折射场铺满通栏，底缘用 smoothstep 与受限入射角平滑收边，
+    // 消除原先 ratio -> 1 时 tan(thetaT - thetaI) 陡增造成的底部急折。
+    float fromTop = max((p.y + uShape.y * 0.5) / uDpr, 0.0);
+    float faceBend = 8.0 * fromTop / (fromTop + 20.0);
+    float rimBlend = 0.0;
+    if (depth < thickness) {
+      float r = 1.0 - clamp(depth / thickness, 0.0, 1.0);
+      float smoothR = r * r * (3.0 - 2.0 * r);
+      float thetaI = asin(clamp(smoothR * 0.62, -1.0, 1.0));
+      float thetaT = asin(clamp(sin(thetaI) / REF_FACTOR, -1.0, 1.0));
+      edgeFactor = -1.0 * tan(thetaT - thetaI);
+      rimBlend = smoothR;
+    }
+    uv.y -= faceBend * (1.0 - rimBlend) * uRefraction * uOpacity * uDpr / uSize.y;
+  } else if (depth < thickness) {
     float ratio = 1.0 - max(depth, 0.0) / thickness;
     float thetaI = asin(clamp(ratio * ratio, -1.0, 1.0));
     float thetaT = asin(clamp(sin(thetaI) / REF_FACTOR, -1.0, 1.0));
     edgeFactor = -1.0 * tan(thetaT - thetaI);
-  }
-  if (bottomEdge) {
-    // 在底缘 20pt 弯折带内按 edgeFactor 线性交接，使总折射位移从上到下单调递增，
-    // 消除原先 10–18pt 处的反向波纹；depth <= 6pt 时 edgeFactor >= 0.155，
-    // rimBlend 恒为 1，下缘 6px 与卡片/迷你栏收边逐像素一致。
-    float rimBlend = clamp(edgeFactor / 0.155, 0.0, 1.0);
-    // 连续的纵向折射场铺满通栏，不用顶边或侧边的法线。采样位移从
-    // 屏幕顶端缓慢增加，在底部平滑交给原有的玻璃收边。
-    float fromTop = max((p.y + uShape.y * 0.5) / uDpr, 0.0);
-    float faceBend = 11.0 * fromTop / (fromTop + 16.0);
-    uv.y -= faceBend * (1.0 - rimBlend) * uRefraction * uOpacity * uDpr / uSize.y;
   }
   vec4 bg = sampleBg(uv);
 

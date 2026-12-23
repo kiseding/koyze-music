@@ -468,28 +468,22 @@ CustomTransitionPage<Object?> expandablePage(
               return child!;
             }
             final scale = 1 - 0.10 * t;
-            final radius = 34.0 * t;
+            final cornerRadius = _closingScreenCornerRadius(context);
+            final statusBarTop = MediaQuery.viewPaddingOf(context).top;
+            final clipTop =
+                statusBarTop * (t * 6.0).clamp(0.0, 1.0);
             return Transform.translate(
               offset: Offset(dx, 12 * t),
               child: Transform.scale(
                 scale: scale,
                 alignment: Alignment.center,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(radius),
-                    boxShadow: [
-                      BoxShadow(
-                        color: CupertinoColors.black.withValues(alpha: 0.24 * (1 - t)),
-                        blurRadius: 28,
-                        spreadRadius: 2 * t,
-                        offset: const Offset(-8, 2),
-                      ),
-                    ],
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(cornerRadius),
+                  clipper: _ClosingPageRRectClipper(
+                    topInset: clipTop,
+                    radius: cornerRadius,
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(radius),
-                    child: child,
-                  ),
+                  child: child,
                 ),
               ),
             );
@@ -519,7 +513,9 @@ CustomTransitionPage<Object?> expandablePage(
                 ? secondaryCurved.value.clamp(0.0, 1.0)
                 : 0.0;
             final inFlight = t > 0.0001 && t < 0.9999;
-            final Widget content = inFlight
+            final dismissing = animation.status == AnimationStatus.reverse;
+            final dismissT = dismissing ? (1 - t).clamp(0.0, 1.0) : 0.0;
+            Widget content = inFlight
                 ? _buildSlideEdgeChrome(
                     context,
                     edgeAlpha: (t * 2.2).clamp(0.0, 1.0) *
@@ -527,6 +523,31 @@ CustomTransitionPage<Object?> expandablePage(
                     child: child!,
                   )
                 : child!;
+            if (dismissT > 0.0001) {
+              final scale = 1 - 0.10 * dismissT;
+              final cornerRadius = _closingScreenCornerRadius(context);
+              final statusBarTop = MediaQuery.viewPaddingOf(context).top;
+              final clipTop =
+                  statusBarTop * (dismissT * 6.0).clamp(0.0, 1.0);
+              content = Opacity(
+                opacity: (1 - dismissT * 0.35).clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(0, 12 * dismissT),
+                  child: Transform.scale(
+                    scale: scale,
+                    alignment: Alignment.center,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(cornerRadius),
+                      clipper: _ClosingPageRRectClipper(
+                        topInset: clipTop,
+                        radius: cornerRadius,
+                      ),
+                      child: content,
+                    ),
+                  ),
+                ),
+              );
+            }
             final dx = (1 - t) - 0.18 * sec;
             if (dx.abs() <= 0.0001) return content;
             return FractionalTranslation(
@@ -551,6 +572,51 @@ CustomTransitionPage<Object?> expandablePage(
       );
     },
   );
+}
+
+/// 关闭页面时的最小圆角，避免直角屏幕设备在缩放退场时出现尖锐直角。
+const double kMinClosingCornerRadius = 24.0;
+
+/// 估算设备屏幕物理圆角半径（至少为 [kMinClosingCornerRadius]）。
+double _closingScreenCornerRadius(BuildContext context) {
+  final media = MediaQuery.maybeOf(context);
+  if (media == null) return kMinClosingCornerRadius;
+  final top = media.viewPadding.top;
+  final bottom = media.viewPadding.bottom;
+  if (top >= 54) return 55.0; // 灵动岛机型
+  if (top >= 44) return 44.0; // 刘海屏机型
+  if (top >= 28 || bottom >= 16) {
+    final estimated = top.clamp(kMinClosingCornerRadius, 38.0);
+    return estimated;
+  }
+  return kMinClosingCornerRadius;
+}
+
+/// 关闭缩放转场裁剪器：裁掉顶部状态栏空白区域，并保持四角与设备物理圆角一致。
+class _ClosingPageRRectClipper extends CustomClipper<RRect> {
+  const _ClosingPageRRectClipper({
+    required this.topInset,
+    required this.radius,
+  });
+
+  final double topInset;
+  final double radius;
+
+  @override
+  RRect getClip(Size size) {
+    final top = topInset.clamp(0.0, size.height);
+    return RRect.fromLTRBR(
+      0,
+      top,
+      size.width,
+      size.height,
+      Radius.circular(radius),
+    );
+  }
+
+  @override
+  bool shouldReclip(_ClosingPageRRectClipper oldClipper) =>
+      oldClipper.topInset != topInset || oldClipper.radius != radius;
 }
 
 /// 横向滑入/右滑返回时的左缘物理层次：极轻侧向投影，不改变子页面几何坐标。
@@ -1055,24 +1121,33 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
     // 透明路由（卡片展开/播放器）必须只走内层矩形 morph 一套进度，
     // 避免外层 translate/scale 与内层裁剪互相打架。
     final cardMorph = !opaqueRoute;
-    // 普通不透明页只做横向跟手位移，不再缩小加圆角。
-    //
-    // 以前这里在 iOS 上按收拢进度缩到 0.5、加 48 圆角并叠阴影，那是给
-    // 「收进一张卡片」准备的形态。顶层的普通页并没有一个收敛目标，
-    // 缩小只是把页面凭空捏小再消失，跟系统返回手势完全不像。
+    final dragT = width > 0 ? (_drag / width).clamp(0.0, 1.0) : 0.0;
+    final cornerRadius = _closingScreenCornerRadius(context);
+    final statusBarTop = MediaQuery.viewPaddingOf(context).top;
+    final clipTop = statusBarTop * (dragT * 6.0).clamp(0.0, 1.0);
     final page = cardMorph
         ? widget.child
-        : Transform.translate(
-            offset: Offset(_drag, 0),
-            child: _drag > 0.5
-                ? _buildSlideEdgeChrome(
-                    context,
-                    edgeAlpha:
-                        (1 - (_drag / (width > 0 ? width : 1))).clamp(0.0, 1.0),
-                    child: widget.child,
-                  )
-                : widget.child,
-          );
+        : _drag > 0.5
+        ? Transform.translate(
+            offset: Offset(_drag, 12 * dragT),
+            child: Transform.scale(
+              scale: 1 - 0.10 * dragT,
+              alignment: Alignment.center,
+              child: _buildSlideEdgeChrome(
+                context,
+                edgeAlpha: (1 - dragT).clamp(0.0, 1.0),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(cornerRadius),
+                  clipper: _ClosingPageRRectClipper(
+                    topInset: clipTop,
+                    radius: cornerRadius,
+                  ),
+                  child: widget.child,
+                ),
+              ),
+            ),
+          )
+        : widget.child;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1321,10 +1396,12 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
 
         // 仅在卡片过渡态（非全屏静止且未贴死起点）绘制轻轮廓与微浮阴影，
         // 避免同底色页面之间卡片边缘融成一片；全屏静止态零额外装饰与开销。
+        // 关闭收尾阶段随 reveal 一并淡出，避免页面落回卡片前出现残留玻璃边框。
         final inMorph = t > 0.001;
-        final edgeFactor = inMorph
+        final rawEdgeFactor = inMorph
             ? ((t * 5.0).clamp(0.0, 1.0) * ((1 - t) * 5.0).clamp(0.0, 1.0))
             : 0.0;
+        final edgeFactor = dismissing ? rawEdgeFactor * reveal : rawEdgeFactor;
         final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
         final Widget windowClip = ClipRRect(
           key: const ValueKey('card-reveal-window'),
@@ -1355,41 +1432,44 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
               // 只剩几行歌曲在窗口里漂着，观感是"页面散架了"。
               // 展开方向 topCenter 也让标题栏贴着窗口上缘长出来，
               // 而不是从屏幕正中往上下两边撑。
-              Opacity(
-                opacity: reveal,
-                key: const ValueKey('card-reveal-page'),
-                child: ClipRect(
-                  clipBehavior: isolateClosingPage
-                      ? Clip.antiAliasWithSaveLayer
-                      : Clip.none,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (isolateClosingPage)
-                        Positioned.fill(
-                          child: ColoredBox(color: backgroundColor),
-                        ),
-                      OverflowBox(
-                        alignment: Alignment.topCenter,
-                        minWidth: targetRect.width,
-                        maxWidth: targetRect.width,
-                        minHeight: targetRect.height,
-                        maxHeight: targetRect.height,
-                        child: Transform.scale(
+              // 关闭收尾阶段 reveal 归零后直接移除目的页子树，防止其内部
+              // LiquidGlassBackdrop 在透明状态下继续向离屏画布提交玻璃边框。
+              if (reveal > 0.001)
+                Opacity(
+                  opacity: reveal,
+                  key: const ValueKey('card-reveal-page'),
+                  child: ClipRect(
+                    clipBehavior: isolateClosingPage
+                        ? Clip.antiAliasWithSaveLayer
+                        : Clip.none,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (isolateClosingPage)
+                          Positioned.fill(
+                            child: ColoredBox(color: backgroundColor),
+                          ),
+                        OverflowBox(
                           alignment: Alignment.topCenter,
-                          scale: currentRect.width / targetRect.width,
-                          child: SizedBox(
-                            width: targetRect.width,
-                            height: targetRect.height,
-                            child: child,
+                          minWidth: targetRect.width,
+                          maxWidth: targetRect.width,
+                          minHeight: targetRect.height,
+                          maxHeight: targetRect.height,
+                          child: Transform.scale(
+                            alignment: Alignment.topCenter,
+                            scale: currentRect.width / targetRect.width,
+                            child: SizedBox(
+                              width: targetRect.width,
+                              height: targetRect.height,
+                              child: child,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              if (edgeFactor > 0.01)
+              if (!dismissing && edgeFactor > 0.01)
                 Positioned.fill(
                   child: IgnorePointer(
                     child: DecoratedBox(

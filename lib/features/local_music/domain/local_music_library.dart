@@ -186,6 +186,7 @@ class LocalMusicLibrary {
     _importsDirectoryPath = _storage.getString(_importsDirKey);
     await _scrapeStore.init();
     await _restoreImportsDirectory();
+    await _deduplicateDirectories();
     LocalMusicDebugLog.info(
       'library.init.loaded',
       'directories=${_directories.length} downloadDir=${LocalMusicDebugLog.quote(_downloadDirectory)} mediaStore=$androidMediaStoreEnabled files=${_files.length} scraped=${_scrapeStore.length}',
@@ -282,12 +283,112 @@ class LocalMusicLibrary {
     await _storage.setString(_importsDirKey, current);
   }
 
+  /// 判断 [candidate] 是否是旧版覆盖安装残留的沙盒 downloads 目录。
+  bool _isStaleDownloadDirectory(String candidate, String activeDownloadDir) {
+    final normCandidate = _stripTrailingSlash(
+      normalizeLocalMusicPath(candidate),
+    );
+    final normActive = _stripTrailingSlash(
+      normalizeLocalMusicPath(activeDownloadDir),
+    );
+    if (normCandidate == normActive) return true;
+    final lowerCandidate = normCandidate.toLowerCase();
+    final lowerActive = normActive.toLowerCase();
+    if (!lowerActive.endsWith('/downloads') ||
+        !lowerCandidate.endsWith('/downloads')) {
+      return false;
+    }
+    // iOS 覆盖安装后应用沙盒容器 UUID 变化：/Containers/Data/Application/<OLD>/.../downloads
+    final isSandboxContainer =
+        lowerCandidate.contains('/containers/data/application/') &&
+        lowerActive.contains('/containers/data/application/');
+    if (isSandboxContainer) return true;
+    // 其他平台上同为 downloads 目录但旧路径已不存在时一并清理。
+    return !Directory(candidate).existsSync();
+  }
+
+  String _stripTrailingSlash(String path) {
+    var result = path;
+    while (result.length > 1 && result.endsWith('/')) {
+      result = result.substring(0, result.length - 1);
+    }
+    return result;
+  }
+
+  /// 清理重复目录条目及历史覆盖安装残留的旧 downloads 沙盒目录。
+  Future<void> _deduplicateDirectories() async {
+    final seen = <String>{};
+    final cleaned = <String>[];
+    final downloadDir = _downloadDirectory;
+    for (final dir in _directories) {
+      final norm = _stripTrailingSlash(normalizeLocalMusicPath(dir));
+      if (norm.isEmpty || !seen.add(norm)) continue;
+      if (downloadDir != null &&
+          downloadDir.isNotEmpty &&
+          norm != _stripTrailingSlash(normalizeLocalMusicPath(downloadDir)) &&
+          _isStaleDownloadDirectory(dir, downloadDir)) {
+        continue;
+      }
+      cleaned.add(dir);
+    }
+    if (cleaned.length != _directories.length) {
+      _directories = cleaned;
+      await _persistDirectories();
+    }
+  }
+
+  /// iOS 等沙盒路径变化时，把旧下载目录的索引与刮削缓存迁移到新路径，避免重复收录或丢失元数据。
+  Future<void> _relocateDownloadEntries(
+    String oldDir,
+    String newDir,
+  ) async {
+    final normOld = _stripTrailingSlash(normalizeLocalMusicPath(oldDir));
+    final normNew = _stripTrailingSlash(normalizeLocalMusicPath(newDir));
+    if (normOld == normNew) return;
+    if (Directory(oldDir).existsSync() || !Directory(newDir).existsSync()) {
+      return;
+    }
+    final oldPrefix = '$normOld/';
+    final moved = <String, Map<String, dynamic>>{};
+    var changed = false;
+    for (final key in _files.keys.toList()) {
+      final normKey = normalizeLocalMusicPath(key);
+      if (!normKey.startsWith(oldPrefix)) continue;
+      final suffix = normKey.substring(normOld.length);
+      final newPath = '$newDir$suffix';
+      final entry = _files.remove(key)!..['path'] = newPath;
+      _files[newPath] = entry;
+      final identity = _scrapeStore.identityOf(key);
+      if (identity != null) {
+        _scrapeStore.discard(key);
+        moved[newPath] = Map<String, dynamic>.from(identity);
+      }
+      changed = true;
+    }
+    if (changed) {
+      if (moved.isNotEmpty) await _scrapeStore.saveAll(moved);
+      await _persistIndex();
+    }
+  }
+
   /// 设置下载目录为自动扫描目录（覆盖旧值并触发一次重扫）。
   Future<int> setDownloadDirectory(String directoryPath) async {
+    final previous = _downloadDirectory;
+    if (previous != null && previous.isNotEmpty && previous != directoryPath) {
+      await _relocateDownloadEntries(previous, directoryPath);
+    }
     _downloadDirectory = directoryPath;
     await _storage.setString(_downloadDirKey, directoryPath);
+    final normPrevious = previous == null || previous.isEmpty
+        ? null
+        : _stripTrailingSlash(normalizeLocalMusicPath(previous));
     _directories = _directories
-        .where((dir) => dir != directoryPath)
+        .where((dir) {
+          final norm = _stripTrailingSlash(normalizeLocalMusicPath(dir));
+          if (normPrevious != null && norm == normPrevious) return false;
+          if (_isStaleDownloadDirectory(dir, directoryPath)) return false;
+          return true;
+        })
         .toList(growable: false);
     await _persistDirectories();
     return addDirectory(directoryPath);
@@ -592,7 +693,12 @@ class LocalMusicLibrary {
       'library.add_directory.start',
       'directory=${LocalMusicDebugLog.quote(directoryPath)} knownDirs=${_directories.length}',
     );
-    if (!_directories.contains(directoryPath)) {
+    final normTarget = _stripTrailingSlash(
+      normalizeLocalMusicPath(directoryPath),
+    );
+    if (!_directories.any(
+      (dir) => _stripTrailingSlash(normalizeLocalMusicPath(dir)) == normTarget,
+    )) {
       _directories = [..._directories, directoryPath];
       await _persistDirectories();
       LocalMusicDebugLog.info(

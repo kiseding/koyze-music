@@ -404,6 +404,24 @@ final class CloudSyncNotifier extends BuildlessNotifier<CloudSyncState> {
     }
   }
 
+  String _formatSyncError(Object error) {
+    if (error is DioException) {
+      final status = error.response?.statusCode;
+      final data = error.response?.data;
+      final serverMessage = data is Map
+          ? (data['error'] ?? data['message'])?.toString().trim()
+          : null;
+      if (status != null) {
+        if (serverMessage != null && serverMessage.isNotEmpty) {
+          return 'HTTP $status（$serverMessage）';
+        }
+        return 'HTTP $status';
+      }
+      return error.message ?? error.type.name;
+    }
+    return '$error';
+  }
+
   void _scheduleRetry(Object error) {
     final delay = _retryDelays[_retryIndex.clamp(0, _retryDelays.length - 1)];
     if (_retryIndex < _retryDelays.length - 1) _retryIndex++;
@@ -412,7 +430,7 @@ final class CloudSyncNotifier extends BuildlessNotifier<CloudSyncState> {
     publish(
       CloudSyncState(
         phase: CloudSyncPhase.retryScheduled,
-        message: '同步失败，将在 ${delay.inSeconds} 秒后重试：$error',
+        message: '同步失败，将在 ${delay.inSeconds} 秒后重试：${_formatSyncError(error)}',
         conflictId: value.conflictId,
       ),
     );

@@ -110,42 +110,44 @@ class _PlayerVolumeButtonState extends ConsumerState<PlayerVolumeButton>
                   ? Alignment.bottomRight
                   : Alignment.bottomCenter,
               offset: Offset(0, widget.horizontal ? -4 : -6),
-              child: FadeTransition(
-                opacity: CurvedAnimation(
-                  parent: _panel,
-                  curve: MotionCurve.easeOut,
-                  reverseCurve: MotionCurve.easeIn,
+              // 不在 GlassSurface 外层套 FadeTransition（OpacityLayer）：
+              // 半透明 saveLayer 会隔离 Impeller 的屏幕背景采样，导致动效期间
+              // 液态玻璃着色器退化成纯虚化、直到 opacity==1 才瞬间跳回液态。
+              // 改为仅让面板内部控件淡入，玻璃层从首帧即直接以液态玻璃渲染。
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: widget.horizontal
+                      ? const Offset(0, 0.35)
+                      : Offset.zero,
+                  end: Offset.zero,
+                ).animate(
+                  CurvedAnimation(
+                    parent: _panel,
+                    curve: MotionCurve.easeOut,
+                    reverseCurve: MotionCurve.easeIn,
+                  ),
                 ),
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: widget.horizontal
-                        ? const Offset(0, 0.35)
-                        : Offset.zero,
-                    end: Offset.zero,
-                  ).animate(
+                child: ScaleTransition(
+                  alignment: widget.horizontal
+                      ? Alignment.bottomRight
+                      : Alignment.bottomCenter,
+                  scale: Tween<double>(begin: 0.92, end: 1).animate(
                     CurvedAnimation(
+                      parent: _panel,
+                      curve: MotionCurve.iosSpring,
+                      reverseCurve: MotionCurve.easeIn,
+                    ),
+                  ),
+                  child: _VolumePanel(
+                    volume: volume,
+                    horizontal: widget.horizontal,
+                    contentOpacity: CurvedAnimation(
                       parent: _panel,
                       curve: MotionCurve.easeOut,
                       reverseCurve: MotionCurve.easeIn,
                     ),
-                  ),
-                  child: ScaleTransition(
-                    alignment: widget.horizontal
-                        ? Alignment.bottomRight
-                        : Alignment.bottomCenter,
-                    scale: Tween<double>(begin: 0.92, end: 1).animate(
-                      CurvedAnimation(
-                        parent: _panel,
-                        curve: MotionCurve.iosSpring,
-                        reverseCurve: MotionCurve.easeIn,
-                      ),
-                    ),
-                    child: _VolumePanel(
-                      volume: volume,
-                      horizontal: widget.horizontal,
-                      onChanged: _setVolume,
-                      onMute: () => _toggleMute(volume),
-                    ),
+                    onChanged: _setVolume,
+                    onMute: () => _toggleMute(volume),
                   ),
                 ),
               ),
@@ -199,12 +201,14 @@ class _VolumePanel extends StatelessWidget {
   const _VolumePanel({
     required this.volume,
     required this.horizontal,
+    required this.contentOpacity,
     required this.onChanged,
     required this.onMute,
   });
 
   final double volume;
   final bool horizontal;
+  final Animation<double> contentOpacity;
   final ValueChanged<double> onChanged;
   final VoidCallback onMute;
 
@@ -264,32 +268,35 @@ class _VolumePanel extends StatelessWidget {
             offset: Offset(0, horizontal ? 4 : 10),
           ),
         ],
-        child: horizontal
-            ? SizedBox(
-                width: _VolumeTrack.panelLength - 20,
-                child: Row(
-                  children: [
-                    mute,
-                    const Spacer(),
-                    track,
-                    const Spacer(),
-                    SizedBox(width: 34, child: percentLabel),
-                  ],
+        child: FadeTransition(
+          opacity: contentOpacity,
+          child: horizontal
+              ? SizedBox(
+                  width: _VolumeTrack.panelLength - 20,
+                  child: Row(
+                    children: [
+                      mute,
+                      const Spacer(),
+                      track,
+                      const Spacer(),
+                      SizedBox(width: 34, child: percentLabel),
+                    ],
+                  ),
+                )
+              : SizedBox(
+                  width: _VolumeTrack.hitExtent,
+                  height: _VolumeTrack.panelLength - 24,
+                  child: Column(
+                    children: [
+                      percentLabel,
+                      const Spacer(),
+                      track,
+                      const Spacer(),
+                      mute,
+                    ],
+                  ),
                 ),
-              )
-            : SizedBox(
-                width: _VolumeTrack.hitExtent,
-                height: _VolumeTrack.panelLength - 24,
-                child: Column(
-                  children: [
-                    percentLabel,
-                    const Spacer(),
-                    track,
-                    const Spacer(),
-                    mute,
-                  ],
-                ),
-              ),
+        ),
       ),
     );
   }

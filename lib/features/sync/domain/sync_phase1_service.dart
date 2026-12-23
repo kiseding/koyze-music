@@ -278,14 +278,36 @@ final class SyncPhase1Service {
         })
         .toList(growable: false);
     if (eligible.isEmpty) return const [];
+    // 合并 outbox 中同一实体的重复覆盖类事件（setting.set / custom_source / platform_api），
+    // 只保留最新一条并移除被覆盖的旧事件，减少对服务端 KV 的重复写入。
+    final supersededIds = <String>{};
+    final latestBySlot = <String, int>{};
+    for (var i = 0; i < eligible.length; i++) {
+      final slot = _coalesceSlot(eligible[i]);
+      if (slot == null) continue;
+      final prev = latestBySlot[slot];
+      if (prev != null) {
+        supersededIds.add(eligible[prev].eventId);
+      }
+      latestBySlot[slot] = i;
+    }
+    final compacted = supersededIds.isEmpty
+        ? eligible
+        : [
+            for (final event in eligible)
+              if (!supersededIds.contains(event.eventId)) event,
+          ];
+    if (supersededIds.isNotEmpty) {
+      await outbox.removeProcessed(supersededIds);
+    }
     final uploaded = <SyncEvent>[];
     final oversized = <String>{};
     final batches = await _byteBoundedEventBatches(
       deviceId: account.deviceId,
-      events: eligible,
+      events: compacted,
       oversized: oversized,
     );
-    final skipped = eligible
+    final skipped = compacted
         .where((event) => oversized.contains(event.eventId))
         .toList(growable: false);
     if (skipped.isNotEmpty) {
@@ -324,22 +346,51 @@ final class SyncPhase1Service {
           );
         } on DioException catch (error) {
           final rejected = _rejectingEvent(error);
-          if (rejected == null ||
-              !remaining.any((event) => event.eventId == rejected.eventId)) {
-            rethrow;
+          if (rejected != null &&
+              remaining.any((event) => event.eventId == rejected.eventId)) {
+            await outbox.removeProcessed({rejected.eventId});
+            AppLog.instance.record(
+              'cloud.sync',
+              '跳过被服务端拒绝的事件 ${rejected.eventType} '
+                  '(${rejected.entityId})：${error.response?.data}',
+              level: AppLogLevel.warning,
+            );
+            remaining = [
+              for (final event in remaining)
+                if (event.eventId != rejected.eventId) event,
+            ];
+            continue;
           }
-          await outbox.removeProcessed({rejected.eventId});
-          AppLog.instance.record(
-            'cloud.sync',
-            '跳过被服务端拒绝的事件 ${rejected.eventType} '
-                '(${rejected.entityId})：${error.response?.data}',
-            level: AppLogLevel.warning,
-          );
-          remaining = [
-            for (final event in remaining)
-              if (event.eventId != rejected.eventId) event,
-          ];
-          continue;
+          // 旧版服务端在同一批次内连续写 KV（1 次/秒限流）或单条事件触发异常时
+          // 会返回 500。拆成逐条发送并在 KV 类事件间短暂停顿，避免整批永久卡死。
+          if (error.response?.statusCode == 500 && remaining.length > 1) {
+            AppLog.instance.record(
+              'cloud.sync',
+              '批量上传返回 500（${remaining.length} 条），降级为逐条上传',
+              level: AppLogLevel.warning,
+            );
+            String? lastKvGroup;
+            for (final single in remaining) {
+              final kvGroup = _kvWriteGroup(single.eventType);
+              if (kvGroup != null && kvGroup == lastKvGroup) {
+                await Future<void>.delayed(const Duration(milliseconds: 1100));
+              }
+              final singleRes = await api.pushSyncEvents(
+                deviceId: account.deviceId,
+                events: [single.toJson()],
+              );
+              final singleIds = singleRes['acceptedEventIds'];
+              if (singleIds is! List || !singleIds.contains(single.eventId)) {
+                throw const FormatException('缺少同步上传确认');
+              }
+              await outbox.removeProcessed({single.eventId});
+              uploaded.add(single);
+              completedEvents++;
+              if (kvGroup != null) lastKvGroup = kvGroup;
+            }
+            break;
+          }
+          rethrow;
         }
         final ids = result['acceptedEventIds'];
         if (ids is! List) throw const FormatException('缺少同步上传确认');
@@ -363,6 +414,19 @@ final class SyncPhase1Service {
     // successful pull may advance the cursor.
     return uploaded;
   }
+
+  String? _coalesceSlot(SyncEvent event) {
+    final group = _kvWriteGroup(event.eventType);
+    if (group == null) return null;
+    return '$group:${event.entityId}';
+  }
+
+  String? _kvWriteGroup(String eventType) => switch (eventType) {
+    'setting.set' => 'settings',
+    'custom_source.upsert' || 'custom_source.remove' => 'sources',
+    'platform_api.upsert' || 'platform_api.remove' => 'platforms',
+    _ => null,
+  };
 
   Future<List<List<SyncEvent>>> _byteBoundedEventBatches({
     required String deviceId,

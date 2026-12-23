@@ -16,7 +16,6 @@ import 'dart:convert';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:koyze/core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/music_source/platform/built_in_source_manager.dart';
@@ -538,11 +537,9 @@ void main() {
     expect(fifth.top, greaterThan(firstRow.first.bottom));
     expect(fifth.width, greaterThan(firstRow.first.width));
 
-    final context = tester.element(find.byType(SliverPersistentHeader));
+    final scrollView = find.byType(CustomScrollView);
+    final context = tester.element(scrollView);
     final topInset = FrostedTabHeader.extent(context);
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
-    await tester.pumpAndSettle();
-
     fifth = tester.getRect(pill);
     final tabs = [
       for (final platform in ['tx', 'kw', 'wy', 'kg', 'qishui'])
@@ -552,9 +549,9 @@ void main() {
     expect(tabs.map((rect) => rect.top).toSet().last, fifth.top);
     expect(
       fifth.top + fifth.height,
-      lessThanOrEqualTo(tester.getSize(find.byType(CustomScrollView)).height),
+      lessThanOrEqualTo(tester.getSize(scrollView).height),
     );
-    expect(pill, findsOneWidget, reason: '第二行筛选标签应与整条栏一起吸顶');
+    expect(pill, findsOneWidget);
     expect(topInset, greaterThan(0));
   });
 
@@ -769,7 +766,7 @@ void main() {
     expect(find.text('音乐甲'), findsOneWidget);
   });
 
-  testWidgets('平台栏在顶部使用页面底色，滚动时保持吸顶并启用磨砂，回顶后停止采样', (tester) async {
+  testWidgets('平台栏在顶部使用页面底色，下滑隐藏、上滑浮现并启用磨砂，回顶后停止采样', (tester) async {
     await pumpLeaderboard(
       tester,
       staticPlatforms: [
@@ -782,14 +779,13 @@ void main() {
     );
 
     final pill = find.byKey(const ValueKey('platform-tab-tx'));
-    final header = find.byType(SliverPersistentHeader);
-    final context = tester.element(header);
+    final scrollView = find.byType(CustomScrollView);
+    final context = tester.element(scrollView);
     final tabBottom =
-        tester.getTopLeft(find.byType(CustomScrollView)).dy +
-        FrostedTabHeader.extent(context);
+        tester.getTopLeft(scrollView).dy + FrostedTabHeader.extent(context);
     final strip = find.byKey(const ValueKey('leaderboard-platform-strip'));
     final backdrop = find.descendant(
-      of: header,
+      of: strip,
       matching: find.byType(GradientAppBarBackground),
     );
     final filters = find.descendant(
@@ -798,66 +794,30 @@ void main() {
     );
     expect(backdrop, findsNothing, reason: '首屏不应额外铺一整条染色背景');
     expect(filters, findsNothing, reason: '首屏不应采样下方正在加载的榜单卡片');
-    await tester.tap(find.text('音乐乙'));
-    await tester.pumpAndSettle();
-    expect(filters, findsNothing);
-    await tester.tap(find.text('音乐甲'));
-    await tester.pumpAndSettle();
-    // 整行背景与 Tab 栏底缘齐平（不再上叠 6 点，避免顶栏折射亮线横切在
-    // 胶囊条上方）；行内上下留白同为 8，药丸不贴栏也不留缝。
     final stripRect = tester.getRect(strip);
     final pillRect = tester.getRect(pill);
     expect(stripRect.top, closeTo(tabBottom, 0.01));
     expect(pillRect.top - tabBottom, closeTo(8, 0.01));
     expect(stripRect.bottom - pillRect.bottom, closeTo(8, 0.01));
 
-    final position = Scrollable.of(context).position;
-    position.jumpTo(80);
+    // 向下滚动超过平台栏高度后，平台栏完全收起隐藏。
+    await tester.drag(scrollView, const Offset(0, -300));
     await tester.pumpAndSettle();
+    expect(strip, findsNothing, reason: '下滑后平台栏应隐藏');
 
-    expect(position.pixels, 80);
-    final frost = tester.widget<GradientAppBarBackground>(backdrop);
-    expect(frost.background, AppColors.scaffold(context));
-    expect(frost.liquidBottomEdge, isFalse, reason: '筛选条不能再画第二条液态底缘');
-    expect(tester.getRect(backdrop), tester.getRect(strip));
-    expect(
-      tester.getRect(find.byWidget(frost.child!)),
-      stripRect,
-      reason: '遮罩要覆盖整条平台栏，否则封面会影响文字对比度',
-    );
-    expect(filters, findsOneWidget, reason: '卡片经过平台栏下方时仍需磨砂');
-    expect(pill, findsOneWidget, reason: '胶囊被滚走了');
-    final pinnedStrip = tester.getRect(strip);
-    final pinnedPill = tester.getRect(pill);
-    expect(
-      pinnedStrip.top,
-      closeTo(tabBottom, 0.01),
-      reason: '吸顶后整行背景仍应贴住 Tab 栏底缘',
-    );
-    expect(
-      pinnedPill.top - tabBottom,
-      closeTo(8, 0.01),
-      reason: '吸顶后露出的上间距仍应为 8',
-    );
-    expect(
-      pinnedStrip.bottom - pinnedPill.bottom,
-      closeTo(8, 0.01),
-      reason: '吸顶后药丸仍应在行内居中',
-    );
-    GlassEffectConfig.setSurfaceBlur(0);
+    // 向上回滑一段距离，平台栏随滚动重新浮现，并带磨砂底板。
+    await tester.drag(scrollView, const Offset(0, 120));
     await tester.pumpAndSettle();
-    expect(filters, findsNothing);
-    final canvas = AppColors.scaffold(context);
-    final backing = find.descendant(
-      of: strip,
-      matching: find.byWidgetPredicate(
-        (w) => w is ColoredBox && w.color == canvas,
-      ),
-    );
-    expect(tester.getRect(backing), stripRect, reason: '关闭虚化时不能让榜单文字透过平台栏');
+    expect(strip, findsOneWidget, reason: '上滑后平台栏应浮现');
+    expect(backdrop, findsOneWidget);
+    expect(filters, findsOneWidget);
+
+    // 回到顶部后恢复透明无采样状态。
+    final position = Scrollable.of(
+      tester.element(find.byType(SliverList)),
+    ).position;
     position.jumpTo(0);
     await tester.pumpAndSettle();
-    expect(backing, findsNothing);
     expect(backdrop, findsNothing);
     expect(filters, findsNothing);
     expect(tester.getRect(pill), pillRect);

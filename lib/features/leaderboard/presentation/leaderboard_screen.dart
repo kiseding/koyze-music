@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -68,6 +67,15 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
   /// 平台上。空值仍保留，仅表示「还没初始化」——首帧的真实平台列表还没
   /// 算出来，由 [_resolvePlatformFilter] 落成第一个平台。
   String? _platformFilter;
+  final ValueNotifier<double> _platformStripOffset = ValueNotifier<double>(0);
+  final ValueNotifier<bool> _platformStripScrolled = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _platformStripOffset.dispose();
+    _platformStripScrolled.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -311,36 +319,46 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
     final bottomInset = widget.standalone
         ? MediaQuery.paddingOf(context).bottom
         : RootShellLayout.obscuredBottomOf(context);
-    return CustomScrollView(
-      // 用旧参数：CI 的 Flutter 3.44.9 与鸿蒙 fork 3.47.7 都要能编，
-      // ScrollCacheExtent 只在 3.41+ 才有，跨版本时旧写法更保险。
-      // ignore: deprecated_member_use
-      cacheExtent: 400,
-      slivers: [
-        // 让出根壳层标题栏的高度，但**写成 sliver 而不是外层 Padding**：
-        // 视口必须从屏幕顶开始，滚起来的内容才会从栏背后穿过，栏上的磨砂
-        // 才有东西可糊。写成外层 Padding 的话滚动视口被压到栏下沿，内容
-        // 永远到不了栏背后，磨砂看起来就是「没生效」。
-        //
-        // 平台胶囊吸在这段留白下面（见 [_PlatformTabsHeader]），所以留白改由
-        // 吸顶头自己带：写成两个 sliver 的话，吸顶头贴的是视口顶，会被状态栏
-        // 和标题栏压住。
-        if (platforms.length < 2)
-          SliverToBoxAdapter(child: SizedBox(height: topInset))
-        else
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _PlatformTabsHeader(
-              topInset: topInset,
-              platforms: platforms,
-              counts: counts,
-              names: names,
-              icons: icons,
-              fullNames: fullNames,
-              selected: selected,
-              onSelect: (platform) =>
-                  setState(() => _platformFilter = platform),
-            ),
+    final hasPlatformBar = platforms.length >= 2;
+    final stripHeight = hasPlatformBar
+        ? _PlatformTabsBar.heightFor(platforms.length)
+        : 0.0;
+    final scrollView = NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (!hasPlatformBar || notification.metrics.axis != Axis.vertical) {
+          return false;
+        }
+        final pixels = notification.metrics.pixels;
+        final scrolled = pixels > 0.5;
+        if (_platformStripScrolled.value != scrolled) {
+          _platformStripScrolled.value = scrolled;
+        }
+        if (pixels <= 0) {
+          if (_platformStripOffset.value != 0) _platformStripOffset.value = 0;
+          return false;
+        }
+        if (notification is ScrollUpdateNotification) {
+          final delta = notification.scrollDelta ?? 0;
+          if (delta != 0) {
+            final next = (_platformStripOffset.value + delta).clamp(
+              0.0,
+              stripHeight,
+            );
+            if (next != _platformStripOffset.value) {
+              _platformStripOffset.value = next;
+            }
+          }
+        }
+        return false;
+      },
+      child: CustomScrollView(
+        // 用旧参数：CI 的 Flutter 3.44.9 与鸿蒙 fork 3.47.7 都要能编，
+        // ScrollCacheExtent 只在 3.41+ 才有，跨版本时旧写法更保险。
+        // ignore: deprecated_member_use
+        cacheExtent: 400,
+        slivers: [
+          SliverToBoxAdapter(
+            child: SizedBox(height: topInset + stripHeight),
           ),
         if (heroes.isEmpty && rest.isEmpty)
           SliverFillRemaining(
@@ -402,6 +420,30 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
             ),
           ),
         SliverToBoxAdapter(child: SizedBox(height: 20 + bottomInset)),
+      ],
+    ),
+    );
+    if (!hasPlatformBar) return scrollView;
+    return Stack(
+      children: [
+        Positioned.fill(child: scrollView),
+        Positioned(
+          top: topInset,
+          left: 0,
+          right: 0,
+          child: _PlatformTabsBar(
+            offsetListenable: _platformStripOffset,
+            scrolledListenable: _platformStripScrolled,
+            stripHeight: stripHeight,
+            platforms: platforms,
+            counts: counts,
+            names: names,
+            icons: icons,
+            fullNames: fullNames,
+            selected: selected,
+            onSelect: (platform) => setState(() => _platformFilter = platform),
+          ),
+        ),
       ],
     );
   }
@@ -2015,10 +2057,12 @@ class _PlatformTab extends StatelessWidget {
 /// 直接贴视口顶会被状态栏和「榜单」标题压住。那一段留白保持透明，标题栏
 /// 的磨砂才照得到从背后滚过的内容（画成实色会把磨砂毁掉）。
 ///
-/// 列表在顶部时让胶囊直接落在页面上。只有内容经过胶囊下方时才加背板。
-class _PlatformTabsHeader extends SliverPersistentHeaderDelegate {
-  const _PlatformTabsHeader({
-    required this.topInset,
+/// 竖屏榜单页顶部的平台筛选条：跟随列表向下滚动隐藏、向上滚动立即浮现。
+class _PlatformTabsBar extends StatelessWidget {
+  const _PlatformTabsBar({
+    required this.offsetListenable,
+    required this.scrolledListenable,
+    required this.stripHeight,
     required this.platforms,
     required this.counts,
     required this.names,
@@ -2028,7 +2072,9 @@ class _PlatformTabsHeader extends SliverPersistentHeaderDelegate {
     required this.onSelect,
   });
 
-  final double topInset;
+  final ValueNotifier<double> offsetListenable;
+  final ValueNotifier<bool> scrolledListenable;
+  final double stripHeight;
   final List<String> platforms;
   final Map<String, int> counts;
   final Map<String, String> names;
@@ -2041,79 +2087,81 @@ class _PlatformTabsHeader extends SliverPersistentHeaderDelegate {
   // 与顶栏底缘齐平，上下留白同为 8，药丸在露出的整行里居中。
   static const EdgeInsets _stripPadding = EdgeInsets.fromLTRB(20, 8, 20, 8);
 
-  int get _rowCount => (platforms.length + 3) ~/ 4;
-  double get _tabsHeight =>
-      _rowCount * _PlatformTab.height + (_rowCount - 1) * _rowSpacing;
-
-  @override
-  double get minExtent => topInset + _tabsHeight + _stripPadding.vertical;
-
-  @override
-  double get maxExtent => minExtent;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return Column(
-      children: [
-        SizedBox(height: topInset),
-        SizedBox(
-          key: const ValueKey('leaderboard-platform-strip'),
-          height: _tabsHeight + _stripPadding.vertical,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (shrinkOffset > 0)
-                ListenableBuilder(
-                  listenable: GlassEffectConfig.surfaceBlurListenable,
-                  builder: (context, _) {
-                    final canvas = AppColors.scaffold(context);
-                    // 不模糊时彻底挡住榜单文字；模糊时压低封面明暗对平台名的影响。
-                    if (!GlassEffectConfig.userBlurEnabled) {
-                      return ColoredBox(color: canvas);
-                    }
-                    return GradientAppBarBackground(
-                      background: canvas,
-                      liquidBottomEdge: false,
-                      child: ColoredBox(
-                        color: canvas.withValues(alpha: 0.76),
-                        child: const SizedBox.expand(),
-                      ),
-                    );
-                  },
-                ),
-              Padding(
-                padding: _stripPadding,
-                child: _platformTabsGrid(
-                  context,
-                  platforms: platforms,
-                  counts: counts,
-                  names: names,
-                  icons: icons,
-                  fullNames: fullNames,
-                  selected: selected,
-                  onSelect: onSelect,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+  static double heightFor(int platformCount) {
+    final rowCount = (platformCount + 3) ~/ 4;
+    final tabsHeight =
+        rowCount * _PlatformTab.height + (rowCount - 1) * _rowSpacing;
+    return tabsHeight + _stripPadding.vertical;
   }
 
   @override
-  bool shouldRebuild(covariant _PlatformTabsHeader old) {
-    return old.topInset != topInset ||
-        old.selected != selected ||
-        !listEquals(old.platforms, platforms) ||
-        !mapEquals(old.counts, counts) ||
-        !mapEquals(old.names, names) ||
-        !mapEquals(old.icons, icons) ||
-        !mapEquals(old.fullNames, fullNames);
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([offsetListenable, scrolledListenable]),
+      builder: (context, _) {
+        final offset = offsetListenable.value.clamp(0.0, stripHeight);
+        final visibleHeight = (stripHeight - offset).clamp(0.0, stripHeight);
+        if (visibleHeight <= 0.5) return const SizedBox.shrink();
+        final progress = stripHeight > 0
+            ? (visibleHeight / stripHeight).clamp(0.0, 1.0)
+            : 0.0;
+        final showBacking = scrolledListenable.value;
+        return SizedBox(
+          height: visibleHeight,
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.bottomCenter,
+              minHeight: stripHeight,
+              maxHeight: stripHeight,
+              child: Opacity(
+                opacity: progress,
+                child: SizedBox(
+                  key: const ValueKey('leaderboard-platform-strip'),
+                  height: stripHeight,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (showBacking)
+                        ListenableBuilder(
+                          listenable: GlassEffectConfig.surfaceBlurListenable,
+                          builder: (context, _) {
+                            final canvas = AppColors.scaffold(context);
+                            // 不模糊时彻底挡住榜单文字；模糊时压低封面明暗对平台名的影响。
+                            if (!GlassEffectConfig.userBlurEnabled) {
+                              return ColoredBox(color: canvas);
+                            }
+                            return GradientAppBarBackground(
+                              background: canvas,
+                              liquidBottomEdge: false,
+                              child: ColoredBox(
+                                color: canvas.withValues(alpha: 0.76),
+                                child: const SizedBox.expand(),
+                              ),
+                            );
+                          },
+                        ),
+                      Padding(
+                        padding: _stripPadding,
+                        child: _platformTabsGrid(
+                          context,
+                          platforms: platforms,
+                          counts: counts,
+                          names: names,
+                          icons: icons,
+                          fullNames: fullNames,
+                          selected: selected,
+                          onSelect: onSelect,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 

@@ -1,11 +1,12 @@
 import 'package:flutter/cupertino.dart';
 
 import '../theme/app_colors.dart';
+import 'cupertino_kit.dart';
+import 'gradient_bar_backgrounds.dart';
 
-/// 独立子页面的原生 iOS Cupertino 导航栏。
+/// 独立子页面的原生 iOS Cupertino 导航栏，带与根 Tab 栏一致的液态玻璃/磨砂背板。
 ///
-/// 实现 [ObstructingPreferredSizeWidget]，可直接用于 [CupertinoPageScaffold.navigationBar]
-/// 或常规顶部布局中。
+/// 实现 [ObstructingPreferredSizeWidget]，可直接用于 [CupertinoPageScaffold.navigationBar]。
 class KoyzePageAppBar extends StatelessWidget
     implements ObstructingPreferredSizeWidget {
   const KoyzePageAppBar({
@@ -90,36 +91,40 @@ class KoyzePageAppBar extends StatelessWidget
       automaticallyImplyLeading: automaticallyImplyLeading,
       middle: titleWidget,
       trailing: trailing,
+      // 关闭 CupertinoNavigationBar 自带的纯色/普通模糊，把背板统一交给
+      // GradientAppBarBackground 绘制，使所有子页标题栏都具备与根 Tab 栏
+      // 完全一致的液态玻璃与虚化材质。
       backgroundColor: showGlassBackground
-          ? AppColors.barBg(context)
+          ? kTransparent
           : AppColors.scaffold(context),
-      border: Border(
-        bottom: BorderSide(color: AppColors.hairline(context), width: 0.5),
-      ),
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
-    );
-
-    if (bottom == null) return navBar;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        navBar,
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: showGlassBackground
-                ? AppColors.barBg(context)
-                : AppColors.scaffold(context),
-            border: Border(
+      automaticBackgroundVisibility: false,
+      enableBackgroundFilterBlur: false,
+      border: showGlassBackground
+          ? null
+          : Border(
               bottom: BorderSide(
                 color: AppColors.hairline(context),
                 width: 0.5,
               ),
             ),
-          ),
-          child: bottom!,
-        ),
-      ],
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
+    );
+
+    final Widget barContent = bottom == null
+        ? navBar
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              navBar,
+              bottom!,
+            ],
+          );
+
+    if (!showGlassBackground) return barContent;
+
+    return GradientAppBarBackground(
+      background: koyzeAppBarBackground(context),
+      child: barContent,
     );
   }
 }
