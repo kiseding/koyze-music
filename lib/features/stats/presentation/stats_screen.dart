@@ -85,94 +85,96 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             ),
         ],
       ),
-      child: Stack(
-        children: [
-          SafeArea(
-            top: false,
-            bottom: false,
-            child: store.entries.isEmpty
-                ? _buildEmpty(context)
-                : ShellContentFrame(
-                    maxWidth: 1180,
-                    child: LandscapeSplitPane(
-                      breakpoint: 640,
-                      leadingFraction: 0.50,
-                      minLeadingWidth: 300,
-                      maxLeadingWidth: 760,
-                      gap: 18,
-                      scrollableLeading: false,
-                      leading: ListView(
-                        padding: EdgeInsets.fromLTRB(
-                          AppSpace.pageHorizontal,
-                          koyzeAppBarExtent(context) + 12,
-                          0,
-                          24 + bottomInset,
-                        ),
-                        children: [
-                          _buildRangeSelector(),
-                          const SizedBox(height: 12),
-                          _buildSummaryCards(summary),
-                          const SizedBox(height: 12),
-                          _buildHeatmap(heatmap),
-                          const SizedBox(height: 12),
-                          _buildHourChart(hourlySeconds, favoriteHour),
-                        ],
-                      ),
-                      trailing: ListView(
-                        padding: EdgeInsets.fromLTRB(
-                          0,
-                          koyzeAppBarExtent(context) + 12,
-                          AppSpace.pageHorizontal,
-                          24 + bottomInset,
-                        ),
-                        children: [
-                          _buildTopSection(
-                            context,
-                            topSongs,
-                            topArtists,
-                            topAlbums,
+      child: Builder(
+        builder: (bodyContext) => Stack(
+          children: [
+            SafeArea(
+              top: false,
+              bottom: false,
+              child: store.entries.isEmpty
+                  ? _buildEmpty(bodyContext)
+                  : ShellContentFrame(
+                      maxWidth: 1180,
+                      child: LandscapeSplitPane(
+                        breakpoint: 640,
+                        leadingFraction: 0.50,
+                        minLeadingWidth: 300,
+                        maxLeadingWidth: 760,
+                        gap: 18,
+                        scrollableLeading: false,
+                        leading: ListView(
+                          padding: EdgeInsets.fromLTRB(
+                            AppSpace.pageHorizontal,
+                            koyzeAppBarExtent(bodyContext) + 12,
+                            0,
+                            24 + bottomInset,
                           ),
-                        ],
-                      ),
-                      compact: ListView(
-                        padding: koyzeAppBarContentPadding(
-                          context,
-                          extra: 16,
-                          bottom: 24 + bottomInset,
+                          children: [
+                            _buildRangeSelector(),
+                            const SizedBox(height: 12),
+                            _buildSummaryCards(summary),
+                            const SizedBox(height: 12),
+                            _buildHeatmap(heatmap),
+                            const SizedBox(height: 12),
+                            _buildHourChart(hourlySeconds, favoriteHour),
+                          ],
                         ),
-                        children: [
-                          _buildRangeSelector(),
-                          const SizedBox(height: 12),
-                          _buildSummaryCards(summary),
-                          const SizedBox(height: 12),
-                          _buildHeatmap(heatmap),
-                          const SizedBox(height: 12),
-                          _buildHourChart(hourlySeconds, favoriteHour),
-                          const SizedBox(height: 12),
-                          _buildTopSection(
-                            context,
-                            topSongs,
-                            topArtists,
-                            topAlbums,
+                        trailing: ListView(
+                          padding: EdgeInsets.fromLTRB(
+                            0,
+                            koyzeAppBarExtent(bodyContext) + 12,
+                            AppSpace.pageHorizontal,
+                            24 + bottomInset,
                           ),
-                          const SizedBox(height: 24),
-                        ],
+                          children: [
+                            _buildTopSection(
+                              bodyContext,
+                              topSongs,
+                              topArtists,
+                              topAlbums,
+                            ),
+                          ],
+                        ),
+                        compact: ListView(
+                          padding: koyzeAppBarContentPadding(
+                            bodyContext,
+                            extra: 16,
+                            bottom: 24 + bottomInset,
+                          ),
+                          children: [
+                            _buildRangeSelector(),
+                            const SizedBox(height: 12),
+                            _buildSummaryCards(summary),
+                            const SizedBox(height: 12),
+                            _buildHeatmap(heatmap),
+                            const SizedBox(height: 12),
+                            _buildHourChart(hourlySeconds, favoriteHour),
+                            const SizedBox(height: 12),
+                            _buildTopSection(
+                              bodyContext,
+                              topSongs,
+                              topArtists,
+                              topAlbums,
+                            ),
+                            const SizedBox(height: 24),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: topInset + koyzeToolbarHeight,
-            child: IgnorePointer(
-              child: GradientAppBarBackground(
-                background: koyzeAppBarBackground(context),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: topInset + koyzeToolbarHeight,
+              child: IgnorePointer(
+                child: GradientAppBarBackground(
+                  background: koyzeAppBarBackground(bodyContext),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

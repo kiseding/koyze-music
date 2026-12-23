@@ -16,23 +16,29 @@ const double koyzeToolbarHeight = 60;
 Color koyzeAppBarBackground(BuildContext context) =>
     AppGlass.tintBase(context, style: AppGlassStyle.bar);
 
-/// 顶栏（状态栏 + toolbar）占的高度，即「内容起点应该从屏幕往下让多少」。
+/// 顶栏（状态栏 / 窗口顶栏 + 导航栏）占的高度，即「内容起点应该从屏幕往下让多少」。
 ///
-/// 页面的 `extendBodyBehindAppBar` 一打开，body 就从屏幕最顶开始画；滚动内容
-/// 必须自己让出这一段，否则第一个卡片会钻进标题底下。统一走这个函数，避免
-/// 各页各写一份。
+/// 半透明 [KoyzePageAppBar] 的 `shouldFullyObstruct` 为 `false`，
+/// [CupertinoPageScaffold] 会让 `child` 从屏幕最顶开始画，并把导航栏高度并入
+/// `child` 子树的 `MediaQuery.padding.top`；但大量页面是在自身的 `build(context)`
+/// 中（位于 [CupertinoPageScaffold] 之上）直接调用本函数或
+/// [koyzeAppBarContentPadding]，此时 `MediaQuery.padding.top` 尚未计入导航栏，
+/// 必须补上 [kMinInteractiveDimensionCupertino]，否则顶部内容会钻进标题栏被遮挡。
 ///
-/// **不能在 `padding.top` 之外再加 `kToolbarHeight`**：`extendBodyBehindAppBar`
-/// 为 true 时 Scaffold 已经把整个 AppBar 的高度并进了 body 的
-/// `MediaQuery.padding.top`（见 `material/scaffold.dart` 的 `_BodyBuilder`：
-/// `top = max(padding.top, appBarHeight)`，而 `appBarHeight` 本身含状态栏）。
-/// 再加一次工具栏高度，每个页面顶部都会凭空多空 56——2026-11 的「本地音乐设置
-/// 上部留空太多」就是这个原因，9 个用 [KoyzeAppBarBody] 的页面一起中招。
-///
-/// 另外两种情形也要分开算：body 没开 `extendBodyBehindAppBar` 时它本来就排在
-/// 栏下方，不能再让位；页面干脆没有 AppBar（全屏浮层）时，让出状态栏即可。
+/// 在带 `navigationBar` 的 [CupertinoPageScaffold] 子树内（如 [KoyzeAppBarBody]、
+/// `Builder`、`LayoutBuilder`）调用时：
+/// - 半透明栏：`MediaQuery.padding.top` 已包含 `navigationBar.preferredSize.height`（含 `bottom`）；
+/// - 不透明栏（`shouldFullyObstruct == true`）：`CupertinoPageScaffold` 已将 `child`
+///   下移并把 `MediaQuery.padding.top` 清为 0。
+/// 两种情况直接返回 `MediaQuery.paddingOf(context).top` 即可，不会重复叠加。
 double koyzeAppBarExtent(BuildContext context) {
-  return MediaQuery.paddingOf(context).top;
+  final topPadding = MediaQuery.paddingOf(context).top;
+  final scaffold = context
+      .findAncestorWidgetOfExactType<CupertinoPageScaffold>();
+  if (scaffold == null || scaffold.navigationBar == null) {
+    return topPadding + kMinInteractiveDimensionCupertino;
+  }
+  return topPadding;
 }
 
 /// 顶栏下方内容的默认上内边距。
