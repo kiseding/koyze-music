@@ -36,9 +36,8 @@ class KoyzePageAppBar extends StatelessWidget
   static const FontWeight titleWeight = FontWeight.w600;
 
   @override
-  Size get preferredSize => Size.fromHeight(
-    kMinInteractiveDimensionCupertino + (bottom?.preferredSize.height ?? 0),
-  );
+  Size get preferredSize =>
+      Size.fromHeight(koyzeToolbarHeight + (bottom?.preferredSize.height ?? 0));
 
   @override
   bool shouldFullyObstruct(BuildContext context) => !showGlassBackground;
@@ -110,15 +109,33 @@ class KoyzePageAppBar extends StatelessWidget
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
     );
 
-    final Widget barContent = bottom == null
-        ? navBar
-        : Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              navBar,
-              bottom!,
-            ],
-          );
+    final topPadding = MediaQuery.paddingOf(context).top;
+    final bottomHeight = bottom?.preferredSize.height ?? 0;
+    final totalHeight = topPadding + koyzeToolbarHeight + bottomHeight;
+    // 与根 Tab 栏（FrostedTabHeader: barHeight=60, top=6, bottom=8）保持一致的
+    // 顶部高度与垂直对齐：移除 CupertinoNavigationBar 内部对状态栏的重复占位，
+    // 由外层统一承接状态栏 + 60pt 工具栏高度。
+    final alignedNavBar = Padding(
+      padding: EdgeInsets.only(top: topPadding + 6, bottom: 10),
+      child: MediaQuery.removePadding(
+        context: context,
+        removeTop: true,
+        child: navBar,
+      ),
+    );
+
+    final Widget barContent = SizedBox(
+      height: totalHeight,
+      child: bottom == null
+          ? alignedNavBar
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                alignedNavBar,
+                bottom!,
+              ],
+            ),
+    );
 
     if (!showGlassBackground) return barContent;
 

@@ -31,7 +31,7 @@ void main() {
         ),
       );
 
-      expect(measured, 40 + kMinInteractiveDimensionCupertino);
+      expect(measured, 40 + koyzeToolbarHeight);
     });
 
     testWidgets('CupertinoPageScaffold 子树内不重复叠加导航栏高度（含 bottom）', (
@@ -65,7 +65,7 @@ void main() {
         ),
       );
 
-      expect(measured, 40 + kMinInteractiveDimensionCupertino + 44);
+      expect(measured, 40 + koyzeToolbarHeight + 44);
     });
 
     testWidgets('不透明导航栏（showGlassBackground: false）子树内返回 0', (

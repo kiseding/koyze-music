@@ -36,7 +36,7 @@ double koyzeAppBarExtent(BuildContext context) {
   final scaffold = context
       .findAncestorWidgetOfExactType<CupertinoPageScaffold>();
   if (scaffold == null || scaffold.navigationBar == null) {
-    return topPadding + kMinInteractiveDimensionCupertino;
+    return topPadding + koyzeToolbarHeight;
   }
   return topPadding;
 }

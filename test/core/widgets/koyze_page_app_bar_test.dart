@@ -72,10 +72,10 @@ void main() {
       final appBar = tester.widget<KoyzePageAppBar>(
         find.byType(KoyzePageAppBar),
       );
-      expect(appBar.preferredSize.height, kMinInteractiveDimensionCupertino);
-      // 状态栏为 0 时，body 的起点就是标题栏的实际高度。
+      expect(appBar.preferredSize.height, koyzeToolbarHeight);
+      // 半透明导航栏下 body 从 y=0 穿过栏底，实际栏高为 koyzeToolbarHeight。
       expect(
-        tester.getTopLeft(find.byKey(bodyKey)).dy,
+        tester.getSize(find.byType(KoyzePageAppBar)).height,
         koyzeToolbarHeight,
         reason: '标题栏不能比 Tab 栏高或矮',
       );
@@ -216,7 +216,7 @@ void main() {
     );
 
     Finder barBackdrop() => find.descendant(
-      of: find.byType(CupertinoNavigationBar),
+      of: find.byType(KoyzePageAppBar),
       matching: find.byType(GlassBackdrop),
     );
 
