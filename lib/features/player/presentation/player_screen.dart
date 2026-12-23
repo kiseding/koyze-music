@@ -1455,7 +1455,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // 读取真实布局几何（上一帧已布局），morph 覆盖层终点与页面内容
         // 严格一致，展开/收起全程无跳变；未布局（首帧）时回退估算值。
         _recordMorphTargets();
-        final statusBarTop = MediaQuery.viewPaddingOf(context).top;
         final fullRect = Offset.zero & Size(screenW, screenH);
         final portraitLyrics = _currentPage == 1 && !landscape;
         final lyricCollapsing =
@@ -1673,19 +1672,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         //
         // 关闭时位图跟 chromeFade 一起淡，和其它路径保持同一套收尾。
         final snapshotOpacity = closing ? chromeFade : 1.0;
-        final screenRadius = closingScreenCornerRadius(context);
-        final targetPillRadius = math.max(
-          kMinClosingCornerRadius,
-          math.min(collapseTarget.height / 2, 28.0),
-        );
         final morphRadius = lyricCollapsing
-            ? (closeT <= 0.0001
-                  ? 0.0
-                  : ui.lerpDouble(screenRadius, targetPillRadius, closeT)!)
+            ? (closeT <= 0.0001 ? 0.0 : kClosingCornerRadius)
             : 16 * closeT;
-        final lyricTrimStatusBar = lyricCollapsing
-            ? statusBarTop * (closeT * 4.0).clamp(0.0, 1.0)
-            : 0.0;
         // 歌词页退出且尚未拿到位图快照时，直接把实时正文放进缩放矩形里收拢，
         // 避免发布包或首帧抓图未完成时整页停在原地看不出缩放转场。
         final liveLyricMorph =
@@ -1760,33 +1749,30 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               ? Alignment.topCenter
                               : Alignment.center,
                           scale: currentRect.width / screenW,
-                          child: Transform.translate(
-                            offset: Offset(0, -lyricTrimStatusBar),
-                            child: useSnapshot
-                                ? Opacity(
-                                    opacity: snapshotOpacity,
-                                    child: SizedBox(
+                          child: useSnapshot
+                              ? Opacity(
+                                  opacity: snapshotOpacity,
+                                  child: SizedBox(
+                                    width: screenW,
+                                    height: screenH,
+                                    child: RawImage(
+                                      image: _routeSnapshot,
                                       width: screenW,
                                       height: screenH,
-                                      child: RawImage(
-                                        image: _routeSnapshot,
-                                        width: screenW,
-                                        height: screenH,
-                                        fit: BoxFit.fill,
-                                      ),
+                                      fit: BoxFit.fill,
                                     ),
-                                  )
-                                : liveLyricMorph
-                                ? Opacity(
-                                    opacity: snapshotOpacity,
-                                    child: SizedBox(
-                                      width: screenW,
-                                      height: screenH,
-                                      child: liveBodyBoundary,
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
+                                  ),
+                                )
+                              : liveLyricMorph
+                              ? Opacity(
+                                  opacity: snapshotOpacity,
+                                  child: SizedBox(
+                                    width: screenW,
+                                    height: screenH,
+                                    child: liveBodyBoundary,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
                         ),
                       ),
                     ),

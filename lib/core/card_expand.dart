@@ -468,21 +468,13 @@ CustomTransitionPage<Object?> expandablePage(
               return child!;
             }
             final scale = 1 - 0.10 * t;
-            final cornerRadius = closingScreenCornerRadius(context);
-            final statusBarTop = MediaQuery.viewPaddingOf(context).top;
-            final clipTop =
-                statusBarTop * (t * 6.0).clamp(0.0, 1.0);
             return Transform.translate(
               offset: Offset(dx, 12 * t),
               child: Transform.scale(
                 scale: scale,
                 alignment: Alignment.center,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(cornerRadius),
-                  clipper: _ClosingPageRRectClipper(
-                    topInset: clipTop,
-                    radius: cornerRadius,
-                  ),
+                  borderRadius: BorderRadius.circular(kClosingCornerRadius),
                   child: child,
                 ),
               ),
@@ -513,14 +505,13 @@ CustomTransitionPage<Object?> expandablePage(
                 ? secondaryCurved.value.clamp(0.0, 1.0)
                 : 0.0;
             final inFlight = t > 0.0001 && t < 0.9999;
-            final cornerRadius = closingScreenCornerRadius(context);
             final Widget content = inFlight
                 ? _buildSlideEdgeChrome(
                     context,
                     edgeAlpha: (t * 2.2).clamp(0.0, 1.0) *
                         ((1 - t) * 4.0).clamp(0.0, 1.0),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(cornerRadius),
+                      borderRadius: BorderRadius.circular(kClosingCornerRadius),
                       child: child!,
                     ),
                   )
@@ -551,50 +542,8 @@ CustomTransitionPage<Object?> expandablePage(
   );
 }
 
-/// 关闭页面时的最小圆角，避免直角屏幕设备在缩放退场时出现尖锐直角。
-const double kMinClosingCornerRadius = 24.0;
-
-/// 估算设备屏幕物理圆角半径（至少为 [kMinClosingCornerRadius]）。
-double closingScreenCornerRadius(BuildContext context) {
-  final media = MediaQuery.maybeOf(context);
-  if (media == null) return kMinClosingCornerRadius;
-  final top = media.viewPadding.top;
-  final bottom = media.viewPadding.bottom;
-  if (top >= 54) return 55.0; // 灵动岛机型
-  if (top >= 44) return 44.0; // 刘海屏机型
-  if (top >= 28 || bottom >= 16) {
-    final estimated = top.clamp(kMinClosingCornerRadius, 38.0);
-    return estimated;
-  }
-  return kMinClosingCornerRadius;
-}
-
-/// 关闭缩放转场裁剪器：裁掉顶部状态栏空白区域，并保持四角与设备物理圆角一致。
-class _ClosingPageRRectClipper extends CustomClipper<RRect> {
-  const _ClosingPageRRectClipper({
-    required this.topInset,
-    required this.radius,
-  });
-
-  final double topInset;
-  final double radius;
-
-  @override
-  RRect getClip(Size size) {
-    final top = topInset.clamp(0.0, size.height);
-    return RRect.fromLTRBR(
-      0,
-      top,
-      size.width,
-      size.height,
-      Radius.circular(radius),
-    );
-  }
-
-  @override
-  bool shouldReclip(_ClosingPageRRectClipper oldClipper) =>
-      oldClipper.topInset != topInset || oldClipper.radius != radius;
-}
+/// 关闭页面时的固定圆角（36px）。
+const double kClosingCornerRadius = 36.0;
 
 /// 横向滑入/右滑返回时的左缘物理层次：极轻侧向投影，不改变子页面几何坐标。
 Widget _buildSlideEdgeChrome(
@@ -1098,7 +1047,6 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
     // 透明路由（卡片展开/播放器）必须只走内层矩形 morph 一套进度，
     // 避免外层 translate/scale 与内层裁剪互相打架。
     final cardMorph = !opaqueRoute;
-    final cornerRadius = closingScreenCornerRadius(context);
     final page = cardMorph
         ? widget.child
         : Transform.translate(
@@ -1109,7 +1057,7 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
                     edgeAlpha:
                         (1 - (_drag / (width > 0 ? width : 1))).clamp(0.0, 1.0),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(cornerRadius),
+                      borderRadius: BorderRadius.circular(kClosingCornerRadius),
                       child: widget.child,
                     ),
                   )
@@ -1302,7 +1250,6 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
         // 弹窗已经消失，退场只平移全屏窗口。沿用展开时的子树，取消侧滑时
         // 页面里的滚动位置、输入焦点等状态也能保留。
         final sliding = widget.slideOut && dismissing;
-        final statusBarTop = MediaQuery.viewPaddingOf(context).top;
         final double t;
         final Rect currentRect;
         if (sliding) {
@@ -1316,16 +1263,16 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
           t = gestureDriven
               ? progress.value.clamp(0.0, 1.0)
               : (1 - widget.animation.value).clamp(0.0, 1.0);
-          // 跟手期间也同步缩小页面宽度与高度，确保四角与缩放效果立即可见，
-          // 不会把右侧顶出屏幕外只剩横向平推。
+          // 跟手期间同步明显缩小页面宽高，让全宽入口（如设置行）与半宽快捷卡
+          // 一样呈现清晰的缩放收起效果。
           final Rect pageRect;
           if (dragActive && !locked) {
-            final dragScale = 1 - 0.14 * t;
+            final dragScale = 1 - 0.35 * t;
             final w = targetRect.width * dragScale;
-            final h = (targetRect.height - statusBarTop) * dragScale;
+            final h = targetRect.height * dragScale;
             pageRect = Rect.fromLTWH(
               offset.value,
-              statusBarTop + 12 * t,
+              (targetRect.height - h) * 0.35,
               w,
               h,
             );
@@ -1367,18 +1314,19 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             : !dismissing && widget.sourceSnapshot != null
             ? ((t - 0.8) / 0.2).clamp(0.0, 1.0)
             : 0.0;
-        // 全屏时铺满四角；关闭时立即匹配设备物理圆角（至少 kMinClosingCornerRadius），
-        // 避免无圆角设备显示直角或刚起手时四角发尖。
-        final screenRadius = closingScreenCornerRadius(context);
+        // 全屏时铺满四角；关闭时固定使用 36px 圆角。
         final radius = t <= 0.0001
             ? 0.0
             : dismissing
-            ? screenRadius
+            ? kClosingCornerRadius
             : 18.0 * t;
-        // 关闭时把顶部状态栏空白裁掉，让标题栏紧贴缩放窗口顶缘，不带一块空额头。
-        final trimStatusBar = dismissing && !sliding
-            ? statusBarTop * (t * 4.0).clamp(0.0, 1.0)
-            : 0.0;
+        // 全宽入口（例如设置行）的 sourceRect 宽度接近全屏，仅按窗口宽度比
+        // 几乎看不出缩放；关闭时额外保证内容随进度至少缩至 1 - 0.35*t，
+        // 让设置页/歌单页关闭时的缩放感与半宽快捷卡一致。
+        final widthScale = currentRect.width / targetRect.width;
+        final contentScale = dismissing && !sliding
+            ? (widthScale < 1 - 0.35 * t ? widthScale : 1 - 0.35 * t)
+            : widthScale;
         // 收拢页先在自己的画布上完成玻璃采样，再把整个画面淡出。
         // 否则子页面的 BackdropFilter 可能读到下层已绘制的 Tab 栏底缘。
         // 真正落点的快照单独绘制，不进入这张供玻璃采样的画布。
@@ -1447,14 +1395,11 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
                           maxHeight: targetRect.height,
                           child: Transform.scale(
                             alignment: Alignment.topCenter,
-                            scale: currentRect.width / targetRect.width,
-                            child: Transform.translate(
-                              offset: Offset(0, -trimStatusBar),
-                              child: SizedBox(
-                                width: targetRect.width,
-                                height: targetRect.height,
-                                child: child,
-                              ),
+                            scale: contentScale,
+                            child: SizedBox(
+                              width: targetRect.width,
+                              height: targetRect.height,
+                              child: child,
                             ),
                           ),
                         ),

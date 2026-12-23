@@ -132,7 +132,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 40));
     final closing = tester.widget<ClipRRect>(transitionWindow);
     final corner = closing.borderRadius.resolve(TextDirection.ltr).topLeft.x;
-    expect(corner, greaterThanOrEqualTo(kMinClosingCornerRadius));
+    expect(corner, kClosingCornerRadius);
     expect(closing.clipBehavior, Clip.antiAlias);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
