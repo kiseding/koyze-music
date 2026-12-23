@@ -1455,6 +1455,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // 读取真实布局几何（上一帧已布局），morph 覆盖层终点与页面内容
         // 严格一致，展开/收起全程无跳变；未布局（首帧）时回退估算值。
         _recordMorphTargets();
+        final statusBarTop = MediaQuery.viewPaddingOf(context).top;
         final fullRect = Offset.zero & Size(screenW, screenH);
         final portraitLyrics = _currentPage == 1 && !landscape;
         final lyricCollapsing =
@@ -1466,12 +1467,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 _settleController.isAnimating ||
                 edgeDragActive);
         final closeT = 1 - progress;
-        // 对称收起（卡片式）：矩形从全屏线性收向目标——封面页→底部 dock，
-        // 歌词页→dock 上方的控件行；内容以矩形中心锚定并按宽度比等比缩放，
-        // 上下从两侧对称裁剪（焦点 = 矩形中心）。
+        // 歌词页退出转场：锚定到底部迷你播放条（miniRect），整页歌词卡片从全屏
+        // 明显缩放并收进迷你栏胶囊中；横屏侧栏模式收向迷你栏歌词行。
         final lyricCollapseRect = usesSideNavigation
             ? _miniLyricRowRect(miniRect, miniButtons.length)
-            : Rect.fromCenter(center: miniRect.center, width: 210, height: 18);
+            : miniRect;
         final collapseTarget = lyricCollapsing ? lyricCollapseRect : miniRect;
         final currentRect = Rect.lerp(collapseTarget, fullRect, progress)!;
         // 记录值再校验一次：旋屏/分屏之后旧的屏幕坐标就失效了，此时退回
@@ -1536,12 +1536,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // 歌词页收拢另有「整页 shrink 到歌词行」的动效，保留原来的
         // 「最后一刻再砍层」，让歌词内容在收拢过程中一直可见。
         final dismissing = closing && progress < 1;
-        final chromeFadeStart = lyricCollapsing ? 0.95 : 0.85;
+        // 封面页关闭时 chrome 在前 15% 快速淡出，只留飞行封面；
+        // 歌词页关闭时保持整页歌词卡片在收拢前 78% 完全可见，只在最后 22%
+        // 落入迷你栏胶囊时柔和淡出，让缩放收起过程清晰明显。
         final chromeFade = dismissing
-            ? ((progress - chromeFadeStart) / (1 - chromeFadeStart)).clamp(
-                0.0,
-                1.0,
-              )
+            ? (lyricCollapsing
+                  ? (progress / 0.22).clamp(0.0, 1.0)
+                  : ((progress - 0.85) / 0.15).clamp(0.0, 1.0))
             : 1.0;
         // 关闭时控件/磨砂/背景走 chromeFade；打开按进度淡入正文。
         //
@@ -1672,25 +1673,47 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         //
         // 关闭时位图跟 chromeFade 一起淡，和其它路径保持同一套收尾。
         final snapshotOpacity = closing ? chromeFade : 1.0;
+        final screenRadius = closingScreenCornerRadius(context);
+        final targetPillRadius = math.max(
+          kMinClosingCornerRadius,
+          math.min(collapseTarget.height / 2, 28.0),
+        );
+        final morphRadius = lyricCollapsing
+            ? (closeT <= 0.0001
+                  ? 0.0
+                  : ui.lerpDouble(screenRadius, targetPillRadius, closeT)!)
+            : 16 * closeT;
+        final lyricTrimStatusBar = lyricCollapsing
+            ? statusBarTop * (closeT * 4.0).clamp(0.0, 1.0)
+            : 0.0;
+        // 歌词页退出且尚未拿到位图快照时，直接把实时正文放进缩放矩形里收拢，
+        // 避免发布包或首帧抓图未完成时整页停在原地看不出缩放转场。
+        final liveLyricMorph =
+            lyricCollapsing && !useSnapshot && !hideLayer && progress < 1;
+        final Widget liveBodyBoundary = RepaintBoundary(
+          key: _routeSnapshotKey,
+          child: body,
+        );
         return Stack(
           key: _morphStackKey,
           fit: StackFit.expand,
           children: [
-            Positioned.fill(
-              child: Opacity(
-                opacity: liveOpacity,
-                // 转场期间冻结流动背景的 ticker，别为一张即将被位图
-                // 顶替的画面继续跑整屏虚化变换。
-                child: TickerMode(
-                  // 抓图前停掉 ticker：歌词淡入等动画会让边界一直处于
-                  // needsPaint，toImage 会直接断言失败。
-                  // 没有快照时正文就是唯一画面源，不能因为等待 GPU
-                  // 回读而关闭 ticker；发布构建下回读可能一直失败。
-                  enabled: !useSnapshot,
-                  child: RepaintBoundary(key: _routeSnapshotKey, child: body),
+            if (!liveLyricMorph)
+              Positioned.fill(
+                child: Opacity(
+                  opacity: liveOpacity,
+                  // 转场期间冻结流动背景的 ticker，别为一张即将被位图
+                  // 顶替的画面继续跑整屏虚化变换。
+                  child: TickerMode(
+                    // 抓图前停掉 ticker：歌词淡入等动画会让边界一直处于
+                    // needsPaint，toImage 会直接断言失败。
+                    // 没有快照时正文就是唯一画面源，不能因为等待 GPU
+                    // 回读而关闭 ticker；发布构建下回读可能一直失败。
+                    enabled: !useSnapshot,
+                    child: liveBodyBoundary,
+                  ),
                 ),
               ),
-            ),
             // 全屏时不再叠 morph 层：正文已经铺满，再盖一层 DecoratedBox
             // 会吞掉拖拽手势；快照层只在真正转场期间出现。
             if (!hideLayer && progress < 1 && (progress > 0 || closing))
@@ -1704,48 +1727,66 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   // 封面页路径无阴影。
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16 * (1 - progress)),
+                      borderRadius: BorderRadius.circular(morphRadius),
                       boxShadow: lyricCollapsing
                           ? [
                               BoxShadow(
                                 color: CupertinoColors.black.withValues(
                                   alpha:
                                       (AppColors.isDark(context)
-                                          ? 0.40
-                                          : 0.10) *
-                                      closeT,
+                                          ? 0.42
+                                          : 0.14) *
+                                      closeT *
+                                      snapshotOpacity,
                                 ),
-                                blurRadius: 12,
-                                offset: const Offset(0, 2),
+                                blurRadius: 20,
+                                offset: const Offset(0, 6),
                               ),
                             ]
                           : const <BoxShadow>[],
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16 * (1 - progress)),
+                      borderRadius: BorderRadius.circular(morphRadius),
                       child: OverflowBox(
-                        alignment: Alignment.center,
+                        alignment: lyricCollapsing
+                            ? Alignment.topCenter
+                            : Alignment.center,
                         minWidth: screenW,
                         maxWidth: screenW,
                         minHeight: screenH,
                         maxHeight: screenH,
                         child: Transform.scale(
+                          alignment: lyricCollapsing
+                              ? Alignment.topCenter
+                              : Alignment.center,
                           scale: currentRect.width / screenW,
-                          child: useSnapshot
-                              ? Opacity(
-                                  opacity: snapshotOpacity,
-                                  child: SizedBox(
-                                    width: screenW,
-                                    height: screenH,
-                                    child: RawImage(
-                                      image: _routeSnapshot,
+                          child: Transform.translate(
+                            offset: Offset(0, -lyricTrimStatusBar),
+                            child: useSnapshot
+                                ? Opacity(
+                                    opacity: snapshotOpacity,
+                                    child: SizedBox(
                                       width: screenW,
                                       height: screenH,
-                                      fit: BoxFit.fill,
+                                      child: RawImage(
+                                        image: _routeSnapshot,
+                                        width: screenW,
+                                        height: screenH,
+                                        fit: BoxFit.fill,
+                                      ),
                                     ),
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
+                                  )
+                                : liveLyricMorph
+                                ? Opacity(
+                                    opacity: snapshotOpacity,
+                                    child: SizedBox(
+                                      width: screenW,
+                                      height: screenH,
+                                      child: liveBodyBoundary,
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
                         ),
                       ),
                     ),

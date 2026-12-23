@@ -468,7 +468,7 @@ CustomTransitionPage<Object?> expandablePage(
               return child!;
             }
             final scale = 1 - 0.10 * t;
-            final cornerRadius = _closingScreenCornerRadius(context);
+            final cornerRadius = closingScreenCornerRadius(context);
             final statusBarTop = MediaQuery.viewPaddingOf(context).top;
             final clipTop =
                 statusBarTop * (t * 6.0).clamp(0.0, 1.0);
@@ -513,7 +513,7 @@ CustomTransitionPage<Object?> expandablePage(
                 ? secondaryCurved.value.clamp(0.0, 1.0)
                 : 0.0;
             final inFlight = t > 0.0001 && t < 0.9999;
-            final cornerRadius = _closingScreenCornerRadius(context);
+            final cornerRadius = closingScreenCornerRadius(context);
             final Widget content = inFlight
                 ? _buildSlideEdgeChrome(
                     context,
@@ -555,7 +555,7 @@ CustomTransitionPage<Object?> expandablePage(
 const double kMinClosingCornerRadius = 24.0;
 
 /// 估算设备屏幕物理圆角半径（至少为 [kMinClosingCornerRadius]）。
-double _closingScreenCornerRadius(BuildContext context) {
+double closingScreenCornerRadius(BuildContext context) {
   final media = MediaQuery.maybeOf(context);
   if (media == null) return kMinClosingCornerRadius;
   final top = media.viewPadding.top;
@@ -1098,7 +1098,7 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
     // 透明路由（卡片展开/播放器）必须只走内层矩形 morph 一套进度，
     // 避免外层 translate/scale 与内层裁剪互相打架。
     final cardMorph = !opaqueRoute;
-    final cornerRadius = _closingScreenCornerRadius(context);
+    final cornerRadius = closingScreenCornerRadius(context);
     final page = cardMorph
         ? widget.child
         : Transform.translate(
@@ -1369,7 +1369,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             : 0.0;
         // 全屏时铺满四角；关闭时立即匹配设备物理圆角（至少 kMinClosingCornerRadius），
         // 避免无圆角设备显示直角或刚起手时四角发尖。
-        final screenRadius = _closingScreenCornerRadius(context);
+        final screenRadius = closingScreenCornerRadius(context);
         final radius = t <= 0.0001
             ? 0.0
             : dismissing
