@@ -334,17 +334,20 @@ class CustomSourceService {
         .map((source) => source.id)
         .toSet();
     await _mutate<void>((current) {
+      final invalidated = <String>{};
       final curIndex = current.indexWhere((source) => source.id == id);
       if (curIndex >= 0) {
         for (int i = 0; i < current.length; i++) {
           if (i == curIndex) {
             current[i] = current[i].copyWith(isEnabled: willEnable);
+            if (!willEnable) invalidated.add(current[i].id);
           } else if (willEnable) {
+            if (current[i].isEnabled) invalidated.add(current[i].id);
             current[i] = current[i].copyWith(isEnabled: false);
           }
         }
       }
-      return _SourceMutation(current, null);
+      return _SourceMutation(current, null, invalidateEngines: invalidated);
     });
     // 启用时立即初始化引擎（真实加载脚本并注册 handler），
     // 而不是等到第一次请求才懒加载。
@@ -372,6 +375,24 @@ class CustomSourceService {
       return false;
     }
     return true;
+  }
+
+  /// 冷启动后在后台预热已启用的音源脚本引擎，避免首次点播把 JS 运行时
+  /// 初始化耗时算进播放解析超时预算。失败只记日志，不阻塞启动。
+  Future<void> warmEnabledEngines() async {
+    await init();
+    for (final source in enabledSources) {
+      if (source.needsDownload || source.script.trim().isEmpty) continue;
+      try {
+        await _getEngine(source.id).loadSource(source);
+      } catch (error) {
+        AppLog.instance.record(
+          'custom_source',
+          'warm engine failed for ${source.id}: $error',
+          level: AppLogLevel.warning,
+        );
+      }
+    }
   }
 
   CustomSourceEngine _getEngine(String sourceId) {

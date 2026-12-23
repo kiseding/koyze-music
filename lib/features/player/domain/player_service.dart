@@ -466,13 +466,19 @@ class PlayerService {
   Future<void> refreshQueuePlaybackResolution() async {
     if (audioHandler is! LxAudioHandler) return;
     final handler = audioHandler as LxAudioHandler;
+    handler.discardPreloads();
     final items = List<MediaItem>.from(handler.queueItems);
     if (items.isEmpty) return;
     final current = handler.currentQueueIndex;
+    final currentState = handler.playbackState.value;
+    final preserveCurrent =
+        currentState.playing ||
+        currentState.processingState != AudioProcessingState.idle;
     var changed = false;
     for (var i = 0; i < items.length; i++) {
-      // 当前曲保留：它已经装好源，改 extras 只会让音质栏瞬间变空。
-      if (i == current) continue;
+      // 当前曲已装好源或正在播放时保留：改 extras 会让音质栏瞬间变空；
+      // 若当前曲处于 idle 且未播放（例如此前因缺少音源/平台失败），一并清理旧快照。
+      if (i == current && preserveCurrent) continue;
       final extras = items[i].extras;
       if (extras == null ||
           (!extras.containsKey('url') &&

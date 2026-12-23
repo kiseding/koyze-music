@@ -649,6 +649,29 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     );
   }
 
+  /// 丢弃所有非当前曲的预加载请求与暂存租约（增删或切换音源/平台时调用），
+  /// 不打断正在播放或正在加载的当前曲。
+  void discardPreloads() {
+    if (_disposed) return;
+    final activeOccurrence = _activeOccurrenceId;
+    final occurrencesToDiscard = <int>{};
+    for (final request in _preloadRequests.values) {
+      if (request.occurrenceId != activeOccurrence) {
+        occurrencesToDiscard.add(request.occurrenceId);
+      }
+    }
+    _preloadRequests.clear();
+    for (var i = 0; i < _queue.length; i++) {
+      final occurrenceId = _occurrenceIdAt(i);
+      if (occurrenceId != activeOccurrence) {
+        occurrencesToDiscard.add(occurrenceId);
+      }
+    }
+    for (final occurrenceId in occurrencesToDiscard) {
+      _discardPendingResolution(occurrenceId);
+    }
+  }
+
   void _discardPendingResolution(int occurrenceId) =>
       _leases.discard(occurrenceId);
 

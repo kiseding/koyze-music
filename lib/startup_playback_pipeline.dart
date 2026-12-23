@@ -62,6 +62,7 @@ Future<void> wirePlaybackPipeline({
       matchFallbackTrack: (music, platform, cancelToken) =>
           sourceService().matchPlaybackFallback(music, platform, cancelToken),
       acquireOrDownload: playbackCache.acquireOrDownloadForResolution,
+      acquireExistingForTrack: playbackCache.acquireExistingForTrack,
       acquireOrDownloadWithHeaders:
           ({
             required remoteUrl,

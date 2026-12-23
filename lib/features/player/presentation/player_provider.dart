@@ -12,6 +12,7 @@ import '../../../core/audio/playback_engine.dart';
 import '../../../core/logging/ohos_hilog.dart';
 import '../../../core/state/buildless_notifier.dart';
 import '../../../core/storage/storage_service.dart';
+import '../../custom_source/presentation/custom_source_provider.dart';
 import '../../settings/presentation/settings_provider.dart';
 import '../../playlist/presentation/playlist_provider.dart';
 import '../../search/presentation/search_provider.dart';
@@ -194,6 +195,13 @@ final playerServiceProvider = Provider<PlayerService>((ref) {
     // 队列里早先入队的歌如果直接复用旧缓存地址，会跳过解析，音质栏一直
     // 显示「未知」、时长也补不回来——只有重启重新入队才正常。
     unawaited(service.refreshQueuePlaybackResolution());
+  });
+  // 自定义音源增删、更新、启停不重建 musicSourceServiceProvider，单独监听
+  // revision 以丢弃旧预加载并清理队列旧解析快照。
+  ref.listen(customSourceRevisionProvider, (_, next) {
+    if (next.hasValue) {
+      unawaited(service.refreshQueuePlaybackResolution());
+    }
   });
   return service;
 });
@@ -564,6 +572,7 @@ final playbackSessionRecorderProvider = Provider<void>((ref) {
 Future<void> restorePlaybackSession({
   required ProviderContainer container,
   required bool autoplay,
+  Future<void>? waitForLocalLibrary,
 }) async {
   final store = container.read(playbackSessionStoreProvider);
   final playerService = container.read(playerServiceProvider);
@@ -576,7 +585,19 @@ Future<void> restorePlaybackSession({
   try {
     final playlistId = session.playlistId;
     if (playlistId != null) {
-      final songCount = playlistService.getPlaylist(playlistId)?.songCount ?? 0;
+      var songCount = playlistService.getPlaylist(playlistId)?.songCount ?? 0;
+      if (songCount <= 0 &&
+          playlistId == 'local' &&
+          waitForLocalLibrary != null) {
+        // 冷启动时本地音乐扫描异步执行，等待索引回填本地歌单后再判定是否为空，
+        // 避免误判为「歌单为空」而清空已保存的播放会话。
+        await waitForLocalLibrary.timeout(
+          const Duration(seconds: 10),
+          onTimeout: () {},
+        );
+        if (!playerService.ownsQueueReplacement(queueGeneration)) return;
+        songCount = playlistService.getPlaylist(playlistId)?.songCount ?? 0;
+      }
       if (songCount <= 0) {
         await store.clear();
         return;
@@ -619,10 +640,15 @@ Future<void> restorePlaybackSession({
         queueGeneration: queueGeneration,
       );
     }
-  } catch (_) {
-    if (playerService.ownsQueueReplacement(queueGeneration)) {
-      await store.clear();
-    }
+  } catch (error, stackTrace) {
+    // 冷启动瞬时异常（如引擎/磁盘忙）只记日志，不盲目清空会话，
+    // 避免用户上次的播放进度与队列被永久丢弃。
+    AppLog.instance.record(
+      'startup',
+      'restore playback session failed: $error',
+      level: AppLogLevel.warning,
+      stackTrace: stackTrace,
+    );
   }
 }
 

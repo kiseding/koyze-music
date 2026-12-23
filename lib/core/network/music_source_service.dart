@@ -52,6 +52,7 @@ class MusicSourceService {
   final Map<String, Future<({String url, String? type})?>> _customUrlRequests =
       {};
   final Map<String, DateTime> _customFailureUntil = {};
+  StreamSubscription<int>? _customSourceRevisionSub;
 
   MusicSourceService(
     this._customSourceService, {
@@ -67,7 +68,18 @@ class MusicSourceService {
     this.sourceAttemptTimeout = const Duration(seconds: 8),
     this.lyricSourceTimeout = const Duration(seconds: 18),
   }) : _platforms = platformManager ?? PlatformManager(),
-       _nasServices = nasServices ?? const {};
+       _nasServices = nasServices ?? const {} {
+    // 增删、切换或更新自定义音源时立即清掉失败冷却与在途去重记录，
+    // 避免用户刚换好音源重试播放仍被旧源的 5 秒冷却或陈旧请求拦住。
+    _customSourceRevisionSub = _customSourceService.revisionStream.listen((_) {
+      clearTransientState();
+    });
+  }
+
+  void clearTransientState() {
+    _customFailureUntil.clear();
+    _customUrlRequests.clear();
+  }
 
   PlatformManager get platformManager => _platforms;
 
@@ -600,6 +612,9 @@ class MusicSourceService {
     MusicItem music,
     String quality,
   ) async {
+    if (!_customSourceService.enabledSources.any((s) => s.id == sourceId)) {
+      return null;
+    }
     final songId = music.songmid?.isNotEmpty == true
         ? music.songmid!
         : (music.hash?.isNotEmpty == true ? music.hash! : music.id);
@@ -938,6 +953,9 @@ class MusicSourceService {
   }
 
   void dispose() {
+    unawaited(_customSourceRevisionSub?.cancel());
+    _customSourceRevisionSub = null;
+    clearTransientState();
     _platforms.dispose();
   }
 }

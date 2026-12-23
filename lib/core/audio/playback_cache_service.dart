@@ -197,6 +197,14 @@ final class StreamingPlayback extends PlaybackResolution {
   PlaybackCacheLease? get leaseOrNull => null;
 }
 
+typedef PlaybackExistingTrackLeaseAcquirer =
+    Future<({PlaybackCacheLease lease, String quality})?> Function({
+      required String platform,
+      required String songId,
+      required Iterable<String> qualities,
+      String? excludedUrl,
+    });
+
 typedef PlaybackLeaseAcquirer =
     Future<PlaybackCacheLease?> Function({
       required String remoteUrl,
@@ -265,6 +273,7 @@ class PlaybackUrlResolver<T> {
   final Future<T?> Function(T, String, CancelToken?)? matchFallbackTrack;
   final PlaybackPlatformUrlLoader<T>? resolveFallbackPlayableUrl;
   final PlaybackLeaseAcquirer acquireOrDownload;
+  final PlaybackExistingTrackLeaseAcquirer? acquireExistingForTrack;
   final PlaybackLeaseAcquirerWithHeaders? acquireOrDownloadWithHeaders;
   final PlaybackLeaseAcquirer? acquireCustomOrDownload;
   final PlaybackStreamValidator? validateStream;
@@ -288,6 +297,7 @@ class PlaybackUrlResolver<T> {
     this.matchFallbackTrack,
     this.resolveFallbackPlayableUrl,
     required this.acquireOrDownload,
+    this.acquireExistingForTrack,
     this.acquireOrDownloadWithHeaders,
     this.acquireCustomOrDownload,
     required this.songIdFor,
@@ -305,6 +315,63 @@ class PlaybackUrlResolver<T> {
        );
 
   static const _qualityChain = ['hires', 'flac24bit', 'flac', '320k', '128k'];
+  static const _allCachedQualities = [
+    'hires',
+    'flac24bit',
+    'flac',
+    '320k',
+    '192k',
+    '128k',
+  ];
+
+  /// 联网前优先命中的缓存音质：当前请求的音质优先，其次是已缓存的更高音质，
+  /// 避免在有网且用户要求高音质时被旧低码率缓存截胡。
+  List<String> _preNetworkCachedQualities(String preferred) {
+    final value = preferred.isEmpty ? '320k' : preferred;
+    final index = _allCachedQualities.indexOf(value);
+    if (index <= 0) return [value];
+    return [value, ..._allCachedQualities.sublist(0, index)];
+  }
+
+  Future<CachedPlayback?> _tryAcquireCachedTrack({
+    required String? platform,
+    required String songId,
+    required String requestedQuality,
+    required Iterable<String> qualities,
+    required String? excludedUrl,
+    required int generation,
+    required bool Function() cancelled,
+  }) async {
+    final acquireExisting = acquireExistingForTrack;
+    if (acquireExisting == null ||
+        platform == null ||
+        platform.isEmpty ||
+        songId.isEmpty) {
+      return null;
+    }
+    final hit = await acquireExisting(
+      platform: platform,
+      songId: songId,
+      qualities: qualities,
+      excludedUrl: excludedUrl,
+    );
+    if (hit == null) return null;
+    if (!isGenerationCurrent(generation) || cancelled()) {
+      await hit.lease.release();
+      return null;
+    }
+    final key = PlaybackCacheService.cacheKey(
+      platform: platform,
+      songId: songId,
+      quality: hit.quality,
+    );
+    return CachedPlayback(hit.lease, {
+      'requestedQuality': requestedQuality,
+      'actualQuality': hit.quality,
+      'platform': platform,
+      'cacheKey': key,
+    });
+  }
 
   List<String> _qualityCandidates(String preferred) {
     final value = preferred.isEmpty ? '320k' : preferred;
@@ -387,9 +454,25 @@ class PlaybackUrlResolver<T> {
       final attemptedUrls = <String>{if (excludedUrl != null) excludedUrl};
       final attemptedPlatforms = <String>{};
       final sourcePlatform = platformFor?.call(music);
+      final songId = songIdFor(music);
       if (sourcePlatform != null && sourcePlatform.isNotEmpty) {
         attemptedPlatforms.add(sourcePlatform);
       }
+
+      // 阶段 1：已有满足音质要求的完整本地播放缓存直接租约复用，
+      // 避免无谓请求网络/音源脚本，也保证冷启动和无源/删平台场景秒播。
+      final fastCached = await _tryAcquireCachedTrack(
+        platform: sourcePlatform,
+        songId: songId,
+        requestedQuality: preferredQuality,
+        qualities: _preNetworkCachedQualities(preferredQuality),
+        excludedUrl: excludedUrl,
+        generation: gen,
+        cancelled: cancelled,
+      );
+      if (fastCached != null) return fastCached;
+      if (!isGenerationCurrent(gen) || cancelled()) return null;
+
       final primary = await _resolveAcrossQualities(
         music,
         preferredQuality: preferredQuality,
@@ -403,33 +486,44 @@ class PlaybackUrlResolver<T> {
       if (primary != null) return primary;
 
       final platforms = fallbackPlatformsProvider?.call() ?? fallbackPlatforms;
-      if (platforms.isEmpty ||
-          resolveFallbackPlayableUrl == null && loadCandidates == null) {
-        return null;
+      if (platforms.isNotEmpty &&
+          (resolveFallbackPlayableUrl != null || loadCandidates != null)) {
+        for (final platform in platforms) {
+          if (attemptedPlatforms.contains(platform)) continue;
+          if (!isGenerationCurrent(gen) || cancelled()) return null;
+          final matcher = matchFallbackTrack;
+          final candidate = matcher == null
+              ? music
+              : await matcher(music, platform, cancelToken);
+          if (!isGenerationCurrent(gen) || cancelled()) return null;
+          if (candidate == null) continue;
+          final fallback = await _resolveAcrossQualities(
+            candidate,
+            fallbackPlatform: platform,
+            preferredQuality: preferredQuality,
+            generation: gen,
+            cancelToken: cancelToken,
+            attemptedUrls: attemptedUrls,
+            attemptedPlatforms: attemptedPlatforms,
+            cancelled: cancelled,
+            onCacheDownloadStarted: onCacheDownloadStarted,
+          );
+          if (fallback != null) return fallback;
+        }
       }
-      for (final platform in platforms) {
-        if (attemptedPlatforms.contains(platform)) continue;
-        if (!isGenerationCurrent(gen) || cancelled()) return null;
-        final matcher = matchFallbackTrack;
-        final candidate = matcher == null
-            ? music
-            : await matcher(music, platform, cancelToken);
-        if (!isGenerationCurrent(gen) || cancelled()) return null;
-        if (candidate == null) continue;
-        final fallback = await _resolveAcrossQualities(
-          candidate,
-          fallbackPlatform: platform,
-          preferredQuality: preferredQuality,
-          generation: gen,
-          cancelToken: cancelToken,
-          attemptedUrls: attemptedUrls,
-          attemptedPlatforms: attemptedPlatforms,
-          cancelled: cancelled,
-          onCacheDownloadStarted: onCacheDownloadStarted,
-        );
-        if (fallback != null) return fallback;
-      }
-      return null;
+
+      // 阶段 3：在线解析与跨平台回退全部失败（离线、音源失效或已删源/删平台）时，
+      // 兜底复用任意已缓存音质，确保本地已有缓存仍可稳定播放。
+      if (!isGenerationCurrent(gen) || cancelled()) return null;
+      return await _tryAcquireCachedTrack(
+        platform: sourcePlatform,
+        songId: songId,
+        requestedQuality: preferredQuality,
+        qualities: _allCachedQualities,
+        excludedUrl: excludedUrl,
+        generation: gen,
+        cancelled: cancelled,
+      );
     } finally {
       _generationKeys.remove(gen);
     }
@@ -1226,6 +1320,63 @@ class PlaybackCacheService {
       }
     }
     return null;
+  }
+
+  /// 按 `(platform, songId)` 顺序尝试获取已有稳定缓存的租约，绝不触发网络下载。
+  ///
+  /// 命中时返回租约及对应缓存音质；全部未命中、已过期或与 [excludedUrl]
+  /// 冲突时返回 `null`。
+  Future<({PlaybackCacheLease lease, String quality})?>
+  acquireExistingForTrack({
+    required String platform,
+    required String songId,
+    required Iterable<String> qualities,
+    String? excludedUrl,
+  }) {
+    if (_disposed || platform.isEmpty || songId.isEmpty) {
+      return Future<({PlaybackCacheLease lease, String quality})?>.value();
+    }
+    return _trackAcquisition<({PlaybackCacheLease lease, String quality})?>(
+      () async {
+        await init();
+        if (_disposed) return null;
+        final seen = <String>{};
+        for (final quality in qualities) {
+          if (_disposed) return null;
+          if (quality.isEmpty || !seen.add(quality)) continue;
+          final key = cacheKey(
+            platform: platform,
+            songId: songId,
+            quality: quality,
+          );
+          if (!_index.containsKey(key)) continue;
+          final lease = await _withKeyTransaction(key, () async {
+            if (_disposed) return null;
+            final entry = _index[key];
+            if (entry == null) return null;
+            if (excludedUrl != null &&
+                toPlayableUri(entry.path) == excludedUrl) {
+              return null;
+            }
+            return _acquireLeaseLocked(
+              key,
+              entry.path,
+              persistAccessedAt: true,
+            );
+          });
+          if (lease != null) {
+            if (_disposed) {
+              await lease.release();
+              return null;
+            }
+            return (lease: lease, quality: quality);
+          }
+        }
+        return null;
+      },
+      disposedResult: null,
+      releaseLate: (hit) => hit?.lease.release() ?? Future<void>.value(),
+    );
   }
 
   /// Reacquires a lease for an already indexed exact stable cache file.

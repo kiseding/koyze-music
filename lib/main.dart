@@ -190,8 +190,10 @@ Future<void> _bootstrapUnsafe(
         );
         disposals.register(() async => resumeSubscription.close());
 
-        // 1. 初始化自定义音源
-        await container.read(customSourceServiceProvider).init();
+        // 1. 初始化自定义音源，并在后台预热已启用脚本引擎，避免冷启动首播超时。
+        final customSourceService = container.read(customSourceServiceProvider);
+        await customSourceService.init();
+        unawaited(customSourceService.warmEnabledEngines());
 
         // 2. 初始化歌单持久化
         await container.read(playlistServiceProvider).init();
@@ -223,8 +225,7 @@ Future<void> _bootstrapUnsafe(
             .catchError((Object e) {
               debugPrint('[startup] 本地音乐索引初始化失败: $e');
             });
-        unawaited(
-          localMusicInit.then((_) async {
+        final localMusicReady = localMusicInit.then((_) async {
             try {
               final downloadService = container.read(downloadServiceProvider);
               final downloadDir = downloadService.downloadDirectory;
@@ -325,8 +326,8 @@ Future<void> _bootstrapUnsafe(
             } catch (error) {
               debugPrint('[startup] 关联下载目录失败: $error');
             }
-          }),
-        );
+          });
+        unawaited(localMusicReady);
 
         // 播放缓存与 URL 解析管线：音源服务与播放缓存接进
         // AudioHandler 和下载服务，常听预缓存复用同一条解析链
@@ -346,6 +347,7 @@ Future<void> _bootstrapUnsafe(
           restorePlaybackSession(
             container: container,
             autoplay: preferences.getBool('auto_resume_playback') ?? false,
+            waitForLocalLibrary: localMusicReady,
           ).catchError((Object e) {
             debugPrint('[startup] 恢复播放会话失败: $e');
           }),
