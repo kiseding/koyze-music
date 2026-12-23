@@ -513,41 +513,18 @@ CustomTransitionPage<Object?> expandablePage(
                 ? secondaryCurved.value.clamp(0.0, 1.0)
                 : 0.0;
             final inFlight = t > 0.0001 && t < 0.9999;
-            final dismissing = animation.status == AnimationStatus.reverse;
-            final dismissT = dismissing ? (1 - t).clamp(0.0, 1.0) : 0.0;
-            Widget content = inFlight
+            final cornerRadius = _closingScreenCornerRadius(context);
+            final Widget content = inFlight
                 ? _buildSlideEdgeChrome(
                     context,
                     edgeAlpha: (t * 2.2).clamp(0.0, 1.0) *
                         ((1 - t) * 4.0).clamp(0.0, 1.0),
-                    child: child!,
-                  )
-                : child!;
-            if (dismissT > 0.0001) {
-              final scale = 1 - 0.10 * dismissT;
-              final cornerRadius = _closingScreenCornerRadius(context);
-              final statusBarTop = MediaQuery.viewPaddingOf(context).top;
-              final clipTop =
-                  statusBarTop * (dismissT * 6.0).clamp(0.0, 1.0);
-              content = Opacity(
-                opacity: (1 - dismissT * 0.35).clamp(0.0, 1.0),
-                child: Transform.translate(
-                  offset: Offset(0, 12 * dismissT),
-                  child: Transform.scale(
-                    scale: scale,
-                    alignment: Alignment.center,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(cornerRadius),
-                      clipper: _ClosingPageRRectClipper(
-                        topInset: clipTop,
-                        radius: cornerRadius,
-                      ),
-                      child: content,
+                      child: child!,
                     ),
-                  ),
-                ),
-              );
-            }
+                  )
+                : child!;
             final dx = (1 - t) - 0.18 * sec;
             if (dx.abs() <= 0.0001) return content;
             return FractionalTranslation(
@@ -1121,33 +1098,23 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
     // 透明路由（卡片展开/播放器）必须只走内层矩形 morph 一套进度，
     // 避免外层 translate/scale 与内层裁剪互相打架。
     final cardMorph = !opaqueRoute;
-    final dragT = width > 0 ? (_drag / width).clamp(0.0, 1.0) : 0.0;
     final cornerRadius = _closingScreenCornerRadius(context);
-    final statusBarTop = MediaQuery.viewPaddingOf(context).top;
-    final clipTop = statusBarTop * (dragT * 6.0).clamp(0.0, 1.0);
     final page = cardMorph
         ? widget.child
-        : _drag > 0.5
-        ? Transform.translate(
-            offset: Offset(_drag, 12 * dragT),
-            child: Transform.scale(
-              scale: 1 - 0.10 * dragT,
-              alignment: Alignment.center,
-              child: _buildSlideEdgeChrome(
-                context,
-                edgeAlpha: (1 - dragT).clamp(0.0, 1.0),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(cornerRadius),
-                  clipper: _ClosingPageRRectClipper(
-                    topInset: clipTop,
-                    radius: cornerRadius,
-                  ),
-                  child: widget.child,
-                ),
-              ),
-            ),
-          )
-        : widget.child;
+        : Transform.translate(
+            offset: Offset(_drag, 0),
+            child: _drag > 0.5
+                ? _buildSlideEdgeChrome(
+                    context,
+                    edgeAlpha:
+                        (1 - (_drag / (width > 0 ? width : 1))).clamp(0.0, 1.0),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(cornerRadius),
+                      child: widget.child,
+                    ),
+                  )
+                : widget.child,
+          );
     return Stack(
       fit: StackFit.expand,
       children: [
