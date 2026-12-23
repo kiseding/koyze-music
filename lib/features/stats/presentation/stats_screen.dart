@@ -50,9 +50,6 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   Widget build(BuildContext context) {
     final store = ref.read(playHistoryStoreProvider);
     final media = MediaQuery.of(context);
-    final topInset = media.padding.top > media.viewPadding.top
-        ? media.padding.top
-        : media.viewPadding.top;
     // 底部不裁：正文一直画到屏幕下缘，最后一格下方由滚动视图自己补这段
     // inset。用 SafeArea 截断会在 home indicator 位置留下一条空白带，滑到底
     // 就很明显；空态是 Center，从整个屏幕算中心正好居中，不用补偿。
@@ -69,7 +66,6 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(
         title: S.of(context).listeningStats,
-        showGlassBackground: false,
         actions: [
           if (store.entries.isNotEmpty)
             FxIconButton(
@@ -161,17 +157,6 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                         ),
                       ),
                     ),
-            ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: topInset + koyzeToolbarHeight,
-              child: IgnorePointer(
-                child: GradientAppBarBackground(
-                  background: koyzeAppBarBackground(bodyContext),
-                ),
-              ),
             ),
           ],
         ),
