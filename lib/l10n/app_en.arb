@@ -459,7 +459,7 @@
   "unavailableOnPlatform": "Not available on this platform",
   "gainDb": "Gain (dB)",
   "enableEqualizerToAdjust": "Turn the equalizer on to adjust",
-  "bandsPending": "Player not connected. Showing a typical 5-band layout until playback starts.",
+  "bandsPending": "Player not connected. Showing a typical 10-band layout until playback starts.",
   "localMusicSettings": "Local music",
   "rescan": "Scan again",
   "rescanEntryTitle": "Refresh and match",

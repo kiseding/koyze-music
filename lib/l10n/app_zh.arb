@@ -451,7 +451,7 @@
   "unavailableOnPlatform": "当前平台不可用",
   "gainDb": "增益（dB）",
   "enableEqualizerToAdjust": "开启均衡器后可调节",
-  "bandsPending": "播放器尚未连接，暂按常见 5 段展示；开始播放后会自动读取设备频段",
+  "bandsPending": "播放器尚未连接，暂按常见 10 段展示；开始播放后会自动读取设备频段",
   "localMusicSettings": "本地音乐设置",
   "rescan": "重新扫描",
   "rescanEntryTitle": "刷新并刮削",

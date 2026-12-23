@@ -1343,7 +1343,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bandsPending =>
-      'Player not connected. Showing a typical 5-band layout until playback starts.';
+      'Player not connected. Showing a typical 10-band layout until playback starts.';
 
   @override
   String get localMusicSettings => 'Local music';

@@ -12,12 +12,24 @@ const String kAutoEqPresetId = 'autoeq';
 /// 播放器还没激活过时界面使用的兜底布局。
 ///
 /// 播放器只有在载入过音频源之后才会连上平台，此时设备真实的频段参数
-/// 还拿不到。60 / 230 / 910 / 3600 / 14000 Hz 是 Android 上最常见的 5 段
-/// 划分，增益范围取常见的 ±12 dB；真实布局到手后会立即替换。
+/// 还拿不到。32 / 64 / 125 / 250 / 500 / 1k / 2k / 4k / 8k / 16k Hz 是
+/// 标准 10 段倍频程划分（与 `kMpvEqualizerLayout` 一致），增益范围取
+/// 常见的 ±12 dB；真实布局到手后会立即替换。
 const EqualizerBandLayout kFallbackEqualizerLayout = EqualizerBandLayout(
   minDecibels: -12,
   maxDecibels: 12,
-  centerFrequencies: <double>[60, 230, 910, 3600, 14000],
+  centerFrequencies: <double>[
+    32,
+    64,
+    125,
+    250,
+    500,
+    1000,
+    2000,
+    4000,
+    8000,
+    16000,
+  ],
 );
 
 /// 均衡器设置。

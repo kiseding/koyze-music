@@ -1296,7 +1296,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get enableEqualizerToAdjust => '开启均衡器后可调节';
 
   @override
-  String get bandsPending => '播放器尚未连接，暂按常见 5 段展示；开始播放后会自动读取设备频段';
+  String get bandsPending => '播放器尚未连接，暂按常见 10 段展示；开始播放后会自动读取设备频段';
 
   @override
   String get localMusicSettings => '本地音乐设置';

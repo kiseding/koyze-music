@@ -28,7 +28,7 @@ void main() {
         ),
       ),
     });
-    final bridge = FakeEqualizerBridge(layout: fiveBandLayout);
+    final bridge = FakeEqualizerBridge(layout: tenBandLayout);
 
     final notifier = EqualizerNotifier(
       bridge: bridge,
@@ -40,10 +40,16 @@ void main() {
     expect(notifier.value.supported, isTrue);
     expect(notifier.value.settings.enabled, isTrue);
     expect(notifier.value.settings.presetId, 'bass');
-    expect(notifier.value.layout, fiveBandLayout);
-    expect(notifier.value.gains, <double>[5, 4, 0, -4, -5]);
+    expect(notifier.value.layout, tenBandLayout);
+    expect(
+      notifier.value.gains,
+      <double>[5, 4, 4, 3, 1, 0, -3, -4, -5, -5],
+    );
     expect(bridge.applies.single.enabled, isTrue);
-    expect(bridge.applies.single.gains, <double>[5, 4, 0, -4, -5]);
+    expect(
+      bridge.applies.single.gains,
+      <double>[5, 4, 4, 3, 1, 0, -3, -4, -5, -5],
+    );
   });
 
   test('没有保存过时使用默认值且不报错', () async {
@@ -64,7 +70,7 @@ void main() {
 
   test('开关与预设会写入存储', () async {
     final storage = await _storageFrom(<String, Object>{});
-    final bridge = FakeEqualizerBridge(layout: fiveBandLayout);
+    final bridge = FakeEqualizerBridge(layout: tenBandLayout);
     final notifier = EqualizerNotifier(
       bridge: bridge,
       storage: () async => storage,
@@ -79,10 +85,10 @@ void main() {
     );
     expect(saved.enabled, isTrue);
     expect(saved.presetId, 'treble');
-    // 高音增强在 5 段布局上采样出的增益。
-    expect(saved.gains, <double>[-4, -4, -1, 4, 5]);
+    // 高音增强在 10 段布局上采样出的增益。
+    expect(saved.gains, <double>[-5, -5, -4, -3, 0, 1, 3, 4, 4, 5]);
     expect(bridge.applies.last.enabled, isTrue);
-    expect(bridge.applies.last.gains, <double>[-4, -4, -1, 4, 5]);
+    expect(bridge.applies.last.gains, <double>[-5, -5, -4, -3, 0, 1, 3, 4, 4, 5]);
   });
 
   test('拖动频段会切换成自定义并保留其它频段', () async {
@@ -95,7 +101,7 @@ void main() {
         ),
       ),
     });
-    final bridge = FakeEqualizerBridge(layout: fiveBandLayout);
+    final bridge = FakeEqualizerBridge(layout: tenBandLayout);
     final notifier = EqualizerNotifier(
       bridge: bridge,
       storage: () async => storage,
@@ -106,13 +112,16 @@ void main() {
 
     expect(notifier.value.settings.isCustom, isTrue);
     expect(notifier.value.settings.presetId, kCustomPresetId);
-    expect(notifier.value.gains, <double>[5, 7.5, 0, -4, -5]);
+    expect(
+      notifier.value.gains,
+      <double>[5, 7.5, 4, 3, 1, 0, -3, -4, -5, -5],
+    );
     expect(notifier.value.settings.presetLabel, '自定义');
   });
 
   test('频段增益被夹在设备允许范围内', () async {
     final storage = await _storageFrom(<String, Object>{});
-    final bridge = FakeEqualizerBridge(layout: fiveBandLayout);
+    final bridge = FakeEqualizerBridge(layout: tenBandLayout);
     final notifier = EqualizerNotifier(
       bridge: bridge,
       storage: () async => storage,
@@ -120,14 +129,14 @@ void main() {
     await notifier.restored;
 
     await notifier.setBandGain(0, 999);
-    expect(notifier.value.gains[0], fiveBandLayout.maxDecibels);
+    expect(notifier.value.gains[0], tenBandLayout.maxDecibels);
 
     await notifier.setBandGain(0, -999);
-    expect(notifier.value.gains[0], fiveBandLayout.minDecibels);
+    expect(notifier.value.gains[0], tenBandLayout.minDecibels);
 
     // 越界索引直接忽略。
-    await notifier.setBandGain(9, 3);
-    expect(notifier.value.gains[0], fiveBandLayout.minDecibels);
+    await notifier.setBandGain(10, 3);
+    expect(notifier.value.gains[0], tenBandLayout.minDecibels);
   });
 
   test('重置回到原声但保留总开关', () async {
@@ -136,11 +145,11 @@ void main() {
         const EqualizerSettings(
           enabled: true,
           presetId: 'rock',
-          gains: <double>[4, 2, -1, 2, 3],
+          gains: <double>[5, 4, 2, 0, -4, -5, -1, 2, 0, -3],
         ),
       ),
     });
-    final bridge = FakeEqualizerBridge(layout: fiveBandLayout);
+    final bridge = FakeEqualizerBridge(layout: tenBandLayout);
     final notifier = EqualizerNotifier(
       bridge: bridge,
       storage: () async => storage,
@@ -150,7 +159,7 @@ void main() {
     await notifier.resetToFlat();
 
     expect(notifier.value.settings.presetId, kDefaultPresetId);
-    expect(notifier.value.gains, List<double>.filled(5, 0));
+    expect(notifier.value.gains, List<double>.filled(10, 0));
     expect(notifier.value.settings.enabled, isTrue);
   });
 
@@ -170,16 +179,17 @@ void main() {
     expect(notifier.value.layoutReady, isFalse);
     expect(notifier.value.effectiveLayout, kFallbackEqualizerLayout);
     expect(notifier.value.gains.length, kFallbackEqualizerLayout.bandCount);
+    expect(notifier.value.gains.length, 10);
 
     // 播放器激活后拿到真实布局：段数不同，增益按预设曲线重新采样。
-    bridge.layout = tenBandLayout;
+    bridge.layout = fiveBandLayout;
     await notifier.refreshLayout();
 
     expect(notifier.value.layoutReady, isTrue);
-    expect(notifier.value.effectiveLayout, tenBandLayout);
-    expect(notifier.value.gains.length, 10);
-    // 十段布局下「低音增强」首段抬到 4.6 dB（五段时是 5 dB）。
-    expect(notifier.value.gains.first, closeTo(4.6, 0.5));
+    expect(notifier.value.effectiveLayout, fiveBandLayout);
+    expect(notifier.value.gains.length, 5);
+    // 五段布局下「低音增强」首段采样到约 4.4 dB（十段时是 5 dB）。
+    expect(notifier.value.gains.first, closeTo(4.4, 0.5));
   });
 
   test('平台不支持时不施加但仍保留设置', () async {

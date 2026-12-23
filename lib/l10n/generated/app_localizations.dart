@@ -2615,7 +2615,7 @@ abstract class AppLocalizations {
   /// No description provided for @bandsPending.
   ///
   /// In en, this message translates to:
-  /// **'Player not connected. Showing a typical 5-band layout until playback starts.'**
+  /// **'Player not connected. Showing a typical 10-band layout until playback starts.'**
   String get bandsPending;
 
   /// No description provided for @localMusicSettings.

@@ -71,18 +71,24 @@ class EqualizerPreset {
 /// 2. 每条曲线的**形状必须明显不同**，不能只差一个整体抬高。相邻预设的
 ///    响度差在 1.9 dB 以上才听得出区别；只差一个常数位移等于没差别
 ///    （历史上「摇滚」与「电子」只差 0.30 dB，换预设毫无感觉）。
-/// 3. 峰值控制在 5 dB 以内、谷值不低于 -7 dB。五段布局的相邻段相隔约
-///    1.95 个倍频程，叠加后峰峰值可达单段的 1.3 倍，留足余量才不会削波。
+/// 3. 峰值控制在 5 dB 以内、谷值不低于 -7 dB。控制点按标准 10 段倍频程
+///    （32 Hz ~ 16 kHz）设计，既能在 10 段布局上 1:1 落盘，也能平滑插值
+///    到 5 段设备而不越界、不削波。
 const List<EqualizerPreset> equalizerPresets = <EqualizerPreset>[
   EqualizerPreset(
     id: 'flat',
     label: '原声',
     curve: <EqualizerControlPoint>[
-      EqualizerControlPoint(60, 0),
-      EqualizerControlPoint(230, 0),
-      EqualizerControlPoint(910, 0),
-      EqualizerControlPoint(3600, 0),
-      EqualizerControlPoint(14000, 0),
+      EqualizerControlPoint(32, 0),
+      EqualizerControlPoint(64, 0),
+      EqualizerControlPoint(125, 0),
+      EqualizerControlPoint(250, 0),
+      EqualizerControlPoint(500, 0),
+      EqualizerControlPoint(1000, 0),
+      EqualizerControlPoint(2000, 0),
+      EqualizerControlPoint(4000, 0),
+      EqualizerControlPoint(8000, 0),
+      EqualizerControlPoint(16000, 0),
     ],
   ),
   // 流行：低频铺底 + 中高频提亮，超高频略收（电音合成器的齿音多）。
@@ -90,37 +96,52 @@ const List<EqualizerPreset> equalizerPresets = <EqualizerPreset>[
     id: 'pop',
     label: '流行',
     curve: <EqualizerControlPoint>[
-      EqualizerControlPoint(60, 4),
-      EqualizerControlPoint(230, 2),
-      EqualizerControlPoint(910, -1),
-      EqualizerControlPoint(3600, 2),
-      EqualizerControlPoint(14000, -7),
+      EqualizerControlPoint(32, 3),
+      EqualizerControlPoint(64, 4),
+      EqualizerControlPoint(125, 3),
+      EqualizerControlPoint(250, 1),
+      EqualizerControlPoint(500, -1),
+      EqualizerControlPoint(1000, -1),
+      EqualizerControlPoint(2000, 1),
+      EqualizerControlPoint(4000, 2),
+      EqualizerControlPoint(8000, -5),
+      EqualizerControlPoint(16000, -7),
     ],
   ),
   // 摇滚：低频推进 + 中频大幅挖空（吉他/军鼓的经典「笑脸」），
-  // 与电子同为两头翘，但凹陷落在 910Hz 且幅度更深、超高频不抬。
+  // 与电子同为两头翘，但凹陷落在 500Hz~1kHz 且幅度更深、超高频不抬。
   EqualizerPreset(
     id: 'rock',
     label: '摇滚',
     curve: <EqualizerControlPoint>[
-      EqualizerControlPoint(60, 5),
-      EqualizerControlPoint(230, 1),
-      EqualizerControlPoint(910, -5),
-      EqualizerControlPoint(3600, 2),
-      EqualizerControlPoint(14000, -3),
+      EqualizerControlPoint(32, 5),
+      EqualizerControlPoint(64, 4),
+      EqualizerControlPoint(125, 2),
+      EqualizerControlPoint(250, 0),
+      EqualizerControlPoint(500, -4),
+      EqualizerControlPoint(1000, -5),
+      EqualizerControlPoint(2000, -1),
+      EqualizerControlPoint(4000, 2),
+      EqualizerControlPoint(8000, 0),
+      EqualizerControlPoint(16000, -3),
     ],
   ),
   // 爵士：低频温和、中频饱满、高频收敛，听的是铜管与人声的圆润。
-  // 唯一一条整体下坡的曲线（除单频段预设外），与流行/摇滚明显区分。
+  // 唯一一条温和下坡的曲线（除单频段预设外），与流行/摇滚明显区分。
   EqualizerPreset(
     id: 'jazz',
     label: '爵士',
     curve: <EqualizerControlPoint>[
-      EqualizerControlPoint(60, 3),
-      EqualizerControlPoint(230, 2),
-      EqualizerControlPoint(910, 0),
-      EqualizerControlPoint(3600, -1),
-      EqualizerControlPoint(14000, -4),
+      EqualizerControlPoint(32, 2),
+      EqualizerControlPoint(64, 3),
+      EqualizerControlPoint(125, 2),
+      EqualizerControlPoint(250, 2),
+      EqualizerControlPoint(500, 1),
+      EqualizerControlPoint(1000, 1),
+      EqualizerControlPoint(2000, 0),
+      EqualizerControlPoint(4000, -2),
+      EqualizerControlPoint(8000, -4),
+      EqualizerControlPoint(16000, -5),
     ],
   ),
   // 古典：一条**温和**的整段上坡。厅堂录音的低频本就偏厚，收一点更通透；
@@ -130,48 +151,68 @@ const List<EqualizerPreset> equalizerPresets = <EqualizerPreset>[
     id: 'classical',
     label: '古典',
     curve: <EqualizerControlPoint>[
-      EqualizerControlPoint(60, -3),
-      EqualizerControlPoint(230, -1),
-      EqualizerControlPoint(910, 0),
-      EqualizerControlPoint(3600, 1),
-      EqualizerControlPoint(14000, 3),
+      EqualizerControlPoint(32, -3),
+      EqualizerControlPoint(64, -3),
+      EqualizerControlPoint(125, -2),
+      EqualizerControlPoint(250, -1),
+      EqualizerControlPoint(500, 0),
+      EqualizerControlPoint(1000, 0),
+      EqualizerControlPoint(2000, 1),
+      EqualizerControlPoint(4000, 2),
+      EqualizerControlPoint(8000, 3),
+      EqualizerControlPoint(16000, 3),
     ],
   ),
   // 电子：极低频顶起、中频大幅退让、超高频再抬一档，是「两头翘」里
-  // 凹陷位置最高的一条（3600Hz），跟摇滚的 910Hz 凹陷错开。
+  // 凹陷位置最高的一条（1k~4kHz），跟摇滚的 1kHz 凹陷错开。
   EqualizerPreset(
     id: 'electronic',
     label: '电子',
     curve: <EqualizerControlPoint>[
-      EqualizerControlPoint(60, 5),
-      EqualizerControlPoint(230, 0),
-      EqualizerControlPoint(910, -4),
-      EqualizerControlPoint(3600, -3),
-      EqualizerControlPoint(14000, 2),
+      EqualizerControlPoint(32, 5),
+      EqualizerControlPoint(64, 4),
+      EqualizerControlPoint(125, 1),
+      EqualizerControlPoint(250, -1),
+      EqualizerControlPoint(500, -3),
+      EqualizerControlPoint(1000, -4),
+      EqualizerControlPoint(2000, -4),
+      EqualizerControlPoint(4000, -3),
+      EqualizerControlPoint(8000, 2),
+      EqualizerControlPoint(16000, 3),
     ],
   ),
-  // 民谣：中高频突出（原声吉他的箱体共鸣在 900Hz 附近），两端都收。
+  // 民谣：中频突出（原声吉他的箱体共鸣在 500~1000Hz 附近），两端都收。
   EqualizerPreset(
     id: 'folk',
     label: '民谣',
     curve: <EqualizerControlPoint>[
-      EqualizerControlPoint(60, -3),
-      EqualizerControlPoint(230, 1),
-      EqualizerControlPoint(910, 5),
-      EqualizerControlPoint(3600, -1),
-      EqualizerControlPoint(14000, -2),
+      EqualizerControlPoint(32, -4),
+      EqualizerControlPoint(64, -3),
+      EqualizerControlPoint(125, -1),
+      EqualizerControlPoint(250, 1),
+      EqualizerControlPoint(500, 4),
+      EqualizerControlPoint(1000, 5),
+      EqualizerControlPoint(2000, 2),
+      EqualizerControlPoint(4000, -1),
+      EqualizerControlPoint(8000, -1),
+      EqualizerControlPoint(16000, -2),
     ],
   ),
-  // 人声：中频极突出，低频与超高频同时退让，齿音不刺。
+  // 人声：中高频极突出，低频与超高频同时退让，齿音不刺。
   EqualizerPreset(
     id: 'vocal',
     label: '人声',
     curve: <EqualizerControlPoint>[
-      EqualizerControlPoint(60, -5),
-      EqualizerControlPoint(230, -3),
-      EqualizerControlPoint(910, 5),
-      EqualizerControlPoint(3600, 3),
-      EqualizerControlPoint(14000, 0),
+      EqualizerControlPoint(32, -5),
+      EqualizerControlPoint(64, -5),
+      EqualizerControlPoint(125, -4),
+      EqualizerControlPoint(250, -2),
+      EqualizerControlPoint(500, 2),
+      EqualizerControlPoint(1000, 5),
+      EqualizerControlPoint(2000, 5),
+      EqualizerControlPoint(4000, 3),
+      EqualizerControlPoint(8000, 1),
+      EqualizerControlPoint(16000, 0),
     ],
   ),
   // 低音增强：一条整齐的下坡，低频全抬、高频全收。
@@ -179,11 +220,16 @@ const List<EqualizerPreset> equalizerPresets = <EqualizerPreset>[
     id: 'bass',
     label: '低音增强',
     curve: <EqualizerControlPoint>[
-      EqualizerControlPoint(60, 5),
-      EqualizerControlPoint(230, 4),
-      EqualizerControlPoint(910, 0),
-      EqualizerControlPoint(3600, -4),
-      EqualizerControlPoint(14000, -5),
+      EqualizerControlPoint(32, 5),
+      EqualizerControlPoint(64, 4),
+      EqualizerControlPoint(125, 4),
+      EqualizerControlPoint(250, 3),
+      EqualizerControlPoint(500, 1),
+      EqualizerControlPoint(1000, 0),
+      EqualizerControlPoint(2000, -3),
+      EqualizerControlPoint(4000, -4),
+      EqualizerControlPoint(8000, -5),
+      EqualizerControlPoint(16000, -5),
     ],
   ),
   // 高音增强：低音增强的镜像，一条整齐的上坡。
@@ -191,11 +237,16 @@ const List<EqualizerPreset> equalizerPresets = <EqualizerPreset>[
     id: 'treble',
     label: '高音增强',
     curve: <EqualizerControlPoint>[
-      EqualizerControlPoint(60, -4),
-      EqualizerControlPoint(230, -4),
-      EqualizerControlPoint(910, -1),
-      EqualizerControlPoint(3600, 4),
-      EqualizerControlPoint(14000, 5),
+      EqualizerControlPoint(32, -5),
+      EqualizerControlPoint(64, -5),
+      EqualizerControlPoint(125, -4),
+      EqualizerControlPoint(250, -3),
+      EqualizerControlPoint(500, 0),
+      EqualizerControlPoint(1000, 1),
+      EqualizerControlPoint(2000, 3),
+      EqualizerControlPoint(4000, 4),
+      EqualizerControlPoint(8000, 4),
+      EqualizerControlPoint(16000, 5),
     ],
   ),
 ];

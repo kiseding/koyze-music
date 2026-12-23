@@ -8,7 +8,7 @@ import '../logging/app_log.dart';
 import 'equalizer_bridge.dart';
 import 'mpv_engine.dart';
 
-/// mpv 侧均衡器的频段布局。
+/// mpv 侧均衡器的频段布局（标准十段倍频程：32 Hz ~ 16 kHz）。
 ///
 /// 与 `kFallbackEqualizerLayout` 取值一致：用户已经保存的自定义曲线是
 /// 按这套频段写下来的，换一套中心频率会让旧数据整体错位。改这里必须
@@ -16,7 +16,18 @@ import 'mpv_engine.dart';
 const EqualizerBandLayout kMpvEqualizerLayout = EqualizerBandLayout(
   minDecibels: -12,
   maxDecibels: 12,
-  centerFrequencies: <double>[60, 230, 910, 3600, 14000],
+  centerFrequencies: <double>[
+    32,
+    64,
+    125,
+    250,
+    500,
+    1000,
+    2000,
+    4000,
+    8000,
+    16000,
+  ],
 );
 
 /// 带宽上下限（倍频程）。
@@ -74,7 +85,7 @@ double mpvEqualizerBandWidthOctaves(
 /// 「均衡器没反应」而不是报错，靠肉眼很难发现。
 ///
 /// 关掉、或者所有增益都贴着 0 dB（±0.05 以内）时返回空列表——不挂滤镜
-/// 可以省掉每帧五次双二阶滤波的开销，听感完全一样。
+/// 可以省掉每帧多次双二阶滤波的开销，听感完全一样。
 List<String> buildMpvEqualizerFilters({
   required bool enabled,
   required List<double> gains,
@@ -276,7 +287,7 @@ class MpvEqualizerBridge implements EqualizerBridge {
 
   Future<void> _applyDesired() async {
     if (_disposed) return;
-    // AutoEQ 走参数均衡：原始滤波器逐个下发，不经过 5 段采样。
+    // AutoEQ 走参数均衡：原始滤波器逐个下发，不经过固定频段采样。
     // 其它预设/自定义曲线仍走固定频段，因为它们的语义就是「几个频段的
     // 增益」，没有 Q 值可保留。
     final filters = _desiredBiquads.isNotEmpty

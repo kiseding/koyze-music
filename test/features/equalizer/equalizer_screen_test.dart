@@ -81,11 +81,11 @@ void main() {
   testWidgets('支持的平台渲染全部预设与频段滑块', (tester) async {
     final storage = await _freshStorage();
     await tester.pumpWidget(
-      _app(FakeEqualizerBridge(layout: fiveBandLayout), storage),
+      _app(FakeEqualizerBridge(layout: tenBandLayout), storage),
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(CupertinoSlider), findsNWidgets(5));
+    expect(find.byType(CupertinoSlider), findsNWidgets(10));
     for (final preset in equalizerPresets) {
       expect(find.text(_englishPreset(preset.id)), findsOneWidget);
     }
@@ -93,12 +93,12 @@ void main() {
     // 关闭状态下滑块不可拖动。
     expect(tester.widget<CupertinoSlider>(find.byType(CupertinoSlider).first).onChanged, isNull);
     expect(find.text('Turn the equalizer on to adjust'), findsOneWidget);
-    expect(find.textContaining('Device bands: 5'), findsOneWidget);
+    expect(find.textContaining('Device bands: 10'), findsOneWidget);
   });
 
   testWidgets('开启开关后滑块可拖动，选预设会推给音频层', (tester) async {
     final storage = await _freshStorage();
-    final bridge = FakeEqualizerBridge(layout: fiveBandLayout);
+    final bridge = FakeEqualizerBridge(layout: tenBandLayout);
     await tester.pumpWidget(_app(bridge, storage));
     await tester.pumpAndSettle();
 
@@ -114,9 +114,12 @@ void main() {
     await tester.tap(find.text('Bass boost'));
     await tester.pumpAndSettle();
 
-    expect(bridge.applies.last.gains, <double>[5, 4, 0, -4, -5]);
+    expect(
+      bridge.applies.last.gains,
+      <double>[5, 4, 4, 3, 1, 0, -3, -4, -5, -5],
+    );
     expect(find.text('+5'), findsOneWidget);
-    expect(find.text('+4'), findsOneWidget);
+    expect(find.text('+4'), findsNWidgets(2));
     // 预设选择已落盘。
     expect(
       EqualizerSettings.fromJson(
@@ -131,10 +134,10 @@ void main() {
       const EqualizerSettings(
         enabled: true,
         presetId: 'flat',
-        gains: <double>[0, 0, 0, 0, 0],
+        gains: <double>[0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       ),
     );
-    final bridge = FakeEqualizerBridge(layout: fiveBandLayout);
+    final bridge = FakeEqualizerBridge(layout: tenBandLayout);
     await tester.pumpWidget(_app(bridge, storage));
     await tester.pumpAndSettle();
 
@@ -173,10 +176,10 @@ void main() {
       const EqualizerSettings(
         enabled: true,
         presetId: 'rock',
-        gains: <double>[4, 2, -1, 2, 3],
+        gains: <double>[5, 4, 2, 0, -4, -5, -1, 2, 0, -3],
       ),
     );
-    final bridge = FakeEqualizerBridge(layout: fiveBandLayout);
+    final bridge = FakeEqualizerBridge(layout: tenBandLayout);
     await tester.pumpWidget(_app(bridge, storage));
     await tester.pumpAndSettle();
 
@@ -189,21 +192,21 @@ void main() {
       storage.getJson(equalizerSettingsStorageKey)!,
     );
     expect(saved.presetId, kDefaultPresetId);
-    expect(saved.gains, List<double>.filled(5, 0));
-    expect(bridge.applies.last.gains, List<double>.filled(5, 0));
+    expect(saved.gains, List<double>.filled(10, 0));
+    expect(bridge.applies.last.gains, List<double>.filled(10, 0));
   });
 
-  testWidgets('10 段设备按真实段数渲染', (tester) async {
+  testWidgets('5 段设备按真实段数渲染', (tester) async {
     final storage = await _storageSeeded(
       const EqualizerSettings(enabled: true, presetId: 'treble'),
     );
     await tester.pumpWidget(
-      _app(FakeEqualizerBridge(layout: tenBandLayout), storage),
+      _app(FakeEqualizerBridge(layout: fiveBandLayout), storage),
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(CupertinoSlider), findsNWidgets(10));
-    expect(find.textContaining('Device bands: 10'), findsOneWidget);
+    expect(find.byType(CupertinoSlider), findsNWidgets(5));
+    expect(find.textContaining('Device bands: 5'), findsOneWidget);
   });
 
   testWidgets('交叉馈送 / 响度 / 限幅都在这一页，且各自判断能力', (tester) async {
@@ -260,7 +263,7 @@ void main() {
     final storage = await _freshStorage();
     await tester.pumpWidget(
       _appWithCapabilities(
-        FakeEqualizerBridge(layout: fiveBandLayout),
+        FakeEqualizerBridge(layout: tenBandLayout),
         storage,
       ),
     );
@@ -269,7 +272,7 @@ void main() {
     expect(find.text('Audio enhancement'), findsNothing);
     expect(find.text('Crossfeed'), findsNothing);
     // 均衡器本身仍可用：能力判断是各自独立的，不是整页一刀切。
-    expect(find.byType(CupertinoSlider), findsNWidgets(5));
+    expect(find.byType(CupertinoSlider), findsNWidgets(10));
   });
 
   testWidgets('均衡器不可用不影响音频增强：它们是各自的能力', (tester) async {

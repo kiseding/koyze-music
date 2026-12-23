@@ -368,7 +368,7 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
 
   /// 参数化 AutoEQ 的信息卡。
   ///
-  /// 每个滤波器按原样下发，滑块就失去了意义——那五个频段不再对应任何真实
+  /// 每个滤波器按原样下发，滑块就失去了意义——固定频段不再对应任何真实
   /// 的滤波器，拖动只会覆盖掉刚导入的曲线。所以这里换成一张说明卡加一个
   /// Preamp 调节，而不是继续画一排会骗人的滑块。
   Widget _buildParametricCard(BuildContext context, EqualizerState state) {
