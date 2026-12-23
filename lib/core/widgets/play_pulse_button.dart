@@ -219,12 +219,23 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
                 child: child,
               ),
             ),
-            child: Icon(
-              widget.isPlaying ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
-              key: ValueKey<bool>(widget.isPlaying),
-              size: widget.iconSize,
-              color: fg,
-            ),
+            child: widget.isPlaying
+                ? Icon(
+                    CupertinoIcons.pause_fill,
+                    key: const ValueKey<bool>(true),
+                    size: widget.iconSize,
+                    color: fg,
+                  )
+                : Transform.translate(
+                    key: const ValueKey<bool>(false),
+                    // 播放三角形重心偏左，在圆形按钮内向右微调以视觉居中。
+                    offset: Offset(widget.iconSize * 0.09, 0),
+                    child: Icon(
+                      CupertinoIcons.play_fill,
+                      size: widget.iconSize,
+                      color: fg,
+                    ),
+                  ),
           ),
         ),
       ),

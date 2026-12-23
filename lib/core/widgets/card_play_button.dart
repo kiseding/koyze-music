@@ -66,6 +66,18 @@ class _CardPlayButtonState extends State<CardPlayButton>
     super.dispose();
   }
 
+  Widget _opticallyCenteredIcon(Widget icon) {
+    if (icon is Icon && icon.icon == CupertinoIcons.play_fill) {
+      final size = icon.size ?? widget.size * 0.5;
+      return Transform.translate(
+        // 播放三角形重心偏左，在圆形按钮内向右微调以视觉居中。
+        offset: Offset(size * 0.09, 0),
+        child: icon,
+      );
+    }
+    return icon;
+  }
+
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
@@ -131,7 +143,9 @@ class _CardPlayButtonState extends State<CardPlayButton>
                               ]
                             : null,
                       ),
-                      child: Center(child: widget.icon),
+                      child: Center(
+                        child: _opticallyCenteredIcon(widget.icon),
+                      ),
                     ),
                   ),
                 ],
