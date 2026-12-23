@@ -1837,6 +1837,12 @@ class CustomSourceEngine {
     return '${uri.scheme}://${uri.host}${uri.path}';
   }
 
+  /// 停用当前音源会话：取消在途 HTTP/回调并重置就绪状态，但不销毁底层
+  /// QuickJS/JSC runtime（避免切换音源时触发 native `JS_FreeRuntime` 闪退）。
+  void deactivate([String reason = 'Source disabled']) {
+    _invalidateSession(reason);
+  }
+
   void dispose() {
     _invalidateSession('Source disposed');
     _eventController.close();

@@ -102,9 +102,7 @@ class CustomSourceService {
       StreamController<int>.broadcast(sync: true);
   final StreamController<Map<String, CustomSourceInitState>>
   _initStateController =
-      StreamController<Map<String, CustomSourceInitState>>.broadcast(
-        sync: true,
-      );
+      StreamController<Map<String, CustomSourceInitState>>.broadcast();
   final SourceRequestSandbox _importSandbox;
   final StorageLoader? _storageLoader;
   final DateTime Function() _clock;
@@ -381,22 +379,28 @@ class CustomSourceService {
         .where((source) => source.isEnabled)
         .map((source) => source.id)
         .toSet();
+    final deactivatedIds = <String>{};
     await _mutate<void>((current) {
-      final invalidated = <String>{};
       final curIndex = current.indexWhere((source) => source.id == id);
       if (curIndex >= 0) {
         for (int i = 0; i < current.length; i++) {
           if (i == curIndex) {
             current[i] = current[i].copyWith(isEnabled: willEnable);
-            if (!willEnable) invalidated.add(current[i].id);
+            if (!willEnable) deactivatedIds.add(current[i].id);
           } else if (willEnable) {
-            if (current[i].isEnabled) invalidated.add(current[i].id);
+            if (current[i].isEnabled) deactivatedIds.add(current[i].id);
             current[i] = current[i].copyWith(isEnabled: false);
           }
         }
       }
-      return _SourceMutation(current, null, invalidateEngines: invalidated);
+      // 切换/停用源时不销毁底层 JS runtime（flutter_js QuickJS 在存在残留引用时
+      // 调用 dispose 会触发 native JS_FreeRuntime 断言闪退），仅停用会话并清理状态。
+      return _SourceMutation(current, null);
     });
+    for (final deactivatedId in deactivatedIds) {
+      _engines[deactivatedId]?.deactivate();
+      _setInitState(deactivatedId, null);
+    }
     // 启用时立即初始化引擎（真实加载脚本并注册 handler），
     // 而不是等到第一次请求才懒加载。
     if (willEnable) {
@@ -431,8 +435,9 @@ class CustomSourceService {
             isEnabled: previouslyEnabled.contains(current[i].id),
           );
         }
-        return _SourceMutation(current, null, invalidateEngines: {id});
+        return _SourceMutation(current, null);
       });
+      _engines[id]?.deactivate('Initialization failed');
       _setInitState(id, CustomSourceInitState.failed(failureReason));
       return false;
     }
