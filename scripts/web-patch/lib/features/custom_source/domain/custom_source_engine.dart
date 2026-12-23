@@ -113,6 +113,11 @@ class CustomSourceEngine {
     }
   }
 
+  void deactivate([String reason = 'Source disabled']) {
+    _currentSource = null;
+    _capabilities = LxSourceCapabilities.fromInitData(null);
+  }
+
   void dispose() {
     _disposed = true;
     unawaited(_events.close());

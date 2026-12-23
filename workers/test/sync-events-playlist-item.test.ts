@@ -46,7 +46,7 @@ describe('sync-events playlist_item.add', () => {
 
     expect(result).toEqual({ acceptedEventIds: ['evt-add-1'], cursor: 42 });
     const insertCall = calls.find((entry) =>
-      entry.sql.includes('INSERT INTO playlist_songs'),
+      entry.sql.includes('INSERT OR IGNORE INTO playlist_songs'),
     );
     expect(insertCall).toBeDefined();
     expect(insertCall!.args[0]).toBe('pl-abc');
