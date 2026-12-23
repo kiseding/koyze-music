@@ -1335,6 +1335,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
         // 弹窗已经消失，退场只平移全屏窗口。沿用展开时的子树，取消侧滑时
         // 页面里的滚动位置、输入焦点等状态也能保留。
         final sliding = widget.slideOut && dismissing;
+        final statusBarTop = MediaQuery.viewPaddingOf(context).top;
         final double t;
         final Rect currentRect;
         if (sliding) {
@@ -1348,10 +1349,22 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
           t = gestureDriven
               ? progress.value.clamp(0.0, 1.0)
               : (1 - widget.animation.value).clamp(0.0, 1.0);
-          // 跟手期间从手指所在位置收拢，最终落回源卡片。
-          final pageRect = dragActive && !locked
-              ? targetRect.shift(Offset(offset.value, 0))
-              : targetRect;
+          // 跟手期间也同步缩小页面宽度与高度，确保四角与缩放效果立即可见，
+          // 不会把右侧顶出屏幕外只剩横向平推。
+          final Rect pageRect;
+          if (dragActive && !locked) {
+            final dragScale = 1 - 0.14 * t;
+            final w = targetRect.width * dragScale;
+            final h = (targetRect.height - statusBarTop) * dragScale;
+            pageRect = Rect.fromLTWH(
+              offset.value,
+              statusBarTop + 12 * t,
+              w,
+              h,
+            );
+          } else {
+            pageRect = targetRect;
+          }
           currentRect = Rect.lerp(sourceRect, pageRect, 1 - t)!;
         }
         // 有快照时保留到路由结束，和真实落点同帧交接。不按几何容差
@@ -1387,8 +1400,18 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             : !dismissing && widget.sourceSnapshot != null
             ? ((t - 0.8) / 0.2).clamp(0.0, 1.0)
             : 0.0;
-        // 全屏时与根 Tab 一样铺到屏幕四角；只有缩回卡片的途中需要圆角。
-        final radius = 18.0 * t;
+        // 全屏时铺满四角；关闭时立即匹配设备物理圆角（至少 kMinClosingCornerRadius），
+        // 避免无圆角设备显示直角或刚起手时四角发尖。
+        final screenRadius = _closingScreenCornerRadius(context);
+        final radius = t <= 0.0001
+            ? 0.0
+            : dismissing
+            ? screenRadius
+            : 18.0 * t;
+        // 关闭时把顶部状态栏空白裁掉，让标题栏紧贴缩放窗口顶缘，不带一块空额头。
+        final trimStatusBar = dismissing && !sliding
+            ? statusBarTop * (t * 4.0).clamp(0.0, 1.0)
+            : 0.0;
         // 收拢页先在自己的画布上完成玻璃采样，再把整个画面淡出。
         // 否则子页面的 BackdropFilter 可能读到下层已绘制的 Tab 栏底缘。
         // 真正落点的快照单独绘制，不进入这张供玻璃采样的画布。
@@ -1458,10 +1481,13 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
                           child: Transform.scale(
                             alignment: Alignment.topCenter,
                             scale: currentRect.width / targetRect.width,
-                            child: SizedBox(
-                              width: targetRect.width,
-                              height: targetRect.height,
-                              child: child,
+                            child: Transform.translate(
+                              offset: Offset(0, -trimStatusBar),
+                              child: SizedBox(
+                                width: targetRect.width,
+                                height: targetRect.height,
+                                child: child,
+                              ),
                             ),
                           ),
                         ),
