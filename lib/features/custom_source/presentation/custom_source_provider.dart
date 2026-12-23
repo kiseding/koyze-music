@@ -16,6 +16,23 @@ final customSourceRevisionProvider = StreamProvider<int>((ref) {
   return ref.watch(customSourceServiceProvider).revisionStream;
 });
 
+final customSourceInitStatesProvider =
+    NotifierProvider<
+      CustomSourceInitStatesNotifier,
+      Map<String, CustomSourceInitState>
+    >(CustomSourceInitStatesNotifier.new);
+
+class CustomSourceInitStatesNotifier
+    extends Notifier<Map<String, CustomSourceInitState>> {
+  @override
+  Map<String, CustomSourceInitState> build() {
+    final service = ref.watch(customSourceServiceProvider);
+    final sub = service.initStatesStream.listen((next) => state = next);
+    ref.onDispose(sub.cancel);
+    return service.initStates;
+  }
+}
+
 final customSourcesProvider =
     NotifierProvider<CustomSourcesNotifier, List<CustomSource>>(
       CustomSourcesNotifier.new,

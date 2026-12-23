@@ -8,6 +8,7 @@ import '../../../core/io/bounded_input.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/platform/app_clipboard.dart';
 import '../../../core/platform/save_file_target.dart';
+import '../../../core/music_source/platform/imported_platform_store.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
@@ -156,11 +157,103 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
     );
   }
 
+  Widget _buildInitStatusLine(
+    BuildContext context,
+    CustomSource source,
+    CustomSourceInitState? initState,
+    bool isInitializingLocal,
+  ) {
+    final s = S.of(context);
+    final status = isInitializingLocal
+        ? CustomSourceInitStatus.initializing
+        : (initState?.status ?? CustomSourceInitStatus.idle);
+    if (status == CustomSourceInitStatus.idle && !source.isEnabled) {
+      return const SizedBox.shrink();
+    }
+
+    String platformLabel(String id) {
+      final api = ImportedPlatformRegistry.get(id)?.api;
+      if (api != null && api.shortName.trim().isNotEmpty) {
+        return api.shortName.trim();
+      }
+      if (api != null && api.name.trim().isNotEmpty) {
+        return api.name.trim();
+      }
+      return id.toUpperCase();
+    }
+
+    final Widget leading;
+    final String text;
+    final Color color;
+    switch (status) {
+      case CustomSourceInitStatus.initializing:
+        leading = const SizedBox(
+          width: 11,
+          height: 11,
+          child: AppLoadingIndicator(strokeWidth: 1.6),
+        );
+        text = s.en ? 'Initializing…' : '初始化中…';
+        color = AppColors.accentTextOf(context);
+      case CustomSourceInitStatus.ready:
+        if (!source.isEnabled) return const SizedBox.shrink();
+        final platforms = initState?.platforms ?? const <String>[];
+        final platformSummary = platforms.isEmpty
+            ? ''
+            : ' · ${platforms.map(platformLabel).join(' / ')}';
+        leading = const Icon(
+          CupertinoIcons.checkmark_circle_fill,
+          size: 13,
+          color: CupertinoColors.systemGreen,
+        );
+        text = (s.en ? 'Initialized' : '初始化成功') + platformSummary;
+        color = AppColors.secondaryText(context);
+      case CustomSourceInitStatus.failed:
+        leading = const Icon(
+          CupertinoIcons.exclamationmark_circle_fill,
+          size: 13,
+          color: AppColors.error,
+        );
+        text = s.en ? 'Initialization failed' : '初始化失败';
+        color = AppColors.error;
+      case CustomSourceInitStatus.idle:
+        leading = Icon(
+          CupertinoIcons.clock,
+          size: 12,
+          color: AppColors.mutedText(context),
+        );
+        text = s.en ? 'Pending initialization' : '待初始化';
+        color = AppColors.mutedText(context);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          leading,
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSourceItem(
     BuildContext context,
     WidgetRef ref,
     CustomSource source,
   ) {
+    final initStates = ref.watch(customSourceInitStatesProvider);
+    final initState = initStates[source.id];
+    final isInitializing =
+        _initializingSources.contains(source.id) ||
+        initState?.status == CustomSourceInitStatus.initializing;
     final metaParts = <String>[
       if (source.version.isNotEmpty) 'v${source.version}',
       if (source.author.trim().isNotEmpty) source.author.trim(),
@@ -211,13 +304,20 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                           ),
                         ),
                       ],
+                      if (!source.needsDownload)
+                        _buildInitStatusLine(
+                          context,
+                          source,
+                          initState,
+                          isInitializing,
+                        ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
                 if (source.needsDownload)
                   const Icon(CupertinoIcons.cloud_download)
-                else if (_initializingSources.contains(source.id))
+                else if (isInitializing)
                   const SizedBox(
                     width: 59,
                     height: 32,
@@ -248,10 +348,18 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                           );
                         }
                       }
-                      if (!ok && context.mounted) {
+                      if (!context.mounted) return;
+                      if (!ok) {
                         showAppNotification(
                           S.of(context).sourceInitFailed(source.name),
                           type: AppNotificationType.error,
+                        );
+                      } else if (value) {
+                        final s = S.of(context);
+                        showAppNotification(
+                          s.en
+                              ? '${source.name} initialized'
+                              : '${source.name} 初始化成功',
                         );
                       }
                     },

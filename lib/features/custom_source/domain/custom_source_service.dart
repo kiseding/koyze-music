@@ -12,6 +12,32 @@ import '../domain/source_script_safety.dart' as script_safety;
 import '../domain/source_script_validation.dart';
 import '../../player/domain/music_item.dart';
 
+enum CustomSourceInitStatus { idle, initializing, ready, failed }
+
+final class CustomSourceInitState {
+  const CustomSourceInitState._({
+    required this.status,
+    this.platforms = const <String>[],
+    this.error,
+  });
+
+  const CustomSourceInitState.idle() : this._(status: CustomSourceInitStatus.idle);
+
+  const CustomSourceInitState.initializing()
+    : this._(status: CustomSourceInitStatus.initializing);
+
+  const CustomSourceInitState.ready({
+    List<String> platforms = const <String>[],
+  }) : this._(status: CustomSourceInitStatus.ready, platforms: platforms);
+
+  const CustomSourceInitState.failed([String? error])
+    : this._(status: CustomSourceInitStatus.failed, error: error);
+
+  final CustomSourceInitStatus status;
+  final List<String> platforms;
+  final String? error;
+}
+
 final class CustomSourceImportResult {
   const CustomSourceImportResult.ok() : success = true, reason = null;
   const CustomSourceImportResult.failed(this.reason) : success = false;
@@ -71,8 +97,14 @@ class CustomSourceService {
 
   final List<CustomSource> _sources = [];
   final Map<String, CustomSourceEngine> _engines = {};
+  final Map<String, CustomSourceInitState> _initStates = {};
   final StreamController<int> _revisionController =
       StreamController<int>.broadcast(sync: true);
+  final StreamController<Map<String, CustomSourceInitState>>
+  _initStateController =
+      StreamController<Map<String, CustomSourceInitState>>.broadcast(
+        sync: true,
+      );
   final SourceRequestSandbox _importSandbox;
   final StorageLoader? _storageLoader;
   final DateTime Function() _clock;
@@ -85,7 +117,22 @@ class CustomSourceService {
   List<CustomSource> get enabledSources =>
       _sources.where((s) => s.isEnabled).toList();
   Stream<int> get revisionStream => _revisionController.stream;
+  Map<String, CustomSourceInitState> get initStates =>
+      Map.unmodifiable(_initStates);
+  Stream<Map<String, CustomSourceInitState>> get initStatesStream =>
+      _initStateController.stream;
   int _revision = 0;
+
+  void _setInitState(String id, CustomSourceInitState? state) {
+    if (state == null) {
+      if (_initStates.remove(id) == null) return;
+    } else {
+      _initStates[id] = state;
+    }
+    if (!_initStateController.isClosed) {
+      _initStateController.add(Map.unmodifiable(_initStates));
+    }
+  }
 
   Future<void> init() {
     if (_initialized) return Future.value();
@@ -249,6 +296,7 @@ class CustomSourceService {
       for (final id in mutation.invalidateEngines) {
         _engines[id]?.dispose();
         _engines.remove(id);
+        _setInitState(id, null);
       }
       return mutation.result;
     });
@@ -352,11 +400,24 @@ class CustomSourceService {
     // 启用时立即初始化引擎（真实加载脚本并注册 handler），
     // 而不是等到第一次请求才懒加载。
     if (willEnable) {
+      _setInitState(id, const CustomSourceInitState.initializing());
       final engine = _getEngine(id);
+      String? failureReason;
       try {
         final loaded = await engine.loadSource(target);
-        if (loaded) return true;
+        if (loaded) {
+          _setInitState(
+            id,
+            CustomSourceInitState.ready(
+              platforms: engine.capabilities
+                  .platformsFor('musicUrl')
+                  .toList(growable: false),
+            ),
+          );
+          return true;
+        }
       } catch (error) {
+        failureReason = error.toString();
         AppLog.instance.record(
           'custom_source',
           'initialization step failed, rolled back below: $error',
@@ -372,6 +433,7 @@ class CustomSourceService {
         }
         return _SourceMutation(current, null, invalidateEngines: {id});
       });
+      _setInitState(id, CustomSourceInitState.failed(failureReason));
       return false;
     }
     return true;
@@ -383,9 +445,27 @@ class CustomSourceService {
     await init();
     for (final source in enabledSources) {
       if (source.needsDownload || source.script.trim().isEmpty) continue;
+      _setInitState(source.id, const CustomSourceInitState.initializing());
       try {
-        await _getEngine(source.id).loadSource(source);
+        final engine = _getEngine(source.id);
+        final loaded = await engine.loadSource(source);
+        if (loaded) {
+          _setInitState(
+            source.id,
+            CustomSourceInitState.ready(
+              platforms: engine.capabilities
+                  .platformsFor('musicUrl')
+                  .toList(growable: false),
+            ),
+          );
+        } else {
+          _setInitState(source.id, const CustomSourceInitState.failed());
+        }
       } catch (error) {
+        _setInitState(
+          source.id,
+          CustomSourceInitState.failed(error.toString()),
+        );
         AppLog.instance.record(
           'custom_source',
           'warm engine failed for ${source.id}: $error',
@@ -780,6 +860,8 @@ class CustomSourceService {
       engine.dispose();
     }
     _engines.clear();
+    _initStates.clear();
+    _initStateController.close();
     _revisionController.close();
   }
 }
