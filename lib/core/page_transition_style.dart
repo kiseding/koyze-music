@@ -8,7 +8,7 @@ import 'package:flutter/cupertino.dart';
 /// 在「设置 → 外观 → 页面转场」中由用户自行选择：
 /// * [anchorShrink]：当前这套（默认预设）——窗口精确收回源矩形锚点，歌词页
 ///   收进底部迷你栏胶囊，无源矩形的普通页朝点按位置等比例缩回。
-/// * [proportionalScale]：上一版（6de198d）的等比缩放——窗口保持屏幕宽高比
+/// * [proportionalScale]：窗口保持屏幕宽高比
 ///   缩到 0.56 并淡出，不缩回源矩形。
 /// * [sheetDrop]：抽屉下沉——页面向下滑落并等比缩小，如模态抽屉下沉收起。
 /// * [fadeThrough]：景深淡出——页面轻微后退缩小并连续淡出，底层页面浮现。
@@ -38,7 +38,7 @@ enum PageTransitionStyle {
 PageTransitionStyle activePageTransitionStyle =
     PageTransitionStyle.anchorShrink;
 
-/// 上一版等比缩放退场（[PageTransitionStyle.proportionalScale]）的目标缩放系数。
+/// 等比缩放退场的目标缩放系数。
 const double kProportionalClosingMinScale = 0.56;
 
 /// 关闭圆角（与卡片转场约定一致）。

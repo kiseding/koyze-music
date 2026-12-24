@@ -119,10 +119,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageTransitionSlidePush => '经典平推';
 
   @override
-  String get pageTransitionAnchorShrinkDesc => '收回点击来源的卡片或底部迷你栏，当前这套（默认）';
+  String get pageTransitionAnchorShrinkDesc => '收回到打开页面时的卡片或底部迷你栏';
 
   @override
-  String get pageTransitionProportionalScaleDesc => '保持屏幕比例缩至中央后淡出，上一版效果';
+  String get pageTransitionProportionalScaleDesc => '保持屏幕比例缩小至中央后淡出';
 
   @override
   String get pageTransitionSheetDropDesc => '页面向下滑落并缩小，像抽屉下沉收起';

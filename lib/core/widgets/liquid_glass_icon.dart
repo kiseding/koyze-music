@@ -296,11 +296,11 @@ class _LiquidGlassIconPainter extends CustomPainter {
     // 1. 底部柔和投影，让玻璃图标浮在封面上而不是嵌在平面上。
     final shadowPaint = Paint()
       ..color = CupertinoColors.black.withValues(
-        alpha: (isDark ? 0.42 : 0.22) * alphaMul,
+        alpha: (isDark ? 0.22 : 0.10) * alphaMul,
       )
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.4);
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.4);
     canvas.save();
-    canvas.translate(0, glyphRadius * 0.11);
+    canvas.translate(0, glyphRadius * 0.045);
     canvas.drawPath(path, shadowPaint);
     canvas.restore();
 
@@ -325,9 +325,9 @@ class _LiquidGlassIconPainter extends CustomPainter {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          bright.withValues(alpha: (isDark ? 0.95 : 0.94) * alphaMul),
-          mid.withValues(alpha: (isDark ? 0.78 : 0.82) * alphaMul),
-          deep.withValues(alpha: (isDark ? 0.90 : 0.88) * alphaMul),
+          bright.withValues(alpha: (isDark ? 0.78 : 0.72) * alphaMul),
+          mid.withValues(alpha: (isDark ? 0.62 : 0.58) * alphaMul),
+          deep.withValues(alpha: (isDark ? 0.70 : 0.64) * alphaMul),
         ],
         stops: const [0.0, 0.52, 1.0],
       ).createShader(bounds);
@@ -341,7 +341,7 @@ class _LiquidGlassIconPainter extends CustomPainter {
         LinearGradient(
           colors: [
             CupertinoColors.white.withValues(alpha: 0),
-            CupertinoColors.white.withValues(alpha: 0.34 * alphaMul),
+            CupertinoColors.white.withValues(alpha: 0.13 * alphaMul),
             CupertinoColors.white.withValues(alpha: 0),
           ],
           stops: const [0.0, 0.5, 1.0],
@@ -359,7 +359,7 @@ class _LiquidGlassIconPainter extends CustomPainter {
         begin: Alignment.bottomRight,
         end: Alignment.topLeft,
         colors: [
-          CupertinoColors.black.withValues(alpha: 0.16 * alphaMul),
+          CupertinoColors.black.withValues(alpha: 0.07 * alphaMul),
           const Color(0x00000000),
         ],
         stops: const [0.0, 0.42],
@@ -370,15 +370,15 @@ class _LiquidGlassIconPainter extends CustomPainter {
     // 5. 菲涅尔亮边：左上最亮，右下柔和收边。
     final rimPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.1, glyphRadius * 0.095)
+      ..strokeWidth = math.max(0.8, glyphRadius * 0.045)
       ..strokeJoin = StrokeJoin.round
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          CupertinoColors.white.withValues(alpha: 0.96 * alphaMul),
-          CupertinoColors.white.withValues(alpha: 0.46 * alphaMul),
-          CupertinoColors.white.withValues(alpha: 0.78 * alphaMul),
+          CupertinoColors.white.withValues(alpha: 0.62 * alphaMul),
+          CupertinoColors.white.withValues(alpha: 0.20 * alphaMul),
+          CupertinoColors.white.withValues(alpha: 0.42 * alphaMul),
         ],
         stops: const [0.0, 0.5, 1.0],
       ).createShader(bounds);

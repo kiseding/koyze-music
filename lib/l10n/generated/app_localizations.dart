@@ -317,13 +317,13 @@ abstract class AppLocalizations {
   /// No description provided for @pageTransitionAnchorShrinkDesc.
   ///
   /// In en, this message translates to:
-  /// **'Shrink back into the tapped card or mini player bar (default)'**
+  /// **'Shrink back into the card or mini player bar that opened the page'**
   String get pageTransitionAnchorShrinkDesc;
 
   /// No description provided for @pageTransitionProportionalScaleDesc.
   ///
   /// In en, this message translates to:
-  /// **'Scale down proportionally toward the center and fade out'**
+  /// **'Scale down toward the center while keeping the screen proportions'**
   String get pageTransitionProportionalScaleDesc;
 
   /// No description provided for @pageTransitionSheetDropDesc.

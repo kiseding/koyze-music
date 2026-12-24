@@ -65,6 +65,7 @@ void main() {
     ]) {
       expect(find.text(label), findsWidgets);
     }
+    expect(find.textContaining('previous version'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Proportional scale').last);

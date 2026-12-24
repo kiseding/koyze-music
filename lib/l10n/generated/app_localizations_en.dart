@@ -128,11 +128,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pageTransitionAnchorShrinkDesc =>
-      'Shrink back into the tapped card or mini player bar (default)';
+      'Shrink back into the card or mini player bar that opened the page';
 
   @override
   String get pageTransitionProportionalScaleDesc =>
-      'Scale down proportionally toward the center and fade out';
+      'Scale down toward the center while keeping the screen proportions';
 
   @override
   String get pageTransitionSheetDropDesc =>

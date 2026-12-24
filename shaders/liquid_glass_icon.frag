@@ -178,7 +178,7 @@ void main() {
   // 斜向光泽带：让整块符号像抛光玻璃一样有一道掠射反光。
   vec2 q = (localPx / uDpr) / max(uGlyphRadius, 1.0);
   float sheen = smoothstep(0.24, 0.0, abs(q.x * 0.52 + q.y * 0.85 + 0.30)) *
-      0.22 * uOpacity;
+      0.10 * uOpacity;
 
   // 边缘菲涅尔亮线 + 左上主光高光 + 右下反射光（玻璃厚度的特征）。
   float fres = exp(-max(depth, 0.0) / 1.9);
@@ -192,7 +192,7 @@ void main() {
   float edgeShade = pow(bounce, 1.5) * rimBand * 0.10 * uOpacity;
 
   col = mix(col, vec3(0.0), edgeShade);
-  float highlight = clamp(fres * 0.36 + keySpec * 0.72 + bounceSpec + sheen, 0.0, 0.92);
+  float highlight = clamp(fres * 0.20 + keySpec * 0.48 + bounceSpec * 0.62 + sheen, 0.0, 0.62);
   col = mix(col, vec3(1.0), highlight);
 
   // 整体强度（禁用态降低玻璃存在感，并透出更多背景）。

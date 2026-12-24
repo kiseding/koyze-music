@@ -454,8 +454,12 @@ CustomTransitionPage<Object?> expandablePage(
                 (current?.locked ?? cardDismissLocked) ||
                 (current?.offset ?? dismissOffset).value > 0;
             if (gestureDriven) {
-              final dx = (current?.offset ?? dismissOffset).value;
-              return Transform.translate(offset: Offset(dx, 0), child: child);
+              final dismissT =
+                  ((current?.offset ?? dismissOffset).value / width).clamp(
+                    0.0,
+                    1.0,
+                  );
+              return _buildStyledOrdinaryClose(context, child!, dismissT);
             }
             if (animation.status == AnimationStatus.reverse) {
               final dismissT = (1 - curved.value).clamp(0.0, 1.0);
@@ -1131,16 +1135,9 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
     final dragT = width > 0 ? (_drag / width).clamp(0.0, 1.0) : 0.0;
     final page = cardMorph
         ? widget.child
-        : Transform.translate(
-            offset: Offset(_drag, 0),
-            child: _drag > 0.5
-                ? _buildSlideEdgeChrome(
-                    context,
-                    edgeAlpha: (1 - dragT).clamp(0.0, 1.0),
-                    child: widget.child,
-                  )
-                : widget.child,
-          );
+        : _drag > 0
+        ? _buildStyledOrdinaryClose(context, widget.child, dragT)
+        : widget.child;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1353,13 +1350,15 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             );
             currentRect = closeFrame.rect;
           } else {
-            // 手势拖拽/收拢跟手：保留横向滑动跟手与缩回源矩形的几何连续性。
-            final slideRect = targetRect.shift(Offset(offset.value, 0));
-            currentRect = Rect.lerp(
-              sourceRect,
-              dragActive && !locked ? slideRect : targetRect,
-              1 - t,
-            )!;
+            // 右滑手势用同一套预设几何实时跟手；松手完成时与左上角返回
+            // 收在相同的终点，避免手势返回另走一套固定横滑/锚点效果。
+            closeFrame = cardWindowCloseFrame(
+              style: activePageTransitionStyle,
+              fullRect: targetRect,
+              sourceRect: sourceRect,
+              dismissT: t,
+            );
+            currentRect = closeFrame.rect;
           }
         } else {
           t = (1 - widget.animation.value).clamp(0.0, 1.0);

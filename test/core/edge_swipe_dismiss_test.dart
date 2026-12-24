@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/page_transition_style.dart';
 import 'package:koyze/core/performance/low_memory.dart';
 
 /// 把 EdgeSwipeDismiss 放进一个透明（无系统手势）的路由里，测试自绘手势。
@@ -63,6 +64,48 @@ void main() {
 
     expect(page.opaque, isFalse);
     expect(page.child, isNot(isA<EdgeSwipeDismiss>()));
+  });
+
+  testWidgets('right swipe uses the selected page exit preset', (tester) async {
+    activePageTransitionStyle = PageTransitionStyle.proportionalScale;
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: Builder(
+          builder: (context) => CupertinoButton(
+            onPressed: () => Navigator.of(context).push(
+              expandablePage(
+                const ValueKey('swipe-style-page'),
+                const ColoredBox(
+                  key: ValueKey('swipe-style-body'),
+                  color: CupertinoColors.black,
+                ),
+                fullWidthSwipe: true,
+              ).createRoute(context),
+            ),
+            child: const Text('open swipe-style'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open swipe-style'));
+    await tester.pumpAndSettle();
+
+    final gesture = await tester.startGesture(const Offset(200, 300));
+    await gesture.moveBy(const Offset(120, 0));
+    await tester.pump();
+    final scales = tester
+        .widgetList<Transform>(
+          find.ancestor(
+            of: find.byKey(const ValueKey('swipe-style-body')),
+            matching: find.byType(Transform),
+          ),
+        )
+        .map((widget) => widget.transform.storage[0])
+        .where((scale) => scale < 0.999);
+    expect(scales, isNotEmpty, reason: '右滑应实时呈现所选等比缩放预设');
+    await gesture.up();
+    await tester.pumpAndSettle();
+    activePageTransitionStyle = PageTransitionStyle.anchorShrink;
   });
 
   testWidgets('plain page enters by sliding in from the right', (tester) async {
