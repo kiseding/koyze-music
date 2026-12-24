@@ -24,7 +24,6 @@ import '../../../core/theme/system_bars.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/artwork_image.dart';
 import '../../../core/widgets/koyze_glass_slider.dart';
-import '../../../core/widgets/koyze_icon.dart';
 import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
@@ -1474,7 +1473,30 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ? _miniLyricRowRect(miniRect, miniButtons.length)
             : miniRect;
         final collapseTarget = lyricCollapsing ? lyricCollapseRect : miniRect;
-        final currentRect = Rect.lerp(collapseTarget, fullRect, progress)!;
+        final Rect currentRect;
+        if (lyricCollapsing) {
+          // 歌词页退出采用等比例缩放：宽高按同一比例收缩，底部平滑锚向迷你栏。
+          final scale = ui.lerpDouble(
+            kClosingProportionalMinScale,
+            1.0,
+            progress,
+          )!;
+          final w = screenW * scale;
+          final h = screenH * scale;
+          final targetCenterX = collapseTarget.center.dx.clamp(
+            w * 0.5,
+            math.max(w * 0.5, screenW - w * 0.5),
+          );
+          final targetTop = (collapseTarget.bottom - h).clamp(
+            0.0,
+            math.max(0.0, screenH - h),
+          );
+          final centerX = ui.lerpDouble(targetCenterX, screenW * 0.5, progress)!;
+          final top = ui.lerpDouble(targetTop, 0.0, progress)!;
+          currentRect = Rect.fromLTWH(centerX - w * 0.5, top, w, h);
+        } else {
+          currentRect = Rect.lerp(collapseTarget, fullRect, progress)!;
+        }
         // 记录值再校验一次：旋屏/分屏之后旧的屏幕坐标就失效了，此时退回
         // 按当前尺寸估算的矩形，避免封面从屏幕外起飞或落到屏幕外。
         final measuredArtwork = _artworkRect;
@@ -3349,9 +3371,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               ),
             ),
           ),
-          Pressable(
+          GlassSkipButton(
+            icon: CupertinoIcons.backward_end_fill,
             semanticLabel: S.of(context).previous,
-            onTap: () async {
+            size: spacious ? 58 : (tightCompact ? 44 : 50),
+            iconSize: spacious ? 26 : (tightCompact ? 20 : 22),
+            color: AppColors.onScaffold(context),
+            onPressed: () async {
               final request = _previousRequest = Object();
               try {
                 await playerService.previous();
@@ -3364,15 +3390,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 WidgetsBinding.instance.scheduleFrame();
               }
             },
-            child: Padding(
-              padding: EdgeInsets.all(spacious ? 12 : 8),
-              child: KoyzeIcon(
-                CupertinoIcons.backward_end_fill,
-                color: AppColors.onScaffold(context),
-                size: spacious ? 34 : (tightCompact ? 27 : 30),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
           ),
           PlayPulseButton(
             key: _controlsPlayKey,
@@ -3381,21 +3398,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             size: spacious ? 72 : (tightCompact ? 54 : 64),
             iconSize: spacious ? 38 : (tightCompact ? 30 : 34),
           ),
-          Pressable(
+          GlassSkipButton(
+            icon: CupertinoIcons.forward_end_fill,
             semanticLabel: S.of(context).next,
-            onTap: () async {
+            size: spacious ? 58 : (tightCompact ? 44 : 50),
+            iconSize: spacious ? 26 : (tightCompact ? 20 : 22),
+            color: AppColors.onScaffold(context),
+            onPressed: () async {
               _previousRequest = null;
               await playerService.next();
             },
-            child: Padding(
-              padding: EdgeInsets.all(spacious ? 12 : 8),
-              child: KoyzeIcon(
-                CupertinoIcons.forward_end_fill,
-                color: AppColors.onScaffold(context),
-                size: spacious ? 34 : (tightCompact ? 27 : 30),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
           ),
           Pressable(
             tooltip: S.of(context).queue,

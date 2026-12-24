@@ -9,9 +9,8 @@ import 'package:koyze/core/card_expand.dart';
 /// 子界面用 `parentNavigatorKey: rootNavigatorKey` push 到根导航器上，行
 /// 组件先 `await captureCardExpandOrigin` 再 push（_SettingsNavTile 同款）。
 ///
-/// 用户反馈「从设置里的子界面退出时的转场没有像快捷功能那样带缩放」——
-/// 这里钉住退出方向同样走矩形 morph：窗口从全屏收拢回行矩形、落点行先
-/// 隐藏后接棒，而不是普通横向滑出。
+/// 设置行子界面进入走卡片 morph；退出走整页等比例缩放：
+/// 窗口宽高按同一比例收缩、源行在下层持续可见，而不是普通横向滑出。
 void main() {
   testWidgets('设置 tab 行进入的子界面，退出时仍走卡片 morph', (tester) async {
     debugResetCardExpandOrigins();
@@ -32,8 +31,9 @@ void main() {
               routes: [
                 GoRoute(
                   path: '/',
-                  builder: (context, state) =>
-                      const CupertinoPageScaffold(child: Center(child: Text('home'))),
+                  builder: (context, state) => const CupertinoPageScaffold(
+                    child: Center(child: Text('home')),
+                  ),
                 ),
               ],
             ),
@@ -41,7 +41,8 @@ void main() {
               routes: [
                 GoRoute(
                   path: '/settings',
-                  builder: (context, state) => CupertinoPageScaffold(child: ListView(
+                  builder: (context, state) => CupertinoPageScaffold(
+                    child: ListView(
                       children: [
                         // _SettingsNavTile 的同款结构：外层
                         // CardExpandSourceVisibility + 内层 RepaintBoundary。
@@ -67,8 +68,10 @@ void main() {
         GoRoute(
           path: '/terms',
           parentNavigatorKey: rootNavigatorKey,
-          pageBuilder: (context, state) =>
-              expandablePage(state.pageKey, const CupertinoPageScaffold(child: Text('条款页'))),
+          pageBuilder: (context, state) => expandablePage(
+            state.pageKey,
+            const CupertinoPageScaffold(child: Text('条款页')),
+          ),
         ),
       ],
     );
@@ -94,7 +97,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 退出：pop 之后窗口必须从全屏收拢回行矩形。
+    // 退出：pop 之后窗口按屏幕原宽高比等比例缩小，源行保持可见。
     router.pop();
     await tester.pump();
 
@@ -105,45 +108,40 @@ void main() {
         )
         .opacity;
 
-    expect(
-      sourceOpacity(),
-      0,
-      reason: '返回第一帧就应隐藏真实落点行，等 morph 收尾接棒',
-    );
+    expect(sourceOpacity(), 1, reason: '等比例缩放关闭时下层源行保持可见，不留空白缺口');
 
-    // 逐帧记录窗口高度：必须从全屏一路收拢向行矩形，中途有可感知中间态。
+    // 逐帧记录窗口宽高：必须从全屏一路等比缩小，且宽高比恒定。
+    final widths = <double>[];
     final heights = <double>[];
     for (var frame = 0; frame < 40; frame++) {
       for (final element in transitionWindow.evaluate()) {
         final box = element.renderObject;
         if (box is RenderBox && box.hasSize) {
+          widths.add(box.size.width);
           heights.add(box.size.height);
         }
       }
+      expect(sourceOpacity(), 1, reason: '第 $frame 帧源行必须可见');
       await tester.pump(const Duration(milliseconds: 8));
     }
 
-    expect(
-      heights,
-      isNotEmpty,
-      reason: '退出转场期间转场窗口必须可见（morph 在跑）',
-    );
+    expect(heights, isNotEmpty, reason: '退出转场期间转场窗口必须可见（morph 在跑）');
     expect(
       heights.first,
       greaterThan(rowRect.height + 50),
       reason: '退出起点应接近全屏高度',
     );
-    expect(
-      heights.last,
-      lessThan(heights.first),
-      reason: '窗口必须一路收拢，不能停在半空',
-    );
-    // 中间态：不能第一帧就直接塌到行高（那就成了硬切）。
-    expect(
-      heights.any((h) => h > rowRect.height && h < heights.first - 10),
-      isTrue,
-      reason: '收拢过程必须有可感知的中间帧',
-    );
+    expect(heights.last, lessThan(heights.first), reason: '窗口必须一路缩小，不能停在半空');
+    expect(widths.last, lessThan(widths.first), reason: '宽度必须随高度同步缩小（等比例缩放）');
+    final initialAspect = widths.first / heights.first;
+    for (var i = 0; i < heights.length; i++) {
+      final aspect = widths[i] / heights[i];
+      expect(
+        aspect,
+        closeTo(initialAspect, initialAspect * 0.02),
+        reason: '第 $i 帧窗口宽高比必须恒定（等比例缩放）',
+      );
+    }
 
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

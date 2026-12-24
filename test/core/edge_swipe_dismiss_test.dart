@@ -97,6 +97,60 @@ void main() {
     expect(slides, isNotEmpty, reason: '普通页应横向滑入，而不是淡入');
   });
 
+  testWidgets('普通二级页点返回时采用等比例缩放退场', (tester) async {
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: Builder(
+          builder: (context) => CupertinoButton(
+            onPressed: () => Navigator.of(context).push(
+              expandablePage(
+                const ValueKey('plain-scale-close'),
+                const ColoredBox(
+                  key: ValueKey('plain-scale-body'),
+                  color: CupertinoColors.black,
+                ),
+              ).createRoute(context),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.pop();
+    await tester.pump();
+
+    final scales = <double>[];
+    for (var i = 0; i < 40; i++) {
+      for (final element in find
+          .ancestor(
+            of: find.byKey(const ValueKey('plain-scale-body')),
+            matching: find.byType(Transform),
+          )
+          .evaluate()) {
+        final widget = element.widget as Transform;
+        final sx = widget.transform.storage[0];
+        final sy = widget.transform.storage[5];
+        if (sx < 0.999) {
+          expect(sy, closeTo(sx, 0.0001), reason: '宽高缩放系数必须相等（等比例）');
+          scales.add(sx);
+          break;
+        }
+      }
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pumpAndSettle();
+
+    expect(scales.length, greaterThanOrEqualTo(5), reason: '关闭途中应有可见的等比缩小中间帧');
+    expect(scales.first, lessThan(1.0));
+    expect(scales.last, lessThan(scales.first));
+    expect(scales.last, closeTo(kClosingProportionalMinScale, 0.02));
+    expect(find.text('open'), findsOneWidget);
+  });
+
   testWidgets('expandFromCard false ignores a pending card rect', (
     tester,
   ) async {

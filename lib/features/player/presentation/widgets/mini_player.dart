@@ -224,6 +224,23 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
           mini: true,
         );
       }
+      if (button == MiniControl.previous || button == MiniControl.next) {
+        final isPrevious = button == MiniControl.previous;
+        return GlassSkipButton(
+          icon: isPrevious
+              ? CupertinoIcons.backward_end_fill
+              : CupertinoIcons.forward_end_fill,
+          semanticLabel: isPrevious ? s.previous : s.next,
+          onPressed: enabled
+              ? (isPrevious ? playerService.previous : playerService.next)
+              : null,
+          enabled: enabled,
+          size: widget.floating ? kMiniBarFloatingPlaySize : 38,
+          iconSize: widget.floating ? 20 : 18,
+          color: enabled ? titleColor : subColor,
+          mini: true,
+        );
+      }
       if (button == MiniControl.favorite && currentMusic != null) {
         return FavoriteButton(
           key: ValueKey(currentMusic.identityKey),

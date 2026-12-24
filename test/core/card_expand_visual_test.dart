@@ -60,7 +60,8 @@ void main() {
             : (context, child) =>
                   RepaintBoundary(key: captureKey, child: child),
         home: Builder(
-          builder: (context) => CupertinoPageScaffold(child: Stack(
+          builder: (context) => CupertinoPageScaffold(
+            child: Stack(
               fit: StackFit.expand,
               children: [
                 if (backdrop != null) backdrop,
@@ -502,7 +503,7 @@ void main() {
     );
   });
 
-  testWidgets('收尾窗口贴合源卡片边缘，源页面接棒时无空帧且不重叠', (tester) async {
+  testWidgets('等比例关闭全程保持屏幕宽高比，退场时源页面已可见', (tester) async {
     debugResetCardExpandOrigins();
     const sourceRect = Rect.fromLTWH(16, 300, 380, 150);
     await pushExpandable(
@@ -522,26 +523,21 @@ void main() {
 
     var sawTransition = false;
     var sawHandoff = false;
+    final aspects = <double>[];
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 16));
       final windows = transitionWindows();
       if (windows.isNotEmpty) {
         sawTransition = true;
         final window = windows.first;
-        if (window.width <= sourceRect.width + 1 &&
-            window.height <= sourceRect.height + 1) {
-          expect(window.left, closeTo(sourceRect.left, 1));
-          expect(window.top, closeTo(sourceRect.top, 1));
-          expect(window.right, closeTo(sourceRect.right, 1));
-          expect(window.bottom, closeTo(sourceRect.bottom, 1));
-        }
+        if (window.height > 0) aspects.add(window.width / window.height);
       } else if (sawTransition) {
         sawHandoff = true;
         expect(find.byType(ColoredBox), findsWidgets);
         expect(
           cardExpandSourceHidden.value,
           isFalse,
-          reason: 'morph 层退场时源卡片必须已恢复，不能再额外等待一帧',
+          reason: '等比例关闭不隐藏源卡片，无需等待显隐切换',
         );
         expect(
           find.text('open'),
@@ -553,6 +549,15 @@ void main() {
     }
 
     expect(sawTransition, isTrue, reason: '收拢阶段应保留 morph 窗口');
+    expect(aspects.length, greaterThanOrEqualTo(5));
+    final initialAspect = aspects.first;
+    for (final aspect in aspects) {
+      expect(
+        aspect,
+        closeTo(initialAspect, initialAspect * 0.02),
+        reason: '关闭全程窗口宽高比必须恒定（等比例缩放，不压扁成卡片矩形）',
+      );
+    }
     expect(sawHandoff, isTrue, reason: '窗口退场后源页面应立即可见并接棒');
     expect(tester.takeException(), isNull);
   });

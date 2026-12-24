@@ -57,8 +57,9 @@ void main() {
               routes: [
                 GoRoute(
                   path: '/',
-                  builder: (context, state) =>
-                      const CupertinoPageScaffold(child: Center(child: Text('home'))),
+                  builder: (context, state) => const CupertinoPageScaffold(
+                    child: Center(child: Text('home')),
+                  ),
                 ),
               ],
             ),
@@ -252,7 +253,7 @@ void main() {
 
     expect(find.text('条款页'), findsOneWidget, reason: '子界面应当被 push');
 
-    // 退出：pop 之后窗口必须从全屏收拢回行矩形，落点行先隐藏后接棒。
+    // 退出：pop 之后窗口按屏幕原宽高比等比例缩小，落点行在下层持续可见。
     router.pop();
     await tester.pump();
 
@@ -262,16 +263,27 @@ void main() {
         )
         .opacity;
 
-    expect(sourceOpacity(), 0, reason: '返回第一帧就应隐藏真实落点行，等 morph 收尾接棒');
+    expect(sourceOpacity(), 1, reason: '等比例缩放关闭期间源行保持可见');
 
     final transitionWindow = find.byKey(const ValueKey('card-reveal-window'));
+    final widths = <double>[];
     final heights = <double>[];
     for (var frame = 0; frame < 40; frame++) {
       for (final element in transitionWindow.evaluate()) {
         final box = element.renderObject;
-        if (box is RenderBox && box.hasSize) heights.add(box.size.height);
+        if (box is RenderBox && box.hasSize) {
+          widths.add(box.size.width);
+          heights.add(box.size.height);
+        }
       }
       await tester.pump(const Duration(milliseconds: 8));
+    }
+
+    if (widths.isNotEmpty) {
+      final aspect = widths.first / heights.first;
+      for (var i = 0; i < widths.length; i++) {
+        expect(widths[i] / heights[i], closeTo(aspect, aspect * 0.02));
+      }
     }
 
     expect(heights, isNotEmpty, reason: '退出转场期间转场窗口必须可见（morph 在跑）');
