@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../theme/app_colors.dart';
 import 'cupertino_kit.dart';
@@ -78,15 +79,39 @@ class KoyzePageAppBar extends StatelessWidget
                 ],
               ));
 
-    final trailing = actions == null || actions!.isEmpty
+    final Widget? trailing = actions == null || actions!.isEmpty
         ? null
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            children: actions!,
-          );
+        : showGlassBackground
+        ? AdaptiveGlass(
+            shape: const LiquidRoundedSuperellipse(borderRadius: 18),
+            settings: const LiquidGlassSettings(),
+            useOwnLayer: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Row(mainAxisSize: MainAxisSize.min, children: actions!),
+            ),
+          )
+        : Row(mainAxisSize: MainAxisSize.min, children: actions!);
+
+    final canPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
+    final Widget? resolvedLeading =
+        leading ??
+        (automaticallyImplyLeading && canPop && showGlassBackground
+            ? GlassButton(
+                icon: const Icon(CupertinoIcons.back),
+                label: CupertinoLocalizations.of(context).backButtonLabel,
+                width: 36,
+                height: 36,
+                iconSize: 18,
+                iconColor: color,
+                useOwnLayer: true,
+                stretch: 0.15,
+                onTap: () => Navigator.of(context).maybePop(),
+              )
+            : null);
 
     final navBar = CupertinoNavigationBar(
-      leading: leading,
+      leading: resolvedLeading,
       automaticallyImplyLeading: automaticallyImplyLeading,
       middle: titleWidget,
       trailing: trailing,

@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1607,74 +1608,28 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                       padding: const EdgeInsets.fromLTRB(22, 0, 22, 16),
                       child: SizedBox(
                         width: double.infinity,
-                        child: CupertinoSlidingSegmentedControl<int>(
-                          groupValue: importTab,
+                        child: GlassSegmentedControl(
+                          useOwnLayer: true,
+                          height: 40,
+                          enabled: !busy,
                           backgroundColor: fillColor,
-                          thumbColor: AppColors.card(ctx),
-                          children: {
-                            0: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    CupertinoIcons.link,
-                                    size: 16,
-                                    color: importTab == 0
-                                        ? accentText
-                                        : AppColors.secondaryText(ctx),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    S.of(context).importTabLink,
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: importTab == 0
-                                          ? accentText
-                                          : AppColors.secondaryText(ctx),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            1: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    CupertinoIcons.doc,
-                                    size: 16,
-                                    color: importTab == 1
-                                        ? accentText
-                                        : AppColors.secondaryText(ctx),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    S.of(context).importTabFile,
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: importTab == 1
-                                          ? accentText
-                                          : AppColors.secondaryText(ctx),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          },
-                          onValueChanged: (value) {
-                            if (busy || value == null) return;
+                          selectedIndex: importTab,
+                          selectedTextStyle: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: accentText,
+                          ),
+                          unselectedTextStyle: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.secondaryText(ctx),
+                          ),
+                          segments: [
+                            GlassSegment(label: S.of(context).importTabLink),
+                            GlassSegment(label: S.of(context).importTabFile),
+                          ],
+                          onSegmentSelected: (value) {
+                            if (busy) return;
                             setLocal(() {
                               importTab = value;
                               error = null;

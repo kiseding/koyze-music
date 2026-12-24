@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/fx_switch.dart';
+import '../../../core/widgets/koyze_glass_slider.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../l10n/app_strings.dart';
 import '../../settings/presentation/settings_provider.dart';
@@ -274,7 +275,7 @@ class _BackdropSlider extends StatelessWidget {
         ),
         SizedBox(
           width: double.infinity,
-          child: CupertinoSlider(
+          child: KoyzeGlassSlider(
             value: clamped,
             min: min,
             max: max,

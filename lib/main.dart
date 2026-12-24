@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:koyze/app.dart';
@@ -95,6 +96,16 @@ Future<void> _bootstrapUnsafe(
   // 晚一步加载会看到一次「毛玻璃 → 液态玻璃」的跳变。编译失败只记日志，
   // 设置里的开关随之置灰，材质退回普通毛玻璃，不影响启动。
   await LiquidGlassShader.init();
+  try {
+    await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
+  } catch (error, stackTrace) {
+    AppLog.instance.record(
+      'ui.glass',
+      'liquid_glass_widgets initialization failed: $error',
+      level: AppLogLevel.warning,
+      stackTrace: stackTrace,
+    );
+  }
   await PortableMode.initialize();
   final portableRoot = PortableMode.root;
   if (portableRoot != null) {

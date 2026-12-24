@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/koyze_glass_slider.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/features/player/domain/player_backdrop.dart';
@@ -63,7 +64,7 @@ void main() {
   testWidgets('dragging the blur slider drives the setting', (tester) async {
     final container = await harness(tester);
 
-    await tester.drag(find.byType(CupertinoSlider).first, const Offset(160, 0));
+    await tester.drag(find.byType(KoyzeGlassSlider).first, const Offset(160, 0));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
 

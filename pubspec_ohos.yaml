@@ -23,6 +23,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   cupertino_icons: ^1.0.8
+  liquid_glass_widgets: ^1.32.1
 
   # 状态管理
   flutter_riverpod: ^2.6.1

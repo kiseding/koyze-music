@@ -2,6 +2,7 @@ import 'package:koyze/core/widgets/cupertino_kit.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
 import 'package:koyze/core/widgets/koyze_song_tile.dart';
 import 'package:koyze/features/nas/domain/nas_config.dart';
@@ -140,20 +141,22 @@ void main() {
       };
       expect(
         tester
-            .widget<CupertinoSlidingSegmentedControl<int>>(
-              find.byType(CupertinoSlidingSegmentedControl<int>),
+            .widget<GlassSegmentedControl>(
+              find.byType(GlassSegmentedControl),
             )
-            .children
+            .segments
             .length,
         tabs.length,
       );
 
       for (final tab in tabs.entries) {
         await tester.tap(
-          find.descendant(
-            of: find.byType(CupertinoSlidingSegmentedControl<int>),
-            matching: find.text(tab.key),
-          ),
+          find
+              .descendant(
+                of: find.byType(GlassSegmentedControl),
+                matching: find.text(tab.key),
+              )
+              .first,
         );
         await tester.pumpAndSettle();
         expect(_expectFullHeightViewport(tester, _portrait.height), barBottom);

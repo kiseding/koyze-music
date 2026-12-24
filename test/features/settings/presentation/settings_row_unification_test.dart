@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/koyze_glass_slider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:koyze/core/audio/equalizer_bridge.dart';
 import 'package:koyze/core/storage/storage_service.dart';
@@ -204,7 +205,7 @@ void main() {
     await pumpSettings(tester);
 
     // 列表里不再直接摆滑杆。
-    expect(find.byType(CupertinoSlider), findsNothing);
+    expect(find.byType(KoyzeGlassSlider), findsNothing);
     expect(find.text('界面不透明度'), findsNothing);
     expect(find.text('界面质感'), findsOneWidget);
 
@@ -213,7 +214,7 @@ void main() {
 
     expect(find.text('界面不透明度'), findsOneWidget);
     expect(find.text('虚化'), findsOneWidget);
-    expect(find.byType(CupertinoSlider), findsNWidgets(2));
+    expect(find.byType(KoyzeGlassSlider), findsNWidgets(2));
   });
 
   testWidgets('拖动面板里的滑杆会即时改掉全局不透明度', (tester) async {
@@ -233,7 +234,7 @@ void main() {
 
     final before = container.read(glassOpacityProvider);
     expect(before, 1);
-    await tester.drag(find.byType(CupertinoSlider).first, const Offset(-80, 0));
+    await tester.drag(find.byType(KoyzeGlassSlider).first, const Offset(-80, 0));
     await tester.pumpAndSettle();
 
     expect(container.read(glassOpacityProvider), lessThan(before));

@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -365,50 +366,27 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: CupertinoSlidingSegmentedControl<bool>(
-                    groupValue: _isLoginMode,
-                    children: {
-                      true: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        child: Text(
-                          S.of(context).login,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: _isLoginMode
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: _isLoginMode
-                                ? AppColors.onScaffold(context)
-                                : AppColors.secondaryText(context),
-                          ),
-                        ),
-                      ),
-                      false: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        child: Text(
-                          S.of(context).register,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: !_isLoginMode
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: !_isLoginMode
-                                ? AppColors.onScaffold(context)
-                                : AppColors.secondaryText(context),
-                          ),
-                        ),
-                      ),
-                    },
-                    onValueChanged: (v) {
-                      if (v == null) return;
+                  child: GlassSegmentedControl(
+                    useOwnLayer: true,
+                    height: 36,
+                    selectedIndex: _isLoginMode ? 0 : 1,
+                    selectedTextStyle: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.onScaffold(context),
+                    ),
+                    unselectedTextStyle: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.secondaryText(context),
+                    ),
+                    segments: [
+                      GlassSegment(label: S.of(context).login),
+                      GlassSegment(label: S.of(context).register),
+                    ],
+                    onSegmentSelected: (index) {
                       HapticFeedback.selectionClick();
-                      setState(() => _isLoginMode = v);
+                      setState(() => _isLoginMode = index == 0);
                     },
                   ),
                 ),

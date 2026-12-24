@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -729,37 +730,38 @@ class _SubsonicSettingsScreenState
                         label: S.of(context).webDavAuthMethod,
                         child: SizedBox(
                           width: double.infinity,
-                          child:
-                              CupertinoSlidingSegmentedControl<NasAuthMethod>(
-                                groupValue: _webDavAuth,
-                                children: {
-                                  NasAuthMethod.basic: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                    child: Text(
-                                      S.of(context).webDavBasicAuth,
-                                      style: TextStyle(fontSize: 12, color: on),
-                                    ),
-                                  ),
-                                  NasAuthMethod.bearer: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                    child: Text(
-                                      S.of(context).webDavBearerAuth,
-                                      style: TextStyle(fontSize: 12, color: on),
-                                    ),
-                                  ),
-                                },
-                                onValueChanged: _busy
-                                    ? (_) {}
-                                    : (value) {
-                                        if (value != null) {
-                                          setState(() => _webDavAuth = value);
-                                        }
-                                      },
+                          child: GlassSegmentedControl(
+                            useOwnLayer: true,
+                            height: 34,
+                            enabled: !_busy,
+                            selectedIndex:
+                                _webDavAuth == NasAuthMethod.basic ? 0 : 1,
+                            selectedTextStyle: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: on,
+                            ),
+                            unselectedTextStyle: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.secondaryText(context),
+                            ),
+                            segments: [
+                              GlassSegment(
+                                label: S.of(context).webDavBasicAuth,
                               ),
+                              GlassSegment(
+                                label: S.of(context).webDavBearerAuth,
+                              ),
+                            ],
+                            onSegmentSelected: (index) {
+                              if (_busy) return;
+                              setState(
+                                () => _webDavAuth = index == 0
+                                    ? NasAuthMethod.basic
+                                    : NasAuthMethod.bearer,
+                              );
+                            },
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),

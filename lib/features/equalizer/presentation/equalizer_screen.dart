@@ -14,6 +14,7 @@ import 'package:koyze/core/widgets/fx_icon_button.dart';
 import 'package:koyze/core/widgets/fx_switch.dart';
 import 'package:koyze/core/widgets/app_notification.dart';
 import 'package:koyze/core/widgets/gradient_bar_backgrounds.dart';
+import 'package:koyze/core/widgets/koyze_glass_slider.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
 import 'package:koyze/core/widgets/root_shell_layout.dart';
 import 'package:koyze/features/equalizer/domain/equalizer_preset.dart';
@@ -421,7 +422,7 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: CupertinoSlider(
+                  child: KoyzeGlassSlider(
                     value: settings.preampDb.clamp(-24.0, 12.0),
                     min: -24,
                     max: 12,
@@ -790,7 +791,7 @@ class _SliderRow extends StatelessWidget {
           ),
           SizedBox(
             width: double.infinity,
-            child: CupertinoSlider(
+            child: KoyzeGlassSlider(
               value: value.clamp(min, max),
               min: min,
               max: max,
@@ -875,11 +876,12 @@ class _BandSlider extends StatelessWidget {
           child: RotatedBox(
             // 逆时针 90°：滑块右端（最大值）转到上方。
             quarterTurns: 3,
-            child: CupertinoSlider(
+            child: KoyzeGlassSlider(
               min: minDecibels,
               max: maxDecibels,
               divisions: divisions,
               value: value,
+              thumbRadius: 12,
               activeColor: enabled ? accent : AppColors.mutedText(context),
               onChanged: enabled ? onChanged : null,
             ),

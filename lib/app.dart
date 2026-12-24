@@ -3,6 +3,7 @@ import 'features/updates/presentation/startup_updates.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:koyze/core/performance/low_memory.dart';
 import 'package:koyze/core/theme/app_theme.dart';
@@ -109,7 +110,8 @@ class LxMusicApp extends ConsumerWidget {
     GlassEffectConfig.setSurfaceBlur(ref.watch(glassBlurProvider));
     // 液态玻璃：玻璃面的成形方式（折射着色器 / 模拟材质），同样写进静态配置，
     // 已建好的玻璃面靠 liquidGlassListenable 当帧换材质。
-    GlassEffectConfig.setLiquidGlass(ref.watch(liquidGlassProvider));
+    final liquidGlassEnabled = ref.watch(liquidGlassProvider);
+    GlassEffectConfig.setLiquidGlass(liquidGlassEnabled);
     ref.watch(playbackSessionRecorderProvider);
     ref.watch(playbackVolumeBindingProvider);
     ref.watch(playbackSpeedBindingProvider);
@@ -188,10 +190,17 @@ class LxMusicApp extends ConsumerWidget {
             ),
           ),
         );
-        if (!LowMemory.active) return framed;
+        final glassTheme = simplifyEffects || !liquidGlassEnabled
+            ? GlassThemeData.minimal(brightness: resolvedTheme.brightness)
+            : GlassThemeData.ios26(brightness: resolvedTheme.brightness);
+        final wrapped = LiquidGlassWidgets.wrap(
+          theme: glassTheme,
+          child: framed,
+        );
+        if (!LowMemory.active) return wrapped;
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(disableAnimations: true),
-          child: framed,
+          child: wrapped,
         );
       },
     );

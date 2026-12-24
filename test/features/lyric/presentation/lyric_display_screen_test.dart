@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/koyze_glass_slider.dart';
 import 'package:koyze/core/widgets/fx_switch.dart';
 import 'package:koyze/features/lyric/presentation/lyric_display_screen.dart';
 import 'package:koyze/features/lyric/presentation/lyric_preview.dart';
@@ -87,7 +88,7 @@ void main() {
     expect(before, greaterThan(0), reason: '默认 0.4 档，远处几行应该是糊的');
 
     // 拖到最左：0 档。
-    await tester.drag(find.byType(CupertinoSlider).first, const Offset(-600, 0));
+    await tester.drag(find.byType(KoyzeGlassSlider).first, const Offset(-600, 0));
     await tester.pumpAndSettle();
 
     final after = tester

@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -156,30 +157,26 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: SizedBox(
                     width: double.infinity,
-                    child: CupertinoSlidingSegmentedControl<int>(
-                      groupValue: activeTab,
-                      children: {
-                        for (var i = 0; i < tabLabels.length; i++)
-                          i: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Text(
-                              tabLabels[i],
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: activeTab == i
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                                color: activeTab == i ? on : muted,
-                              ),
-                            ),
-                          ),
-                      },
-                      onValueChanged: (value) {
-                        if (value != null) {
-                          setState(() => _tabIndex = value);
-                        }
+                    child: GlassSegmentedControl(
+                      useOwnLayer: true,
+                      height: 32,
+                      selectedIndex: activeTab,
+                      selectedTextStyle: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: on,
+                      ),
+                      unselectedTextStyle: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: muted,
+                      ),
+                      segments: [
+                        for (final label in tabLabels)
+                          GlassSegment(label: label),
+                      ],
+                      onSegmentSelected: (value) {
+                        setState(() => _tabIndex = value);
                       },
                     ),
                   ),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/koyze_glass_slider.dart';
 import 'package:koyze/core/audio/equalizer_bridge.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/core/widgets/fx_switch.dart';
@@ -74,7 +75,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Equalizer is not available here'), findsOneWidget);
-    expect(find.byType(CupertinoSlider), findsNothing);
+    expect(find.byType(KoyzeGlassSlider), findsNothing);
     expect(find.text('Bass boost'), findsNothing);
   });
 
@@ -85,13 +86,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(CupertinoSlider), findsNWidgets(10));
+    expect(find.byType(KoyzeGlassSlider), findsNWidgets(10));
     for (final preset in equalizerPresets) {
       expect(find.text(_englishPreset(preset.id)), findsOneWidget);
     }
     expect(find.text('Custom'), findsNothing, reason: '未手动调整时不出现');
     // 关闭状态下滑块不可拖动。
-    expect(tester.widget<CupertinoSlider>(find.byType(CupertinoSlider).first).onChanged, isNull);
+    expect(tester.widget<KoyzeGlassSlider>(find.byType(KoyzeGlassSlider).first).onChanged, isNull);
     expect(find.text('Turn the equalizer on to adjust'), findsOneWidget);
     expect(find.textContaining('Device bands: 10'), findsOneWidget);
   });
@@ -106,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.widget<CupertinoSlider>(find.byType(CupertinoSlider).first).onChanged,
+      tester.widget<KoyzeGlassSlider>(find.byType(KoyzeGlassSlider).first).onChanged,
       isNotNull,
     );
     expect(bridge.applies.last.enabled, isTrue);
@@ -143,7 +144,7 @@ void main() {
 
     expect(find.text('Turn the equalizer on to adjust'), findsNothing);
 
-    final slider = find.byType(CupertinoSlider).at(1);
+    final slider = find.byType(KoyzeGlassSlider).at(1);
     await tester.drag(slider, const Offset(0, -30));
     await tester.pumpAndSettle();
 
@@ -165,7 +166,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.byType(CupertinoSlider),
+      find.byType(KoyzeGlassSlider),
       findsNWidgets(kFallbackEqualizerLayout.bandCount),
     );
     expect(find.textContaining('Player not connected'), findsOneWidget);
@@ -205,7 +206,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(CupertinoSlider), findsNWidgets(5));
+    expect(find.byType(KoyzeGlassSlider), findsNWidgets(5));
     expect(find.textContaining('Device bands: 5'), findsOneWidget);
   });
 
@@ -272,7 +273,7 @@ void main() {
     expect(find.text('Audio enhancement'), findsNothing);
     expect(find.text('Crossfeed'), findsNothing);
     // 均衡器本身仍可用：能力判断是各自独立的，不是整页一刀切。
-    expect(find.byType(CupertinoSlider), findsNWidgets(10));
+    expect(find.byType(KoyzeGlassSlider), findsNWidgets(10));
   });
 
   testWidgets('均衡器不可用不影响音频增强：它们是各自的能力', (tester) async {

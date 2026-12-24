@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../core/logging/app_log.dart';
 import '../../../core/theme/app_colors.dart';
@@ -10,6 +11,7 @@ import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
+import '../../../core/widgets/koyze_glass_slider.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/root_shell_layout.dart';
@@ -437,7 +439,7 @@ class _LyricSlider extends StatelessWidget {
         const SizedBox(height: 2),
         SizedBox(
           width: double.infinity,
-          child: CupertinoSlider(
+          child: KoyzeGlassSlider(
             value: value.clamp(min, max).toDouble(),
             min: min,
             max: max,
@@ -526,33 +528,29 @@ class _LyricChoiceRow extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        CupertinoSlidingSegmentedControl<int>(
-          groupValue: selected,
+        GlassSegmentedControl(
+          useOwnLayer: true,
+          height: 36,
           backgroundColor: AppColors.fill(context),
-          thumbColor: AppColors.card(context),
-          children: {
-            for (final (value, text) in values)
-              value: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                child: Text(
-                  text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: value == selected
-                        ? AppColors.accentTextOf(context)
-                        : AppColors.secondaryText(context),
-                  ),
-                ),
-              ),
-          },
-          onValueChanged: (next) {
-            if (next != null) {
-              HapticFeedback.selectionClick();
-              onSelected(next);
-            }
+          selectedIndex: values
+              .indexWhere((entry) => entry.$1 == selected)
+              .clamp(0, values.length - 1),
+          selectedTextStyle: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.accentTextOf(context),
+          ),
+          unselectedTextStyle: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.secondaryText(context),
+          ),
+          segments: [
+            for (final (_, text) in values) GlassSegment(label: text),
+          ],
+          onSegmentSelected: (index) {
+            HapticFeedback.selectionClick();
+            onSelected(values[index].$1);
           },
         ),
         if (hint != null) ...[

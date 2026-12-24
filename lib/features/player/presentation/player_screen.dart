@@ -23,6 +23,7 @@ import '../../../core/theme/glass_config.dart';
 import '../../../core/theme/system_bars.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/artwork_image.dart';
+import '../../../core/widgets/koyze_glass_slider.dart';
 import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
@@ -3649,7 +3650,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: SizedBox(
                     width: double.infinity,
-                    child: CupertinoSlider(
+                    child: KoyzeGlassSlider(
                       value: semitones.clamp(-12.0, 12.0).toDouble(),
                       min: -12,
                       max: 12,

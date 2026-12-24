@@ -6,6 +6,7 @@ import '../../../core/theme/glass_config.dart';
 import '../../../core/widgets/artwork_image.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
+import '../../../core/widgets/koyze_glass_slider.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/liquid_glass_filter.dart';
 import '../../../l10n/app_strings.dart';
@@ -402,7 +403,7 @@ class _GlassEffectSlider extends StatelessWidget {
         ),
         SizedBox(
           width: double.infinity,
-          child: CupertinoSlider(
+          child: KoyzeGlassSlider(
             value: clamped,
             min: min,
             max: 1,
