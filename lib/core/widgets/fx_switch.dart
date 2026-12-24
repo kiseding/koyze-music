@@ -3,11 +3,11 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../theme/app_colors.dart';
 
-/// 开关的视觉缩放系数。
-const double kSwitchVisualScale = 0.88;
+/// 开关的视觉缩放系数（保持 iOS 26 宽胶囊比例，视觉约 59×26）。
+const double kSwitchVisualScale = 0.94;
 
-/// 开关未缩放布局尺寸。
-const Size kSwitchIntrinsicSize = Size(59, 39);
+/// 开关未缩放布局尺寸（63×28 轨道 + 四周 4pt 触控余量）。
+const Size kSwitchIntrinsicSize = Size(71, 36);
 
 /// 原生 iOS 26 液态玻璃动效开关（由 `liquid_glass_widgets` 的 [GlassSwitch] 驱动）。
 class FxSwitch extends StatelessWidget {
@@ -57,7 +57,7 @@ Widget buildScaledSwitch({
 
 /// 基于 `liquid_glass_widgets` [GlassSwitch] 的 iOS 26 液态玻璃开关。
 ///
-/// 保持 [kSwitchIntrinsicSize]（59×39）外框命中区域，外圈边缘点按同样触发切换，
+/// 保持 [kSwitchIntrinsicSize]（71×36）外框命中区域，外圈边缘点按同样触发切换，
 /// 语义沿用 [GlassSwitch] 的原生开关角色（`toggled` 且 `isButton: false`）。
 class LiquidGlassSwitch extends StatelessWidget {
   const LiquidGlassSwitch({
@@ -87,8 +87,8 @@ class LiquidGlassSwitch extends StatelessWidget {
             value: value,
             onChanged: onChanged,
             activeColor: activeColor,
-            width: 51,
-            height: 31,
+            width: 63,
+            height: 28,
             useOwnLayer: true,
           ),
         ),

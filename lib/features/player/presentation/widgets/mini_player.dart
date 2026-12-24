@@ -13,6 +13,7 @@ import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/pressable.dart';
 import '../../../../core/widgets/root_shell_layout.dart';
 import '../../../../router/app_router.dart';
+import '../../../../core/widgets/koyze_icon.dart';
 import '../../../../core/widgets/play_pulse_button.dart';
 import '../player_provider.dart';
 import '../player_screen.dart' show showPlaybackQueue;
@@ -269,7 +270,14 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
             : null,
         child: SizedBox.square(
           dimension: 44,
-          child: Icon(icon, size: 25, color: enabled ? titleColor : subColor),
+          child: Center(
+            child: KoyzeIcon(
+              icon,
+              size: 22,
+              fontWeight: FontWeight.w500,
+              color: enabled ? titleColor : subColor,
+            ),
+          ),
         ),
       );
     }

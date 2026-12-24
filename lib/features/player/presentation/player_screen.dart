@@ -24,6 +24,7 @@ import '../../../core/theme/system_bars.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/artwork_image.dart';
 import '../../../core/widgets/koyze_glass_slider.dart';
+import '../../../core/widgets/koyze_icon.dart';
 import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
@@ -3365,10 +3366,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             },
             child: Padding(
               padding: EdgeInsets.all(spacious ? 12 : 8),
-              child: Icon(
+              child: KoyzeIcon(
                 CupertinoIcons.backward_end_fill,
                 color: AppColors.onScaffold(context),
-                size: spacious ? 38 : (tightCompact ? 30 : 34),
+                size: spacious ? 34 : (tightCompact ? 27 : 30),
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -3387,10 +3389,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             },
             child: Padding(
               padding: EdgeInsets.all(spacious ? 12 : 8),
-              child: Icon(
+              child: KoyzeIcon(
                 CupertinoIcons.forward_end_fill,
                 color: AppColors.onScaffold(context),
-                size: spacious ? 38 : (tightCompact ? 30 : 34),
+                size: spacious ? 34 : (tightCompact ? 27 : 30),
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),

@@ -68,8 +68,14 @@ void main() {
       tester.renderObject<RenderBox>(find.byType(LiquidGlassSwitch)).getTransformTo(null),
       Offset.zero & kSwitchIntrinsicSize,
     );
-    expect(painted.width, closeTo(kSwitchIntrinsicSize.width * 0.88, 0.01));
-    expect(painted.height, closeTo(kSwitchIntrinsicSize.height * 0.88, 0.01));
+    expect(
+      painted.width,
+      closeTo(kSwitchIntrinsicSize.width * kSwitchVisualScale, 0.01),
+    );
+    expect(
+      painted.height,
+      closeTo(kSwitchIntrinsicSize.height * kSwitchVisualScale, 0.01),
+    );
   });
 
   testWidgets('缩放只动绘制，点按范围不变小', (tester) async {

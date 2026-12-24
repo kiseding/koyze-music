@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/theme/app_theme.dart';
 import 'package:koyze/core/theme/glass_config.dart';
+import 'package:koyze/core/widgets/koyze_icon.dart';
 import 'package:koyze/core/widgets/liquid_glass.dart';
 import 'package:koyze/core/widgets/root_tab_bar.dart';
 import 'package:koyze/l10n/app_strings.dart';
@@ -11,6 +12,9 @@ import 'package:koyze/l10n/app_strings.dart';
 void main() {
   const screen = Size(390, 844);
   const barWidth = 360.0;
+
+  Finder findKoyzeIcon(IconData icon) =>
+      find.byWidgetPredicate((w) => w is KoyzeIcon && w.icon == icon);
 
   tearDown(() {
     GlassEffectConfig.setSurfaceOpacity(
@@ -102,10 +106,10 @@ void main() {
     }
 
     // 图标：选中是实心，其余是描边。
-    expect(find.byIcon(CupertinoIcons.house_fill), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.house), findsNothing);
-    expect(find.byIcon(CupertinoIcons.chart_bar), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.chart_bar_fill), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.house_fill), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.house), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.chart_bar), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.chart_bar_fill), findsNothing);
   });
 
   testWidgets('选中项向外展开，收起项只有图标那么宽', (tester) async {
@@ -215,10 +219,10 @@ void main() {
     var tapped = -1;
     await pumpBar(tester, onTap: (index) => tapped = index);
 
-    await tester.tap(find.byIcon(CupertinoIcons.chart_bar));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.chart_bar));
     expect(tapped, 1);
 
-    await tester.tap(find.byIcon(CupertinoIcons.gear));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.gear));
     expect(tapped, 3);
   });
 
@@ -231,7 +235,7 @@ void main() {
 
     // 选中的 0 号：图标与名字都蘸主题色。
     expect(
-      tester.widget<Icon>(find.byIcon(CupertinoIcons.house_fill)).color,
+      tester.widget<KoyzeIcon>(findKoyzeIcon(CupertinoIcons.house_fill)).color,
       accent,
       reason: '当前 tab 页的图标应该是主题色',
     );
@@ -244,21 +248,26 @@ void main() {
 
     // 其余仍是次要色，不能跟着一起染色。
     expect(
-      tester.widget<Icon>(find.byIcon(CupertinoIcons.chart_bar)).color,
+      tester.widget<KoyzeIcon>(findKoyzeIcon(CupertinoIcons.chart_bar)).color,
       idle,
     );
     expect(
-      tester.widget<Icon>(find.byIcon(CupertinoIcons.gear)).color,
+      tester.widget<KoyzeIcon>(findKoyzeIcon(CupertinoIcons.gear)).color,
       idle,
     );
 
     // 换到别的 tab，颜色跟着走。
     await pumpBar(tester, onTap: (_) {}, selected: 1);
     expect(
-      tester.widget<Icon>(find.byIcon(CupertinoIcons.chart_bar_fill)).color,
+      tester
+          .widget<KoyzeIcon>(findKoyzeIcon(CupertinoIcons.chart_bar_fill))
+          .color,
       accent,
     );
-    expect(tester.widget<Icon>(find.byIcon(CupertinoIcons.house)).color, idle);
+    expect(
+      tester.widget<KoyzeIcon>(findKoyzeIcon(CupertinoIcons.house)).color,
+      idle,
+    );
   });
 
   testWidgets('深色选中胶囊默认有半透明的主题深色底，随滑杆变实', (tester) async {

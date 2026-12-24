@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter/services.dart';
 import '../motion/motion_tokens.dart';
@@ -220,19 +221,21 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
               ),
             ),
             child: widget.isPlaying
-                ? Icon(
-                    CupertinoIcons.pause_fill,
+                ? SFIcon(
+                    SFIcons.sf_pause_fill,
                     key: const ValueKey<bool>(true),
-                    size: widget.iconSize,
+                    fontSize: widget.iconSize * 0.88,
+                    fontWeight: FontWeight.w600,
                     color: fg,
                   )
                 : Transform.translate(
                     key: const ValueKey<bool>(false),
                     // 播放三角形重心偏左，在圆形按钮内向右微调以视觉居中。
-                    offset: Offset(widget.iconSize * 0.09, 0),
-                    child: Icon(
-                      CupertinoIcons.play_fill,
-                      size: widget.iconSize,
+                    offset: Offset(widget.iconSize * 0.08, 0),
+                    child: SFIcon(
+                      SFIcons.sf_play_fill,
+                      fontSize: widget.iconSize * 0.88,
+                      fontWeight: FontWeight.w600,
                       color: fg,
                     ),
                   ),

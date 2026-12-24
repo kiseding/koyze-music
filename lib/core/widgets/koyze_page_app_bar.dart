@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../theme/app_colors.dart';
@@ -98,11 +99,16 @@ class KoyzePageAppBar extends StatelessWidget
         leading ??
         (automaticallyImplyLeading && canPop && showGlassBackground
             ? GlassButton(
-                icon: const Icon(CupertinoIcons.back),
+                icon: SFIcon(
+                  SFIcons.sf_chevron_left,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
                 label: CupertinoLocalizations.of(context).backButtonLabel,
                 width: 36,
                 height: 36,
-                iconSize: 18,
+                iconSize: 17,
                 iconColor: color,
                 useOwnLayer: true,
                 stretch: 0.15,

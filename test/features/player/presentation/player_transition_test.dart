@@ -6,6 +6,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/koyze_icon.dart';
 import 'package:koyze/core/card_expand.dart';
 import 'package:koyze/core/player_route_progress.dart';
 import 'package:koyze/core/storage/storage_service.dart';
@@ -317,7 +318,11 @@ void main() {
         .read(coverTransitionProvider.notifier)
         .setTransition(CoverTransition.slide);
     await tester.pump();
-    await tester.tap(find.byIcon(CupertinoIcons.backward_end_fill));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is KoyzeIcon && w.icon == CupertinoIcons.backward_end_fill,
+      ),
+    );
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 180));

@@ -16,6 +16,7 @@ import '../../../core/theme/effect_policy.dart';
 import '../../car_mode/presentation/car_mode_provider.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/frosted_tab_header.dart';
+import '../../../core/widgets/koyze_icon.dart';
 import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/root_tab_bar.dart';
@@ -1252,7 +1253,8 @@ class RootSideNav extends ConsumerWidget {
                     color: color.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(7),
                   ),
-                  child: Icon(icon, size: 14, color: color),
+                  alignment: Alignment.center,
+                  child: KoyzeIcon(icon, size: 13.5, color: color),
                 ),
                 Text(
                   label,
@@ -1333,10 +1335,15 @@ class RootSideNav extends ConsumerWidget {
                               color: color.withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Icon(icon, size: 15, color: color),
+                            alignment: Alignment.center,
+                            child: KoyzeIcon(icon, size: 14.5, color: color),
                           )
                         else
-                          Icon(icon, size: compact ? 14 : 16, color: color),
+                          KoyzeIcon(
+                            icon,
+                            size: compact ? 14 : 15.5,
+                            color: color,
+                          ),
                         SizedBox(width: compact ? 6 : (large ? 10 : 8)),
                         Expanded(
                           child: Text(

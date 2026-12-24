@@ -18,6 +18,7 @@ import '../motion/motion_tokens.dart';
 import '../theme/app_colors.dart';
 import '../theme/glass_config.dart';
 import '../../l10n/app_strings.dart';
+import 'koyze_icon.dart';
 import 'pressable.dart';
 
 /// 手势 / 补间进行中的**页面绝对坐标**；null = 静止（胶囊跟选中态走）。
@@ -407,10 +408,13 @@ class _RootTabBarState extends State<RootTabBar>
                             child: child,
                           ),
                         ),
-                        child: Icon(
+                        child: KoyzeIcon(
                           filled ? _iconsSelected[index] : _icons[index],
                           key: ValueKey<bool>(filled),
-                          size: _kIconSize,
+                          size: _kIconSize - 1,
+                          fontWeight: filled
+                              ? FontWeight.w600
+                              : FontWeight.w500,
                           // 当前页那颗从次要色过渡到主题色，收起项保持次要色。
                           color: Color.lerp(idle, accent, fill),
                         ),

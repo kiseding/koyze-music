@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/koyze_icon.dart';
 
 /// 分区卡片的圆角。
 ///
@@ -50,11 +51,16 @@ class SettingsRowIconBadge extends StatelessWidget {
       width: 30,
       height: 30,
       decoration: BoxDecoration(
-        color: base.withValues(alpha: isDark ? 0.16 : 0.11),
-        borderRadius: BorderRadius.circular(9),
+        color: base.withValues(alpha: isDark ? 0.18 : 0.12),
+        borderRadius: BorderRadius.circular(9.5),
       ),
       alignment: Alignment.center,
-      child: Icon(icon, size: 17, color: fg),
+      child: KoyzeIcon(
+        icon,
+        size: 16.5,
+        fontWeight: FontWeight.w500,
+        color: fg,
+      ),
     );
   }
 }

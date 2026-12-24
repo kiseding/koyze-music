@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/storage/storage_service.dart';
+import 'package:koyze/core/widgets/koyze_icon.dart';
 import 'package:koyze/core/widgets/koyze_sheet.dart';
 import 'package:koyze/features/lyric/domain/lyric.dart';
 import 'package:koyze/features/lyric/presentation/lyric_provider.dart';
@@ -105,11 +106,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Finder findKoyzeIcon(IconData icon) =>
+      find.byWidgetPredicate((w) => w is KoyzeIcon && w.icon == icon);
+
   testWidgets('只在没有歌曲时隐藏空态', (tester) async {
     await mount(tester, idle: true);
-    expect(find.byIcon(CupertinoIcons.forward_end_fill), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.forward_end_fill), findsOneWidget);
     await update(tester, (p) => p.copyWith(hideIdle: true));
-    expect(find.byIcon(CupertinoIcons.forward_end_fill), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.forward_end_fill), findsNothing);
   });
 
   testWidgets('暂停时保留播放条，实时切换副标题、底部进度和六个按钮', (tester) async {
@@ -152,8 +156,8 @@ void main() {
       ),
     );
     expect(find.text('Artist'), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.forward_end_fill), findsNothing);
-    await tester.tap(find.byIcon(CupertinoIcons.list_bullet));
+    expect(findKoyzeIcon(CupertinoIcons.forward_end_fill), findsNothing);
+    await tester.tap(findKoyzeIcon(CupertinoIcons.list_bullet));
     await tester.pumpAndSettle();
     expect(find.byType(KoyzeSheetTitle), findsOneWidget);
   });
