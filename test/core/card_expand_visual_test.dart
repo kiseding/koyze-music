@@ -60,8 +60,7 @@ void main() {
             : (context, child) =>
                   RepaintBoundary(key: captureKey, child: child),
         home: Builder(
-          builder: (context) => CupertinoPageScaffold(
-            child: Stack(
+          builder: (context) => CupertinoPageScaffold(child: Stack(
               fit: StackFit.expand,
               children: [
                 if (backdrop != null) backdrop,
@@ -503,7 +502,7 @@ void main() {
     );
   });
 
-  testWidgets('关闭窗口缩回源矩形锚点，退场时源页面已可见并接棒', (tester) async {
+  testWidgets('收尾窗口贴合源卡片边缘，源页面接棒时无空帧且不重叠', (tester) async {
     debugResetCardExpandOrigins();
     const sourceRect = Rect.fromLTWH(16, 300, 380, 150);
     await pushExpandable(
@@ -523,21 +522,26 @@ void main() {
 
     var sawTransition = false;
     var sawHandoff = false;
-    final rects = <Rect>[];
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 16));
       final windows = transitionWindows();
       if (windows.isNotEmpty) {
         sawTransition = true;
         final window = windows.first;
-        if (window.height > 0) rects.add(window);
+        if (window.width <= sourceRect.width + 1 &&
+            window.height <= sourceRect.height + 1) {
+          expect(window.left, closeTo(sourceRect.left, 1));
+          expect(window.top, closeTo(sourceRect.top, 1));
+          expect(window.right, closeTo(sourceRect.right, 1));
+          expect(window.bottom, closeTo(sourceRect.bottom, 1));
+        }
       } else if (sawTransition) {
         sawHandoff = true;
         expect(find.byType(ColoredBox), findsWidgets);
         expect(
           cardExpandSourceHidden.value,
           isFalse,
-          reason: '缩回锚点关闭不隐藏源卡片，无需等待显隐切换',
+          reason: 'morph 层退场时源卡片必须已恢复，不能再额外等待一帧',
         );
         expect(
           find.text('open'),
@@ -549,12 +553,6 @@ void main() {
     }
 
     expect(sawTransition, isTrue, reason: '收拢阶段应保留 morph 窗口');
-    expect(rects.length, greaterThanOrEqualTo(5));
-    final last = rects.last;
-    expect(last.left, closeTo(sourceRect.left, 16));
-    expect(last.top, closeTo(sourceRect.top, 24));
-    expect(last.width, closeTo(sourceRect.width, 28));
-    expect(last.height, closeTo(sourceRect.height, 42));
     expect(sawHandoff, isTrue, reason: '窗口退场后源页面应立即可见并接棒');
     expect(tester.takeException(), isNull);
   });

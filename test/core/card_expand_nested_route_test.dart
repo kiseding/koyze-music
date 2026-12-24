@@ -65,8 +65,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (context, state) => CupertinoPageScaffold(
-            child: _Opener(
+          builder: (context, state) => CupertinoPageScaffold(child: _Opener(
               label: 'open-parent',
               path: '/parent',
               anchor: parentAnchor,
@@ -77,8 +76,7 @@ void main() {
           path: '/parent',
           pageBuilder: (context, state) => expandablePage(
             state.pageKey,
-            CupertinoPageScaffold(
-              child: _Opener(
+            CupertinoPageScaffold(child: _Opener(
                 label: 'open-child',
                 path: '/child',
                 anchor: childAnchor,
@@ -140,42 +138,31 @@ void main() {
 
     Future<void> popAndCheck(GlobalKey anchor) async {
       final source = find.byKey(anchor);
-      final sourceRect = tester.getRect(source);
-      final transitionWindow = find.byKey(const ValueKey('card-reveal-window'));
+      final rawImages = find.byWidgetPredicate(
+        (widget) => widget is RawImage && widget.image != null,
+      );
       expect(opacityOf(source), 1);
       router.pop();
       await tester.pump();
-
-      // 缩回锚点关闭：源行在下层持续可见，子页窗口从全屏收回源按钮矩形。
-      // 下层父页静止全屏态也有同名 key，过滤掉尺寸等于屏幕的窗口只看正在收拢的窗口。
-      expect(cardExpandSourceHidden.value, isFalse);
-      final screenSize =
-          tester.view.physicalSize / tester.view.devicePixelRatio;
-      final rects = <Rect>[];
+      expect(opacityOf(source), 0, reason: '返回第一帧即隐藏真实原行');
+      var sawSnapshot = false;
+      var landed = false;
       for (var frame = 0; frame < 50; frame++) {
-        expect(opacityOf(source), 1, reason: '第 $frame 帧源行必须保持可见');
-        for (final element in transitionWindow.evaluate()) {
-          final box = element.renderObject;
-          if (box is RenderBox && box.hasSize && box.size.height > 0) {
-            final r = box.localToGlobal(Offset.zero) & box.size;
-            if ((r.height - screenSize.height).abs() > 1 ||
-                (r.width - screenSize.width).abs() > 1) {
-              rects.add(r);
-            }
-          }
+        final visible = opacityOf(source) == 1;
+        final hasSnapshot = rawImages.evaluate().isNotEmpty;
+        if (hasSnapshot) {
+          sawSnapshot = true;
+          expect(visible, isFalse, reason: '第 $frame 帧不能同时显示快照和真实原行');
+        } else if (sawSnapshot) {
+          expect(visible, isTrue, reason: '快照退场的同一帧必须恢复真实原行');
+          landed = true;
         }
+        if (!landed) expect(visible, isFalse, reason: '落位前保持隐藏');
         await tester.pump(const Duration(milliseconds: 4));
       }
       await tester.pumpAndSettle();
-      expect(rects, isNotEmpty, reason: '关闭途中必须渲染收回锚点的 morph 窗口');
-      final last = rects.last;
-      expect(last.width, closeTo(sourceRect.width, sourceRect.width * 0.2 + 8));
-      expect(last.height, closeTo(sourceRect.height, sourceRect.height * 0.5 + 12));
-      expect(
-        (last.center - sourceRect.center).distance,
-        lessThan(30),
-        reason: '窗口中心最终应落回源按钮矩形中心',
-      );
+      expect(sawSnapshot, isTrue, reason: '返回收尾仍然使用快照');
+      expect(landed, isTrue);
       expect(opacityOf(source), 1);
     }
 
@@ -183,12 +170,12 @@ void main() {
     await gesture.moveBy(const Offset(48, 0));
     await gesture.moveBy(const Offset(48, 0));
     await tester.pump();
-    expect(opacityOf(find.byKey(childAnchor)), 1, reason: '侧滑期间源行保持可见');
+    expect(opacityOf(find.byKey(childAnchor)), 0, reason: '侧滑开始即隐藏落点');
     expect(opacityOf(find.byKey(parentAnchor)), 1, reason: '不影响上一层的落点');
     await gesture.cancel();
     await tester.pumpAndSettle();
     expect(find.text('child'), findsOneWidget);
-    expect(opacityOf(find.byKey(childAnchor)), 1, reason: '取消侧滑后子页回到全屏');
+    expect(opacityOf(find.byKey(childAnchor)), 1, reason: '取消侧滑应恢复原行');
 
     await popAndCheck(childAnchor);
     await popAndCheck(parentAnchor);

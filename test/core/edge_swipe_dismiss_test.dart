@@ -67,6 +67,8 @@ void main() {
   });
 
   testWidgets('right swipe uses the selected page exit preset', (tester) async {
+    final savedStyle = activePageTransitionStyle;
+    addTearDown(() => activePageTransitionStyle = savedStyle);
     activePageTransitionStyle = PageTransitionStyle.proportionalScale;
     await tester.pumpWidget(
       CupertinoApp(
@@ -105,7 +107,6 @@ void main() {
     expect(scales, isNotEmpty, reason: '右滑应实时呈现所选等比缩放预设');
     await gesture.up();
     await tester.pumpAndSettle();
-    activePageTransitionStyle = PageTransitionStyle.anchorShrink;
   });
 
   testWidgets('plain page enters by sliding in from the right', (tester) async {
@@ -143,7 +144,10 @@ void main() {
     expect(slides, isNotEmpty, reason: '普通页应横向滑入，而不是淡入');
   });
 
-  testWidgets('普通二级页点返回时采用等比例缩放退场', (tester) async {
+  testWidgets('等比缩放预设下普通二级页点返回时等比退场', (tester) async {
+    final savedStyle = activePageTransitionStyle;
+    addTearDown(() => activePageTransitionStyle = savedStyle);
+    activePageTransitionStyle = PageTransitionStyle.proportionalScale;
     await tester.pumpWidget(
       CupertinoApp(
         home: Builder(
@@ -194,7 +198,7 @@ void main() {
     expect(scales.length, greaterThanOrEqualTo(5), reason: '关闭途中应有可见的等比缩小中间帧');
     expect(scales.first, lessThan(1.0));
     expect(scales.last, lessThan(scales.first));
-    expect(scales.last, closeTo(kOrdinaryClosingTargetScale, 0.05));
+    expect(scales.last, closeTo(kProportionalClosingMinScale, 0.05));
     expect(find.text('open'), findsOneWidget);
   });
 

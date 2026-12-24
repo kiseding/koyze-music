@@ -1,17 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:koyze/l10n/app_strings.dart';
-
+import 'package:flutter/services.dart';
 import '../motion/motion_tokens.dart';
 import '../theme/app_colors.dart';
-import 'liquid_glass_icon.dart';
 
-/// 液态玻璃播放/暂停按钮。
-///
-/// 液态玻璃直接做在播放/暂停**图标本身**上（三角与双竖条是玻璃体），
-/// 不再套一层圆形玻璃背景底托。保留播放状态脉冲缩放、按压回弹、震动与键盘操作。
+/// 播放/暂停：lx2cf 风格
+/// - :active scale 0.82
+/// - play-on：0.7→1.12→1 + 绿色光晕
+/// - play-off：1→1.08→0.92→1
 class PlayPulseButton extends StatefulWidget {
   final bool isPlaying;
   final VoidCallback? onPressed;
@@ -39,9 +38,12 @@ class PlayPulseButton extends StatefulWidget {
 class _PlayPulseButtonState extends State<PlayPulseButton>
     with TickerProviderStateMixin {
   late final AnimationController _scaleCtrl;
+  late final AnimationController _glowCtrl;
+  late final AnimationController _pressCtrl;
   Animation<double>? _scaleAnim;
   double _scale = 1.0;
   bool _reducedMotion = false;
+  final FocusNode _focusNode = FocusNode();
 
   @override
   void didChangeDependencies() {
@@ -53,7 +55,21 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
   void initState() {
     super.initState();
     _scaleCtrl = AnimationController(vsync: this);
+    _glowCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    );
+    _pressCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 90),
+    );
     _scaleCtrl.addListener(_onScaleTick);
+    _pressCtrl.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _glowCtrl.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
   void _onScaleTick() {
@@ -82,9 +98,10 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
     _scaleCtrl.stop();
     _scaleCtrl.duration = const Duration(milliseconds: 350);
     _scaleAnim = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 0.78, end: 1.10), weight: 60),
-      TweenSequenceItem(tween: Tween(begin: 1.10, end: 1.00), weight: 40),
+      TweenSequenceItem(tween: Tween(begin: 0.70, end: 1.12), weight: 60),
+      TweenSequenceItem(tween: Tween(begin: 1.12, end: 1.00), weight: 40),
     ]).animate(CurvedAnimation(parent: _scaleCtrl, curve: Curves.easeOutCubic));
+    unawaited(_glowCtrl.forward(from: 0));
     try {
       await _scaleCtrl.forward(from: 0);
     } on TickerCanceled {
@@ -103,14 +120,14 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
     _scaleCtrl.stop();
     _scaleCtrl.duration = const Duration(milliseconds: 250);
     _scaleAnim = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 1.00, end: 1.06), weight: 30),
-      TweenSequenceItem(tween: Tween(begin: 1.06, end: 0.94), weight: 70),
+      TweenSequenceItem(tween: Tween(begin: 1.00, end: 1.08), weight: 30),
+      TweenSequenceItem(tween: Tween(begin: 1.08, end: 0.92), weight: 70),
     ]).animate(CurvedAnimation(parent: _scaleCtrl, curve: Curves.easeOut));
     try {
       await _scaleCtrl.forward(from: 0);
       _scaleCtrl.duration = const Duration(milliseconds: 120);
       _scaleAnim = Tween<double>(
-        begin: 0.94,
+        begin: 0.92,
         end: 1.0,
       ).animate(CurvedAnimation(parent: _scaleCtrl, curve: Curves.easeOut));
       await _scaleCtrl.forward(from: 0);
@@ -125,152 +142,111 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
   void dispose() {
     _scaleCtrl.removeListener(_onScaleTick);
     _scaleCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = AppColors.accentOf(context);
-    final disabled = !widget.enabled || widget.onPressed == null;
-    final onActivate = disabled ? null : widget.onPressed;
-    final label =
-        widget.semanticLabel ??
-        (widget.isPlaying ? S.of(context).pause : S.of(context).play);
-
-    return _GlassIconPressable(
-      label: label,
-      enabled: onActivate != null,
-      toggled: widget.isPlaying,
-      onPressed: onActivate,
-      size: widget.size,
-      reducedMotion: _reducedMotion,
-      haptic: HapticFeedback.lightImpact,
-      child: Transform.scale(
-        scale: _scale,
-        child: LiquidGlassIconGlyph(
-          kind: widget.isPlaying
-              ? LiquidGlassIconKind.pause
-              : LiquidGlassIconKind.play,
-          boxSize: widget.size,
-          iconSize: widget.iconSize * (widget.mini ? 1.12 : 1.10),
-          tintColor: disabled ? null : accent,
-          enabled: !disabled,
-        ),
-      ),
-    );
-  }
-}
-
-/// 液态玻璃切歌按钮（上一首 / 下一首）。
-///
-/// 与 [PlayPulseButton] 一致：玻璃材质在切歌符号本身，无圆形玻璃底。
-class GlassSkipButton extends StatelessWidget {
-  const GlassSkipButton({
-    super.key,
-    required this.icon,
-    required this.semanticLabel,
-    required this.onPressed,
-    this.size = 50,
-    this.iconSize = 22,
-    this.color,
-    this.enabled = true,
-    this.mini = false,
-  });
-
-  final IconData icon;
-  final String semanticLabel;
-  final VoidCallback? onPressed;
-  final double size;
-  final double iconSize;
-  final Color? color;
-  final bool enabled;
-  final bool mini;
-
-  @override
-  Widget build(BuildContext context) {
-    final isEnabled = enabled && onPressed != null;
-    return _GlassIconPressable(
-      label: semanticLabel,
-      enabled: isEnabled,
-      onPressed: isEnabled ? onPressed : null,
-      size: size,
-      reducedMotion: reduceMotion(context),
-      haptic: HapticFeedback.selectionClick,
-      child: LiquidGlassIconGlyph(
-        kind: liquidGlassIconKindFor(icon),
-        boxSize: size,
-        iconSize: iconSize * (mini ? 1.14 : 1.12),
-        tintColor: color,
-        enabled: isEnabled,
-      ),
-    );
-  }
-}
-
-/// 透明背景玻璃图标的统一交互壳：热区 = [size]，无背景填充/圆形玻璃面。
-class _GlassIconPressable extends StatefulWidget {
-  const _GlassIconPressable({
-    required this.label,
-    required this.enabled,
-    required this.onPressed,
-    required this.size,
-    required this.reducedMotion,
-    required this.haptic,
-    required this.child,
-    this.toggled,
-  });
-
-  final String label;
-  final bool enabled;
-  final VoidCallback? onPressed;
-  final double size;
-  final bool reducedMotion;
-  final VoidCallback? haptic;
-  final Widget child;
-  final bool? toggled;
-
-  @override
-  State<_GlassIconPressable> createState() => _GlassIconPressableState();
-}
-
-class _GlassIconPressableState extends State<_GlassIconPressable> {
-  bool _pressed = false;
-  final FocusNode _focusNode = FocusNode();
-
-  void _setPressed(bool value) {
-    if (_pressed == value || !widget.enabled) return;
-    setState(() => _pressed = value);
-  }
-
-  void _activate() {
-    if (!widget.enabled) return;
-    widget.haptic?.call();
-    widget.onPressed?.call();
-  }
-
-  @override
-  void dispose() {
+    _glowCtrl.dispose();
+    _pressCtrl.dispose();
     _focusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final onActivate = widget.enabled ? _activate : null;
-    final scale = _pressed && widget.enabled ? 0.88 : 1.0;
+    final accent = AppColors.accentOf(context);
+    final onAccent = AppColors.onAccentOf(context);
+    final disabled = !widget.enabled || widget.onPressed == null;
+    final bg = disabled ? AppColors.fill2(context) : accent;
+    final fg = disabled ? AppColors.mutedText(context) : onAccent;
+
+    final pressT = _pressCtrl.value;
+    final displayScale = (1.0 - 0.18 * pressT) * _scale;
+
+    // glow: 0→max at 60%, then fade
+    final gT = _glowCtrl.value;
+    final gPeak = gT < 0.6 ? (gT / 0.6) : (1 - (gT - 0.6) / 0.4);
+    final glowR = (widget.mini ? 11.0 : 14.0) * gPeak;
+    final glowA = 0.28 * gPeak;
+
+    final onActivate = disabled ? null : widget.onPressed;
+    final label =
+        widget.semanticLabel ??
+        (widget.isPlaying ? S.of(context).pause : S.of(context).play);
+
+    final interactiveChild = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: disabled
+          ? null
+          : (_) {
+              _focusNode.requestFocus();
+              if (!_reducedMotion) _pressCtrl.forward();
+            },
+      onTapUp: disabled
+          ? null
+          : (_) {
+              _pressCtrl.reverse();
+              HapticFeedback.lightImpact();
+              widget.onPressed?.call();
+            },
+      onTapCancel: disabled ? null : () => _pressCtrl.reverse(),
+      child: Transform.scale(
+        scale: displayScale,
+        child: Container(
+          width: widget.size,
+          height: widget.size,
+          decoration: BoxDecoration(
+            color: bg,
+            shape: BoxShape.circle,
+            boxShadow: [
+              if (glowA > 0.02)
+                BoxShadow(
+                  color: accent.withValues(alpha: glowA),
+                  blurRadius: glowR * 1.4,
+                  spreadRadius: glowR * 0.5,
+                )
+              else if (!disabled)
+                BoxShadow(
+                  color: accent.withAlpha(48),
+                  blurRadius: widget.mini ? 8 : 14,
+                  offset: const Offset(0, 3),
+                ),
+            ],
+          ),
+          // 图标随按钮尺寸变化，避免系统字号把符号撑出圆形区域。
+          child: MediaQuery.withNoTextScaling(
+            child: AnimatedSwitcher(
+              duration: motionDuration(context, MotionDuration.micro),
+              switchInCurve: MotionCurve.easeOut,
+              switchOutCurve: MotionCurve.easeIn,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(
+                  scale: animation.drive(Tween<double>(begin: 0.78, end: 1.0)),
+                  child: child,
+                ),
+              ),
+              child: SFIcon(
+                widget.isPlaying ? SFIcons.sf_pause_fill : SFIcons.sf_play_fill,
+                key: ValueKey<bool>(widget.isPlaying),
+                fontSize: widget.iconSize * 0.88,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
 
     return Semantics(
-      label: widget.label,
+      label: label,
       button: true,
-      enabled: widget.enabled,
-      toggled: widget.toggled,
+      enabled: onActivate != null,
+      toggled: widget.isPlaying,
       onTap: onActivate,
       child: FocusableActionDetector(
         focusNode: _focusNode,
-        enabled: widget.enabled,
-        mouseCursor: widget.enabled
-            ? SystemMouseCursors.click
-            : SystemMouseCursors.basic,
+        enabled: onActivate != null,
+        mouseCursor: onActivate == null
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
         shortcuts: const <ShortcutActivator, Intent>{
           SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
           SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
@@ -278,39 +254,12 @@ class _GlassIconPressableState extends State<_GlassIconPressable> {
         actions: <Type, Action<Intent>>{
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
-              _activate();
+              onActivate?.call();
               return null;
             },
           ),
         },
-        child: ExcludeSemantics(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: widget.enabled ? (_) => _setPressed(true) : null,
-            onTapUp: widget.enabled ? (_) => _setPressed(false) : null,
-            onTapCancel: widget.enabled ? () => _setPressed(false) : null,
-            onTap: onActivate == null
-                ? null
-                : () {
-                    _focusNode.requestFocus();
-                    onActivate();
-                  },
-            child: AnimatedScale(
-              scale: scale,
-              duration: motionDuration(
-                context,
-                widget.reducedMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 110),
-              ),
-              curve: Curves.easeOutCubic,
-              child: SizedBox.square(
-                dimension: widget.size,
-                child: widget.child,
-              ),
-            ),
-          ),
-        ),
+        child: ExcludeSemantics(child: interactiveChild),
       ),
     );
   }

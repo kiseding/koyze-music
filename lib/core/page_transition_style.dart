@@ -6,8 +6,7 @@ import 'package:flutter/cupertino.dart';
 /// 页面退出/收拢转场预设。
 ///
 /// 在「设置 → 外观 → 页面转场」中由用户自行选择：
-/// * [anchorShrink]：当前这套（默认预设）——窗口精确收回源矩形锚点，歌词页
-///   收进底部迷你栏胶囊，无源矩形的普通页朝点按位置等比例缩回。
+/// * [anchorShrink]：收回源矩形并与源快照交接；没有源矩形时沿用横滑返回。
 /// * [proportionalScale]：窗口保持屏幕宽高比
 ///   缩到 0.56 并淡出，不缩回源矩形。
 /// * [sheetDrop]：抽屉下沉——页面向下滑落并等比缩小，如模态抽屉下沉收起。
@@ -80,10 +79,7 @@ Rect proportionalWindowRect({
   return Rect.fromCenter(center: center, width: w, height: h);
 }
 
-/// 卡片展开页（有源矩形）非手势关闭时的窗口帧。
-///
-/// [dismissT] 为关闭进度：0 = 全屏展开，1 = 完全关闭。手势拖拽跟手期间仍走
-/// `card_expand.dart` 原有的横向跟手分支，不调用本函数。
+/// 卡片退出帧。锚点分支描述无快照的基础几何，快照交接与跟手由路由处理。
 TransitionWindowFrame cardWindowCloseFrame({
   required PageTransitionStyle style,
   required Rect fullRect,
@@ -95,7 +91,7 @@ TransitionWindowFrame cardWindowCloseFrame({
     case PageTransitionStyle.anchorShrink:
       return (
         rect: Rect.lerp(sourceRect, fullRect, 1 - t)!,
-        reveal: ((1 - t) / 0.28).clamp(0.0, 1.0),
+        reveal: ((1 - t) / 0.35).clamp(0.0, 1.0),
         radius: kTransitionClosingRadius,
       );
     case PageTransitionStyle.proportionalScale:

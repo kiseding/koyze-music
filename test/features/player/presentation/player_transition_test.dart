@@ -6,7 +6,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:koyze/core/widgets/play_pulse_button.dart';
+import 'package:koyze/core/widgets/koyze_icon.dart';
 import 'package:koyze/core/card_expand.dart';
 import 'package:koyze/core/player_route_progress.dart';
 import 'package:koyze/core/storage/storage_service.dart';
@@ -320,8 +320,7 @@ void main() {
     await tester.pump();
     await tester.tap(
       find.byWidgetPredicate(
-        (w) =>
-            w is GlassSkipButton && w.icon == CupertinoIcons.backward_end_fill,
+        (w) => w is KoyzeIcon && w.icon == CupertinoIcons.backward_end_fill,
       ),
     );
     await tester.pump();

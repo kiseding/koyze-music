@@ -25,6 +25,7 @@ import '../../../core/theme/system_bars.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/artwork_image.dart';
 import '../../../core/widgets/koyze_glass_slider.dart';
+import '../../../core/widgets/koyze_icon.dart';
 import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
@@ -957,14 +958,28 @@ class _RoutePlayButtonMorphOverlay extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final morphT = MotionCurve.iosSpring.transform(progress);
-    final iconSize = lerpDouble(24, 38, morphT)!;
+    final iconSize = lerpDouble(22, 34, morphT)!;
+    final shadowT = ((progress - 0.18) / 0.82).clamp(0.0, 1.0);
     return Positioned.fromRect(
       rect: rect,
       child: IgnorePointer(
-        // 播放键本体是液态玻璃图标，不再有圆形玻璃底，外层也不再套圆形光晕。
-        child: Center(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.accentOf(
+                  context,
+                ).withAlpha((72 * shadowT).round()),
+                blurRadius: 22 * shadowT,
+                spreadRadius: 2 * shadowT,
+              ),
+            ],
+          ),
           child: PlayPulseButton(
             isPlaying: isPlaying,
+            // 必须按"启用"视觉渲染（绿色），否则歌词页关闭时按钮
+            // 会从绿色变成灰色再变回绿色；IgnorePointer 已拦截交互。
             onPressed: () {},
             enabled: true,
             size: rect.width,
@@ -1462,7 +1477,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         final collapseTarget = lyricCollapsing ? lyricCollapseRect : miniRect;
         // 歌词页收拢窗口按设置选择的页面转场预设渲染；窗口内内容始终按
         // currentRect.width / screenW 等比缩放，不拉伸变形。
-        final lyricWindow = lyricCollapsing
+        final lyricWindow = lyricCollapsing &&
+                activePageTransitionStyle != PageTransitionStyle.anchorShrink
             ? lyricCollapseWindowFrame(
                 style: activePageTransitionStyle,
                 fullRect: fullRect,
@@ -3348,13 +3364,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               ),
             ),
           ),
-          GlassSkipButton(
-            icon: CupertinoIcons.backward_end_fill,
+          Pressable(
             semanticLabel: S.of(context).previous,
-            size: spacious ? 58 : (tightCompact ? 44 : 50),
-            iconSize: spacious ? 26 : (tightCompact ? 20 : 22),
-            color: AppColors.onScaffold(context),
-            onPressed: () async {
+            onTap: () async {
               final request = _previousRequest = Object();
               try {
                 await playerService.previous();
@@ -3367,6 +3379,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 WidgetsBinding.instance.scheduleFrame();
               }
             },
+            child: Padding(
+              padding: EdgeInsets.all(spacious ? 12 : 8),
+              child: KoyzeIcon(
+                CupertinoIcons.backward_end_fill,
+                color: AppColors.onScaffold(context),
+                size: spacious ? 34 : (tightCompact ? 27 : 30),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
           PlayPulseButton(
             key: _controlsPlayKey,
@@ -3375,16 +3396,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             size: spacious ? 72 : (tightCompact ? 54 : 64),
             iconSize: spacious ? 38 : (tightCompact ? 30 : 34),
           ),
-          GlassSkipButton(
-            icon: CupertinoIcons.forward_end_fill,
+          Pressable(
             semanticLabel: S.of(context).next,
-            size: spacious ? 58 : (tightCompact ? 44 : 50),
-            iconSize: spacious ? 26 : (tightCompact ? 20 : 22),
-            color: AppColors.onScaffold(context),
-            onPressed: () async {
+            onTap: () async {
               _previousRequest = null;
               await playerService.next();
             },
+            child: Padding(
+              padding: EdgeInsets.all(spacious ? 12 : 8),
+              child: KoyzeIcon(
+                CupertinoIcons.forward_end_fill,
+                color: AppColors.onScaffold(context),
+                size: spacious ? 34 : (tightCompact ? 27 : 30),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
           Pressable(
             tooltip: S.of(context).queue,

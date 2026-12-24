@@ -96,7 +96,6 @@ Future<void> _bootstrapUnsafe(
   // 晚一步加载会看到一次「毛玻璃 → 液态玻璃」的跳变。编译失败只记日志，
   // 设置里的开关随之置灰，材质退回普通毛玻璃，不影响启动。
   await LiquidGlassShader.init();
-  await LiquidGlassIconShader.init();
   try {
     await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
   } catch (error, stackTrace) {
