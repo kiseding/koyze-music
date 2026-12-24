@@ -27,6 +27,7 @@ void main() {
     required void Function(int) onTap,
     int selected = 0,
     bool settle = true,
+    Widget bar = const RootTabBar(),
     CupertinoThemeData? theme,
   }) async {
     // 两个通知器是全局的，用例之间必须归零，否则上一条的残留会污染下一条。
@@ -49,7 +50,7 @@ void main() {
               child: RootTabScope(
                 selectedIndex: selected,
                 onTap: onTap,
-                child: const SizedBox(width: barWidth, child: RootTabBar()),
+                child: SizedBox(width: barWidth, child: bar),
               ),
             ),
           ),
@@ -94,6 +95,45 @@ void main() {
     );
     return tester.widget<Opacity>(finder.first).opacity;
   }
+
+  testWidgets('大字号下各个 tab 图标都在固定位置居中，选中项保留图文间距', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (var selected = 0; selected < 4; selected++) {
+      await pumpBar(
+        tester,
+        selected: selected,
+        onTap: (_) {},
+        bar: const FittedBox(
+          alignment: Alignment.centerLeft,
+          fit: BoxFit.scaleDown,
+          child: RootTabBar(),
+        ),
+      );
+      for (var i = 0; i < 4; i++) {
+        final tab = tester.getRect(tabFinder(i));
+        final icon = find.descendant(
+          of: tabFinder(i),
+          matching: find.byType(KoyzeIcon),
+        );
+        final center = tester.getCenter(icon);
+        final scale = tab.height / kRootTabBarHeight;
+        expect(center.dx, closeTo(tab.left + 25 * scale, 0.01));
+        expect(center.dy, closeTo(tab.center.dy, 0.01));
+        // SFIcon 的原始行框超过 22，直接压缩布局会使绘制偏移。
+        final box = tester.renderObject<RenderBox>(icon);
+        expect(box.size.height, box.getMaxIntrinsicHeight(double.infinity));
+        if (i == selected) {
+          final label = find.text(labelsOf(tester)[i]);
+          expect(tester.getCenter(label).dy, closeTo(center.dy, 0.01));
+          expect(
+            tester.getTopLeft(label).dx - tester.getTopRight(icon).dx,
+            greaterThanOrEqualTo(6 * scale),
+          );
+        }
+      }
+    }
+  });
 
   testWidgets('未选中只有图标，选中项才把名字显出来', (tester) async {
     await pumpBar(tester, onTap: (_) {});

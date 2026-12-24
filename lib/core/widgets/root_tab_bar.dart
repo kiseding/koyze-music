@@ -408,15 +408,17 @@ class _RootTabBarState extends State<RootTabBar>
                             child: child,
                           ),
                         ),
-                        child: KoyzeIcon(
-                          filled ? _iconsSelected[index] : _icons[index],
+                        // SF Symbols 按字体行框绘制，先按原始尺寸布局再等比居中。
+                        child: FittedBox(
                           key: ValueKey<bool>(filled),
-                          size: _kIconSize - 1,
-                          fontWeight: filled
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          // 当前页那颗从次要色过渡到主题色，收起项保持次要色。
-                          color: Color.lerp(idle, accent, fill),
+                          child: KoyzeIcon(
+                            filled ? _iconsSelected[index] : _icons[index],
+                            size: _kIconSize,
+                            fontWeight: filled
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: Color.lerp(idle, accent, fill),
+                          ),
                         ),
                       ),
                     ),

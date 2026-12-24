@@ -209,36 +209,27 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
                 ),
             ],
           ),
-          child: AnimatedSwitcher(
-            duration: motionDuration(context, MotionDuration.micro),
-            switchInCurve: MotionCurve.easeOut,
-            switchOutCurve: MotionCurve.easeIn,
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: ScaleTransition(
-                scale: animation.drive(Tween<double>(begin: 0.78, end: 1.0)),
-                child: child,
+          // 图标随按钮尺寸变化，避免系统字号把符号撑出圆形区域。
+          child: MediaQuery.withNoTextScaling(
+            child: AnimatedSwitcher(
+              duration: motionDuration(context, MotionDuration.micro),
+              switchInCurve: MotionCurve.easeOut,
+              switchOutCurve: MotionCurve.easeIn,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(
+                  scale: animation.drive(Tween<double>(begin: 0.78, end: 1.0)),
+                  child: child,
+                ),
+              ),
+              child: SFIcon(
+                widget.isPlaying ? SFIcons.sf_pause_fill : SFIcons.sf_play_fill,
+                key: ValueKey<bool>(widget.isPlaying),
+                fontSize: widget.iconSize * 0.88,
+                fontWeight: FontWeight.w600,
+                color: fg,
               ),
             ),
-            child: widget.isPlaying
-                ? SFIcon(
-                    SFIcons.sf_pause_fill,
-                    key: const ValueKey<bool>(true),
-                    fontSize: widget.iconSize * 0.88,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
-                  )
-                : Transform.translate(
-                    key: const ValueKey<bool>(false),
-                    // 播放三角形重心偏左，在圆形按钮内向右微调以视觉居中。
-                    offset: Offset(widget.iconSize * 0.08, 0),
-                    child: SFIcon(
-                      SFIcons.sf_play_fill,
-                      fontSize: widget.iconSize * 0.88,
-                      fontWeight: FontWeight.w600,
-                      color: fg,
-                    ),
-                  ),
           ),
         ),
       ),
