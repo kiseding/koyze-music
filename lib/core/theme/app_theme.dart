@@ -6,15 +6,11 @@ import 'app_themes.dart';
 
 export 'app_theme_mode.dart';
 
-/// 中英文混排跨平台字体回退链，避免 Windows/Linux/鸿蒙上字重与基线跳动。
-const List<String> kKoyzeFontFallback = <String>[
-  'PingFang SC',
-  'HarmonyOS Sans SC',
-  'Noto Sans CJK SC',
-  'Microsoft YaHei UI',
-];
-
 /// 原生 iOS Cupertino 主题构建器。
+///
+/// 字体不指定 `fontFamily` / `fontFamilyFallback`，跟随系统字体：拉丁字形与中文
+/// 回退字形都由各平台原生字体引擎解析，避免跨端强制套用 PingFang / HarmonyOS 等
+/// 字体导致风格不一致。
 abstract final class AppTheme {
   static CupertinoThemeData darkTheme({
     Color seedColor = AppThemes.defaultAccentColor,
@@ -38,14 +34,12 @@ abstract final class AppTheme {
     return _build(seedColor, effectiveBrightness);
   }
 
-  static TextStyle _withFallback(TextStyle style) =>
-      style.copyWith(fontFamilyFallback: kKoyzeFontFallback);
-
   static CupertinoThemeData _build(Color seedColor, Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     final textColor = isDark ? AppColors.textPrimary : AppColors.lightText;
-    final secondaryColor =
-        isDark ? AppColors.textSecondary : AppColors.lightTextSecondary;
+    final secondaryColor = isDark
+        ? AppColors.textSecondary
+        : AppColors.lightTextSecondary;
     final scaffoldBg = isDark ? AppColors.bg : AppColors.lightBg;
     final barBg = isDark ? const Color(0xF01D1D1D) : const Color(0xF0F9F9F9);
     final baseText = CupertinoTextThemeData(primaryColor: seedColor);
@@ -59,40 +53,32 @@ abstract final class AppTheme {
       applyThemeToAll: true,
       textTheme: CupertinoTextThemeData(
         primaryColor: seedColor,
-        textStyle: _withFallback(
-          baseText.textStyle.copyWith(color: textColor, fontSize: 15),
+        textStyle: baseText.textStyle.copyWith(color: textColor, fontSize: 15),
+        actionTextStyle: baseText.actionTextStyle.copyWith(
+          color: seedColor,
+          fontSize: 16,
         ),
-        actionTextStyle: _withFallback(
-          baseText.actionTextStyle.copyWith(color: seedColor, fontSize: 16),
+        tabLabelTextStyle: baseText.tabLabelTextStyle.copyWith(
+          color: secondaryColor,
+          fontSize: 10,
         ),
-        tabLabelTextStyle: _withFallback(
-          baseText.tabLabelTextStyle.copyWith(
-            color: secondaryColor,
-            fontSize: 10,
-          ),
+        navTitleTextStyle: baseText.navTitleTextStyle.copyWith(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
         ),
-        navTitleTextStyle: _withFallback(
-          baseText.navTitleTextStyle.copyWith(
-            color: textColor,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-          ),
+        navLargeTitleTextStyle: baseText.navLargeTitleTextStyle.copyWith(
+          color: textColor,
+          fontSize: 32,
+          fontWeight: FontWeight.w700,
         ),
-        navLargeTitleTextStyle: _withFallback(
-          baseText.navLargeTitleTextStyle.copyWith(
-            color: textColor,
-            fontSize: 32,
-            fontWeight: FontWeight.w700,
-          ),
+        navActionTextStyle: baseText.navActionTextStyle.copyWith(
+          color: seedColor,
+          fontSize: 16,
         ),
-        navActionTextStyle: _withFallback(
-          baseText.navActionTextStyle.copyWith(color: seedColor, fontSize: 16),
-        ),
-        pickerTextStyle: _withFallback(
-          baseText.pickerTextStyle.copyWith(color: textColor),
-        ),
-        dateTimePickerTextStyle: _withFallback(
-          baseText.dateTimePickerTextStyle.copyWith(color: textColor),
+        pickerTextStyle: baseText.pickerTextStyle.copyWith(color: textColor),
+        dateTimePickerTextStyle: baseText.dateTimePickerTextStyle.copyWith(
+          color: textColor,
         ),
       ),
     );

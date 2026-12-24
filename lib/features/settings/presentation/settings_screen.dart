@@ -414,6 +414,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final backdropScrim = ref.watch(playerBackdropScrimProvider);
     final glassOpacity = ref.watch(glassOpacityProvider);
     final glassBlur = ref.watch(glassBlurProvider);
+    final pageTransitionStyle = ref.watch(pageTransitionStyleProvider);
     final followsCover = ref.watch(coverThemedAccentProvider);
     final spectrumSupported = ref.watch(playerSpectrumSupportedProvider);
     final patch = ref.watch(hotUpdateProvider);
@@ -831,6 +832,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               'surface',
             ],
             onTap: () => showGlassEffectSheet(context),
+          ),
+          SettingsEntry(
+            title: s.pageTransition,
+            subtitle: _pageTransitionStyleLabel(s, pageTransitionStyle),
+            icon: CupertinoIcons.square_stack_3d_up,
+            iconTone: toneAppearance,
+            keywords: const [
+              '转场',
+              '过渡',
+              '动画',
+              '退出',
+              '关闭',
+              '缩放',
+              '滑出',
+              'transition',
+              'animation',
+              'morph',
+              'slide',
+            ],
+            onTap: () => _showPageTransitionDialog(context),
           ),
           group(
             title: s.miniPlayer,
@@ -1667,6 +1688,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  void _showPageTransitionDialog(BuildContext context) {
+    showKoyzeSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _PageTransitionPickerDialog(),
+    );
+  }
+
   void _showThemeColorDialog(BuildContext context) {
     showKoyzeSheet<void>(
       context: context,
@@ -1778,6 +1807,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         searchHiddenKeywordsProvider,
         playerCoverStyleProvider,
         coverTransitionProvider,
+        pageTransitionStyleProvider,
         playerBackdropBlurProvider,
         miniPlayerSettingsProvider,
         playerBackdropScrimProvider,
@@ -2008,6 +2038,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             accentColorProvider,
             playerCoverStyleProvider,
             coverTransitionProvider,
+            pageTransitionStyleProvider,
             playerBackdropBlurProvider,
             miniPlayerSettingsProvider,
             playerBackdropScrimProvider,
@@ -2984,6 +3015,82 @@ String _landscapeScaleLabel(S s, LandscapeUiScale scale) => switch (scale) {
   LandscapeUiScale.x15 => '1.5×',
   LandscapeUiScale.x20 => '2.0×',
 };
+
+String _pageTransitionStyleLabel(S s, PageTransitionStyle style) =>
+    switch (style) {
+      PageTransitionStyle.anchorShrink => s.pageTransitionAnchorShrink,
+      PageTransitionStyle.proportionalScale =>
+        s.pageTransitionProportionalScale,
+      PageTransitionStyle.sheetDrop => s.pageTransitionSheetDrop,
+      PageTransitionStyle.fadeThrough => s.pageTransitionFadeThrough,
+      PageTransitionStyle.slidePush => s.pageTransitionSlidePush,
+    };
+
+class _PageTransitionPickerDialog extends ConsumerWidget {
+  const _PageTransitionPickerDialog();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(pageTransitionStyleProvider);
+    final s = S.of(context);
+    final accent = AppColors.accentOf(context);
+    final options = <(PageTransitionStyle, IconData, String, String)>[
+      (
+        PageTransitionStyle.anchorShrink,
+        CupertinoIcons.crop,
+        s.pageTransitionAnchorShrink,
+        s.pageTransitionAnchorShrinkDesc,
+      ),
+      (
+        PageTransitionStyle.proportionalScale,
+        CupertinoIcons.zoom_out,
+        s.pageTransitionProportionalScale,
+        s.pageTransitionProportionalScaleDesc,
+      ),
+      (
+        PageTransitionStyle.sheetDrop,
+        CupertinoIcons.arrow_down_to_line,
+        s.pageTransitionSheetDrop,
+        s.pageTransitionSheetDropDesc,
+      ),
+      (
+        PageTransitionStyle.fadeThrough,
+        CupertinoIcons.circle_lefthalf_fill,
+        s.pageTransitionFadeThrough,
+        s.pageTransitionFadeThroughDesc,
+      ),
+      (
+        PageTransitionStyle.slidePush,
+        CupertinoIcons.arrow_right_square,
+        s.pageTransitionSlidePush,
+        s.pageTransitionSlidePushDesc,
+      ),
+    ];
+    return _SettingsOptionPanel(
+      title: s.pageTransition,
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 8),
+        children: [
+          for (final option in options)
+            _SettingsOptionTile(
+              icon: option.$2,
+              name: option.$3,
+              description: option.$4,
+              selected: current == option.$1,
+              accent: accent,
+              onTap: () {
+                ref
+                    .read(pageTransitionStyleProvider.notifier)
+                    .setStyle(option.$1);
+                Navigator.pop(context);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 class _LandscapeScalePickerDialog extends ConsumerWidget {
   const _LandscapeScalePickerDialog();

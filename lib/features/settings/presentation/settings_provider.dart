@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/audio/audio_enhancement.dart';
 import '../../../core/storage/cache_maintenance_service.dart';
+import '../../../core/page_transition_style.dart';
 import '../../../core/theme/app_theme_mode.dart';
 import '../../../core/widgets/compact_high_resolution_scale.dart';
 import '../../player/domain/player_spectrum_settings.dart';
@@ -9,10 +10,16 @@ import '../../player/domain/mini_player_settings.dart';
 
 import 'settings_notifiers.dart';
 
+export '../../../core/page_transition_style.dart' show PageTransitionStyle;
 export '../../../core/widgets/compact_high_resolution_scale.dart'
     show LandscapeUiScale, landscapeUiScaleFromStorage;
 export 'settings_notifiers.dart';
 export '../../player/domain/mini_player_settings.dart';
+
+final pageTransitionStyleProvider =
+    NotifierProvider<PageTransitionStyleNotifier, PageTransitionStyle>(
+      PageTransitionStyleNotifier.new,
+    );
 
 final miniPlayerSettingsProvider =
     NotifierProvider<MiniPlayerSettingsNotifier, MiniPlayerSettings>(

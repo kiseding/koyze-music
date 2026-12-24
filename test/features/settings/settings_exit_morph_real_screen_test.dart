@@ -253,7 +253,7 @@ void main() {
 
     expect(find.text('条款页'), findsOneWidget, reason: '子界面应当被 push');
 
-    // 退出：pop 之后窗口按屏幕原宽高比等比例缩小，落点行在下层持续可见。
+    // 退出：pop 之后窗口收回源行锚点矩形，落点行在下层持续可见。
     router.pop();
     await tester.pump();
 
@@ -266,24 +266,29 @@ void main() {
     expect(sourceOpacity(), 1, reason: '等比例缩放关闭期间源行保持可见');
 
     final transitionWindow = find.byKey(const ValueKey('card-reveal-window'));
-    final widths = <double>[];
-    final heights = <double>[];
+    final rects = <Rect>[];
     for (var frame = 0; frame < 40; frame++) {
       for (final element in transitionWindow.evaluate()) {
         final box = element.renderObject;
         if (box is RenderBox && box.hasSize) {
-          widths.add(box.size.width);
-          heights.add(box.size.height);
+          rects.add(box.localToGlobal(Offset.zero) & box.size);
         }
       }
       await tester.pump(const Duration(milliseconds: 8));
     }
+    final heights = [for (final r in rects) r.height];
 
-    if (widths.isNotEmpty) {
-      final aspect = widths.first / heights.first;
-      for (var i = 0; i < widths.length; i++) {
-        expect(widths[i] / heights[i], closeTo(aspect, aspect * 0.02));
-      }
+    if (rects.isNotEmpty) {
+      expect(
+        rects.last.height,
+        lessThan(rects.first.height * 0.35),
+        reason: '退出末段窗口高度应已大幅收向源行高度',
+      );
+      expect(
+        (rects.last.center - Offset(rects.first.center.dx, rowRect.center.dy)).distance,
+        lessThan(90),
+        reason: '窗口最终落点中心应回到源行纵向位置与屏幕中线',
+      );
     }
 
     expect(heights, isNotEmpty, reason: '退出转场期间转场窗口必须可见（morph 在跑）');

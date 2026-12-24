@@ -188,6 +188,18 @@ const List<SyncableSetting> kSyncableSettings = <SyncableSetting>[
     allowedValues: {'zoom', 'slide', 'rise', 'iris', 'spin', 'none'},
   ),
   SyncableSetting(
+    key: 'page_transition_style',
+    label: '页面转场',
+    kind: SyncSettingKind.choice,
+    allowedValues: {
+      'anchorShrink',
+      'proportionalScale',
+      'sheetDrop',
+      'fadeThrough',
+      'slidePush',
+    },
+  ),
+  SyncableSetting(
     key: 'player_backdrop_blur',
     label: '播放页背景虚化',
     kind: SyncSettingKind.number,

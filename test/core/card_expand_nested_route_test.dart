@@ -140,34 +140,42 @@ void main() {
 
     Future<void> popAndCheck(GlobalKey anchor) async {
       final source = find.byKey(anchor);
+      final sourceRect = tester.getRect(source);
       final transitionWindow = find.byKey(const ValueKey('card-reveal-window'));
       expect(opacityOf(source), 1);
       router.pop();
       await tester.pump();
 
-      // 等比例缩放关闭：源行在下层持续可见，窗口宽高按同一比例同步收缩。
+      // 缩回锚点关闭：源行在下层持续可见，子页窗口从全屏收回源按钮矩形。
+      // 下层父页静止全屏态也有同名 key，过滤掉尺寸等于屏幕的窗口只看正在收拢的窗口。
       expect(cardExpandSourceHidden.value, isFalse);
-      var sawWindow = false;
-      var initialAspect = 0.0;
+      final screenSize =
+          tester.view.physicalSize / tester.view.devicePixelRatio;
+      final rects = <Rect>[];
       for (var frame = 0; frame < 50; frame++) {
         expect(opacityOf(source), 1, reason: '第 $frame 帧源行必须保持可见');
         for (final element in transitionWindow.evaluate()) {
           final box = element.renderObject;
           if (box is RenderBox && box.hasSize && box.size.height > 0) {
-            final aspect = box.size.width / box.size.height;
-            if (!sawWindow) initialAspect = aspect;
-            sawWindow = true;
-            expect(
-              aspect,
-              closeTo(initialAspect, initialAspect * 0.02),
-              reason: '第 $frame 帧窗口必须保持原宽高比（等比例缩放）',
-            );
+            final r = box.localToGlobal(Offset.zero) & box.size;
+            if ((r.height - screenSize.height).abs() > 1 ||
+                (r.width - screenSize.width).abs() > 1) {
+              rects.add(r);
+            }
           }
         }
         await tester.pump(const Duration(milliseconds: 4));
       }
       await tester.pumpAndSettle();
-      expect(sawWindow, isTrue, reason: '关闭途中必须渲染等比例缩放窗口');
+      expect(rects, isNotEmpty, reason: '关闭途中必须渲染收回锚点的 morph 窗口');
+      final last = rects.last;
+      expect(last.width, closeTo(sourceRect.width, sourceRect.width * 0.2 + 8));
+      expect(last.height, closeTo(sourceRect.height, sourceRect.height * 0.5 + 12));
+      expect(
+        (last.center - sourceRect.center).distance,
+        lessThan(30),
+        reason: '窗口中心最终应落回源按钮矩形中心',
+      );
       expect(opacityOf(source), 1);
     }
 

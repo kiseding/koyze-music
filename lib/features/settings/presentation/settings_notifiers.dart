@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/audio/audio_enhancement.dart';
 import '../../../core/audio/audio_handler.dart';
+import '../../../core/page_transition_style.dart';
 import '../../../core/performance/low_memory.dart';
 import '../../../core/storage/persisted_setting.dart';
 import '../../../core/storage/storage_service.dart';
@@ -487,6 +488,40 @@ class LandscapeScaleNotifier
       value,
       (storage) => storage.setDouble('landscape_ui_scale', value.storageValue),
     );
+  }
+}
+
+/// 页面退出/收拢转场预设。默认 [PageTransitionStyle.anchorShrink]（当前这套），
+/// 用户可在设置里改选上一版等比缩放或其它新增转场。
+class PageTransitionStyleNotifier
+    extends _PersistedSettingNotifier<PageTransitionStyle> {
+  PageTransitionStyleNotifier({StorageLoader? storage})
+    : super(PageTransitionStyle.anchorShrink, storage: storage) {
+    startLoad();
+  }
+
+  static const storageKey = 'page_transition_style';
+
+  @override
+  PageTransitionStyle? readFrom(StorageService storage) {
+    final next = PageTransitionStyle.fromStorage(storage.getString(storageKey));
+    activePageTransitionStyle = next;
+    return next;
+  }
+
+  Future<void> setStyle(PageTransitionStyle value) async {
+    activePageTransitionStyle = value;
+    await persist(
+      value,
+      (storage) => storage.setString(storageKey, value.name),
+    );
+    activePageTransitionStyle = setting.value;
+  }
+
+  @override
+  void applyCommittedValue(PageTransitionStyle next) {
+    activePageTransitionStyle = next;
+    super.applyCommittedValue(next);
   }
 }
 

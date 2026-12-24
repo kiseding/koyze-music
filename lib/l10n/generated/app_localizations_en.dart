@@ -109,6 +109,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coverTransitionNone => 'Instant';
 
   @override
+  String get pageTransition => 'Page transition';
+
+  @override
+  String get pageTransitionAnchorShrink => 'Anchor shrink';
+
+  @override
+  String get pageTransitionProportionalScale => 'Proportional scale';
+
+  @override
+  String get pageTransitionSheetDrop => 'Sheet drop';
+
+  @override
+  String get pageTransitionFadeThrough => 'Fade through';
+
+  @override
+  String get pageTransitionSlidePush => 'Classic slide';
+
+  @override
+  String get pageTransitionAnchorShrinkDesc =>
+      'Shrink back into the tapped card or mini player bar (default)';
+
+  @override
+  String get pageTransitionProportionalScaleDesc =>
+      'Scale down proportionally toward the center and fade out';
+
+  @override
+  String get pageTransitionSheetDropDesc =>
+      'Drop downward and shrink like a dismissing sheet';
+
+  @override
+  String get pageTransitionFadeThroughDesc =>
+      'Step back slightly and crossfade smoothly';
+
+  @override
+  String get pageTransitionSlidePushDesc =>
+      'Classic iOS horizontal slide-out with parallax';
+
+  @override
   String get miniPlayer => 'Mini player';
 
   @override

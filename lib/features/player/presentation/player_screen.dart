@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../core/text/artist_names.dart';
 import '../../../core/card_expand.dart';
+import '../../../core/page_transition_style.dart';
 import '../../../core/pagination/page_range.dart';
 import '../../../core/player_route_progress.dart';
 import '../../../core/theme/app_colors.dart';
@@ -956,28 +957,14 @@ class _RoutePlayButtonMorphOverlay extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final morphT = MotionCurve.iosSpring.transform(progress);
-    final iconSize = lerpDouble(22, 34, morphT)!;
-    final shadowT = ((progress - 0.18) / 0.82).clamp(0.0, 1.0);
+    final iconSize = lerpDouble(24, 38, morphT)!;
     return Positioned.fromRect(
       rect: rect,
       child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.accentOf(
-                  context,
-                ).withAlpha((72 * shadowT).round()),
-                blurRadius: 22 * shadowT,
-                spreadRadius: 2 * shadowT,
-              ),
-            ],
-          ),
+        // 播放键本体是液态玻璃图标，不再有圆形玻璃底，外层也不再套圆形光晕。
+        child: Center(
           child: PlayPulseButton(
             isPlaying: isPlaying,
-            // 必须按"启用"视觉渲染（绿色），否则歌词页关闭时按钮
-            // 会从绿色变成灰色再变回绿色；IgnorePointer 已拦截交互。
             onPressed: () {},
             enabled: true,
             size: rect.width,
@@ -1473,30 +1460,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ? _miniLyricRowRect(miniRect, miniButtons.length)
             : miniRect;
         final collapseTarget = lyricCollapsing ? lyricCollapseRect : miniRect;
-        final Rect currentRect;
-        if (lyricCollapsing) {
-          // 歌词页退出采用等比例缩放：宽高按同一比例收缩，底部平滑锚向迷你栏。
-          final scale = ui.lerpDouble(
-            kClosingProportionalMinScale,
-            1.0,
-            progress,
-          )!;
-          final w = screenW * scale;
-          final h = screenH * scale;
-          final targetCenterX = collapseTarget.center.dx.clamp(
-            w * 0.5,
-            math.max(w * 0.5, screenW - w * 0.5),
-          );
-          final targetTop = (collapseTarget.bottom - h).clamp(
-            0.0,
-            math.max(0.0, screenH - h),
-          );
-          final centerX = ui.lerpDouble(targetCenterX, screenW * 0.5, progress)!;
-          final top = ui.lerpDouble(targetTop, 0.0, progress)!;
-          currentRect = Rect.fromLTWH(centerX - w * 0.5, top, w, h);
-        } else {
-          currentRect = Rect.lerp(collapseTarget, fullRect, progress)!;
-        }
+        // 歌词页收拢窗口按设置选择的页面转场预设渲染；窗口内内容始终按
+        // currentRect.width / screenW 等比缩放，不拉伸变形。
+        final lyricWindow = lyricCollapsing
+            ? lyricCollapseWindowFrame(
+                style: activePageTransitionStyle,
+                fullRect: fullRect,
+                collapseTarget: collapseTarget,
+                progress: progress,
+              )
+            : null;
+        final currentRect =
+            lyricWindow?.rect ?? Rect.lerp(collapseTarget, fullRect, progress)!;
         // 记录值再校验一次：旋屏/分屏之后旧的屏幕坐标就失效了，此时退回
         // 按当前尺寸估算的矩形，避免封面从屏幕外起飞或落到屏幕外。
         final measuredArtwork = _artworkRect;
@@ -1564,7 +1539,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // 落入迷你栏胶囊时柔和淡出，让缩放收起过程清晰明显。
         final chromeFade = dismissing
             ? (lyricCollapsing
-                  ? (progress / 0.22).clamp(0.0, 1.0)
+                  ? (lyricWindow?.reveal ??
+                        (progress / 0.22).clamp(0.0, 1.0))
                   : ((progress - 0.85) / 0.15).clamp(0.0, 1.0))
             : 1.0;
         // 关闭时控件/磨砂/背景走 chromeFade；打开按进度淡入正文。
@@ -1697,7 +1673,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // 关闭时位图跟 chromeFade 一起淡，和其它路径保持同一套收尾。
         final snapshotOpacity = closing ? chromeFade : 1.0;
         final morphRadius = lyricCollapsing
-            ? (closeT <= 0.0001 ? 0.0 : kClosingCornerRadius)
+            ? (lyricWindow?.radius ??
+                  (closeT <= 0.0001 ? 0.0 : kClosingCornerRadius))
             : 16 * closeT;
         // 歌词页退出且尚未拿到位图快照时，直接把实时正文放进缩放矩形里收拢，
         // 避免发布包或首帧抓图未完成时整页停在原地看不出缩放转场。

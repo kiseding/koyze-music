@@ -130,7 +130,8 @@ class LiquidGlassBackdrop extends SingleChildRenderObjectWidget {
 }
 
 /// [LiquidGlassBackdrop] 的渲染对象。
-class RenderLiquidGlass extends RenderProxyBox {
+class RenderLiquidGlass extends RenderProxyBox
+    implements _LiquidGlassLayerOwner {
   /// 参数依次是：圆角、模糊量、设备像素比、共享采样键、承载文字、色调覆盖。
   RenderLiquidGlass(
     this._radius,
@@ -264,6 +265,15 @@ class RenderLiquidGlass extends RenderProxyBox {
     );
   }
 
+  @override
+  double get layerDpr => _dpr;
+
+  @override
+  bool get layerReady => attached && hasSize;
+
+  @override
+  ui.ImageFilter? createLayerFilter(Rect bounds) => _createFilter(bounds);
+
   ui.ImageFilter? _createFilter(Rect bounds) {
     final scale = bounds.width / size.width;
     if (!scale.isFinite || scale <= 0 || !bounds.isFinite || bounds.isEmpty) {
@@ -321,10 +331,16 @@ class RenderLiquidGlass extends RenderProxyBox {
 /// A scrolling viewport or a route transition can move a retained subtree
 /// without calling its render objects' paint methods. Resolve the shader
 /// uniforms while submitting the current scene, after those transforms settle.
-class _LiquidGlassLayer extends BackdropFilterLayer {
-  _LiquidGlassLayer(this.renderGlass);
+abstract interface class _LiquidGlassLayerOwner {
+  double get layerDpr;
+  bool get layerReady;
+  ui.ImageFilter? createLayerFilter(Rect bounds);
+}
 
-  final RenderLiquidGlass renderGlass;
+class _LiquidGlassLayer extends BackdropFilterLayer {
+  _LiquidGlassLayer(this.glassOwner);
+
+  final _LiquidGlassLayerOwner glassOwner;
   Rect _paintBounds = Rect.zero;
   Rect? _bounds;
   bool _resolveAfterFollower = false;
@@ -381,7 +397,7 @@ class _LiquidGlassLayer extends BackdropFilterLayer {
     }
     if (passBounds == null) return bounds;
     // Impeller rounds the offscreen pass origin down to physical pixels.
-    final dpr = renderGlass._dpr;
+    final dpr = glassOwner.layerDpr;
     double align(double value) =>
         (value.clamp(0.0, double.infinity) * dpr).floorToDouble() / dpr;
     return bounds.translate(-align(passBounds.left), -align(passBounds.top));
@@ -390,12 +406,12 @@ class _LiquidGlassLayer extends BackdropFilterLayer {
   void _updateFilter(Rect bounds) {
     if (_bounds == bounds) return;
     _bounds = bounds;
-    filter = renderGlass._createFilter(bounds);
+    filter = glassOwner.createLayerFilter(bounds);
   }
 
   @override
   void updateSubtreeNeedsAddToScene() {
-    if (renderGlass.attached && renderGlass.hasSize) {
+    if (glassOwner.layerReady) {
       final bounds = _boundsInBackdrop();
       _resolveAfterFollower = bounds == null;
       if (bounds != null) {
@@ -420,5 +436,316 @@ class _LiquidGlassLayer extends BackdropFilterLayer {
       engineLayer = null;
       addChildrenToScene(builder);
     }
+  }
+}
+
+/// 图标轮廓液态玻璃着色器（见 shaders/liquid_glass_icon.frag）。
+///
+/// 玻璃只存在于图标符号内部，不生成按钮圆底或胶囊底托。
+abstract final class LiquidGlassIconShader {
+  static ui.FragmentProgram? _program;
+
+  static bool get available =>
+      _program != null && ui.ImageFilter.isShaderFilterSupported;
+
+  static Future<void> init() async {
+    if (_program != null || kIsWeb) return;
+    if (!ui.ImageFilter.isShaderFilterSupported) {
+      ohosLog(
+        'KoyzeGlass',
+        'Icon shader filters unavailable; using glass paint',
+      );
+      return;
+    }
+    try {
+      final program = await ui.FragmentProgram.fromAsset(
+        'shaders/liquid_glass_icon.frag',
+      );
+      final probe = program.fragmentShader();
+      try {
+        ui.ImageFilter.shader(probe);
+      } finally {
+        probe.dispose();
+      }
+      _program = program;
+      ohosLog('KoyzeGlass', 'Liquid glass icon shader filter ready');
+    } catch (error) {
+      debugPrint('图标液态玻璃着色器初始化失败：$error');
+      ohosLog(
+        'KoyzeGlass',
+        'Icon shader initialization failed: $error',
+        error: true,
+      );
+    }
+  }
+}
+
+/// 在子组件背后按图标符号轮廓渲染液态玻璃（图标本身即是玻璃，无底板）。
+class LiquidGlassIconFilter extends SingleChildRenderObjectWidget {
+  const LiquidGlassIconFilter({
+    super.key,
+    required this.iconType,
+    required this.glyphRadius,
+    required this.tintColor,
+    this.tintStrength = 0.20,
+    this.opacity = 1,
+    this.thickness = 5.5,
+    this.glare = 1,
+    this.refraction = 1,
+    this.dispersion = 7,
+    this.shareBackdrop = true,
+    super.child,
+  });
+
+  /// 0=播放，1=暂停，2=下一首，3=上一首。
+  final double iconType;
+
+  /// 图标半高（逻辑像素）。
+  final double glyphRadius;
+
+  final Color tintColor;
+  final double tintStrength;
+  final double opacity;
+  final double thickness;
+  final double glare;
+  final double refraction;
+  final double dispersion;
+  final bool shareBackdrop;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return RenderLiquidGlassIcon(
+      iconType,
+      glyphRadius,
+      MediaQuery.devicePixelRatioOf(context),
+      shareBackdrop ? BackdropGroup.of(context)?.backdropKey : null,
+      tintColor,
+      tintStrength,
+      opacity,
+      thickness,
+      glare,
+      refraction,
+      dispersion,
+      CupertinoTheme.brightnessOf(context) == Brightness.dark,
+    );
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderLiquidGlassIcon renderObject,
+  ) {
+    renderObject
+      ..iconType = iconType
+      ..glyphRadius = glyphRadius
+      ..dpr = MediaQuery.devicePixelRatioOf(context)
+      ..backdropKey = (shareBackdrop
+          ? BackdropGroup.of(context)?.backdropKey
+          : null)
+      ..tintColor = tintColor
+      ..tintStrength = tintStrength
+      ..opacity = opacity
+      ..thickness = thickness
+      ..glare = glare
+      ..refraction = refraction
+      ..dispersion = dispersion
+      ..dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
+  }
+}
+
+/// [LiquidGlassIconFilter] 的渲染对象。
+class RenderLiquidGlassIcon extends RenderProxyBox
+    implements _LiquidGlassLayerOwner {
+  RenderLiquidGlassIcon(
+    this._iconType,
+    this._glyphRadius,
+    this._dpr,
+    this._backdropKey,
+    this._tintColor,
+    this._tintStrength,
+    this._opacity,
+    this._thickness,
+    this._glare,
+    this._refraction,
+    this._dispersion,
+    this._dark,
+  );
+
+  double _iconType;
+  double _glyphRadius;
+  double _dpr;
+  BackdropKey? _backdropKey;
+  Color _tintColor;
+  double _tintStrength;
+  double _opacity;
+  double _thickness;
+  double _glare;
+  double _refraction;
+  double _dispersion;
+  bool _dark;
+
+  bool _paramsDirty = true;
+  ui.FragmentShader? _shader;
+  final _clip = LayerHandle<ClipRectLayer>();
+  final _glass = LayerHandle<_LiquidGlassLayer>();
+
+  @override
+  double get layerDpr => _dpr;
+
+  @override
+  bool get layerReady => attached && hasSize;
+
+  @visibleForTesting
+  Rect? get debugShaderBounds => _glass.layer?._bounds;
+
+  set iconType(double value) {
+    if (value == _iconType) return;
+    _iconType = value;
+    _paramsDirty = true;
+    markNeedsPaint();
+  }
+
+  set glyphRadius(double value) {
+    if (value == _glyphRadius) return;
+    _glyphRadius = value;
+    _paramsDirty = true;
+    markNeedsPaint();
+  }
+
+  set dpr(double value) {
+    if (value == _dpr) return;
+    _dpr = value;
+    _paramsDirty = true;
+    markNeedsPaint();
+  }
+
+  set backdropKey(BackdropKey? value) {
+    if (value == _backdropKey) return;
+    _backdropKey = value;
+    markNeedsPaint();
+  }
+
+  set tintColor(Color value) {
+    if (value == _tintColor) return;
+    _tintColor = value;
+    _paramsDirty = true;
+    markNeedsPaint();
+  }
+
+  set tintStrength(double value) {
+    if (value == _tintStrength) return;
+    _tintStrength = value;
+    _paramsDirty = true;
+    markNeedsPaint();
+  }
+
+  set opacity(double value) {
+    if (value == _opacity) return;
+    _opacity = value;
+    _paramsDirty = true;
+    markNeedsPaint();
+  }
+
+  set thickness(double value) {
+    if (value == _thickness) return;
+    _thickness = value;
+    _paramsDirty = true;
+    markNeedsPaint();
+  }
+
+  set glare(double value) {
+    if (value == _glare) return;
+    _glare = value;
+    _paramsDirty = true;
+    markNeedsPaint();
+  }
+
+  set refraction(double value) {
+    if (value == _refraction) return;
+    _refraction = value;
+    _paramsDirty = true;
+    markNeedsPaint();
+  }
+
+  set dispersion(double value) {
+    if (value == _dispersion) return;
+    _dispersion = value;
+    _paramsDirty = true;
+    markNeedsPaint();
+  }
+
+  set dark(bool value) {
+    if (value == _dark) return;
+    _dark = value;
+    _paramsDirty = true;
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => true;
+
+  @override
+  void dispose() {
+    _clip.layer = null;
+    _glass.layer = null;
+    _shader?.dispose();
+    super.dispose();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final program = LiquidGlassIconShader._program;
+    if (program == null || size.isEmpty) {
+      super.paint(context, offset);
+      return;
+    }
+    final layer = _glass.layer ??= _LiquidGlassLayer(this);
+    layer.backdropKey = _backdropKey;
+    final paintBounds = offset & size;
+    if (_paramsDirty || layer._paintBounds != paintBounds) {
+      _paramsDirty = false;
+      layer.invalidateFilter(paintBounds);
+    }
+    _clip.layer = context.pushClipRect(
+      needsCompositing,
+      offset,
+      (Offset.zero & size).inflate(1),
+      (context, offset) => context.pushLayer(layer, super.paint, offset),
+      oldLayer: _clip.layer,
+    );
+  }
+
+  @override
+  ui.ImageFilter? createLayerFilter(Rect bounds) => _createFilter(bounds);
+
+  ui.ImageFilter? _createFilter(Rect bounds) {
+    final scale = bounds.width / size.width;
+    if (!scale.isFinite || scale <= 0 || !bounds.isFinite || bounds.isEmpty) {
+      return null;
+    }
+    final effectiveDpr = _dpr * scale;
+    _shader?.dispose();
+    final shader = _shader = LiquidGlassIconShader._program!.fragmentShader();
+    // 0、1 由引擎填写输入纹理尺寸。
+    var i = 2;
+    void f(double value) => shader.setFloat(i++, value);
+    f(bounds.width * _dpr); // uBoxSize
+    f(bounds.height * _dpr);
+    f(effectiveDpr); // uDpr
+    f(_iconType); // uIconType
+    f(_glyphRadius); // uGlyphRadius
+    f(_thickness); // uThickness
+    f(_refraction); // uRefraction
+    f(_dispersion); // uDispersion
+    f(_glare); // uGlare
+    f(_tintStrength); // uTintStrength
+    f(_opacity.clamp(0.0, 1.0)); // uOpacity
+    f(bounds.left * _dpr); // uOrigin
+    f(bounds.top * _dpr);
+    f(_tintColor.r);
+    f(_tintColor.g);
+    f(_tintColor.b);
+    f(_dark ? 1.0 : 0.0); // uDark
+    return ui.ImageFilter.shader(shader);
   }
 }

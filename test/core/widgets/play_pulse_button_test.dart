@@ -1,11 +1,11 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_sficon/flutter_sficon.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/liquid_glass_icon.dart';
 import 'package:koyze/core/widgets/play_pulse_button.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 void main() {
-  testWidgets('迷你和全屏播放按钮切换时，播放和暂停图标都在圆心', (tester) async {
+  testWidgets('迷你和全屏播放键切换时玻璃三角与双竖条居中，且没有圆形玻璃底', (tester) async {
     for (final size in [38.0, 64.0]) {
       for (final playing in [false, true, false]) {
         await tester.pumpWidget(
@@ -25,23 +25,70 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+
         final button = find.byType(PlayPulseButton);
-        final icon = find.byType(SFIcon);
+        final glyph = find.byType(LiquidGlassIconGlyph);
+        expect(glyph, findsOneWidget);
+        final glyphWidget = tester.widget<LiquidGlassIconGlyph>(glyph);
         expect(
-          tester.widget<SFIcon>(icon).icon,
-          playing ? SFIcons.sf_pause_fill : SFIcons.sf_play_fill,
+          glyphWidget.kind,
+          playing ? LiquidGlassIconKind.pause : LiquidGlassIconKind.play,
         );
         expect(
-          (tester.getCenter(icon) - tester.getCenter(button)).distance,
-          lessThan(0.5),
-          reason: '图标视觉中心必须与按钮圆心重合',
+          (tester.getCenter(glyph) - tester.getCenter(button)).distance,
+          lessThan(0.01),
+          reason: '玻璃图标必须与按钮热区圆心重合',
         );
-        expect(tester.getSize(icon).longestSide, lessThan(size));
+        expect(tester.getSize(glyph).longestSide, size);
+
+        // 液态玻璃在图标图案本身：按钮内不允许再出现圆形玻璃底托或实心圆背景。
+        expect(
+          find.descendant(of: button, matching: find.byType(Container)),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: button,
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is DecoratedBox &&
+                  w.decoration is BoxDecoration &&
+                  (w.decoration as BoxDecoration).shape == BoxShape.circle,
+            ),
+          ),
+          findsNothing,
+          reason: '播放键不能有圆形背景装饰',
+        );
       }
     }
   });
 
-  testWidgets('播放键与切歌键使用液态玻璃材质并正确响应点击', (tester) async {
+  testWidgets('切歌键按上一首/下一首映射玻璃符号轮廓', (tester) async {
+    for (final (icon, kind) in [
+      (CupertinoIcons.backward_end_fill, LiquidGlassIconKind.previous),
+      (CupertinoIcons.forward_end_fill, LiquidGlassIconKind.next),
+    ]) {
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: Center(
+            child: GlassSkipButton(
+              icon: icon,
+              semanticLabel: 'skip',
+              onPressed: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final glyph = tester.widget<LiquidGlassIconGlyph>(
+        find.byType(LiquidGlassIconGlyph),
+      );
+      expect(glyph.kind, kind);
+      expect(tester.getSize(find.byType(GlassSkipButton)), const Size(50, 50));
+    }
+  });
+
+  testWidgets('玻璃播放/切歌键响应点击、键盘与禁用态', (tester) async {
     var playTaps = 0;
     var skipTaps = 0;
     await tester.pumpWidget(
@@ -64,8 +111,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(GlassButton), findsNWidgets(2));
-
     await tester.tap(find.byType(PlayPulseButton));
     await tester.pumpAndSettle();
     expect(playTaps, 1);
@@ -76,14 +121,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(skipTaps, 1);
 
-    // 禁用态不响应点击。
+    await tester.tap(find.byType(GlassSkipButton));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(skipTaps, 3, reason: '切歌键聚焦后 Enter 也应触发一次');
+
     await tester.pumpWidget(
-      const CupertinoApp(
+      CupertinoApp(
         home: Center(
           child: GlassSkipButton(
             icon: CupertinoIcons.backward_end_fill,
             semanticLabel: '上一首',
-            onPressed: null,
+            onPressed: () => skipTaps++,
             enabled: false,
           ),
         ),
@@ -92,6 +142,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(GlassSkipButton));
     await tester.pumpAndSettle();
-    expect(skipTaps, 1);
+    expect(skipTaps, 3);
   });
 }

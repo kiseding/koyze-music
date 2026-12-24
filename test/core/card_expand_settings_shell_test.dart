@@ -9,8 +9,8 @@ import 'package:koyze/core/card_expand.dart';
 /// 子界面用 `parentNavigatorKey: rootNavigatorKey` push 到根导航器上，行
 /// 组件先 `await captureCardExpandOrigin` 再 push（_SettingsNavTile 同款）。
 ///
-/// 设置行子界面进入走卡片 morph；退出走整页等比例缩放：
-/// 窗口宽高按同一比例收缩、源行在下层持续可见，而不是普通横向滑出。
+/// 设置行子界面进入走卡片 morph；退出收回到源行锚点矩形：
+/// 窗口内容按窗宽等比缩放、源行在下层持续可见，尾段无缝交棒给真实源行。
 void main() {
   testWidgets('设置 tab 行进入的子界面，退出时仍走卡片 morph', (tester) async {
     debugResetCardExpandOrigins();
@@ -97,7 +97,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 退出：pop 之后窗口按屏幕原宽高比等比例缩小，源行保持可见。
+    // 退出：pop 之后窗口收回源行矩形，源行保持可见。
     router.pop();
     await tester.pump();
 
@@ -110,38 +110,23 @@ void main() {
 
     expect(sourceOpacity(), 1, reason: '等比例缩放关闭时下层源行保持可见，不留空白缺口');
 
-    // 逐帧记录窗口宽高：必须从全屏一路等比缩小，且宽高比恒定。
-    final widths = <double>[];
-    final heights = <double>[];
+    // 逐帧记录窗口矩形：必须从全屏一路收回源行锚点矩形，源行全程可见。
+    final rects = <Rect>[];
     for (var frame = 0; frame < 40; frame++) {
       for (final element in transitionWindow.evaluate()) {
         final box = element.renderObject;
         if (box is RenderBox && box.hasSize) {
-          widths.add(box.size.width);
-          heights.add(box.size.height);
+          rects.add(box.localToGlobal(Offset.zero) & box.size);
         }
       }
       expect(sourceOpacity(), 1, reason: '第 $frame 帧源行必须可见');
       await tester.pump(const Duration(milliseconds: 8));
     }
 
-    expect(heights, isNotEmpty, reason: '退出转场期间转场窗口必须可见（morph 在跑）');
-    expect(
-      heights.first,
-      greaterThan(rowRect.height + 50),
-      reason: '退出起点应接近全屏高度',
-    );
-    expect(heights.last, lessThan(heights.first), reason: '窗口必须一路缩小，不能停在半空');
-    expect(widths.last, lessThan(widths.first), reason: '宽度必须随高度同步缩小（等比例缩放）');
-    final initialAspect = widths.first / heights.first;
-    for (var i = 0; i < heights.length; i++) {
-      final aspect = widths[i] / heights[i];
-      expect(
-        aspect,
-        closeTo(initialAspect, initialAspect * 0.02),
-        reason: '第 $i 帧窗口宽高比必须恒定（等比例缩放）',
-      );
-    }
+    expect(rects, isNotEmpty, reason: '退出转场期间转场窗口必须可见（morph 在跑）');
+    expect(rects.first.height, greaterThan(rowRect.height + 50), reason: '退出起点应接近全屏高度');
+    expect(rects.last.height, lessThan(rects.first.height), reason: '窗口高度必须一路收回源行');
+    expect(rects.last.height, closeTo(rowRect.height, rowRect.height * 0.5 + 20), reason: '窗口最终高度应落回源行矩形高度');
 
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

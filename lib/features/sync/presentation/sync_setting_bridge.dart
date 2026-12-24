@@ -69,6 +69,7 @@ final class SyncSettingBridge {
     toggle(liquidGlassProvider, 'liquid_glass_enabled', (v) => v);
     raw(playerCoverStyleProvider, 'player_cover_style', (v) => v.name);
     raw(coverTransitionProvider, 'player_cover_transition', (v) => v.name);
+    raw(pageTransitionStyleProvider, 'page_transition_style', (v) => v.name);
     raw(playerBackdropBlurProvider, 'player_backdrop_blur', _encodeDouble);
     raw(playerBackdropScrimProvider, 'player_backdrop_scrim', _encodeDouble);
     toggle(flowingBackdropProvider, 'player_flowing_backdrop', (v) => v);
@@ -213,6 +214,10 @@ final class SyncSettingBridge {
         await ref
             .read(coverTransitionProvider.notifier)
             .setTransition(CoverTransition.values.byName(value));
+      case 'page_transition_style':
+        await ref
+            .read(pageTransitionStyleProvider.notifier)
+            .setStyle(PageTransitionStyle.fromStorage(value));
       case 'player_backdrop_blur':
         final parsed = double.tryParse(value);
         if (parsed == null) return false;

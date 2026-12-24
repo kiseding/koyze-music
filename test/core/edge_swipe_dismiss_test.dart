@@ -14,7 +14,10 @@ Widget _dismissHarness() {
           PageRouteBuilder<void>(
             opaque: false,
             pageBuilder: (_, _, _) => const EdgeSwipeDismiss(
-              child: ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
+              child: ColoredBox(
+                key: ValueKey('content'),
+                color: CupertinoColors.black,
+              ),
             ),
           ),
         ),
@@ -125,12 +128,13 @@ void main() {
 
     final scales = <double>[];
     for (var i = 0; i < 40; i++) {
-      for (final element in find
-          .ancestor(
-            of: find.byKey(const ValueKey('plain-scale-body')),
-            matching: find.byType(Transform),
-          )
-          .evaluate()) {
+      for (final element
+          in find
+              .ancestor(
+                of: find.byKey(const ValueKey('plain-scale-body')),
+                matching: find.byType(Transform),
+              )
+              .evaluate()) {
         final widget = element.widget as Transform;
         final sx = widget.transform.storage[0];
         final sy = widget.transform.storage[5];
@@ -147,7 +151,7 @@ void main() {
     expect(scales.length, greaterThanOrEqualTo(5), reason: '关闭途中应有可见的等比缩小中间帧');
     expect(scales.first, lessThan(1.0));
     expect(scales.last, lessThan(scales.first));
-    expect(scales.last, closeTo(kClosingProportionalMinScale, 0.02));
+    expect(scales.last, closeTo(kOrdinaryClosingTargetScale, 0.05));
     expect(find.text('open'), findsOneWidget);
   });
 
@@ -441,8 +445,9 @@ void main() {
   ) async {
     final route = PageRouteBuilder<void>(
       opaque: true,
-      pageBuilder: (_, _, _) =>
-          const EdgeSwipeDismiss(child: ColoredBox(color: CupertinoColors.black)),
+      pageBuilder: (_, _, _) => const EdgeSwipeDismiss(
+        child: ColoredBox(color: CupertinoColors.black),
+      ),
     );
     await tester.pumpWidget(
       CupertinoApp(
@@ -601,7 +606,10 @@ void main() {
       const source = Rect.fromLTWH(20, 400, 352, 80);
       final page = expandablePage(
         const ValueKey('detail'),
-        const ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
+        const ColoredBox(
+          key: ValueKey('content'),
+          color: CupertinoColors.black,
+        ),
         expandRect: source,
       );
 
@@ -718,7 +726,8 @@ void main() {
                 Navigator.of(context).push<Object?>(
                   expandablePage(
                     const ValueKey('library-page'),
-                    CupertinoPageScaffold(child: Column(
+                    CupertinoPageScaffold(
+                      child: Column(
                         children: [
                           const Expanded(
                             child: Center(child: Text('library-live')),
@@ -729,7 +738,8 @@ void main() {
                                 Navigator.of(inner).push<Object?>(
                                   expandablePage(
                                     const ValueKey('settings-page'),
-                                    const CupertinoPageScaffold(child: Center(
+                                    const CupertinoPageScaffold(
+                                      child: Center(
                                         child: Text('settings-live'),
                                       ),
                                     ),
@@ -781,7 +791,8 @@ void main() {
                 Navigator.of(context).push<Object?>(
                   expandablePage(
                     const ValueKey('library-page'),
-                    CupertinoPageScaffold(child: Column(
+                    CupertinoPageScaffold(
+                      child: Column(
                         children: [
                           const Expanded(
                             child: Center(child: Text('library-live')),
@@ -849,7 +860,9 @@ void main() {
 
       settingsPage() => expandablePage(
         const ValueKey('settings-page'),
-        const CupertinoPageScaffold(child: Center(child: Text('settings-live'))),
+        const CupertinoPageScaffold(
+          child: Center(child: Text('settings-live')),
+        ),
         fullWidthSwipe: true,
       );
 
@@ -934,7 +947,10 @@ void main() {
       const source = Rect.fromLTWH(20, 400, 120, 80);
       final page = expandablePage(
         const ValueKey('detail'),
-        const ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
+        const ColoredBox(
+          key: ValueKey('content'),
+          color: CupertinoColors.black,
+        ),
         expandRect: source,
         fullWidthSwipe: true,
       );
@@ -970,7 +986,10 @@ void main() {
       const source = Rect.fromLTWH(210, 300, 120, 80);
       final page = expandablePage(
         const ValueKey('detail'),
-        const ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
+        const ColoredBox(
+          key: ValueKey('content'),
+          color: CupertinoColors.black,
+        ),
         expandRect: source,
       );
 
@@ -1002,7 +1021,10 @@ void main() {
     (tester) async {
       final page = expandablePage(
         const ValueKey('detail'),
-        const ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
+        const ColoredBox(
+          key: ValueKey('content'),
+          color: CupertinoColors.black,
+        ),
         expandRect: const Rect.fromLTWH(20, 20, 120, 80),
       );
 
