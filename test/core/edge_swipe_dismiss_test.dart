@@ -295,6 +295,12 @@ void main() {
     await gesture.up();
     await tester.pump();
     expect(tester.getRect(body), release);
+    await tester.pump(const Duration(milliseconds: 80));
+    if (body.evaluate().isNotEmpty) {
+      final settling = tester.getRect(body);
+      expect(settling.right, closeTo(release.right, 0.5));
+      expect(settling.width, lessThanOrEqualTo(release.width));
+    }
     expect(
       tester
           .widgetList<Opacity>(

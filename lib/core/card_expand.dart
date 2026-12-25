@@ -1265,7 +1265,13 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
                 // 反向动画，路由关闭不再回弹——普通页不能先回原位再播一遍
                 // 滑出，那会看到页面"弹回去又飞走"。
                 _settleTo(
-                  targetDrag: width,
+                  // 等比缩放已把页面锚定在右缘。松手后只完成缩小/淡出，
+                  // 不再把页面继续推到屏外，避免随后路由退场看起来折返。
+                  targetDrag:
+                      activePageTransitionStyle ==
+                          PageTransitionStyle.proportionalScale
+                      ? _drag
+                      : width,
                   targetMorph: 1,
                   duration: MotionDuration.normal,
                   velocityPx: velocity,
