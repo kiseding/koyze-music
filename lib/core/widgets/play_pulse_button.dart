@@ -188,9 +188,7 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
       onTapCancel: disabled ? null : () => _pressCtrl.reverse(),
       child: Transform.scale(
         scale: displayScale,
-        child: Container(
-          width: widget.size,
-          height: widget.size,
+        child: DecoratedBox(
           decoration: BoxDecoration(
             color: bg,
             shape: BoxShape.circle,
@@ -209,25 +207,32 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
                 ),
             ],
           ),
-          // 图标随按钮尺寸变化，避免系统字号把符号撑出圆形区域。
-          child: MediaQuery.withNoTextScaling(
-            child: AnimatedSwitcher(
-              duration: motionDuration(context, MotionDuration.micro),
-              switchInCurve: MotionCurve.easeOut,
-              switchOutCurve: MotionCurve.easeIn,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: ScaleTransition(
-                  scale: animation.drive(Tween<double>(begin: 0.78, end: 1.0)),
-                  child: child,
+          child: SizedBox.square(
+            dimension: widget.size,
+            // 图标随按钮尺寸变化，避免系统字号把符号撑出圆形区域。
+            child: MediaQuery.withNoTextScaling(
+              child: AnimatedSwitcher(
+                duration: motionDuration(context, MotionDuration.micro),
+                switchInCurve: MotionCurve.easeOut,
+                switchOutCurve: MotionCurve.easeIn,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: animation.drive(
+                      Tween<double>(begin: 0.78, end: 1.0),
+                    ),
+                    child: child,
+                  ),
                 ),
-              ),
-              child: SFIcon(
-                widget.isPlaying ? SFIcons.sf_pause_fill : SFIcons.sf_play_fill,
-                key: ValueKey<bool>(widget.isPlaying),
-                fontSize: widget.iconSize * 0.88,
-                fontWeight: FontWeight.w600,
-                color: fg,
+                child: SFIcon(
+                  widget.isPlaying
+                      ? SFIcons.sf_pause_fill
+                      : SFIcons.sf_play_fill,
+                  key: ValueKey<bool>(widget.isPlaying),
+                  fontSize: widget.iconSize * 0.88,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
               ),
             ),
           ),

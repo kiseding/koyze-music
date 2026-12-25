@@ -3383,9 +3383,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               padding: EdgeInsets.all(spacious ? 12 : 8),
               child: KoyzeIcon(
                 CupertinoIcons.backward_end_fill,
-                color: AppColors.onScaffold(context),
+                color: CupertinoColors.white,
                 size: spacious ? 34 : (tightCompact ? 27 : 30),
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w300,
               ),
             ),
           ),
@@ -3406,9 +3406,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               padding: EdgeInsets.all(spacious ? 12 : 8),
               child: KoyzeIcon(
                 CupertinoIcons.forward_end_fill,
-                color: AppColors.onScaffold(context),
+                color: CupertinoColors.white,
                 size: spacious ? 34 : (tightCompact ? 27 : 30),
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w300,
               ),
             ),
           ),

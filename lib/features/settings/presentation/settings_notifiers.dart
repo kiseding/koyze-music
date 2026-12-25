@@ -491,12 +491,11 @@ class LandscapeScaleNotifier
   }
 }
 
-/// 页面退出/收拢转场预设。默认 [PageTransitionStyle.anchorShrink]（当前这套），
-/// 用户可在设置里改选上一版等比缩放或其它新增转场。
+/// 页面退出转场。用户已选的预设优先于默认值。
 class PageTransitionStyleNotifier
     extends _PersistedSettingNotifier<PageTransitionStyle> {
   PageTransitionStyleNotifier({StorageLoader? storage})
-    : super(PageTransitionStyle.anchorShrink, storage: storage) {
+    : super(PageTransitionStyle.defaultStyle, storage: storage) {
     startLoad();
   }
 

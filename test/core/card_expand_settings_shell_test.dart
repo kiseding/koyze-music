@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/page_transition_style.dart';
 
 /// 复刻真实设置页的导航结构：设置是 StatefulShellRoute 的一个 tab 分支，
 /// 子界面用 `parentNavigatorKey: rootNavigatorKey` push 到根导航器上，行
@@ -16,6 +17,10 @@ void main() {
   testWidgets('设置 tab 行进入的子界面，退出时仍走卡片 morph', (tester) async {
     debugResetCardExpandOrigins();
     addTearDown(debugResetCardExpandOrigins);
+    activePageTransitionStyle = PageTransitionStyle.anchorShrink;
+    addTearDown(() {
+      activePageTransitionStyle = PageTransitionStyle.defaultStyle;
+    });
 
     final rootNavigatorKey = GlobalKey<NavigatorState>();
     final rowAnchor = GlobalKey();
@@ -32,8 +37,9 @@ void main() {
               routes: [
                 GoRoute(
                   path: '/',
-                  builder: (context, state) =>
-                      const CupertinoPageScaffold(child: Center(child: Text('home'))),
+                  builder: (context, state) => const CupertinoPageScaffold(
+                    child: Center(child: Text('home')),
+                  ),
                 ),
               ],
             ),
@@ -41,7 +47,8 @@ void main() {
               routes: [
                 GoRoute(
                   path: '/settings',
-                  builder: (context, state) => CupertinoPageScaffold(child: ListView(
+                  builder: (context, state) => CupertinoPageScaffold(
+                    child: ListView(
                       children: [
                         // _SettingsNavTile 的同款结构：外层
                         // CardExpandSourceVisibility + 内层 RepaintBoundary。
@@ -67,8 +74,10 @@ void main() {
         GoRoute(
           path: '/terms',
           parentNavigatorKey: rootNavigatorKey,
-          pageBuilder: (context, state) =>
-              expandablePage(state.pageKey, const CupertinoPageScaffold(child: Text('条款页'))),
+          pageBuilder: (context, state) => expandablePage(
+            state.pageKey,
+            const CupertinoPageScaffold(child: Text('条款页')),
+          ),
         ),
       ],
     );
@@ -105,11 +114,7 @@ void main() {
         )
         .opacity;
 
-    expect(
-      sourceOpacity(),
-      0,
-      reason: '返回第一帧就应隐藏真实落点行，等 morph 收尾接棒',
-    );
+    expect(sourceOpacity(), 0, reason: '返回第一帧就应隐藏真实落点行，等 morph 收尾接棒');
 
     // 逐帧记录窗口高度：必须从全屏一路收拢向行矩形，中途有可感知中间态。
     final heights = <double>[];
@@ -123,21 +128,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 8));
     }
 
-    expect(
-      heights,
-      isNotEmpty,
-      reason: '退出转场期间转场窗口必须可见（morph 在跑）',
-    );
+    expect(heights, isNotEmpty, reason: '退出转场期间转场窗口必须可见（morph 在跑）');
     expect(
       heights.first,
       greaterThan(rowRect.height + 50),
       reason: '退出起点应接近全屏高度',
     );
-    expect(
-      heights.last,
-      lessThan(heights.first),
-      reason: '窗口必须一路收拢，不能停在半空',
-    );
+    expect(heights.last, lessThan(heights.first), reason: '窗口必须一路收拢，不能停在半空');
     // 中间态：不能第一帧就直接塌到行高（那就成了硬切）。
     expect(
       heights.any((h) => h > rowRect.height && h < heights.first - 10),

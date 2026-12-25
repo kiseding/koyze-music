@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:koyze/core/audio/equalizer_bridge.dart';
 import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/page_transition_style.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/core/widgets/koyze_sheet.dart';
 import 'package:koyze/features/equalizer/presentation/equalizer_provider.dart';
@@ -18,6 +19,10 @@ void main() {
   Future<GoRouter> openSettings(WidgetTester tester) async {
     debugResetCardExpandOrigins();
     addTearDown(debugResetCardExpandOrigins);
+    activePageTransitionStyle = PageTransitionStyle.anchorShrink;
+    addTearDown(() {
+      activePageTransitionStyle = PageTransitionStyle.defaultStyle;
+    });
 
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -57,8 +62,9 @@ void main() {
               routes: [
                 GoRoute(
                   path: '/',
-                  builder: (context, state) =>
-                      const CupertinoPageScaffold(child: Center(child: Text('home'))),
+                  builder: (context, state) => const CupertinoPageScaffold(
+                    child: Center(child: Text('home')),
+                  ),
                 ),
               ],
             ),
@@ -108,6 +114,9 @@ void main() {
     // 真实用户的走法：从首页切到设置 tab，再点行。
     router.go('/settings');
     await tester.pumpAndSettle();
+    // 本文件验证的是原点矩形 morph；全局默认值可以由设置 notifier 异步加载，
+    // 因此在路由稳定后显式锁定该测试所需的预设。
+    activePageTransitionStyle = PageTransitionStyle.anchorShrink;
     return router;
   }
 

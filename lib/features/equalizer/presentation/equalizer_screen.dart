@@ -99,9 +99,9 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
               icon: Icon(
                 CupertinoIcons.doc,
                 size: 20,
-                color: AppColors.onScaffold(context).withValues(
-                  alpha: state.supported ? 1.0 : 0.36,
-                ),
+                color: AppColors.onScaffold(
+                  context,
+                ).withValues(alpha: state.supported ? 1.0 : 0.36),
               ),
             ),
             CupertinoButton(
@@ -226,8 +226,7 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
 
   Widget _buildSwitchCard(BuildContext context, EqualizerState state) {
     final onToggle = state.supported
-        ? (bool value) =>
-              ref.read(equalizerProvider.notifier).setEnabled(value)
+        ? (bool value) => ref.read(equalizerProvider.notifier).setEnabled(value)
         : null;
     return _Card(
       child: GestureDetector(
@@ -239,7 +238,9 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
           padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
           child: Row(
             children: [
-              const SettingsRowIconBadge(icon: CupertinoIcons.slider_horizontal_3),
+              const SettingsRowIconBadge(
+                icon: CupertinoIcons.slider_horizontal_3,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -469,69 +470,21 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
     final gains = state.gains;
     final interactive = state.interactive;
     final notifier = ref.read(equalizerProvider.notifier);
-    final span = layout.maxDecibels - layout.minDecibels;
-    final zeroRatio = span > 0
-        ? (layout.maxDecibels / span).clamp(0.0, 1.0)
-        : 0.5;
-    // 顶部数值区高约 20px（字号 12 + 4px 间距），滑轨区高 168px。
-    final zeroLineTop = 20.0 + 168.0 * zeroRatio;
 
     return _Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Column(
           children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final needsScroll =
-                    layout.bandCount > 0 &&
-                    constraints.maxWidth / layout.bandCount < 48;
-                Widget buildRack(double width) {
-                  return SizedBox(
-                    width: width,
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          left: 4,
-                          right: 4,
-                          top: zeroLineTop,
-                          child: IgnorePointer(
-                            child: Container(
-                              height: 1,
-                              color: AppColors.hairline(context),
-                            ),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            for (var i = 0; i < layout.bandCount; i++)
-                              Expanded(
-                                child: _BandSlider(
-                                  gain: gains[i],
-                                  minDecibels: layout.minDecibels,
-                                  maxDecibels: layout.maxDecibels,
-                                  centerFrequency: layout.centerFrequencies[i],
-                                  enabled: interactive,
-                                  onChanged: (value) =>
-                                      notifier.setBandGain(i, value),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                if (!needsScroll) {
-                  return buildRack(constraints.maxWidth);
-                }
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: buildRack(layout.bandCount * 52.0),
-                );
-              },
-            ),
+            for (var i = 0; i < layout.bandCount; i++)
+              _BandSlider(
+                gain: gains[i],
+                minDecibels: layout.minDecibels,
+                maxDecibels: layout.maxDecibels,
+                centerFrequency: layout.centerFrequencies[i],
+                enabled: interactive,
+                onChanged: (value) => notifier.setBandGain(i, value),
+              ),
             const SizedBox(height: 6),
             Text(
               interactive
@@ -825,7 +778,7 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// 单个频段的竖直滑块：上大下小，符合均衡器的直觉。
+/// 单个频段的横向滑块，频率和增益数值固定显示在滑轨两侧。
 class _BandSlider extends StatelessWidget {
   const _BandSlider({
     required this.gain,
@@ -857,50 +810,49 @@ class _BandSlider extends StatelessWidget {
         ? AppColors.onScaffold(context)
         : AppColors.mutedText(context);
 
-    return Column(
-      children: [
-        Text(
-          _formatGain(value),
-          maxLines: 1,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: nonZero ? FontWeight.w700 : FontWeight.w600,
-            color: valueColor,
-            fontFeatures: AppText.tabular,
+    return SizedBox(
+      height: 42,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 48,
+            child: Text(
+              _formatFrequency(centerFrequency),
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 11,
+                color: AppColors.secondaryText(context),
+                fontFeatures: AppText.tabular,
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        SizedBox(
-          width: 40,
-          height: 168,
-          child: RotatedBox(
-            // 逆时针 90°：滑块右端（最大值）转到上方。
-            quarterTurns: 3,
+          Expanded(
             child: KoyzeGlassSlider(
               min: minDecibels,
               max: maxDecibels,
               divisions: divisions,
               value: value,
-              thumbRadius: 12,
+              thumbRadius: 10,
               activeColor: enabled ? accent : AppColors.mutedText(context),
               onChanged: enabled ? onChanged : null,
             ),
           ),
-        ),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            _formatFrequency(centerFrequency),
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 11,
-              color: AppColors.secondaryText(context),
-              fontFeatures: AppText.tabular,
+          SizedBox(
+            width: 42,
+            child: Text(
+              _formatGain(value),
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: nonZero ? FontWeight.w700 : FontWeight.w600,
+                color: valueColor,
+                fontFeatures: AppText.tabular,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

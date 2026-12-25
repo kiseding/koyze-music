@@ -11,13 +11,13 @@ import 'package:koyze/features/settings/presentation/settings_provider.dart';
 import 'package:koyze/features/settings/presentation/settings_screen.dart';
 
 void main() {
-  testWidgets('外观里默认显示锚点缩回，可在五种转场中切换并持久化', (tester) async {
+  testWidgets('外观里默认显示等比缩放，可在五种转场中切换并持久化', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(() {
-      activePageTransitionStyle = PageTransitionStyle.anchorShrink;
+      activePageTransitionStyle = PageTransitionStyle.defaultStyle;
     });
 
     SharedPreferences.setMockInitialValues({});
@@ -50,7 +50,7 @@ void main() {
     final rowTitle = find.text('Page transition');
     await tester.scrollUntilVisible(rowTitle, 200);
     await tester.pumpAndSettle();
-    expect(find.text('Anchor shrink'), findsOneWidget);
+    expect(find.text('Proportional scale'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(rowTitle);
@@ -68,16 +68,16 @@ void main() {
     expect(find.textContaining('previous version'), findsNothing);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('Proportional scale').last);
+    await tester.tap(find.text('Anchor shrink').last);
     await tester.pumpAndSettle();
 
-    expect(storage.getString('page_transition_style'), 'proportionalScale');
+    expect(storage.getString('page_transition_style'), 'anchorShrink');
     expect(
       container.read(pageTransitionStyleProvider),
-      PageTransitionStyle.proportionalScale,
+      PageTransitionStyle.anchorShrink,
     );
-    expect(activePageTransitionStyle, PageTransitionStyle.proportionalScale);
-    expect(find.text('Proportional scale'), findsOneWidget);
+    expect(activePageTransitionStyle, PageTransitionStyle.anchorShrink);
+    expect(find.text('Anchor shrink'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

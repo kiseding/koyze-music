@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/page_transition_style.dart';
 
 /// 记录被 push 的路由，用来判断转场走的是哪一条分支。
 class _RouteRecorder extends NavigatorObserver {
@@ -56,6 +57,10 @@ void main() {
   testWidgets('嵌套层级里的页面也能拿到展开原点', (tester) async {
     debugResetCardExpandOrigins();
     addTearDown(debugResetCardExpandOrigins);
+    activePageTransitionStyle = PageTransitionStyle.anchorShrink;
+    addTearDown(() {
+      activePageTransitionStyle = PageTransitionStyle.defaultStyle;
+    });
 
     final recorder = _RouteRecorder();
     final parentAnchor = GlobalKey();
@@ -65,7 +70,8 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (context, state) => CupertinoPageScaffold(child: _Opener(
+          builder: (context, state) => CupertinoPageScaffold(
+            child: _Opener(
               label: 'open-parent',
               path: '/parent',
               anchor: parentAnchor,
@@ -76,7 +82,8 @@ void main() {
           path: '/parent',
           pageBuilder: (context, state) => expandablePage(
             state.pageKey,
-            CupertinoPageScaffold(child: _Opener(
+            CupertinoPageScaffold(
+              child: _Opener(
                 label: 'open-child',
                 path: '/child',
                 anchor: childAnchor,

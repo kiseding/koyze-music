@@ -15,10 +15,10 @@ void main() {
   const miniBar = Rect.fromLTWH(10, 720, 380, 64);
 
   tearDown(() {
-    activePageTransitionStyle = PageTransitionStyle.anchorShrink;
+    activePageTransitionStyle = PageTransitionStyle.defaultStyle;
   });
 
-  test('5 种预设齐全，fromStorage 往返且未知值回退默认锚点缩回', () {
+  test('5 种预设齐全，fromStorage 往返且未知值回退等比缩放', () {
     expect(PageTransitionStyle.values.length, 5);
     expect(
       PageTransitionStyle.values.toSet(),
@@ -35,11 +35,11 @@ void main() {
     }
     expect(
       PageTransitionStyle.fromStorage(null),
-      PageTransitionStyle.anchorShrink,
+      PageTransitionStyle.proportionalScale,
     );
     expect(
       PageTransitionStyle.fromStorage('bogus'),
-      PageTransitionStyle.anchorShrink,
+      PageTransitionStyle.proportionalScale,
     );
   });
 
@@ -194,7 +194,7 @@ void main() {
     });
   });
 
-  test('PageTransitionStyleNotifier 默认当前锚点缩回，持久化并同步全局开关', () async {
+  test('PageTransitionStyleNotifier 默认等比缩放，持久化并同步全局开关', () async {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService.forTesting(
       await SharedPreferences.getInstance(),
@@ -203,17 +203,17 @@ void main() {
 
     final notifier = PageTransitionStyleNotifier(storage: () async => storage);
     await Future<void>.delayed(Duration.zero);
-    expect(notifier.value, PageTransitionStyle.anchorShrink);
-    expect(activePageTransitionStyle, PageTransitionStyle.anchorShrink);
-
-    await notifier.setStyle(PageTransitionStyle.proportionalScale);
-    expect(storage.getString('page_transition_style'), 'proportionalScale');
+    expect(notifier.value, PageTransitionStyle.proportionalScale);
     expect(activePageTransitionStyle, PageTransitionStyle.proportionalScale);
+
+    await notifier.setStyle(PageTransitionStyle.anchorShrink);
+    expect(storage.getString('page_transition_style'), 'anchorShrink');
+    expect(activePageTransitionStyle, PageTransitionStyle.anchorShrink);
 
     final reloaded = PageTransitionStyleNotifier(storage: () async => storage);
     await Future<void>.delayed(Duration.zero);
-    expect(reloaded.value, PageTransitionStyle.proportionalScale);
-    expect(activePageTransitionStyle, PageTransitionStyle.proportionalScale);
+    expect(reloaded.value, PageTransitionStyle.anchorShrink);
+    expect(activePageTransitionStyle, PageTransitionStyle.anchorShrink);
   });
 
   testWidgets('普通二级页在非手势返回时响应所选预设', (tester) async {
@@ -243,7 +243,7 @@ void main() {
       await tester.pump();
     }
 
-    // 1. 上一版等比缩放：最小比例接近 0.56，且 sx == sy。
+    // 1. 等比缩放：最小比例接近 0.56，且 sx == sy。
     await openAndPop(PageTransitionStyle.proportionalScale);
     final proportionalScales = <double>[];
     for (var i = 0; i < 24; i++) {

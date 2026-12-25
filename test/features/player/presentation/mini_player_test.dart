@@ -77,14 +77,16 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, _) => const CupertinoPageScaffold(child: Center(
+          builder: (_, _) => const CupertinoPageScaffold(
+            child: Center(
               child: SizedBox(width: 296, child: MiniPlayer(alwaysShow: true)),
             ),
           ),
         ),
         GoRoute(
           path: '/player',
-          builder: (_, _) => const CupertinoPageScaffold(child: Text('Full player')),
+          builder: (_, _) =>
+              const CupertinoPageScaffold(child: Text('Full player')),
         ),
       ],
     );
@@ -108,6 +110,16 @@ void main() {
 
   Finder findKoyzeIcon(IconData icon) =>
       find.byWidgetPredicate((w) => w is KoyzeIcon && w.icon == icon);
+
+  testWidgets('迷你播放器切歌保留白色实心符号和原字号', (tester) async {
+    await mount(tester);
+    final next = tester.widget<KoyzeIcon>(
+      findKoyzeIcon(CupertinoIcons.forward_end_fill),
+    );
+    expect(next.color, CupertinoColors.white);
+    expect(next.fontWeight, FontWeight.w300);
+    expect(next.size, 22);
+  });
 
   testWidgets('只在没有歌曲时隐藏空态', (tester) async {
     await mount(tester, idle: true);

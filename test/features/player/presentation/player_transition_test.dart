@@ -111,7 +111,8 @@ void main() {
           primaryColor: Color(0xFF111111),
           scaffoldBackgroundColor: CupertinoColors.white,
         ),
-        home: CupertinoPageScaffold(child: Stack(
+        home: CupertinoPageScaffold(
+          child: Stack(
             fit: StackFit.expand,
             children: [
               const ColoredBox(color: Color(0xFFB8D4FF)),
@@ -161,7 +162,9 @@ void main() {
         () => OneFrameImageStreamCompleter(
           ready.then((_) {
             final recorder = ui.PictureRecorder();
-            Canvas(recorder).drawColor(CupertinoColors.systemBlue, BlendMode.src);
+            Canvas(
+              recorder,
+            ).drawColor(CupertinoColors.systemBlue, BlendMode.src);
             final picture = recorder.endRecording();
             final image = picture.toImageSync(8, 8);
             picture.dispose();
@@ -318,6 +321,16 @@ void main() {
         .read(coverTransitionProvider.notifier)
         .setTransition(CoverTransition.slide);
     await tester.pump();
+    for (final symbol in [
+      CupertinoIcons.backward_end_fill,
+      CupertinoIcons.forward_end_fill,
+    ]) {
+      final icon = tester.widget<KoyzeIcon>(
+        find.byWidgetPredicate((w) => w is KoyzeIcon && w.icon == symbol).first,
+      );
+      expect(icon.color, CupertinoColors.white);
+      expect(icon.fontWeight, FontWeight.w300);
+    }
     await tester.tap(
       find.byWidgetPredicate(
         (w) => w is KoyzeIcon && w.icon == CupertinoIcons.backward_end_fill,

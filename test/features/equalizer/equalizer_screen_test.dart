@@ -80,6 +80,10 @@ void main() {
   });
 
   testWidgets('支持的平台渲染全部预设与频段滑块', (tester) async {
+    tester.view.physicalSize = const Size(420, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final storage = await _freshStorage();
     await tester.pumpWidget(
       _app(FakeEqualizerBridge(layout: tenBandLayout), storage),
@@ -92,7 +96,12 @@ void main() {
     }
     expect(find.text('Custom'), findsNothing, reason: '未手动调整时不出现');
     // 关闭状态下滑块不可拖动。
-    expect(tester.widget<KoyzeGlassSlider>(find.byType(KoyzeGlassSlider).first).onChanged, isNull);
+    expect(
+      tester
+          .widget<KoyzeGlassSlider>(find.byType(KoyzeGlassSlider).first)
+          .onChanged,
+      isNull,
+    );
     expect(find.text('Turn the equalizer on to adjust'), findsOneWidget);
     expect(find.textContaining('Device bands: 10'), findsOneWidget);
   });
@@ -107,7 +116,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.widget<KoyzeGlassSlider>(find.byType(KoyzeGlassSlider).first).onChanged,
+      tester
+          .widget<KoyzeGlassSlider>(find.byType(KoyzeGlassSlider).first)
+          .onChanged,
       isNotNull,
     );
     expect(bridge.applies.last.enabled, isTrue);
@@ -115,10 +126,18 @@ void main() {
     await tester.tap(find.text('Bass boost'));
     await tester.pumpAndSettle();
 
-    expect(
-      bridge.applies.last.gains,
-      <double>[5, 4, 4, 3, 1, 0, -3, -4, -5, -5],
-    );
+    expect(bridge.applies.last.gains, <double>[
+      5,
+      4,
+      4,
+      3,
+      1,
+      0,
+      -3,
+      -4,
+      -5,
+      -5,
+    ]);
     expect(find.text('+5'), findsOneWidget);
     expect(find.text('+4'), findsNWidgets(2));
     // 预设选择已落盘。
@@ -145,7 +164,7 @@ void main() {
     expect(find.text('Turn the equalizer on to adjust'), findsNothing);
 
     final slider = find.byType(KoyzeGlassSlider).at(1);
-    await tester.drag(slider, const Offset(0, -30));
+    await tester.drag(slider, const Offset(30, 0));
     await tester.pumpAndSettle();
 
     final saved = EqualizerSettings.fromJson(
@@ -159,6 +178,10 @@ void main() {
   });
 
   testWidgets('播放器未激活时用兜底布局并给出提示', (tester) async {
+    tester.view.physicalSize = const Size(420, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final storage = await _storageSeeded(
       const EqualizerSettings(enabled: true, presetId: 'bass'),
     );
@@ -263,10 +286,7 @@ void main() {
 
     final storage = await _freshStorage();
     await tester.pumpWidget(
-      _appWithCapabilities(
-        FakeEqualizerBridge(layout: tenBandLayout),
-        storage,
-      ),
+      _appWithCapabilities(FakeEqualizerBridge(layout: tenBandLayout), storage),
     );
     await tester.pumpAndSettle();
 

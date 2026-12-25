@@ -19,13 +19,15 @@ enum PageTransitionStyle {
   fadeThrough,
   slidePush;
 
-  /// 从存储字符串解析；未知或空值回退到默认预设 [PageTransitionStyle.anchorShrink]。
+  static const defaultStyle = PageTransitionStyle.proportionalScale;
+
+  /// 从存储字符串解析；未知或空值回退到默认预设 [PageTransitionStyle.defaultStyle]。
   static PageTransitionStyle fromStorage(String? raw) {
-    if (raw == null) return PageTransitionStyle.anchorShrink;
+    if (raw == null) return PageTransitionStyle.defaultStyle;
     for (final value in PageTransitionStyle.values) {
       if (value.name == raw) return value;
     }
-    return PageTransitionStyle.anchorShrink;
+    return PageTransitionStyle.defaultStyle;
   }
 }
 
@@ -35,7 +37,7 @@ enum PageTransitionStyle {
 /// 存储与每次修改设置时同步写入，路由过渡与播放器转场在动画帧里直接同步读取，
 /// 无需在 `core` 层反向依赖 `features/settings` 的 Riverpod Provider。
 PageTransitionStyle activePageTransitionStyle =
-    PageTransitionStyle.anchorShrink;
+    PageTransitionStyle.defaultStyle;
 
 /// 等比缩放退场的目标缩放系数。
 const double kProportionalClosingMinScale = 0.56;

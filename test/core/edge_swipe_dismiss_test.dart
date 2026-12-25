@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,6 +65,95 @@ void main() {
 
     expect(page.opaque, isFalse);
     expect(page.child, isNot(isA<EdgeSwipeDismiss>()));
+  });
+
+  for (final style in PageTransitionStyle.values) {
+    for (final kind in ['card', 'plain', 'full']) {
+      testWidgets('finger tracking $kind ${style.name}', (tester) async {
+        final saved = activePageTransitionStyle;
+        addTearDown(() => activePageTransitionStyle = saved);
+        activePageTransitionStyle = style;
+        final nav = GlobalKey<NavigatorState>();
+        const body = ValueKey('tracking-body');
+        final card = kind == 'card';
+        await tester.pumpWidget(
+          CupertinoApp(navigatorKey: nav, home: const Text('under')),
+        );
+        final page = expandablePage(
+          ValueKey('follow-$kind-${style.name}'),
+          const ColoredBox(key: body, color: CupertinoColors.black),
+          expandRect: card ? const Rect.fromLTWH(132, 216, 200, 70) : null,
+          fullWidthSwipe: kind == 'full',
+        );
+        unawaited(
+          nav.currentState!.push(page.createRoute(nav.currentContext!)),
+        );
+        await tester.pumpAndSettle();
+        final surface = find.byKey(
+          card ? const ValueKey('card-reveal-window') : body,
+        );
+        final gesture = await tester.startGesture(const Offset(6, 230));
+        double x = 0;
+        for (final delta in [38.0, 122.0, 340.0, -180.0, -270.0]) {
+          await gesture.moveBy(Offset(delta, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+          x += delta;
+          expect(
+            tester.getTopLeft(surface).dx,
+            closeTo(x, 0.5),
+            reason: 'dx=$x',
+          );
+        }
+        await gesture.cancel();
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(surface).dx, closeTo(0, 0.5));
+        expect(nav.currentState!.canPop(), isTrue);
+      });
+    }
+  }
+
+  testWidgets('anchor release continues from held frame and lands on row', (
+    tester,
+  ) async {
+    final saved = activePageTransitionStyle;
+    addTearDown(() => activePageTransitionStyle = saved);
+    activePageTransitionStyle = PageTransitionStyle.anchorShrink;
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      CupertinoApp(navigatorKey: nav, home: const Text('under')),
+    );
+    const source = Rect.fromLTWH(0, 160, 800, 56);
+    final page = expandablePage(
+      const ValueKey('landing-row'),
+      const Text('detail'),
+      expandRect: source,
+    );
+    unawaited(nav.currentState!.push(page.createRoute(nav.currentContext!)));
+    await tester.pumpAndSettle();
+    final window = find.byKey(const ValueKey('card-reveal-window'));
+    final gesture = await tester.startGesture(const Offset(5, 250));
+    await gesture.moveBy(const Offset(300, 0));
+    await tester.pump();
+    final held = tester.getRect(window);
+    expect(held.left, closeTo(300, 0.5));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.getRect(window), held);
+    await gesture.up();
+    await tester.pump();
+    expect(tester.getRect(window), held);
+    var last = held;
+    for (var i = 0; i < 80; i++) {
+      await tester.pump(const Duration(milliseconds: 6));
+      if (window.evaluate().isEmpty) break;
+      final rect = tester.getRect(window);
+      expect(rect.left, lessThanOrEqualTo(last.left + 0.5));
+      expect(rect.height, lessThanOrEqualTo(last.height + 0.5));
+      last = rect;
+    }
+    await tester.pumpAndSettle();
+    expect(last.left, closeTo(source.left, 12));
+    expect(last.height, closeTo(source.height, 22));
+    expect(nav.currentState!.canPop(), isFalse);
   });
 
   testWidgets('right swipe uses the selected page exit preset', (tester) async {

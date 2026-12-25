@@ -258,6 +258,8 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
         ),
         MiniControl.playPause => throw StateError('Play button handled above'),
       };
+      final isSkip =
+          button == MiniControl.previous || button == MiniControl.next;
       return Pressable(
         semanticLabel: label,
         onTap: enabled
@@ -274,8 +276,10 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
             child: KoyzeIcon(
               icon,
               size: 22,
-              fontWeight: FontWeight.w500,
-              color: enabled ? titleColor : subColor,
+              fontWeight: isSkip ? FontWeight.w300 : FontWeight.w500,
+              color: isSkip
+                  ? (enabled ? CupertinoColors.white : const Color(0x66FFFFFF))
+                  : (enabled ? titleColor : subColor),
             ),
           ),
         ),
