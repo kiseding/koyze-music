@@ -353,10 +353,14 @@ class FrostedHeaderButton extends StatelessWidget {
                     trimmedLabel,
                     maxLines: 1,
                     softWrap: false,
+                    textHeightBehavior: const TextHeightBehavior(
+                      leadingDistribution: TextLeadingDistribution.even,
+                    ),
                     style: TextStyle(
                       color: fgColor,
                       fontSize: compact ? 12 : 12.5,
-                      height: 1,
+                      height: 1.2,
+                      leadingDistribution: TextLeadingDistribution.even,
                       letterSpacing: 0.15,
                       fontWeight: compact && !emphasized
                           ? FontWeight.w500

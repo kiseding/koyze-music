@@ -15,6 +15,9 @@
   面向 Android、Windows、iOS、macOS、Linux、HarmonyOS 与 Web 的跨平台音乐查找、播放和本地曲库管理工具。
 </p>
 
+> [!NOTE]
+> 本项目目前主要侧重移动端（Android、iOS、HarmonyOS）的交互与体验打磨，桌面端（Windows、macOS、Linux）与 Web 端有待后续持续优化。
+
 Koyze 使用 Flutter 构建，把在线音乐平台的**元数据**（搜索、歌单、榜单、歌词、封面）与本地文件、NAS 媒体库整合到同一套界面里。**核心代码不内置任何平台**：接入哪些平台完全由导入的平台配置（`platform.json`）驱动，设计缘由见 [ADR-0009](docs/adr/0009-platform-agnostic-core.md)。
 
 **本项目不内置、也不分发任何音频音源。** 在线歌曲的播放地址全部由用户自行导入并启用的 LX Music 音源脚本解析；没有可用音源时，在线歌曲无法播放，也不会回落到任何内置通道。本地文件、NAS 与 Subsonic 不受影响。账号与跨设备同步可选用 Cloudflare Workers 或自建服务器。

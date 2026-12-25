@@ -106,9 +106,12 @@ const List<IconData> _iconsSelected = [
 const Curve _kTextFade = Interval(0.42, 1, curve: Curves.easeOut);
 
 /// 只用来量宽度的字体样式；颜色在 build 时补，不影响度量。
+/// 不强压 `height: 1` 且使用 `TextLeadingDistribution.even`，避免 iOS PingFang SC
+/// 中文字形因上下行距不对称而在胶囊里视觉偏上。
 const TextStyle _kTextStyle = TextStyle(
   fontSize: _kTextSize,
-  height: 1,
+  height: 1.2,
+  leadingDistribution: TextLeadingDistribution.even,
   letterSpacing: 0.1,
   fontWeight: FontWeight.w700,
 );
@@ -153,7 +156,7 @@ class _RootTabBarState extends State<RootTabBar>
 
     final s = S.of(context);
     _labels = [s.home, s.charts, s.playlists, s.settings];
-    const style = _kTextStyle;
+    final style = DefaultTextStyle.of(context).style.merge(_kTextStyle);
     _textWidths = [
       for (final label in _labels) _measure(context, label, style),
     ];
@@ -441,6 +444,9 @@ class _RootTabBarState extends State<RootTabBar>
                           maxLines: 1,
                           softWrap: false,
                           overflow: TextOverflow.clip,
+                          textHeightBehavior: const TextHeightBehavior(
+                            leadingDistribution: TextLeadingDistribution.even,
+                          ),
                           style: style.copyWith(color: accent),
                         ),
                       ),
