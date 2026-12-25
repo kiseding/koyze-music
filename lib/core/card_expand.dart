@@ -21,7 +21,7 @@ import '../core/logging/app_log.dart';
 /// 到全屏，卡片界面元素跟着窗口一起移动；宽度跟着走，高度保持比例」的过渡。
 /// 弹窗里的卡片只用于展开，返回时弹窗已关闭，整页向右滑出。
 /// 没有源矩形的入口默认横向滑入、滑出。
-typedef _ExpandOrigin = ({Rect rect, bool fromPopup});
+typedef _ExpandOrigin = ({Rect rect, bool fromPopup, BorderRadius? radius});
 
 _ExpandOrigin? _pendingOrigin;
 ui.Image? _cardExpandSnapshot;
@@ -48,7 +48,7 @@ final Set<LocalKey> _expandPageSeen = <LocalKey>{};
 _ExpandOrigin? _adoptExpandOrigin(ValueKey<String> pageKey, Rect? explicit) {
   final origin = explicit == null
       ? _pendingOrigin
-      : (rect: explicit, fromPopup: false);
+      : (rect: explicit, fromPopup: false, radius: null);
   if (origin == null) return _originByPage[pageKey];
   _pendingOrigin = null;
   _claimedCapturePage = pageKey;
@@ -108,6 +108,9 @@ void _dropPendingExpandOrigin(LocalKey pageKey) {
 /// 测试之间清掉按路由记住的展开原点，避免 key 撞车串数据。
 @visibleForTesting
 void debugResetCardExpandOrigins() {
+  _cardExpandCaptureGeneration++;
+  _cardExpandSnapshot?.dispose();
+  _cardExpandSnapshot = null;
   _expandPageSeen.clear();
   _expandGenerationByPage.clear();
   _claimedCapturePage = null;
@@ -159,10 +162,12 @@ class CardExpandSourceVisibility extends StatelessWidget {
   const CardExpandSourceVisibility({
     super.key,
     required this.sourceKey,
+    this.borderRadius = BorderRadius.zero,
     required this.child,
   });
 
   final GlobalKey sourceKey;
+  final BorderRadius borderRadius;
   final Widget child;
 
   @override
@@ -177,46 +182,48 @@ class CardExpandSourceVisibility extends StatelessWidget {
   }
 }
 
-/// 记录当前卡片的屏幕矩形（供展开转场使用）。
-///
-/// 通过中心点 + 原始布局尺寸还原未缩放矩形：即使在 `Pressable` 按压缩放
-/// （0.96x）瞬间触发，也能拿到 100% 原始尺寸与位置，避免返回落点跳变。
-void captureCardExpandRect(BuildContext context) {
-  final box = context.findRenderObject() as RenderBox?;
-  if (box != null && box.hasSize && box.attached) {
-    final center = box.localToGlobal(box.size.center(Offset.zero));
-    // 必须在点击时判断，push 目标页前弹窗可能已经被 pop。
-    _pendingOrigin = (
-      rect: Rect.fromCenter(
-        center: center,
-        width: box.size.width,
-        height: box.size.height,
-      ),
-      fromPopup: ModalRoute.of(context) is PopupRoute,
-    );
+// 按压只改变绘制比例。入场和返回都使用中心点与未缩放的布局尺寸。
+Rect? _anchorRect(BuildContext context) {
+  final box = context.findRenderObject();
+  if (box is! RenderBox || !box.attached || !box.hasSize || box.size.isEmpty) {
+    return null;
   }
+  final center = box.localToGlobal(box.size.center(Offset.zero));
+  if (!center.isFinite) return null;
+  return Rect.fromCenter(
+    center: center,
+    width: box.size.width,
+    height: box.size.height,
+  );
 }
 
-/// 同时记录卡片几何和像素快照。快照只在转场前短暂保留，用于让源卡片
-/// 本体先随边界长大，再交给目标页面内容。
-Future<void> captureCardExpandOrigin(BuildContext context) async {
-  // 每次点击都开启独立代次。GPU 回读可能晚于路由建立；过期结果不能
-  // 覆盖下一次点击的源卡片，否则会出现 A 的位图配 B 的矩形。
-  final captureGeneration = ++_cardExpandCaptureGeneration;
-  _pendingCaptureGeneration = captureGeneration;
+/// 记录几何时就绑定来源，截图失败或只记录矩形也能找到返回目标。
+void captureCardExpandRect(BuildContext context) {
+  _pendingCaptureGeneration = ++_cardExpandCaptureGeneration;
   _claimedCapturePage = null;
+  _cardExpandSnapshot?.dispose();
+  _cardExpandSnapshot = null;
+  _pendingSourceKey = null;
+  _pendingOrigin = null;
+  final rect = _anchorRect(context);
+  if (rect == null) return;
   final key = context.widget.key;
-  _pendingSourceKey =
-      key is GlobalKey &&
-          context
-                  .findAncestorWidgetOfExactType<CardExpandSourceVisibility>()
-                  ?.sourceKey ==
-              key
-      ? key
-      : null;
+  final source = context
+      .findAncestorWidgetOfExactType<CardExpandSourceVisibility>();
+  if (key is GlobalKey && source?.sourceKey == key) _pendingSourceKey = key;
+  _pendingOrigin = (
+    rect: rect,
+    fromPopup: ModalRoute.of(context) is PopupRoute,
+    radius: _pendingSourceKey == null ? null : source?.borderRadius,
+  );
+}
+
+/// 几何同步捕获；过期 GPU 回读不能覆盖下一次点击的源卡片。
+Future<void> captureCardExpandOrigin(BuildContext context) async {
   captureCardExpandRect(context);
-  final boundary = context.findRenderObject() as RenderRepaintBoundary?;
-  if (boundary == null || !boundary.attached || !boundary.hasSize) return;
+  final captureGeneration = _cardExpandCaptureGeneration;
+  final boundary = context.findRenderObject();
+  if (_pendingOrigin == null || boundary is! RenderRepaintBoundary) return;
   try {
     // 按设备像素密度截图（封顶 2x），否则收拢成卡片后快照被插值放大、
     // 文字发虚。
@@ -286,7 +293,9 @@ int _activeTransparentExpandRoutes = 0;
 class _CardDismissSession {
   final ValueNotifier<double> progress = ValueNotifier<double>(0);
   final ValueNotifier<double> offset = ValueNotifier<double>(0);
-  // 拖动时不向来源插值；松手后从最后一次手指位置开始交接。
+  // 一次返回只选择一次快照。晚到的回读留给取消后的下一次返回。
+  ui.Image? returnSnapshot;
+  // 松手后从最后一次手指位置开始交接。
   final landing = ValueNotifier<double>(0);
   double? releaseDx;
   bool locked = false;
@@ -450,9 +459,9 @@ CustomTransitionPage<Object?> expandablePage(
         transition = _CardRevealTransition(
           animation: curved,
           sourceGlobalRect: sourceRect,
+          sourceRadius: origin?.radius,
           slideOut: slideOut,
           sourceSnapshot: sourceSnapshot,
-          pageKey: pageKey,
           returnSourceKey: _expandSourceByPage[pageKey],
           child: child,
         );
@@ -766,22 +775,29 @@ class _CardExpandRoute extends PageRoute<Object?> {
         status == AnimationStatus.reverse ||
         (status == AnimationStatus.completed &&
             (session.progress.value > 0 || session.offset.value > 0));
-    // 快照可能在路由建立之后才完成 GPU 回读。没有快照时保留真实行，
-    // 避免几何降级在收尾时留下空白落点。
+    // 先确定由哪一层绘制，再同步切换源行；无快照时由详情窗口画到最后。
     final source =
         returning &&
-            activePageTransitionStyle == PageTransitionStyle.anchorShrink &&
-            _expandSnapshotByPage[_page.key] != null
+            activePageTransitionStyle == PageTransitionStyle.anchorShrink
         ? _page.returnSourceKey
         : null;
     if (source == _hiddenSource) return;
     _restoreSource();
-    if (source == null || source.currentContext == null) return;
+    if (source == null) return;
+    final anchor = _liveAnchor(source);
+    if (anchor == null) return;
+    // 横竖屏切换或列表重新排版后，旧快照已无法贴合新尺寸和圆角。
+    final original = _originByPage[_page.key];
+    if (original?.rect.size == anchor.rect.size &&
+        original?.radius == anchor.radius) {
+      session.returnSnapshot = _expandSnapshotByPage[_page.key];
+    }
     _hiddenSource = source;
     _setSourceKeyHidden(source, true);
   }
 
   void _restoreSource() {
+    session.returnSnapshot = null;
     final source = _hiddenSource;
     _hiddenSource = null;
     if (source == null) return;
@@ -1335,22 +1351,48 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
   }
 }
 
+// 列表缓存区的行仍可能挂载，不能朝已经滚出视口的行收拢。
+({Rect rect, BorderRadius radius})? _liveAnchor(GlobalKey key) {
+  final context = key.currentContext;
+  if (context == null || !context.mounted) return null;
+  final rect = _anchorRect(context);
+  if (rect == null) return null;
+  final source = context
+      .findAncestorWidgetOfExactType<CardExpandSourceVisibility>();
+  if (source?.sourceKey != key) return null;
+  final view = View.of(context);
+  if (!rect.overlaps(
+    Offset.zero & (view.physicalSize / view.devicePixelRatio),
+  )) {
+    return null;
+  }
+  final viewport = RenderAbstractViewport.maybeOf(context.findRenderObject());
+  if (viewport != null && viewport.attached) {
+    final bounds = MatrixUtils.transformRect(
+      viewport.getTransformTo(null),
+      viewport.paintBounds,
+    );
+    if (!rect.overlaps(bounds)) return null;
+  }
+  return (rect: rect, radius: source!.borderRadius);
+}
+
 class _CardRevealTransition extends StatefulWidget {
   const _CardRevealTransition({
     required this.animation,
     required this.sourceGlobalRect,
+    required this.sourceRadius,
     required this.slideOut,
     this.sourceSnapshot,
-    required this.pageKey,
     this.returnSourceKey,
     required this.child,
   });
 
   final Animation<double> animation;
   final Rect sourceGlobalRect;
+  final BorderRadius? sourceRadius;
   final bool slideOut;
   final ui.Image? sourceSnapshot;
-  final LocalKey pageKey;
   final GlobalKey? returnSourceKey;
   final Widget child;
 
@@ -1383,16 +1425,13 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    // 源矩形在捕获时记录为全局坐标，但横屏侧栏会把 Navigator 放进
-    // Row 的右侧 pane。必须转换到当前 morph Stack 的局部坐标，否则源卡片
-    // 会在 pane 内额外偏移一次。
-    final stackBox = context.findRenderObject() as RenderBox?;
-    final sourceRect = stackBox == null
-        ? widget.sourceGlobalRect
-        : (stackBox.globalToLocal(widget.sourceGlobalRect.topLeft) &
-              widget.sourceGlobalRect.size);
-    final targetSize = stackBox?.size ?? MediaQuery.sizeOf(context);
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        _buildWindow(context, constraints.biggest),
+  );
+
+  Widget _buildWindow(BuildContext context, Size targetSize) {
+    if (targetSize.isEmpty) return const SizedBox.shrink();
     final targetRect = Offset.zero & targetSize;
     final backgroundColor = AppColors.scaffold(context);
     final session = _CardDismissScope.maybeOf(context);
@@ -1418,9 +1457,25 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             gestureDriven ||
             progress.value > 0 ||
             widget.animation.status == AnimationStatus.reverse;
-        // 弹窗已经消失，退场只平移全屏窗口。沿用展开时的子树，取消侧滑时
-        // 页面里的滚动位置、输入焦点等状态也能保留。
-        final sliding = widget.slideOut && dismissing;
+        final key = widget.returnSourceKey;
+        final track =
+            dismissing &&
+            key != null &&
+            activePageTransitionStyle == PageTransitionStyle.anchorShrink;
+        final live = track ? _liveAnchor(key) : null;
+        // 横屏侧栏里的 Navigator 有自己的坐标系；返回时重新换算两角。
+        final global = live?.rect ?? widget.sourceGlobalRect;
+        final box = this.context.findRenderObject() as RenderBox?;
+        final sourceRect = box == null || !box.hasSize
+            ? global
+            : Rect.fromPoints(
+                box.globalToLocal(global.topLeft),
+                box.globalToLocal(global.bottomRight),
+              );
+        final sourceRadius = live?.radius ?? widget.sourceRadius;
+        // 弹窗或已被回收的行没有可见落点，沿用平移退出。
+        final sliding =
+            dismissing && (widget.slideOut || (track && live == null));
         final landing = current?.landing.value ?? 0.0;
         final fingerDx = current?.releaseDx ?? offset.value;
         final double t;
@@ -1475,19 +1530,14 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             );
           }
         } else if (gestureDriven && current != null) {
-          // 手指按住时只平移并轻微等比缩小，长拖也不提前切走页面子树。
-          // 松手时冻结这一帧，单独用 landing 插值至源矩形，保留原快照交接。
+          // 左缘跟手，纵向位置和尺寸随拖动向锚点靠拢。按住时保留正文，
+          // 松手后从同一个矩形继续，取消时沿原轨迹展开。
           final fraction = targetSize.width > 0
               ? (fingerDx / targetSize.width).clamp(0.0, 1.0)
               : 0.0;
           final dragT = 0.5 * fraction;
-          final scale = 1 - 0.35 * dragT;
-          final dragRect = Rect.fromLTWH(
-            fingerDx,
-            targetSize.height * (1 - scale) * 0.35,
-            targetSize.width * scale,
-            targetSize.height * scale,
-          );
+          final frame = Rect.lerp(targetRect, sourceRect, dragT)!;
+          final dragRect = frame.shift(Offset(fingerDx - frame.left, 0));
           t = ui.lerpDouble(dragT, 1.0, landing)!;
           currentRect = Rect.lerp(dragRect, sourceRect, landing)!;
         } else {
@@ -1498,16 +1548,11 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
         }
         // 有快照时保留到路由结束，和真实落点同帧交接。不按几何容差
         // 提前撤掉快照，否则落点仍隐藏时会空一帧。
+        final ownsSource = live != null && _sourceHiddenNotifierFor(key!).value;
         final sourceSnapshot = dismissing
-            ? _expandSnapshotByPage[widget.pageKey]
+            ? current?.returnSnapshot
             : widget.sourceSnapshot;
-        final returningWithSnapshot =
-            !customExit &&
-            dismissing &&
-            sourceSnapshot != null &&
-            widget.returnSourceKey != null &&
-            identical(cardExpandHiddenKey, widget.returnSourceKey) &&
-            cardExpandSourceHidden.value;
+        final returningWithSnapshot = ownsSource && sourceSnapshot != null;
         const landingTolerance = 0.5;
         final handoffReady =
             (currentRect.left - sourceRect.left).abs() <= landingTolerance &&
@@ -1518,7 +1563,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             !sliding &&
             !customExit &&
             handoffReady &&
-            !returningWithSnapshot) {
+            !ownsSource) {
           return const SizedBox.shrink();
         }
 
@@ -1526,6 +1571,8 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             ? closeFrame.reveal
             : returningWithSnapshot
             ? ((0.70 - t) / 0.12).clamp(0.0, 1.0)
+            : ownsSource
+            ? 1.0
             : dismissing
             ? ((1 - t) / 0.35).clamp(0.0, 1.0)
             : widget.sourceSnapshot == null
@@ -1536,12 +1583,17 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             : !dismissing && widget.sourceSnapshot != null
             ? ((t - 0.8) / 0.2).clamp(0.0, 1.0)
             : 0.0;
-        // 全屏时铺满四角；关闭时固定使用 36px 圆角。
-        final radius = t <= 0.0001
-            ? 0.0
-            : dismissing
-            ? (closeFrame?.radius ?? kClosingCornerRadius)
-            : 18.0 * t;
+        // 保留中段的窗口圆角，末段贴合来源的四个角（列表行可为直角）。
+        final closing = BorderRadius.circular(kClosingCornerRadius);
+        final radius = closeFrame != null
+            ? BorderRadius.circular(closeFrame.radius)
+            : !dismissing
+            ? (sourceRadius ?? BorderRadius.circular(18)) * t
+            : BorderRadius.lerp(
+                closing * (t / 0.12).clamp(0.0, 1.0),
+                sourceRadius ?? closing,
+                ((t - 0.5) / 0.5).clamp(0.0, 1.0),
+              )!;
         // 全宽入口（例如设置行）的 sourceRect 宽度接近全屏，仅按窗口宽度比
         // 几乎看不出缩放；关闭时额外保证内容随进度至少缩至 1 - 0.35*t，
         // 让设置页/歌单页关闭时的缩放感与半宽快捷卡一致。
@@ -1573,8 +1625,10 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
         final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
         final Widget windowClip = ClipRRect(
           key: const ValueKey('card-reveal-window'),
-          borderRadius: BorderRadius.circular(radius),
-          clipBehavior: radius == 0 ? Clip.none : Clip.antiAlias,
+          borderRadius: radius,
+          clipBehavior: radius == BorderRadius.zero
+              ? Clip.none
+              : Clip.antiAlias,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -1635,7 +1689,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
                   child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(radius),
+                        borderRadius: radius,
                         border: Border.all(
                           color:
                               (isDark
@@ -1679,7 +1733,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
               child: edgeFactor > 0.01
                   ? DecoratedBox(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(radius),
+                        borderRadius: radius,
                         boxShadow: [
                           BoxShadow(
                             color: CupertinoColors.black.withValues(

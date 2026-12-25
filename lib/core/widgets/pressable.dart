@@ -122,6 +122,7 @@ class _PressableState extends State<Pressable> {
     final visibleChild = widget.captureExpandRect
         ? CardExpandSourceVisibility(
             sourceKey: _expandAnchorKey,
+            borderRadius: widget.borderRadius ?? BorderRadius.zero,
             child: interactiveChild,
           )
         : interactiveChild;

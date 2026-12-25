@@ -66,6 +66,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
 
   /// 文件管理入口的转场起点。
   final GlobalKey _fileManagerAnchorKey = GlobalKey();
+  final GlobalKey _downloadAnchorKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -447,17 +448,22 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
           ),
         for (final path in dirs.take(visible - (mediaStore ? 1 : 0)))
           if (path == download)
-            Builder(
-              builder: (rowContext) => RepaintBoundary(
+            CardExpandSourceVisibility(
+              sourceKey: _downloadAnchorKey,
+              child: RepaintBoundary(
+                key: _downloadAnchorKey,
                 child: LocalMusicSettingsRow(
                   icon: CupertinoIcons.arrow_down_to_line,
                   title: s.downloadFolder,
                   subtitle: path,
                   isPath: true,
                   onTap: () {
-                    unawaited(
-                      captureCardExpandOrigin(rowContext).catchError((_) {}),
-                    );
+                    final anchor = _downloadAnchorKey.currentContext;
+                    if (anchor != null) {
+                      unawaited(
+                        captureCardExpandOrigin(anchor).catchError((_) {}),
+                      );
+                    }
                     context.push(AppRoutes.downloadFolder);
                   },
                 ),

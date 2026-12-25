@@ -1,0 +1,285 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/page_transition_style.dart';
+
+class _DelayedBoundary extends RepaintBoundary {
+  const _DelayedBoundary({
+    required super.key,
+    required this.image,
+    required super.child,
+  });
+  final Future<ui.Image> image;
+  @override
+  RenderRepaintBoundary createRenderObject(BuildContext context) =>
+      _DelayedRenderBoundary(image);
+}
+
+class _DelayedRenderBoundary extends RenderRepaintBoundary {
+  _DelayedRenderBoundary(this.image);
+  final Future<ui.Image> image;
+  @override
+  Future<ui.Image> toImage({double pixelRatio = 1}) => image;
+}
+
+void main() {
+  final window = find.byKey(const ValueKey('card-reveal-window'));
+  final page = find.byKey(const ValueKey('card-reveal-page'));
+  const initial = Rect.fromLTWH(30, 60, 220, 90);
+  const corners = BorderRadius.only(
+    topLeft: Radius.circular(8),
+    bottomRight: Radius.circular(23),
+  );
+  late GlobalKey anchor;
+  late GlobalKey<NavigatorState> nav;
+  late ValueNotifier<Rect?> position;
+  late PageTransitionStyle saved;
+  late Duration duration;
+  setUp(() {
+    saved = activePageTransitionStyle;
+    activePageTransitionStyle = PageTransitionStyle.anchorShrink;
+    debugResetCardExpandOrigins();
+    anchor = GlobalKey();
+    nav = GlobalKey<NavigatorState>();
+    position = ValueNotifier(initial);
+  });
+  tearDown(() {
+    activePageTransitionStyle = saved;
+    position.dispose();
+    debugResetCardExpandOrigins();
+  });
+
+  Future<void> mount(
+    WidgetTester tester, {
+    double scale = 1,
+    Future<ui.Image>? delayed,
+  }) async {
+    const tile = ColoredBox(color: Color(0xff00ee00));
+    await tester.pumpWidget(
+      CupertinoApp(
+        navigatorKey: nav,
+        home: ValueListenableBuilder<Rect?>(
+          valueListenable: position,
+          builder: (_, rect, child) => Stack(
+            fit: StackFit.expand,
+            children: [
+              if (rect != null) Positioned.fromRect(rect: rect, child: child!),
+            ],
+          ),
+          child: CardExpandSourceVisibility(
+            sourceKey: anchor,
+            borderRadius: corners,
+            child: Transform.scale(
+              scale: scale,
+              child: delayed == null
+                  ? RepaintBoundary(key: anchor, child: tile)
+                  : _DelayedBoundary(key: anchor, image: delayed, child: tile),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> open(WidgetTester tester) async {
+    final route = expandablePage(
+      const ValueKey('anchor-test'),
+      const ColoredBox(color: Color(0xffbb0000)),
+    ).createRoute(nav.currentContext!);
+    duration = (route as TransitionRoute<Object?>).reverseTransitionDuration;
+    unawaited(nav.currentState!.push(route));
+    await tester.pumpAndSettle();
+    expect(window, findsOneWidget);
+  }
+
+  double sourceOpacity(WidgetTester tester) => tester
+      .widget<Opacity>(
+        find.descendant(
+          of: find.byType(CardExpandSourceVisibility),
+          matching: find.byType(Opacity),
+        ),
+      )
+      .opacity;
+
+  testWidgets('capture uses layout size and center during a press', (
+    tester,
+  ) async {
+    await mount(tester, scale: 0.96);
+    captureCardExpandRect(anchor.currentContext!);
+    expect(consumeCardExpandRect(), rectMoreOrLessEquals(initial));
+  });
+
+  testWidgets(
+    'a moved and resized source controls the return and its corner radii without a bitmap',
+    (tester) async {
+      await mount(tester);
+      captureCardExpandRect(anchor.currentContext!);
+      await open(tester);
+      final full = tester.getRect(window);
+      const moved = Rect.fromLTWH(108, 367, 360, 72);
+      position.value = moved;
+      await tester.pump();
+      nav.currentState!.pop();
+      await tester.pump();
+      await tester.pump(duration * 0.75);
+      expect(
+        tester.getRect(window),
+        rectMoreOrLessEquals(Rect.lerp(full, moved, 0.75)!),
+      );
+      final radius = tester
+          .widget<ClipRRect>(window)
+          .borderRadius
+          .resolve(TextDirection.ltr);
+      expect(radius.topLeft.x, closeTo((36 + 8) / 2, 0.01));
+      expect(radius.bottomRight.x, closeTo((36 + 23) / 2, 0.01));
+      expect(sourceOpacity(tester), 0);
+      expect(tester.widget<Opacity>(page).opacity, 1);
+      // A ticker may render the exact endpoint before reporting dismissed.
+      // Check both frames; neither a gap nor two painted layers is allowed.
+      await tester.pump(duration * 0.25);
+      expect(sourceOpacity(tester), window.evaluate().isEmpty ? 1 : 0);
+      if (window.evaluate().isNotEmpty) {
+        expect(tester.getRect(window), rectMoreOrLessEquals(moved));
+        expect(tester.widget<Opacity>(page).opacity, 1);
+        expect(tester.widget<ClipRRect>(window).borderRadius, corners);
+      }
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(window, findsNothing);
+      expect(sourceOpacity(tester), 1);
+    },
+  );
+
+  for (final removed in [true, false]) {
+    testWidgets(
+      'slide away when source is ${removed ? "unmounted" : "off screen"}',
+      (tester) async {
+        await mount(tester);
+        captureCardExpandRect(anchor.currentContext!);
+        await open(tester);
+        final full = tester.getRect(window);
+        position.value = removed ? null : initial.shift(Offset(0, full.height));
+        await tester.pump();
+        nav.currentState!.pop();
+        await tester.pump();
+        await tester.pump(duration * 0.5);
+        final rect = tester.getRect(window);
+        expect(rect.size, full.size);
+        expect(rect.left, greaterThan(0));
+        expect(cardExpandSourceHidden.value, isFalse);
+        await tester.pumpAndSettle();
+      },
+    );
+  }
+
+  testWidgets(
+    'drag follows the current source vertically and cancel restores it',
+    (tester) async {
+      await mount(tester);
+      captureCardExpandRect(anchor.currentContext!);
+      await open(tester);
+      final full = tester.getRect(window);
+      position.value = initial.shift(const Offset(0, 280));
+      await tester.pump();
+      final gesture = await tester.startGesture(const Offset(2, 280));
+      await gesture.moveBy(const Offset(44, 0));
+      await tester.pump();
+      await gesture.moveBy(const Offset(60, 0));
+      await tester.pump();
+      final held = tester.getRect(window);
+      expect(held.left, greaterThan(0));
+      final t = held.left / full.width * 0.5;
+      expect(held.top, closeTo(position.value!.top * t, 0.01));
+      expect(held.size, Size.lerp(full.size, position.value!.size, t));
+      expect(sourceOpacity(tester), 0);
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(window), full);
+      expect(sourceOpacity(tester), 1);
+    },
+  );
+
+  testWidgets('committed swipe hands off exactly once to the relocated row', (
+    tester,
+  ) async {
+    await mount(tester);
+    captureCardExpandRect(anchor.currentContext!);
+    await open(tester);
+    const moved = Rect.fromLTWH(45, 355, 307, 74);
+    position.value = moved;
+    await tester.pump();
+    final gesture = await tester.startGesture(const Offset(2, 250));
+    await gesture.moveBy(const Offset(50, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(290, 0));
+    await tester.pump();
+    var previous = tester.getRect(window);
+    await gesture.up();
+    await tester.pump();
+    expect(tester.getRect(window), rectMoreOrLessEquals(previous));
+    for (var i = 0; i < 90; i++) {
+      await tester.pump(const Duration(milliseconds: 5));
+      if (window.evaluate().isEmpty) break;
+      expect(sourceOpacity(tester), 0);
+      final rect = tester.getRect(window);
+      expect(rect.left, lessThanOrEqualTo(previous.left + 0.01));
+      expect(rect.height, lessThanOrEqualTo(previous.height + 0.01));
+      previous = rect;
+    }
+    expect(previous.left, closeTo(moved.left, 15));
+    expect(previous.height, closeTo(moved.height, 25));
+    expect(window, findsNothing);
+    expect(sourceOpacity(tester), 1);
+    expect(nav.currentState!.canPop(), isFalse);
+  });
+
+  for (final timing in ['before', 'during', 'before resize']) {
+    final lateImage = timing == 'during';
+    final resized = timing == 'before resize';
+    final useBitmap = !lateImage && !resized;
+    testWidgets(
+      'bitmap received $timing: only a ready, matching image takes over',
+      (tester) async {
+        final pending = Completer<ui.Image>();
+        await mount(tester, delayed: pending.future);
+        final recorder = ui.PictureRecorder();
+        Canvas(recorder).drawRect(Offset.zero & initial.size, Paint());
+        final picture = recorder.endRecording();
+        final image = picture.toImageSync(220, 90);
+        picture.dispose();
+        final capture = captureCardExpandOrigin(anchor.currentContext!);
+        await open(tester);
+        if (!lateImage) {
+          pending.complete(image);
+          await capture;
+        }
+        if (resized) {
+          position.value = const Rect.fromLTWH(60, 182, 405, 60);
+          await tester.pump();
+        }
+        nav.currentState!.pop();
+        await tester.pump();
+        await tester.pump(duration * 0.25);
+        expect(sourceOpacity(tester), 0);
+        if (lateImage) {
+          pending.complete(image);
+          await capture;
+        }
+        await tester.pump(duration * 0.6);
+        expect(sourceOpacity(tester), 0);
+        expect(
+          find.descendant(of: window, matching: find.byType(RawImage)),
+          useBitmap ? findsOneWidget : findsNothing,
+        );
+        expect(page, useBitmap ? findsNothing : findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(sourceOpacity(tester), 1);
+        expect(cardExpandSourceHidden.value, isFalse);
+      },
+    );
+  }
+}
