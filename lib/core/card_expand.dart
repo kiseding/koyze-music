@@ -116,10 +116,12 @@ GlobalKey? cardExpandHiddenKey;
 /// 按源卡片 [GlobalKey] 隔离的显隐通知器，避免一次路由返回触发四页全部卡片重建。
 final Expando<ValueNotifier<bool>> _sourceHiddenByKey =
     Expando<ValueNotifier<bool>>('cardExpandSourceHiddenByKey');
+final Expando<ValueNotifier<double>> _sourceOpacityByKey =
+    Expando<ValueNotifier<double>>('cardExpandSourceOpacityByKey');
 
-ValueNotifier<bool> _sourceHiddenNotifierFor(GlobalKey key) {
-  return _sourceHiddenByKey[key] ??= ValueNotifier<bool>(
-    cardExpandSourceHidden.value && identical(cardExpandHiddenKey, key),
+ValueNotifier<double> _sourceOpacityNotifierFor(GlobalKey key) {
+  return _sourceOpacityByKey[key] ??= ValueNotifier<double>(
+    cardExpandSourceHidden.value && identical(cardExpandHiddenKey, key) ? 0 : 1,
   );
 }
 
@@ -128,9 +130,11 @@ void _setSourceKeyHidden(GlobalKey key, bool hidden) {
     cardExpandHiddenKey = key;
     cardExpandSourceHidden.value = true;
     _sourceHiddenByKey[key]?.value = true;
+    _sourceOpacityNotifierFor(key).value = 0;
     return;
   }
   _sourceHiddenByKey[key]?.value = false;
+  _sourceOpacityNotifierFor(key).value = 1;
   if (identical(cardExpandHiddenKey, key)) {
     cardExpandHiddenKey = null;
     cardExpandSourceHidden.value = false;
@@ -155,10 +159,10 @@ class CardExpandSourceVisibility extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: _sourceHiddenNotifierFor(sourceKey),
-      builder: (context, hidden, child) {
-        return Opacity(opacity: hidden ? 0 : 1, child: child);
+    return ValueListenableBuilder<double>(
+      valueListenable: _sourceOpacityNotifierFor(sourceKey),
+      builder: (context, opacity, child) {
+        return Opacity(opacity: opacity, child: child);
       },
       child: child,
     );
@@ -441,10 +445,11 @@ class _PageDepthState extends State<_PageDepth> {
       scale: scale,
       child: ClipRRect(
         key: const ValueKey('card-depth-window'),
+        clipBehavior: Clip.antiAlias,
         // 裁剪层随后会一起缩放，补偿半径后景深进度为 1 时屏幕上的
-        // 实际圆角为 36px；进度为 0 时保持全屏底页的方角。
+        // 实际圆角始终为 36px；进度为 0 时保持全屏底页的方角。
         borderRadius: BorderRadius.circular(
-          kClosingCornerRadius * depth / scale,
+          depth > 0 ? kClosingCornerRadius / scale : 0,
         ),
         child: ColoredBox(
           color: AppColors.scaffold(context),
@@ -519,6 +524,9 @@ mixin _PageMotion on PageRoute<Object?> {
   bool didPop(Object? result) {
     // 手势已收至终点时立即卸载，禁止 Navigator 再播一遍返回动画。
     if (session.locked) controller?.reverseDuration = Duration.zero;
+    if (this is ContainerTransformRoute) {
+      (this as ContainerTransformRoute<Object?>).markClosing();
+    }
     return super.didPop(result);
   }
 
@@ -611,6 +619,11 @@ class _AnchorRoute extends ContainerTransformRoute<Object?> with _PageMotion {
   Color surfaceColor(BuildContext context) => AppColors.scaffold(context);
 
   @override
+  double sourceChildOpacity(double progress, bool closing) {
+    return 1.0;
+  }
+
+  @override
   ContainerSource? sourceFor(BuildContext context, Size size, bool closing) {
     final origin = _page._origin;
     // 弹窗退出后原行已不存在，和无来源子页一样使用居中回退窗口。
@@ -671,6 +684,7 @@ class _AnchorRoute extends ContainerTransformRoute<Object?> with _PageMotion {
   void install() {
     super.install();
     animation!.addStatusListener(_handleAnimationStatus);
+    animation!.addListener(_syncSourceVisibility);
     session.progress.addListener(_syncSourceVisibility);
   }
 
@@ -695,18 +709,25 @@ class _AnchorRoute extends ContainerTransformRoute<Object?> with _PageMotion {
         (status == AnimationStatus.completed && session.progress.value > 0);
     // 先确定由哪一层绘制，再同步切换源行；无快照时由详情窗口画到最后。
     final source = returning ? _page.returnSourceKey : null;
-    if (source == _hiddenSource) return;
-    _restoreSource();
-    if (source == null) return;
-    final anchor = _liveAnchor(source);
-    if (anchor == null) return;
-    // 横竖屏切换或列表重新排版后，旧快照已无法贴合新尺寸和圆角。
-    final original = _originByPage[_page.key];
-    if (original?.rect.size == anchor.rect.size &&
-        original?.radius == anchor.radius) {
-      _returnSnapshot = _expandSnapshotByPage[_page.key];
+    if (source == null) {
+      _restoreSource();
+      return;
     }
-    _hiddenSource = source;
+    if (source != _hiddenSource) {
+      _restoreSource();
+      final anchor = _liveAnchor(source);
+      if (anchor == null) return;
+      // 横竖屏切换或列表重新排版后，旧快照已无法贴合新尺寸和圆角。
+      final original = _originByPage[_page.key];
+      if (original?.rect.size == anchor.rect.size &&
+          original?.radius == anchor.radius) {
+        _returnSnapshot = _expandSnapshotByPage[_page.key];
+      }
+      _hiddenSource = source;
+      _setSourceKeyHidden(source, true);
+    }
+    // 退场全程保持来源行隐藏，由同一张快照完成视觉交接；路由销毁后
+    // 再恢复实时来源，避免两份颜色和圆角在最后几帧叠加。
     _setSourceKeyHidden(source, true);
   }
 
@@ -730,6 +751,7 @@ class _AnchorRoute extends ContainerTransformRoute<Object?> with _PageMotion {
   @override
   void dispose() {
     animation?.removeStatusListener(_handleAnimationStatus);
+    animation?.removeListener(_syncSourceVisibility);
     session.progress.removeListener(_syncSourceVisibility);
     _restoreSource();
     super.dispose();

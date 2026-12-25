@@ -309,7 +309,12 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
       null;
   Color surfaceColor(BuildContext context) => const Color(0xffffffff);
 
+  /// Opacity of the captured source during the final handoff to the live
+  /// source widget. Hosts can reveal the live source underneath gradually.
+  double sourceChildOpacity(double progress, bool closing) => 1.0;
+
   late final CurvedAnimation _progress;
+  bool _closing = false;
   @override
   void install() {
     super.install();
@@ -325,6 +330,16 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
     _progress.dispose();
     super.dispose();
   }
+
+  @override
+  bool didPop(T? result) {
+    _closing = true;
+    return super.didPop(result);
+  }
+
+  /// Lets a host wrapper that overrides [didPop] keep the closing geometry
+  /// stable for the entire reverse animation.
+  void markClosing() => _closing = true;
 
   double get openFraction {
     final drag = dismissProgress?.value ?? 0.0;
@@ -365,7 +380,8 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
   Widget _buildFrame(BuildContext context, Size size, Widget child) {
     if (size.isEmpty) return const SizedBox.shrink();
     final p = openFraction;
-    final closing = animation!.status == AnimationStatus.reverse ||
+    final closing = _closing ||
+        animation!.status == AnimationStatus.reverse ||
         (dismissProgress?.value ?? 0) > 0;
     // At full size the source contributes no pixels. A nested navigator may
     // also still be laying out its ancestors on the first frame.
@@ -382,6 +398,7 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
         ? BorderRadius.circular(closingRadius!)
         : sourceRadius * (1 - p);
     final sourceChild = origin?.child;
+    final sourceOpacity = sourceChildOpacity(p, closing);
     // A bitmap gives the source its own cross-fade, as in the upstream route.
     // When capture is unavailable, keep the live destination visible and let
     // the clipping window provide the transform instead of showing a blank
@@ -392,55 +409,81 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
     const backdrop = Color(0x59000000);
     Rect centered(Size item) =>
         Alignment.center.inscribe(item, Offset.zero & window.size);
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: ColoredBox(
-              color: backdrop.withValues(alpha: backdrop.a * p),
+    final frameRadius = _frameRadius(p, closing);
+    return ClipRRect(
+      borderRadius: frameRadius,
+      clipBehavior:
+          frameRadius == BorderRadius.zero ? Clip.none : Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ClipRRect(
+                borderRadius: closing && p > 0 ? radius : BorderRadius.zero,
+                clipBehavior: p == 1 && !closing ? Clip.none : Clip.antiAlias,
+                child: ColoredBox(
+                  color: backdrop.withValues(alpha: backdrop.a * p),
+                ),
+              ),
             ),
           ),
-        ),
-        Positioned.fromRect(
-          rect: window,
-          child: ClipRRect(
-            key: windowKey,
-            borderRadius: radius,
-            clipBehavior: p == 1 && !closing ? Clip.none : Clip.antiAlias,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                if (pageOpacity < 1 && sourceChild != null) ...[
-                  Positioned.fill(
-                    child: ColoredBox(color: surfaceColor(context)),
-                  ),
-                  Positioned.fromRect(
-                    rect: centered(source.size),
-                    child: IgnorePointer(
-                      child: Transform.scale(
-                        scale: window.width / source.width,
-                        alignment: Alignment.center,
-                        child: sourceChild,
+          Positioned.fromRect(
+            rect: window,
+            child: ClipRRect(
+              key: windowKey,
+              borderRadius: radius,
+              clipBehavior: p == 1 && !closing ? Clip.none : Clip.antiAlias,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  if (pageOpacity < 1 && sourceChild != null) ...[
+                    Positioned.fill(
+                      child: Opacity(
+                        opacity: sourceOpacity,
+                        child: ColoredBox(color: surfaceColor(context)),
                       ),
+                    ),
+                    Positioned.fromRect(
+                      rect: centered(source.size),
+                      child: Opacity(
+                        opacity: sourceOpacity,
+                        child: IgnorePointer(
+                          child: Transform.scale(
+                            scale: window.width / source.width,
+                            alignment: Alignment.center,
+                            child: sourceChild,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  // Keep the destination mounted even when fully faded: the
+                  // gesture can reverse direction or be cancelled at any time.
+                  Positioned.fromRect(
+                    key: const ValueKey('container-transform-destination'),
+                    rect: centered(size),
+                    child: Opacity(
+                      key: contentKey,
+                      opacity: pageOpacity,
+                      child: child,
                     ),
                   ),
                 ],
-                // Keep the destination mounted even when fully faded: the
-                // gesture can reverse direction or be cancelled at any time.
-                Positioned.fromRect(
-                  key: const ValueKey('container-transform-destination'),
-                  rect: centered(size),
-                  child: Opacity(
-                    key: contentKey,
-                    opacity: pageOpacity,
-                    child: child,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+
+  BorderRadius _frameRadius(double progress, bool closing) {
+    if (!closing && progress >= 1) return BorderRadius.zero;
+    final t = closing
+        ? ((1 - progress) / 0.10).clamp(0.0, 1.0)
+        : (progress / 0.10).clamp(0.0, 1.0);
+    return BorderRadius.circular(
+      (closingRadius ?? 36) * Curves.easeInOut.transform(t),
     );
   }
 }
