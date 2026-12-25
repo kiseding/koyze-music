@@ -308,6 +308,18 @@ abstract class AppLocalizations {
   /// **'Slide in from the right as the previous page scales back'**
   String get pageTransitionSlidePushDesc;
 
+  /// No description provided for @pageTransitionCardStack.
+  String get pageTransitionCardStack;
+
+  /// No description provided for @pageTransitionCardStackDesc.
+  String get pageTransitionCardStackDesc;
+
+  /// No description provided for @pageTransitionIsland.
+  String get pageTransitionIsland;
+
+  /// No description provided for @pageTransitionIslandDesc.
+  String get pageTransitionIslandDesc;
+
   /// No description provided for @miniPlayer.
   ///
   /// In en, this message translates to:

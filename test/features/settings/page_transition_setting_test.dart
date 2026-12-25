@@ -11,7 +11,7 @@ import 'package:koyze/features/settings/presentation/settings_provider.dart';
 import 'package:koyze/features/settings/presentation/settings_screen.dart';
 
 void main() {
-  testWidgets('外观默认经典平推，仅提供经典平推和锚点缩回，选择可持久化', (tester) async {
+  testWidgets('外观默认经典平推，四种页面预设均可选择并持久化', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -58,6 +58,8 @@ void main() {
 
     expect(find.text('Classic slide'), findsWidgets);
     expect(find.text('Anchor shrink'), findsOneWidget);
+    expect(find.text('Card stack'), findsOneWidget);
+    expect(find.text('Dynamic Island'), findsOneWidget);
     for (final label in ['Proportional scale', 'Sheet drop', 'Fade through']) {
       expect(find.text(label), findsNothing);
     }

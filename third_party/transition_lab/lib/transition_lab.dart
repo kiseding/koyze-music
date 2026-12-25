@@ -1,7 +1,265 @@
 // Copyright (c) 2026 RB105. MIT license; see LICENSE and VENDORED.md.
 // ContainerTransformRoute and its container-only branch of _ZoomTransition.
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Colors;
 import 'package:flutter/widgets.dart';
+
+const Curve _cardStackCurve = Curves.easeOutCubic;
+
+/// A page dealt onto a card stack, with a slight tilt and a sitting-back page
+/// underneath. The host may provide a 0..1 dismiss fraction for a horizontal
+/// back gesture; this keeps gesture and button returns on the same path.
+class CardStackRoute<T> extends PageRoute<T> {
+  CardStackRoute({
+    required this.builder,
+    this.duration = defaultDuration,
+    this.reverseDuration,
+    this.tilt = 0.2,
+    this.radius = 18,
+    this.coveredScale = 0.94,
+    this.coveredOverlayColor = const Color(0x33000000),
+    super.settings,
+  });
+
+  static const defaultDuration = Duration(milliseconds: 420);
+  static const defaultReverseDuration = Duration(milliseconds: 420);
+
+  final WidgetBuilder builder;
+  final Duration duration;
+  final Duration? reverseDuration;
+  final double tilt;
+  final double radius;
+  final double coveredScale;
+  final Color coveredOverlayColor;
+
+  /// 0 means fully open and 1 means fully dismissed.
+  ValueListenable<double>? get dismissProgress => null;
+
+  @override
+  Duration get transitionDuration => duration;
+  @override
+  Duration get reverseTransitionDuration => reverseDuration ?? duration;
+  @override
+  bool get opaque => false;
+  @override
+  bool get maintainState => true;
+  @override
+  Color? get barrierColor => null;
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      buildUnderlayTransition;
+
+  Widget? buildUnderlayTransition(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    bool allowSnapshotting,
+    Widget? child,
+  ) {
+    if (child == null) return null;
+    return AnimatedBuilder(
+      animation: Listenable.merge(<Listenable>[
+        secondaryAnimation,
+        if (dismissProgress != null) dismissProgress!,
+      ]),
+      child: child,
+      builder: (context, child) {
+        final q = _progress(secondaryAnimation);
+        final scale = 1 - (1 - coveredScale) * q;
+        return DecoratedBox(
+          decoration: BoxDecoration(color: q == 0 ? null : Colors.black),
+          child: Transform.scale(
+            scale: scale,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(radius * q),
+              clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  color: q == 0
+                      ? null
+                      : Color.lerp(
+                          coveredOverlayColor.withAlpha(0),
+                          coveredOverlayColor,
+                          q,
+                        ),
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) =>
+      Semantics(
+        scopesRoute: true,
+        explicitChildNodes: true,
+        child: builder(context),
+      );
+
+  double _progress(Animation<double> animation) {
+    final drag = dismissProgress?.value ?? 0;
+    if (drag > 0) return 1 - drag.clamp(0.0, 1.0);
+    return _cardStackCurve.transform(animation.value);
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) =>
+      AnimatedBuilder(
+        animation: Listenable.merge(<Listenable>[
+          animation,
+          if (dismissProgress != null) dismissProgress!,
+        ]),
+        child: child,
+        builder: (context, child) {
+          final p = _progress(animation);
+          final away = 1 - p;
+          final direction =
+              Directionality.maybeOf(context) == TextDirection.rtl ? -1.0 : 1.0;
+          final size = MediaQuery.sizeOf(context);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Transform.translate(
+                offset: Offset(direction * size.width * 1.15 * away, 20 * away),
+                child: Transform.rotate(
+                  angle: direction * tilt * away,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(radius * away),
+                    clipBehavior: away == 0 ? Clip.none : Clip.antiAlias,
+                    child: child,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+}
+
+/// A page that grows out of the Dynamic Island position at the top center.
+/// The host can provide a horizontal dismiss fraction for the same return path
+/// used by the ordinary back button.
+class IslandPageRoute<T> extends PageRoute<T> {
+  IslandPageRoute({
+    required this.builder,
+    this.pillSize = const Size(126, 37),
+    this.pillTop = 11,
+    this.duration = defaultDuration,
+    this.reverseDuration = defaultReverseDuration,
+    super.settings,
+  });
+
+  static const defaultDuration = Duration(milliseconds: 520);
+  static const defaultReverseDuration = Duration(milliseconds: 420);
+
+  final WidgetBuilder builder;
+  final Size pillSize;
+  final double pillTop;
+  final Duration duration;
+  final Duration reverseDuration;
+
+  ValueListenable<double>? get dismissProgress => null;
+
+  @override
+  Duration get transitionDuration => duration;
+  @override
+  Duration get reverseTransitionDuration => reverseDuration;
+  @override
+  bool get opaque => false;
+  @override
+  bool get maintainState => true;
+  @override
+  Color? get barrierColor => null;
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) =>
+      Semantics(
+        scopesRoute: true,
+        explicitChildNodes: true,
+        child: builder(context),
+      );
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) =>
+      AnimatedBuilder(
+        animation: Listenable.merge(<Listenable>[
+          animation,
+          if (dismissProgress != null) dismissProgress!,
+        ]),
+        child: child,
+        builder: (context, child) {
+          final drag = dismissProgress?.value ?? 0;
+          final p = drag > 0
+              ? 1 - drag.clamp(0.0, 1.0)
+              : Curves.easeOutCubic.transform(animation.value);
+          final size = MediaQuery.sizeOf(context);
+          final pill = Rect.fromLTWH(
+            (size.width - pillSize.width) / 2,
+            pillTop,
+            pillSize.width,
+            pillSize.height,
+          );
+          final full = Offset.zero & size;
+          final window = Rect.lerp(pill, full, p)!;
+          final radius = BorderRadius.circular(
+            uiLerp(pillSize.height / 2, 0, p),
+          );
+          final opacity = (p / 0.28).clamp(0.0, 1.0);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(
+                color: const Color(0x8C000000).withValues(alpha: 0.55 * p),
+              ),
+              Positioned.fromRect(
+                rect: window,
+                child: ClipRRect(
+                  borderRadius: radius,
+                  clipBehavior: p == 1 ? Clip.none : Clip.antiAlias,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      const ColoredBox(color: Color(0xffffffff)),
+                      Opacity(opacity: opacity, child: child),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+}
+
+double uiLerp(double a, double b, double t) => a + (b - a) * t;
 
 /// The host resolves this in the coordinate system of the route's surface.
 typedef ContainerSource = ({

@@ -87,6 +87,10 @@ class S {
   String get pageTransitionAnchorShrinkDesc =>
       _l10n.pageTransitionAnchorShrinkDesc;
   String get pageTransitionSlidePushDesc => _l10n.pageTransitionSlidePushDesc;
+  String get pageTransitionCardStack => _l10n.pageTransitionCardStack;
+  String get pageTransitionCardStackDesc => _l10n.pageTransitionCardStackDesc;
+  String get pageTransitionIsland => _l10n.pageTransitionIsland;
+  String get pageTransitionIslandDesc => _l10n.pageTransitionIslandDesc;
   String get miniPlayer => _l10n.miniPlayer;
   String get miniPlayerSummary => _l10n.miniPlayerSummary;
   String get miniHideIdle => _l10n.miniHideIdle;

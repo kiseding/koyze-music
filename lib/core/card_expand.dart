@@ -343,23 +343,32 @@ class ExpandablePage extends Page<Object?> {
   final GlobalKey? returnSourceKey;
   Rect? get sourceRect => _origin?.rect;
   bool get _anchor => style == PageTransitionStyle.anchorShrink;
-  bool get opaque => !_anchor && !fullWidthSwipe;
+  bool get _cardStack => style == PageTransitionStyle.cardStack;
+  bool get _island => style == PageTransitionStyle.island;
+  bool get opaque => !_anchor && !_cardStack && !_island && !fullWidthSwipe;
   bool get barrierDismissible => _anchor && sourceRect != null;
   Color get barrierColor => const Color(0x00000000);
-  Duration get transitionDuration => effectsDuration(
-    _anchor
-        ? ContainerTransformRoute.defaultDuration
-        : const Duration(milliseconds: 300),
-  );
-  Duration get reverseTransitionDuration => effectsDuration(
-    _anchor
-        ? ContainerTransformRoute.defaultReverseDuration
-        : const Duration(milliseconds: 260),
-  );
+  Duration get transitionDuration => effectsDuration(switch (style) {
+    PageTransitionStyle.anchorShrink => ContainerTransformRoute.defaultDuration,
+    PageTransitionStyle.cardStack => CardStackRoute.defaultDuration,
+    PageTransitionStyle.island => IslandPageRoute.defaultDuration,
+    PageTransitionStyle.slidePush => const Duration(milliseconds: 300),
+  });
+  Duration get reverseTransitionDuration => effectsDuration(switch (style) {
+    PageTransitionStyle.anchorShrink =>
+      ContainerTransformRoute.defaultReverseDuration,
+    PageTransitionStyle.cardStack => CardStackRoute.defaultReverseDuration,
+    PageTransitionStyle.island => IslandPageRoute.defaultReverseDuration,
+    PageTransitionStyle.slidePush => const Duration(milliseconds: 260),
+  });
 
   @override
-  PageRoute<Object?> createRoute(BuildContext context) =>
-      _anchor ? _AnchorRoute(this) : _SlideRoute(this);
+  PageRoute<Object?> createRoute(BuildContext context) => switch (style) {
+    PageTransitionStyle.anchorShrink => _AnchorRoute(this),
+    PageTransitionStyle.cardStack => _CardStackAppRoute(this),
+    PageTransitionStyle.island => _IslandAppRoute(this),
+    PageTransitionStyle.slidePush => _SlideRoute(this),
+  };
 }
 
 const double kClosingCornerRadius = kTransitionClosingRadius;
@@ -725,6 +734,64 @@ class _AnchorRoute extends ContainerTransformRoute<Object?> with _PageMotion {
     _restoreSource();
     super.dispose();
   }
+}
+
+class _CardStackAppRoute extends CardStackRoute<Object?> with _PageMotion {
+  _CardStackAppRoute(ExpandablePage page)
+    : super(
+        settings: page,
+        builder: (context) =>
+            (ModalRoute.settingsOf(context)! as ExpandablePage).child,
+        radius: kClosingCornerRadius,
+      );
+
+  @override
+  ValueListenable<double> get dismissProgress => session.progress;
+
+  @override
+  DelegatedTransitionBuilder get delegatedTransition => buildUnderlayTransition;
+
+  @override
+  double get openFraction => session.progress.value > 0
+      ? 1 - session.progress.value
+      : (animation?.value ?? 0).clamp(0.0, 1.0);
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => withGesture(
+    super.buildTransitions(context, animation, secondaryAnimation, child),
+  );
+}
+
+class _IslandAppRoute extends IslandPageRoute<Object?> with _PageMotion {
+  _IslandAppRoute(ExpandablePage page)
+    : super(
+        settings: page,
+        builder: (context) =>
+            (ModalRoute.settingsOf(context)! as ExpandablePage).child,
+      );
+
+  @override
+  ValueListenable<double> get dismissProgress => session.progress;
+
+  @override
+  double get openFraction => session.progress.value > 0
+      ? 1 - session.progress.value
+      : (animation?.value ?? 0).clamp(0.0, 1.0);
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => withGesture(
+    super.buildTransitions(context, animation, secondaryAnimation, child),
+  );
 }
 
 /// 从屏幕左缘右滑关闭当前页面。只在边缘窄条接管手势，避免影响页面

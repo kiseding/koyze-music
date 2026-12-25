@@ -116,6 +116,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageTransitionSlidePushDesc => '页面从右侧推入，返回时底层页面同步放大复位';
 
   @override
+  String get pageTransitionCardStack => '卡片叠放';
+
+  @override
+  String get pageTransitionCardStackDesc => '页面带倾斜从右侧发牌进入，底层卡片同步后退';
+
+  @override
+  String get pageTransitionIsland => '灵动岛展开';
+
+  @override
+  String get pageTransitionIslandDesc => '页面从顶部胶囊展开，返回时收回到顶部';
+
+  @override
   String get miniPlayer => '迷你播放器';
 
   @override

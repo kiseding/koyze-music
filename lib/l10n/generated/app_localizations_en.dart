@@ -126,6 +126,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Slide in from the right as the previous page scales back';
 
   @override
+  String get pageTransitionCardStack => 'Card stack';
+
+  @override
+  String get pageTransitionCardStackDesc =>
+      'Deal the page in with a slight tilt while the card underneath sits back';
+
+  @override
+  String get pageTransitionIsland => 'Dynamic Island';
+
+  @override
+  String get pageTransitionIslandDesc =>
+      'Grow the page from the top pill and shrink back into it';
+
+  @override
   String get miniPlayer => 'Mini player';
 
   @override

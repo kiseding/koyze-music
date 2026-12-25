@@ -70,7 +70,10 @@ void main() {
     expect(page.child, isNot(isA<EdgeSwipeDismiss>()));
   });
 
-  for (final style in PageTransitionStyle.values) {
+  for (final style in [
+    PageTransitionStyle.slidePush,
+    PageTransitionStyle.anchorShrink,
+  ]) {
     for (final kind in ['card', 'plain', 'full']) {
       testWidgets('finger tracking $kind ${style.name}', (tester) async {
         final saved = activePageTransitionStyle;

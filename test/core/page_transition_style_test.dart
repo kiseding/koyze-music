@@ -8,6 +8,7 @@ import 'package:koyze/core/page_transition_style.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/features/settings/domain/settings_reset.dart';
 import 'package:koyze/features/settings/presentation/settings_notifiers.dart';
+import 'package:transition_lab/transition_lab.dart';
 
 double _ratio(Rect r) => r.width / r.height;
 
@@ -20,10 +21,12 @@ void main() {
     activeLyricTransitionStyle = LyricTransitionStyle.proportionalScale;
   });
 
-  test('仅两种导航预设，旧值和未知值回退到经典平推', () {
+  test('四种导航预设，旧值和未知值回退到经典平推', () {
     expect(PageTransitionStyle.values, [
       PageTransitionStyle.slidePush,
       PageTransitionStyle.anchorShrink,
+      PageTransitionStyle.cardStack,
+      PageTransitionStyle.island,
     ]);
     for (final style in PageTransitionStyle.values) {
       expect(PageTransitionStyle.fromStorage(style.name), style);
@@ -104,6 +107,78 @@ void main() {
     expect(activeLyricTransitionStyle, LyricTransitionStyle.proportionalScale);
     expect(activePageTransitionStyle, PageTransitionStyle.anchorShrink);
   });
+
+  for (final style in [
+    PageTransitionStyle.cardStack,
+    PageTransitionStyle.island,
+  ]) {
+    testWidgets('$style 使用 transition_lab 路由并可完成进出场', (tester) async {
+      activePageTransitionStyle = style;
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        CupertinoApp(
+          navigatorKey: nav,
+          home: const ColoredBox(color: CupertinoColors.white),
+        ),
+      );
+      final page = expandablePage(
+        ValueKey('route-${style.name}'),
+        const ColoredBox(
+          key: ValueKey('transition-route-body'),
+          color: CupertinoColors.black,
+        ),
+      );
+      final route = page.createRoute(nav.currentContext!);
+      expect(
+        route,
+        style == PageTransitionStyle.cardStack
+            ? isA<CardStackRoute<Object?>>()
+            : isA<IslandPageRoute<Object?>>(),
+      );
+      unawaited(nav.currentState!.push(route));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('transition-route-body')),
+        findsOneWidget,
+      );
+      nav.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(nav.currentState!.canPop(), isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('$style 的左缘右滑沿统一关闭路径提交和取消', (tester) async {
+      activePageTransitionStyle = style;
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        CupertinoApp(
+          navigatorKey: nav,
+          home: const ColoredBox(color: CupertinoColors.white),
+        ),
+      );
+      final page = expandablePage(
+        ValueKey('gesture-${style.name}'),
+        const ColoredBox(color: CupertinoColors.black),
+      );
+      unawaited(nav.currentState!.push(page.createRoute(nav.currentContext!)));
+      await tester.pumpAndSettle();
+
+      final cancel = await tester.startGesture(const Offset(2, 300));
+      await cancel.moveBy(const Offset(80, 0));
+      await tester.pump();
+      await cancel.cancel();
+      await tester.pumpAndSettle();
+      expect(nav.currentState!.canPop(), isTrue);
+
+      final commit = await tester.startGesture(const Offset(2, 300));
+      await commit.moveBy(const Offset(260, 0));
+      await tester.pump();
+      await commit.up();
+      await tester.pumpAndSettle();
+      expect(nav.currentState!.canPop(), isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   test('更改导航预设后重启，保留升级前的歌词收拢方式', () async {
     SharedPreferences.setMockInitialValues({

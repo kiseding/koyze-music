@@ -6,12 +6,14 @@ import 'package:flutter/cupertino.dart';
 /// 普通子页面和卡片入口共用的导航动效。旧选项和未知值均使用经典平推。
 enum PageTransitionStyle {
   slidePush,
-  anchorShrink;
+  anchorShrink,
+  cardStack,
+  island;
 
   static const defaultStyle = PageTransitionStyle.slidePush;
 
   static PageTransitionStyle fromStorage(String? raw) =>
-      raw == anchorShrink.name ? anchorShrink : defaultStyle;
+      values.asNameMap()[raw] ?? defaultStyle;
 }
 
 PageTransitionStyle activePageTransitionStyle =

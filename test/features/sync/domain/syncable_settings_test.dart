@@ -8,11 +8,20 @@ import 'package:koyze/features/sync/domain/syncable_settings.dart';
 /// 出现「A 改了传上去、B 收到不认识」的静默丢数据。所以这里把几件事钉死：
 /// 键不重复、可同步键与仅本地键不重叠、类型校验真的会拒绝脏值。
 void main() {
-  test('普通页面转场只同步经典平推和锚点缩回', () {
-    final entry = kSyncableSettings.singleWhere((s) => s.key == 'page_transition_style');
-    expect(entry.allowedValues, {'slidePush', 'anchorShrink'});
+  test('普通页面转场同步四种页面预设', () {
+    final entry = kSyncableSettings.singleWhere(
+      (s) => s.key == 'page_transition_style',
+    );
+    expect(entry.allowedValues, {
+      'slidePush',
+      'anchorShrink',
+      'cardStack',
+      'island',
+    });
     expect(entry.decode('slidePush'), 'slidePush');
     expect(entry.decode('anchorShrink'), 'anchorShrink');
+    expect(entry.decode('cardStack'), 'cardStack');
+    expect(entry.decode('island'), 'island');
     expect(entry.decode('sheetDrop'), isNull);
   });
 
@@ -23,11 +32,7 @@ void main() {
 
   test('可同步键与仅本地键不重叠', () {
     final overlap = kSyncableSettingKeys.intersection(kLocalOnlySettingKeys);
-    expect(
-      overlap,
-      isEmpty,
-      reason: '同一个键既标了可同步又标了仅本地，行为取决于谁先判断：$overlap',
-    );
+    expect(overlap, isEmpty, reason: '同一个键既标了可同步又标了仅本地，行为取决于谁先判断：$overlap');
   });
 
   test('均衡器明确不参与同步', () {
@@ -46,7 +51,9 @@ void main() {
       (setting) => setting.kind == SyncSettingKind.toggle,
     );
     final choice = kSyncableSettings.firstWhere(
-      (setting) => setting.kind == SyncSettingKind.choice && setting.allowedValues != null,
+      (setting) =>
+          setting.kind == SyncSettingKind.choice &&
+          setting.allowedValues != null,
     );
     final number = kSyncableSettings.firstWhere(
       (setting) => setting.kind == SyncSettingKind.number,
@@ -61,7 +68,10 @@ void main() {
     });
 
     test('枚举只认白名单', () {
-      expect(choice.decode(choice.allowedValues!.first), choice.allowedValues!.first);
+      expect(
+        choice.decode(choice.allowedValues!.first),
+        choice.allowedValues!.first,
+      );
       expect(choice.decode('__not_a_value__'), isNull);
     });
 

@@ -3020,6 +3020,8 @@ String _pageTransitionStyleLabel(S s, PageTransitionStyle style) =>
     switch (style) {
       PageTransitionStyle.anchorShrink => s.pageTransitionAnchorShrink,
       PageTransitionStyle.slidePush => s.pageTransitionSlidePush,
+      PageTransitionStyle.cardStack => s.pageTransitionCardStack,
+      PageTransitionStyle.island => s.pageTransitionIsland,
     };
 
 class _PageTransitionPickerDialog extends ConsumerWidget {
@@ -3042,6 +3044,18 @@ class _PageTransitionPickerDialog extends ConsumerWidget {
         CupertinoIcons.crop,
         s.pageTransitionAnchorShrink,
         s.pageTransitionAnchorShrinkDesc,
+      ),
+      (
+        PageTransitionStyle.cardStack,
+        CupertinoIcons.square_stack_3d_up,
+        s.pageTransitionCardStack,
+        s.pageTransitionCardStackDesc,
+      ),
+      (
+        PageTransitionStyle.island,
+        CupertinoIcons.rectangle_on_rectangle,
+        s.pageTransitionIsland,
+        s.pageTransitionIslandDesc,
       ),
     ];
     return _SettingsOptionPanel(
