@@ -67,14 +67,17 @@ class CardStackRoute<T> extends PageRoute<T> {
       ]),
       child: child,
       builder: (context, child) {
-        final q = _progress(secondaryAnimation);
+        final drag = dismissProgress?.value ?? 0;
+        final q = drag > 0
+            ? drag.clamp(0.0, 1.0)
+            : _cardStackCurve.transform(secondaryAnimation.value);
         final scale = 1 - (1 - coveredScale) * q;
         return DecoratedBox(
           decoration: BoxDecoration(color: q == 0 ? null : Colors.black),
           child: Transform.scale(
             scale: scale,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(radius * q),
+              borderRadius: BorderRadius.circular(36 * q),
               clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
               child: DecoratedBox(
                 position: DecorationPosition.foreground,
@@ -133,6 +136,10 @@ class CardStackRoute<T> extends PageRoute<T> {
           final direction =
               Directionality.maybeOf(context) == TextDirection.rtl ? -1.0 : 1.0;
           final size = MediaQuery.sizeOf(context);
+          final radius = 36.0 *
+              Curves.easeInOut.transform(
+                (away / 0.18).clamp(0.0, 1.0),
+              );
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -140,10 +147,24 @@ class CardStackRoute<T> extends PageRoute<T> {
                 offset: Offset(direction * size.width * 1.15 * away, 20 * away),
                 child: Transform.rotate(
                   angle: direction * tilt * away,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(radius * away),
-                    clipBehavior: away == 0 ? Clip.none : Clip.antiAlias,
-                    child: child,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(radius),
+                      boxShadow: [
+                        if (away > 0)
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.22 * away),
+                            blurRadius: 24 * away,
+                            offset: Offset(-5 * away, 4 * away),
+                          ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      key: const ValueKey('card-stack-page-window'),
+                      borderRadius: BorderRadius.circular(radius),
+                      clipBehavior: away == 0 ? Clip.none : Clip.antiAlias,
+                      child: child,
+                    ),
                   ),
                 ),
               ),
@@ -163,6 +184,9 @@ class IslandPageRoute<T> extends PageRoute<T> {
     this.pillTop = 11,
     this.duration = defaultDuration,
     this.reverseDuration = defaultReverseDuration,
+    this.cornerRadius = 36,
+    this.coveredScale = 0.94,
+    this.coveredOverlayColor = const Color(0x33000000),
     super.settings,
   });
 
@@ -174,6 +198,10 @@ class IslandPageRoute<T> extends PageRoute<T> {
   final double pillTop;
   final Duration duration;
   final Duration reverseDuration;
+  final double cornerRadius;
+  final double coveredScale;
+  final Color coveredOverlayColor;
+  bool _closing = false;
 
   ValueListenable<double>? get dismissProgress => null;
 
@@ -189,6 +217,61 @@ class IslandPageRoute<T> extends PageRoute<T> {
   Color? get barrierColor => null;
   @override
   String? get barrierLabel => null;
+
+  @override
+  bool didPop(T? result) {
+    _closing = true;
+    return super.didPop(result);
+  }
+
+  void markClosing() => _closing = true;
+
+  @override
+  DelegatedTransitionBuilder get delegatedTransition => buildUnderlayTransition;
+
+  Widget? buildUnderlayTransition(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    bool allowSnapshotting,
+    Widget? child,
+  ) {
+    if (child == null) return null;
+    return AnimatedBuilder(
+      animation: Listenable.merge(<Listenable>[
+        secondaryAnimation,
+        if (dismissProgress != null) dismissProgress!,
+      ]),
+      child: child,
+      builder: (context, child) {
+        final drag = dismissProgress?.value ?? 0;
+        final q = drag > 0
+            ? drag.clamp(0.0, 1.0)
+            : Curves.easeOutCubic.transform(secondaryAnimation.value);
+        return DecoratedBox(
+          decoration: const BoxDecoration(color: Colors.black),
+          child: Transform.scale(
+            scale: 1 - (1 - coveredScale) * q,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(cornerRadius * q),
+              clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  color: Color.lerp(
+                    coveredOverlayColor.withAlpha(0),
+                    coveredOverlayColor,
+                    q,
+                  ),
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget buildPage(
@@ -209,54 +292,80 @@ class IslandPageRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) =>
-      AnimatedBuilder(
-        animation: Listenable.merge(<Listenable>[
-          animation,
-          if (dismissProgress != null) dismissProgress!,
-        ]),
-        child: child,
-        builder: (context, child) {
-          final drag = dismissProgress?.value ?? 0;
-          final p = drag > 0
-              ? 1 - drag.clamp(0.0, 1.0)
-              : Curves.easeOutCubic.transform(animation.value);
-          final size = MediaQuery.sizeOf(context);
-          final pill = Rect.fromLTWH(
-            (size.width - pillSize.width) / 2,
-            pillTop,
-            pillSize.width,
-            pillSize.height,
-          );
-          final full = Offset.zero & size;
-          final window = Rect.lerp(pill, full, p)!;
-          final radius = BorderRadius.circular(
-            uiLerp(pillSize.height / 2, 0, p),
-          );
-          final opacity = (p / 0.28).clamp(0.0, 1.0);
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              ColoredBox(
-                color: const Color(0x8C000000).withValues(alpha: 0.55 * p),
+      LayoutBuilder(
+        builder: (context, constraints) => AnimatedBuilder(
+          animation: Listenable.merge(<Listenable>[
+            animation,
+            if (dismissProgress != null) dismissProgress!,
+          ]),
+          child: child,
+          builder: (context, child) {
+            final drag = dismissProgress?.value ?? 0;
+            final p = drag > 0
+                ? 1 - drag.clamp(0.0, 1.0)
+                : Curves.easeOutCubic.transform(animation.value);
+            final size = constraints.biggest;
+            final pill = Rect.fromLTWH(
+              (size.width - pillSize.width) / 2,
+              pillTop,
+              pillSize.width,
+              pillSize.height,
+            );
+            final full = Offset.zero & size;
+            final window = Rect.lerp(pill, full, p)!;
+            final opacity = (p / 0.28).clamp(0.0, 1.0);
+            final closing = _closing ||
+                animation.status == AnimationStatus.reverse ||
+                drag > 0;
+            final radius = closing || p < 1 ? cornerRadius : 0.0;
+            final fixedPage = OverflowBox(
+              alignment: Alignment.topLeft,
+              minWidth: size.width,
+              maxWidth: size.width,
+              minHeight: size.height,
+              maxHeight: size.height,
+              child: SizedBox(
+                width: size.width,
+                height: size.height,
+                child: child,
               ),
-              Positioned.fromRect(
-                rect: window,
-                child: ClipRRect(
-                  borderRadius: radius,
-                  clipBehavior: p == 1 ? Clip.none : Clip.antiAlias,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      const ColoredBox(color: Color(0xffffffff)),
-                      Opacity(opacity: opacity, child: child),
-                    ],
-                  ),
+            );
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(
+                  color: const Color(0x8C000000).withValues(alpha: 0.55 * p),
                 ),
-              ),
-            ],
-          );
-        },
+                ClipPath(
+                  key: const ValueKey('island-page-window'),
+                  clipper: _RoundedWindowClipper(window, radius),
+                  child: Opacity(opacity: opacity, child: fixedPage),
+                ),
+              ],
+            );
+          },
+        ),
       );
+}
+
+class _RoundedWindowClipper extends CustomClipper<Path> {
+  const _RoundedWindowClipper(this.rect, this.radius);
+
+  final Rect rect;
+  final double radius;
+
+  @override
+  Path getClip(Size size) => Path()
+    ..addRRect(
+      RRect.fromRectAndRadius(
+        rect,
+        Radius.circular(radius.clamp(0, rect.shortestSide / 2)),
+      ),
+    );
+
+  @override
+  bool shouldReclip(covariant _RoundedWindowClipper oldClipper) =>
+      oldClipper.rect != rect || oldClipper.radius != radius;
 }
 
 double uiLerp(double a, double b, double t) => a + (b - a) * t;

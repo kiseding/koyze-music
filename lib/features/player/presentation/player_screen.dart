@@ -1475,12 +1475,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ? _miniLyricRowRect(miniRect, miniButtons.length)
             : miniRect;
         final collapseTarget = lyricCollapsing ? lyricCollapseRect : miniRect;
-        // 歌词页收拢窗口按设置选择的页面转场预设渲染；窗口内内容始终按
-        // currentRect.width / screenW 等比缩放，不拉伸变形。
-        final lyricWindow = lyricCollapsing &&
-                activeLyricTransitionStyle != LyricTransitionStyle.anchorShrink
+        // 歌词关闭专用锚点缩回：始终沿全屏矩形收进 mini player，独立于
+        // 普通页面的导航预设和历史歌词动画选项。
+        final lyricWindow = lyricCollapsing
             ? lyricCollapseWindowFrame(
-                style: activeLyricTransitionStyle,
+                style: LyricTransitionStyle.anchorShrink,
                 fullRect: fullRect,
                 collapseTarget: collapseTarget,
                 progress: progress,

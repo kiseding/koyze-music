@@ -453,7 +453,13 @@ class _PageDepthState extends State<_PageDepth> {
         ),
         child: ColoredBox(
           color: AppColors.scaffold(context),
-          child: RepaintBoundary(key: _surface, child: widget.child),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              color: CupertinoColors.black.withValues(alpha: 0.16 * depth),
+            ),
+            child: RepaintBoundary(key: _surface, child: widget.child),
+          ),
         ),
       ),
     );
@@ -526,6 +532,9 @@ mixin _PageMotion on PageRoute<Object?> {
     if (session.locked) controller?.reverseDuration = Duration.zero;
     if (this is ContainerTransformRoute) {
       (this as ContainerTransformRoute<Object?>).markClosing();
+    }
+    if (this is IslandPageRoute) {
+      (this as IslandPageRoute<Object?>).markClosing();
     }
     return super.didPop(result);
   }
@@ -765,6 +774,8 @@ class _CardStackAppRoute extends CardStackRoute<Object?> with _PageMotion {
         builder: (context) =>
             (ModalRoute.settingsOf(context)! as ExpandablePage).child,
         radius: kClosingCornerRadius,
+        coveredScale: 0.94,
+        coveredOverlayColor: const Color(0x38000000),
       );
 
   @override
@@ -785,7 +796,46 @@ class _CardStackAppRoute extends CardStackRoute<Object?> with _PageMotion {
     Animation<double> secondaryAnimation,
     Widget child,
   ) => withGesture(
-    super.buildTransitions(context, animation, secondaryAnimation, child),
+    AnimatedBuilder(
+      animation: Listenable.merge([animation, session.progress]),
+      child: super.buildTransitions(
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      ),
+      builder: (context, child) {
+        final closing =
+            session.progress.value > 0 ||
+            animation.status == AnimationStatus.reverse;
+        final progress = closing
+            ? 1 - openFraction
+            : (1 - animation.value).clamp(0.0, 1.0);
+        final radius =
+            kClosingCornerRadius *
+            Curves.easeInOut.transform(progress.clamp(0.0, 1.0));
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            boxShadow: [
+              if (radius > 0)
+                BoxShadow(
+                  color: CupertinoColors.black.withValues(
+                    alpha: 0.22 * progress,
+                  ),
+                  blurRadius: 24 * progress,
+                  offset: Offset(-5 * progress, 4 * progress),
+                ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            clipBehavior: radius == 0 ? Clip.none : Clip.antiAlias,
+            child: child,
+          ),
+        );
+      },
+    ),
   );
 }
 
@@ -795,10 +845,16 @@ class _IslandAppRoute extends IslandPageRoute<Object?> with _PageMotion {
         settings: page,
         builder: (context) =>
             (ModalRoute.settingsOf(context)! as ExpandablePage).child,
+        cornerRadius: kClosingCornerRadius,
+        coveredScale: 0.94,
+        coveredOverlayColor: const Color(0x38000000),
       );
 
   @override
   ValueListenable<double> get dismissProgress => session.progress;
+
+  @override
+  DelegatedTransitionBuilder get delegatedTransition => buildUnderlayTransition;
 
   @override
   double get openFraction => session.progress.value > 0

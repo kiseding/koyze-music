@@ -112,6 +112,61 @@ void main() {
     PageTransitionStyle.cardStack,
     PageTransitionStyle.island,
   ]) {
+    testWidgets('$style 固定前景布局并裁剪 36px 圆角', (tester) async {
+      activePageTransitionStyle = style;
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        CupertinoApp(
+          navigatorKey: nav,
+          home: const ColoredBox(color: CupertinoColors.white),
+        ),
+      );
+      final page = expandablePage(
+        ValueKey('geometry-${style.name}'),
+        const SizedBox.expand(
+          child: ColoredBox(
+            key: ValueKey('fixed-route-layout'),
+            color: Color(0xff113355),
+          ),
+        ),
+      );
+      unawaited(nav.currentState!.push(page.createRoute(nav.currentContext!)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      final full = tester.view.physicalSize / tester.view.devicePixelRatio;
+      if (style == PageTransitionStyle.cardStack) {
+        expect(
+          tester.getSize(find.byKey(const ValueKey('card-stack-page-window'))),
+          full,
+        );
+        expect(
+          tester.getSize(find.byKey(const ValueKey('fixed-route-layout'))),
+          full,
+        );
+        final clip = tester.widget<ClipRRect>(
+          find.byKey(const ValueKey('card-stack-page-window')),
+        );
+        expect(
+          clip.borderRadius.resolve(TextDirection.ltr).topLeft.x,
+          greaterThan(kClosingCornerRadius * 0.8),
+        );
+      } else {
+        expect(
+          find.byKey(const ValueKey('fixed-route-layout')),
+          findsOneWidget,
+        );
+        expect(
+          tester.getSize(find.byKey(const ValueKey('fixed-route-layout'))),
+          full,
+        );
+        final clip = tester.widget<ClipPath>(
+          find.byKey(const ValueKey('island-page-window')),
+        );
+        expect(clip.clipper, isA<CustomClipper<Path>>());
+      }
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('$style 使用 transition_lab 路由并可完成进出场', (tester) async {
       activePageTransitionStyle = style;
       final nav = GlobalKey<NavigatorState>();

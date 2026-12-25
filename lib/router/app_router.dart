@@ -726,6 +726,48 @@ class _PlayerTransitionRoute extends PageRoute<void> {
   bool get allowSnapshotting => false;
 
   @override
+  DelegatedTransitionBuilder get delegatedTransition => _buildUnderlay;
+
+  Widget? _buildUnderlay(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    bool allowSnapshotting,
+    Widget? child,
+  ) {
+    if (child == null) return null;
+    return AnimatedBuilder(
+      animation: Listenable.merge([secondaryAnimation, playerRouteProgress]),
+      child: child,
+      builder: (context, child) {
+        final routeProgress = playerRouteProgress.value.clamp(0.0, 1.0);
+        final p = secondaryAnimation.status == AnimationStatus.completed &&
+                routeProgress < 1
+            ? 1 - routeProgress
+            : Curves.easeOutCubic.transform(secondaryAnimation.value);
+        final scale = 1 - 0.06 * p;
+        return DecoratedBox(
+          decoration: const BoxDecoration(color: Color(0xff000000)),
+          child: Transform.scale(
+            scale: scale,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(36 * p / scale),
+              clipBehavior: p == 0 ? Clip.none : Clip.antiAlias,
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  color: const Color(0xff000000).withValues(alpha: 0.24 * p),
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
   Duration get transitionDuration =>
       effectsDuration(const Duration(milliseconds: 360));
 
