@@ -72,25 +72,29 @@ class CardStackRoute<T> extends PageRoute<T> {
             ? drag.clamp(0.0, 1.0)
             : _cardStackCurve.transform(secondaryAnimation.value);
         final scale = 1 - (1 - coveredScale) * q;
-        return DecoratedBox(
-          decoration: BoxDecoration(color: q == 0 ? null : Colors.black),
-          child: Transform.scale(
-            scale: scale,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(36 * q),
-              clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
-              child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  color: q == 0
-                      ? null
-                      : Color.lerp(
-                          coveredOverlayColor.withAlpha(0),
-                          coveredOverlayColor,
-                          q,
-                        ),
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(36 * q),
+          clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: q == 0 ? null : Colors.black),
+            child: Transform.scale(
+              scale: scale,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(36 * q / scale),
+                clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    color: q == 0
+                        ? null
+                        : Color.lerp(
+                            coveredOverlayColor.withAlpha(0),
+                            coveredOverlayColor,
+                            q,
+                          ),
+                  ),
+                  child: child,
                 ),
-                child: child,
               ),
             ),
           ),
@@ -248,23 +252,28 @@ class IslandPageRoute<T> extends PageRoute<T> {
         final q = drag > 0
             ? drag.clamp(0.0, 1.0)
             : Curves.easeOutCubic.transform(secondaryAnimation.value);
-        return DecoratedBox(
-          decoration: const BoxDecoration(color: Colors.black),
-          child: Transform.scale(
-            scale: 1 - (1 - coveredScale) * q,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(cornerRadius * q),
-              clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
-              child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  color: Color.lerp(
-                    coveredOverlayColor.withAlpha(0),
-                    coveredOverlayColor,
-                    q,
+        final scale = 1 - (1 - coveredScale) * q;
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(cornerRadius * q),
+          clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(color: Colors.black),
+            child: Transform.scale(
+              scale: scale,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(cornerRadius * q / scale),
+                clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    color: Color.lerp(
+                      coveredOverlayColor.withAlpha(0),
+                      coveredOverlayColor,
+                      q,
+                    ),
                   ),
+                  child: child,
                 ),
-                child: child,
               ),
             ),
           ),

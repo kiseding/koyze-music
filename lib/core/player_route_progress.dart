@@ -7,6 +7,12 @@ import 'package:flutter/widgets.dart';
 /// 拖拽关闭时也直接写该值，让整页元素跟手 morph，松手后由 API 收敛。
 final ValueNotifier<double> playerRouteProgress = ValueNotifier<double>(0);
 
+/// Depth of the shell beneath the full-screen player. The route progress is
+/// already oriented from the mini-player (0) to the covered shell (1), and
+/// therefore also provides the correct reverse direction while dismissing.
+double playerUnderlayDepth(double routeProgress) =>
+    routeProgress.clamp(0.0, 1.0).toDouble();
+
 /// 拖拽关闭已接管后，禁止路由动画继续回写 [playerRouteProgress]，
 /// 否则 Navigator 反向动画会先把已收拢的界面弹回全屏再播放关闭动效。
 bool playerRouteDismissLocked = false;

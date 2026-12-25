@@ -740,25 +740,29 @@ class _PlayerTransitionRoute extends PageRoute<void> {
       animation: Listenable.merge([secondaryAnimation, playerRouteProgress]),
       child: child,
       builder: (context, child) {
-        final routeProgress = playerRouteProgress.value.clamp(0.0, 1.0);
-        final p = secondaryAnimation.status == AnimationStatus.completed &&
-                routeProgress < 1
-            ? 1 - routeProgress
-            : Curves.easeOutCubic.transform(secondaryAnimation.value);
+        // Player route progress is already the amount of depth applied to
+        // the shell: 0 before opening, 1 while fully covered, then back to 0
+        // while closing or dragging. Keep the corner clip on that same value.
+        final p = playerUnderlayDepth(playerRouteProgress.value);
         final scale = 1 - 0.06 * p;
-        return DecoratedBox(
-          decoration: const BoxDecoration(color: Color(0xff000000)),
-          child: Transform.scale(
-            scale: scale,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(36 * p / scale),
-              clipBehavior: p == 0 ? Clip.none : Clip.antiAlias,
-              child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  color: const Color(0xff000000).withValues(alpha: 0.24 * p),
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(36 * p),
+          clipBehavior: p == 0 ? Clip.none : Clip.antiAlias,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(color: Color(0xff000000)),
+            child: Transform.scale(
+              scale: scale,
+              child: ClipRRect(
+                key: const ValueKey('player-underlay-window'),
+                borderRadius: BorderRadius.circular(36 * p / scale),
+                clipBehavior: p == 0 ? Clip.none : Clip.antiAlias,
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    color: const Color(0xff000000).withValues(alpha: 0.24 * p),
+                  ),
+                  child: child,
                 ),
-                child: child,
               ),
             ),
           ),

@@ -20,6 +20,14 @@ void main() {
 
   const shell = Color(0xFFB8D4FF);
 
+  test('player underlay depth follows route progress in both directions', () {
+    expect(playerUnderlayDepth(0), 0);
+    expect(playerUnderlayDepth(0.5), 0.5);
+    expect(playerUnderlayDepth(1), 1);
+    expect(playerUnderlayDepth(-1), 0);
+    expect(playerUnderlayDepth(2), 1);
+  });
+
   testWidgets(
     'route progress bridge synchronizes after an offstage first frame',
     (tester) async {
