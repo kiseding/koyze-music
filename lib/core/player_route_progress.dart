@@ -17,6 +17,26 @@ double playerUnderlayDepth(double routeProgress) =>
 /// 否则 Navigator 反向动画会先把已收拢的界面弹回全屏再播放关闭动效。
 bool playerRouteDismissLocked = false;
 
+/// 播放器转场期间是否由飞行封面接管迷你栏封面位。
+///
+/// 封面页与横屏双栏存在独立飞行封面，需隐藏迷你栏原位封面避免重影；
+/// 竖屏歌词页锚点缩回没有飞行封面，置为 false 保持迷你栏封面可见。
+final ValueNotifier<bool> playerFlightArtworkActive = ValueNotifier<bool>(true);
+
+void setPlayerFlightArtworkActive(bool active) {
+  if (playerFlightArtworkActive.value == active) return;
+  if (SchedulerBinding.instance.schedulerPhase ==
+      SchedulerPhase.persistentCallbacks) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (playerFlightArtworkActive.value != active) {
+        playerFlightArtworkActive.value = active;
+      }
+    });
+    return;
+  }
+  playerFlightArtworkActive.value = active;
+}
+
 /// 把全屏播放器路由过渡进度同步给主壳。
 ///
 /// 关闭特效时路由时长是 [Duration.zero]，`forward()` 会在这层挂上监听之前

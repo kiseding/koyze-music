@@ -20,18 +20,26 @@ abstract final class AppTheme {
     Color seedColor = AppThemes.defaultAccentColor,
   }) => _build(seedColor, Brightness.light);
 
+  /// 根据 [ThemeMode] 和平台亮度解析最终深浅亮度。
+  static Brightness resolveBrightness({
+    required ThemeMode mode,
+    required Brightness platformBrightness,
+  }) => switch (mode) {
+    ThemeMode.dark => Brightness.dark,
+    ThemeMode.light => Brightness.light,
+    ThemeMode.system => platformBrightness,
+  };
+
   /// 根据 [ThemeMode] 和平台亮度解析最终 [CupertinoThemeData]。
   static CupertinoThemeData resolve({
     required ThemeMode mode,
     required Brightness platformBrightness,
     Color seedColor = AppThemes.defaultAccentColor,
   }) {
-    final effectiveBrightness = switch (mode) {
-      ThemeMode.dark => Brightness.dark,
-      ThemeMode.light => Brightness.light,
-      ThemeMode.system => platformBrightness,
-    };
-    return _build(seedColor, effectiveBrightness);
+    return _build(
+      seedColor,
+      resolveBrightness(mode: mode, platformBrightness: platformBrightness),
+    );
   }
 
   static CupertinoThemeData _build(Color seedColor, Brightness brightness) {

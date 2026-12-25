@@ -127,7 +127,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 40));
     final closing = tester.widget<ClipRRect>(transitionWindow);
     final corner = closing.borderRadius.resolve(TextDirection.ltr).topLeft.x;
-    expect(corner, kClosingCornerRadius);
+    expect(corner, inExclusiveRange(16.0, kClosingCornerRadius));
     expect(closing.clipBehavior, Clip.antiAlias);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -519,6 +519,86 @@ void main() {
       );
     }
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('底页顶栏毛玻璃在缩放圆角外不漏出顶部灰色直角', (tester) async {
+    debugResetCardExpandOrigins();
+    const captureKey = ValueKey('underlay-corner-capture');
+    const baseKey = ValueKey('underlay-corner-base');
+    await pushExpandable(
+      tester,
+      pageKey: const ValueKey('underlay-corner-probe'),
+      sourceRect: const Rect.fromLTWH(16, 300, 380, 150),
+      captureKey: captureKey,
+      backdrop: ColoredBox(
+        key: baseKey,
+        color: CupertinoColors.white,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: double.infinity,
+            height: 80,
+            child: ClipRect(
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: ColoredBox(
+                  color: CupertinoColors.white.withValues(alpha: 0.72),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 退场中前景页缩至中部，底页顶部两角完整露在黑色背景前。
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+
+    final depthClip = tester.widget<ClipRRect>(
+      find.byKey(const ValueKey('card-depth-window')),
+    );
+    expect(depthClip.clipBehavior, Clip.antiAliasWithSaveLayer);
+
+    final underlay = tester.getRect(find.byKey(baseKey));
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(captureKey),
+    );
+    await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      try {
+        final data = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        int rgbaAt(double x, double y) =>
+            data.getUint32(4 * (y.round() * image.width + x.round()));
+        // 缩放后底页包围盒左上/右上角（圆角弧外侧）RGB 必须为纯黑且与底部圆角外侧一致，
+        // 不能有顶栏毛玻璃的灰色直角溢出。
+        final topLeft = rgbaAt(underlay.left + 2, underlay.top + 2);
+        final topRight = rgbaAt(underlay.right - 3, underlay.top + 2);
+        final bottomLeft = rgbaAt(underlay.left + 2, underlay.bottom - 3);
+        final bottomRight = rgbaAt(underlay.right - 3, underlay.bottom - 3);
+        expect(
+          topLeft >> 8,
+          0,
+          reason: '底页左上角圆角外不应漏出顶栏模糊直角',
+        );
+        expect(
+          topRight >> 8,
+          0,
+          reason: '底页右上角圆角外不应漏出顶栏模糊直角',
+        );
+        expect(topLeft, bottomLeft);
+        expect(topRight, bottomRight);
+      } finally {
+        image.dispose();
+      }
+    });
+
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }
 

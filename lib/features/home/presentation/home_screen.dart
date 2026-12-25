@@ -8,7 +8,8 @@ import '../../../l10n/app_strings.dart';
 import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/frosted_tab_header.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_theme_mode.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/theme_reveal.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/sleep_timer_sheet.dart';
 import '../../download/presentation/download_provider.dart';
@@ -597,10 +598,29 @@ class _QuickEntryCard extends ConsumerWidget {
     this.tileHeight,
   });
 
-  void _toggleTheme(WidgetRef ref) {
+  void _toggleTheme(BuildContext context, WidgetRef ref) {
     final current = ref.read(themeModeProvider);
     final next = current == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-    ref.read(themeModeProvider.notifier).setThemeMode(next);
+    final platformBrightness =
+        View.of(context).platformDispatcher.platformBrightness;
+    final changesBrightness =
+        AppTheme.resolveBrightness(
+          mode: current,
+          platformBrightness: platformBrightness,
+        ) !=
+        AppTheme.resolveBrightness(
+          mode: next,
+          platformBrightness: platformBrightness,
+        );
+    if (!changesBrightness) {
+      ref.read(themeModeProvider.notifier).setThemeMode(next);
+      return;
+    }
+    unawaited(
+      ThemeRevealController.instance.transition(
+        apply: () => ref.read(themeModeProvider.notifier).setThemeMode(next),
+      ),
+    );
   }
 
   @override
@@ -617,7 +637,7 @@ class _QuickEntryCard extends ConsumerWidget {
           case HomeQuickAction.sleepTimer:
             showSleepTimerSheet(context, ref);
           case HomeQuickAction.themeToggle:
-            _toggleTheme(ref);
+            _toggleTheme(context, ref);
           case HomeQuickAction.smartPlaylists:
             showSmartPlaylistsSheet(context);
           case null:

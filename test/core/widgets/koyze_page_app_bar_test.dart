@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassButton;
 import 'package:koyze/core/theme/app_theme.dart';
 import 'package:koyze/core/theme/glass_config.dart';
 import 'package:koyze/core/widgets/glass_backdrop.dart';
@@ -196,6 +197,91 @@ void main() {
       expect(title.style?.fontSize, KoyzePageAppBar.titleSize);
       expect(title.style?.fontWeight, FontWeight.w600);
       expect(find.text('gpt-4o-mini'), findsOneWidget);
+    });
+
+    testWidgets('子页返回键浮在 CupertinoNavigationBar 外层，按压放大不被 44pt ClipRect 裁剪', (
+      tester,
+    ) async {
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        CupertinoApp(
+          navigatorKey: nav,
+          theme: AppTheme.lightTheme(),
+          home: const CupertinoPageScaffold(child: SizedBox.expand()),
+        ),
+      );
+      nav.currentState!.push(
+        CupertinoPageRoute<void>(
+          builder: (_) => const CupertinoPageScaffold(
+            navigationBar: KoyzePageAppBar(title: '详情'),
+            child: SizedBox.expand(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final backButton = find.byType(GlassButton);
+      expect(backButton, findsOneWidget);
+      // 不能挂在自带 44pt ClipRect 的 CupertinoNavigationBar 内部，也不能被祖先 ClipRect 裁剪。
+      expect(
+        find.ancestor(
+          of: backButton,
+          matching: find.byType(CupertinoNavigationBar),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(of: backButton, matching: find.byType(ClipRect)),
+        findsNothing,
+      );
+
+      await tester.tap(backButton);
+      await tester.pumpAndSettle();
+      expect(nav.currentState!.canPop(), isFalse);
+    });
+
+    testWidgets('自定义 GlassButton 作为 leading 时同样浮在导航栏外层不被裁剪', (
+      tester,
+    ) async {
+      var tapped = false;
+      await tester.pumpWidget(
+        CupertinoApp(
+          theme: AppTheme.lightTheme(),
+          home: CupertinoPageScaffold(
+            navigationBar: KoyzePageAppBar(
+              title: '编辑歌单',
+              leading: GlassButton(
+                icon: const Icon(CupertinoIcons.xmark),
+                label: '关闭',
+                width: 36,
+                height: 36,
+                useOwnLayer: true,
+                onTap: () => tapped = true,
+              ),
+            ),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final closeButton = find.byType(GlassButton);
+      expect(closeButton, findsOneWidget);
+      expect(
+        find.ancestor(
+          of: closeButton,
+          matching: find.byType(CupertinoNavigationBar),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(of: closeButton, matching: find.byType(ClipRect)),
+        findsNothing,
+      );
+
+      await tester.tap(closeButton);
+      await tester.pumpAndSettle();
+      expect(tapped, isTrue);
     });
   });
 

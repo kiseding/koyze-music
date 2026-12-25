@@ -88,36 +88,50 @@ class KoyzePageAppBar extends StatelessWidget
             settings: const LiquidGlassSettings(),
             useOwnLayer: true,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
+              padding: EdgeInsets.symmetric(
+                horizontal: actions!.length > 1 ? 2 : 0,
+              ),
               child: Row(mainAxisSize: MainAxisSize.min, children: actions!),
             ),
           )
         : Row(mainAxisSize: MainAxisSize.min, children: actions!);
 
     final canPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
-    final Widget? resolvedLeading =
-        leading ??
-        (automaticallyImplyLeading && canPop && showGlassBackground
-            ? GlassButton(
-                icon: SFIcon(
-                  SFIcons.sf_chevron_left,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                  color: color,
-                ),
-                label: CupertinoLocalizations.of(context).backButtonLabel,
-                width: 36,
-                height: 36,
-                iconSize: 17,
-                iconColor: color,
-                useOwnLayer: true,
-                stretch: 0.15,
-                onTap: () => Navigator.of(context).maybePop(),
-              )
-            : null);
+    final useGlassBackButton =
+        leading == null &&
+        automaticallyImplyLeading &&
+        canPop &&
+        showGlassBackground;
+    final GlassButton? floatingLeading = useGlassBackButton
+        ? GlassButton(
+            icon: SFIcon(
+              SFIcons.sf_chevron_left,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+            label: CupertinoLocalizations.of(context).backButtonLabel,
+            width: 36,
+            height: 36,
+            iconSize: 17,
+            iconColor: color,
+            useOwnLayer: true,
+            stretch: 0.15,
+            onTap: () => Navigator.of(context).maybePop(),
+          )
+        : showGlassBackground && leading is GlassButton
+        ? leading as GlassButton
+        : null;
 
     final navBar = CupertinoNavigationBar(
-      leading: resolvedLeading,
+      // 玻璃左键浮在 CupertinoNavigationBar 外层的无裁剪 Stack 中，避免其内部
+      // 44pt ClipRect 在按压放大时裁掉按钮边缘；这里保留同尺寸占位以维持标题布局。
+      leading: floatingLeading != null
+          ? SizedBox(
+              width: floatingLeading.width ?? 36,
+              height: floatingLeading.height ?? 36,
+            )
+          : leading,
       automaticallyImplyLeading: automaticallyImplyLeading,
       middle: titleWidget,
       trailing: trailing,
@@ -137,7 +151,7 @@ class KoyzePageAppBar extends StatelessWidget
                 width: 0.5,
               ),
             ),
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
     );
 
     final topPadding = MediaQuery.paddingOf(context).top;
@@ -168,11 +182,30 @@ class KoyzePageAppBar extends StatelessWidget
             ),
     );
 
-    if (!showGlassBackground) return barContent;
+    final Widget surface = showGlassBackground
+        ? GradientAppBarBackground(
+            background: koyzeAppBarBackground(context),
+            child: barContent,
+          )
+        : barContent;
 
-    return GradientAppBarBackground(
-      background: koyzeAppBarBackground(context),
-      child: barContent,
+    if (floatingLeading == null) return surface;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        surface,
+        PositionedDirectional(
+          start: 10,
+          top:
+              topPadding +
+              6 +
+              (kMinInteractiveDimensionCupertino -
+                      (floatingLeading.height ?? 36)) /
+                  2,
+          child: floatingLeading,
+        ),
+      ],
     );
   }
 }

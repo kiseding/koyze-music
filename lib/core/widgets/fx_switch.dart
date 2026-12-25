@@ -75,6 +75,13 @@ class LiquidGlassSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onChanged != null;
     final activeColor = activeTrackColor ?? AppColors.accentOf(context);
+    final isDark = AppColors.isDark(context);
+    final onLabelColor = activeColor.computeLuminance() > 0.5
+        ? AppColors.playbackDarkInk
+        : CupertinoColors.white;
+    final offLabelColor = isDark
+        ? const Color(0xB3EBEBF5)
+        : const Color(0x993C3C43);
     return GestureDetector(
       excludeFromSemantics: true,
       behavior: HitTestBehavior.opaque,
@@ -83,13 +90,19 @@ class LiquidGlassSwitch extends StatelessWidget {
         width: kSwitchIntrinsicSize.width,
         height: kSwitchIntrinsicSize.height,
         child: Center(
-          child: GlassSwitch(
-            value: value,
-            onChanged: onChanged,
-            activeColor: activeColor,
-            width: 63,
-            height: 28,
-            useOwnLayer: true,
+          child: MediaQuery(
+            // 常驻开启开关轨道内的 I / O 标签，不依赖系统辅助功能设置。
+            data: MediaQuery.of(context).copyWith(onOffSwitchLabels: true),
+            child: GlassSwitch(
+              value: value,
+              onChanged: onChanged,
+              activeColor: activeColor,
+              onLabelColor: onLabelColor,
+              offLabelColor: offLabelColor,
+              width: 63,
+              height: 28,
+              useOwnLayer: true,
+            ),
           ),
         ),
       ),

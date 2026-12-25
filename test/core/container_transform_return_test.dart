@@ -125,9 +125,25 @@ void main() {
           tester.widget<Opacity>(page).opacity,
           closeTo(frame.opacity, 0.0001),
         );
-        expect(tester.widget<ClipRRect>(window).borderRadius, frame.corners);
-        expect(frame.corners, BorderRadius.circular(36));
+        final actualCorner = tester
+            .widget<ClipRRect>(window)
+            .borderRadius
+            .resolve(TextDirection.ltr)
+            .topLeft
+            .x;
+        final expectedCorner = frame.corners
+            .resolve(TextDirection.ltr)
+            .topLeft
+            .x;
+        expect(actualCorner, closeTo(expectedCorner, 0.001));
+        expect(expectedCorner, inInclusiveRange(16.0, 45.0));
       }
+      // 起手阶段大于源圆角，收尾阶段（time = 0.70）已收敛到源卡片自身圆角。
+      expect(
+        frames.first.corners.resolve(TextDirection.ltr).topLeft.x,
+        greaterThan(16.0),
+      );
+      expect(frames.last.corners, BorderRadius.circular(16));
       await gesture.moveTo(const Offset(321, 260));
       await tester.pump();
       var held = tester.getRect(window);

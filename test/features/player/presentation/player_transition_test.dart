@@ -10,6 +10,7 @@ import 'package:koyze/core/widgets/koyze_icon.dart';
 import 'package:koyze/core/card_expand.dart';
 import 'package:koyze/core/player_route_progress.dart';
 import 'package:koyze/core/storage/storage_service.dart';
+import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/theme/cover_palette_provider.dart';
 import 'package:koyze/core/widgets/artwork_image.dart';
 import 'package:koyze/core/widgets/song_artwork.dart';
@@ -46,6 +47,7 @@ void main() {
   tearDown(() {
     playerRouteProgress.value = 0;
     playerRouteDismissLocked = false;
+    playerFlightArtworkActive.value = true;
     edgeDragActive = false;
   });
 
@@ -54,6 +56,7 @@ void main() {
     StateProvider<MusicItem>? track,
     PlayerService? service,
     bool withMini = false,
+    bool openLyrics = false,
     ArtworkFill? fill,
   }) {
     final music = MusicItem(
@@ -132,7 +135,10 @@ void main() {
                     );
                   },
                 ),
-              const PlayerScreen(),
+              PlayerScreen(
+                key: ValueKey<bool>(openLyrics),
+                openLyrics: openLyrics,
+              ),
             ],
           ),
         ),
@@ -328,7 +334,7 @@ void main() {
       final icon = tester.widget<KoyzeIcon>(
         find.byWidgetPredicate((w) => w is KoyzeIcon && w.icon == symbol).first,
       );
-      expect(icon.color, CupertinoColors.black);
+      expect(icon.color, AppColors.playbackDarkInk);
        expect(icon.fontWeight, FontWeight.w100);
     }
     await tester.tap(
@@ -820,5 +826,39 @@ void main() {
     expect(block, contains('blurBehind: true'));
     expect(block, contains('shareBackdrop: false'));
     expect(block, isNot(contains('style: AppGlassStyle.regular')));
+  });
+
+  testWidgets('竖屏歌词页锚点缩回关闭时保留迷你栏封面可见，封面页关闭时隐藏', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    double miniCoverOpacity() {
+      final frame = find.descendant(
+        of: find.byType(MiniPlayer),
+        matching: find.byType(PlayerCoverFrame),
+      );
+      return tester
+          .widget<Opacity>(
+            find.ancestor(of: frame, matching: find.byType(Opacity)).first,
+          )
+          .opacity;
+    }
+
+    // 封面页关闭途中（progress = 0.5）：有飞行封面接管，迷你栏原位封面隐藏。
+    playerRouteProgress.value = 0.5;
+    await tester.pumpWidget(harness(withMini: true, openLyrics: false));
+    await tester.pump();
+    expect(playerFlightArtworkActive.value, isTrue);
+    expect(miniCoverOpacity(), 0);
+
+    // 竖屏歌词页关闭途中（progress = 0.5）：没有飞行封面，迷你栏原位封面保持可见。
+    await tester.pumpWidget(harness(withMini: true, openLyrics: true));
+    await tester.pump();
+    expect(playerFlightArtworkActive.value, isFalse);
+    expect(miniCoverOpacity(), 1);
+    expect(tester.takeException(), isNull);
   });
 }

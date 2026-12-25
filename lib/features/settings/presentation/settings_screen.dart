@@ -16,10 +16,11 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/platform/save_file_target.dart';
 import '../../../core/storage/cache_maintenance_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_theme_mode.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_themes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/cover_palette_provider.dart';
+import '../../../core/theme/theme_reveal.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/compact_high_resolution_scale.dart';
 import '../../../core/widgets/cupertino_kit.dart';
@@ -2999,8 +3000,29 @@ class _ThemeModePickerDialog extends ConsumerWidget {
               selected: current == option.$1,
               accent: accent,
               onTap: () {
-                ref.read(themeModeProvider.notifier).setThemeMode(option.$1);
+                final next = option.$1;
+                final platformBrightness =
+                    View.of(context).platformDispatcher.platformBrightness;
+                final changesBrightness =
+                    AppTheme.resolveBrightness(
+                      mode: current,
+                      platformBrightness: platformBrightness,
+                    ) !=
+                    AppTheme.resolveBrightness(
+                      mode: next,
+                      platformBrightness: platformBrightness,
+                    );
                 Navigator.pop(context);
+                if (!changesBrightness) {
+                  ref.read(themeModeProvider.notifier).setThemeMode(next);
+                  return;
+                }
+                unawaited(
+                  ThemeRevealController.instance.transition(
+                    apply: () =>
+                        ref.read(themeModeProvider.notifier).setThemeMode(next),
+                  ),
+                );
               },
             ),
         ],
@@ -3217,15 +3239,30 @@ class _ThemeColorPickerDialog extends ConsumerWidget {
                     color: color,
                     selected: current.toARGB32() == color.toARGB32(),
                     onTap: () {
+                      final colorChanged =
+                          current.toARGB32() != color.toARGB32() ||
+                          followsCover;
                       // 手动挑色就是「不再跟封面走」：否则点了色块界面
                       // 纹丝不动，用户只会以为这个色选坏了。
-                      ref
-                          .read(coverThemedAccentProvider.notifier)
-                          .setEnabled(false);
-                      ref
-                          .read(accentColorProvider.notifier)
-                          .setAccentColor(color);
+                      void applyAccent() {
+                        ref
+                            .read(coverThemedAccentProvider.notifier)
+                            .setEnabled(false);
+                        ref
+                            .read(accentColorProvider.notifier)
+                            .setAccentColor(color);
+                      }
+
                       Navigator.pop(context);
+                      if (!colorChanged) {
+                        applyAccent();
+                        return;
+                      }
+                      unawaited(
+                        ThemeRevealController.instance.transition(
+                          apply: applyAccent,
+                        ),
+                      );
                     },
                   ),
               ],

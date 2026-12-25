@@ -1,19 +1,22 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/widgets/play_pulse_button.dart';
 
 void main() {
-  testWidgets('播放与暂停跟随明暗主题，保留强调色圆底并保障对比度', (tester) async {
+  testWidgets('播放与暂停跟随明暗主题，使用柔和前景色并保留强调色圆底与对比度', (tester) async {
     const black = CupertinoColors.black;
     const white = CupertinoColors.white;
+    const darkInk = AppColors.playbackDarkInk;
+    const lightInk = AppColors.playbackLightInk;
     const blue = Color(0xFF007AFF);
     for (final (brightness, accent, expected) in [
-      (Brightness.light, blue, black),
-      (Brightness.dark, blue, white),
-      (Brightness.dark, const Color(0xFF999999), black),
-      (Brightness.dark, white, black),
-      (Brightness.light, black, white),
+      (Brightness.light, blue, darkInk),
+      (Brightness.dark, blue, lightInk),
+      (Brightness.dark, const Color(0xFF999999), darkInk),
+      (Brightness.dark, white, darkInk),
+      (Brightness.light, black, lightInk),
     ]) {
       for (final playing in [false, true]) {
         await tester.pumpWidget(

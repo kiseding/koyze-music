@@ -342,12 +342,18 @@ class _LiquidGlassLayer extends BackdropFilterLayer {
     ContainerLayer child = this;
     for (var layer = parent; layer != null; layer = layer.parent) {
       final clip = layer.describeClipBounds();
+      final isolatesPass =
+          (layer is ClipRectLayer &&
+              layer.clipBehavior == Clip.antiAliasWithSaveLayer) ||
+          (layer is ClipRRectLayer &&
+              layer.clipBehavior == Clip.antiAliasWithSaveLayer) ||
+          (layer is ClipPathLayer &&
+              layer.clipBehavior == Clip.antiAliasWithSaveLayer);
       if (passBounds != null && clip != null) {
         passBounds = passBounds.intersect(clip);
-      } else if (layer is ClipRectLayer &&
-          layer.clipBehavior == Clip.antiAliasWithSaveLayer) {
-        // Card collapse isolates the page so its glass cannot read the parent
-        // route. The input texture starts at the isolated clip's origin.
+      } else if (isolatesPass) {
+        // An isolating clip starts an offscreen pass so glass inside the page
+        // stays clipped to rounded corners and cannot read outside the pass.
         passBounds = clip;
       }
 

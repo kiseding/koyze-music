@@ -5,6 +5,7 @@ import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/storage/storage_service.dart';
+import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/widgets/koyze_icon.dart';
 import 'package:koyze/core/widgets/koyze_sheet.dart';
 import 'package:koyze/features/lyric/domain/lyric.dart';
@@ -129,8 +130,8 @@ void main() {
       ) async {
         await mount(tester, idle: idle, brightness: brightness);
         final expected = brightness == Brightness.dark
-            ? CupertinoColors.white
-            : CupertinoColors.black;
+            ? AppColors.playbackLightInk
+            : AppColors.playbackDarkInk;
         for (final symbol in [
           CupertinoIcons.backward_end_fill,
           CupertinoIcons.forward_end_fill,

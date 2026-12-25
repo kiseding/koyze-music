@@ -380,7 +380,7 @@ const double kClosingCornerRadius = kTransitionClosingRadius;
 /// 位移以左边缘为准，保证手指移动距离和页面位移相同。
 Widget _slideSurface(BuildContext context, double t, Widget child) {
   final scale = 1 - 0.045 * t;
-  // 在缩放前补偿圆角，绘制出来的半径始终是 36 个逻辑像素。
+  // 在缩放前补偿圆角，绘制出来的半径始终是 45 个逻辑像素。
   final radius = t == 0
       ? BorderRadius.zero
       : BorderRadius.circular(kClosingCornerRadius / scale);
@@ -445,9 +445,11 @@ class _PageDepthState extends State<_PageDepth> {
       scale: scale,
       child: ClipRRect(
         key: const ValueKey('card-depth-window'),
-        clipBehavior: Clip.antiAlias,
+        // 使用 saveLayer 隔离底页：顶栏 BackdropFilter / 液态玻璃才会被
+        // 统一裁进圆角蒙版，不会在顶部两角漏出模糊灰色直角；静止态不裁剪。
+        clipBehavior: depth > 0 ? Clip.antiAliasWithSaveLayer : Clip.none,
         // 裁剪层随后会一起缩放，补偿半径后景深进度为 1 时屏幕上的
-        // 实际圆角始终为 36px；进度为 0 时保持全屏底页的方角。
+        // 实际圆角始终为 45px；进度为 0 时保持全屏底页的方角。
         borderRadius: BorderRadius.circular(
           depth > 0 ? kClosingCornerRadius / scale : 0,
         ),
@@ -456,7 +458,7 @@ class _PageDepthState extends State<_PageDepth> {
           child: DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
-              color: CupertinoColors.black.withValues(alpha: 0.16 * depth),
+              color: CupertinoColors.black.withValues(alpha: 0.38 * depth),
             ),
             child: RepaintBoundary(key: _surface, child: widget.child),
           ),
@@ -775,7 +777,7 @@ class _CardStackAppRoute extends CardStackRoute<Object?> with _PageMotion {
             (ModalRoute.settingsOf(context)! as ExpandablePage).child,
         radius: kClosingCornerRadius,
         coveredScale: 0.94,
-        coveredOverlayColor: const Color(0x38000000),
+        coveredOverlayColor: const Color(0x73000000),
       );
 
   @override
@@ -796,46 +798,7 @@ class _CardStackAppRoute extends CardStackRoute<Object?> with _PageMotion {
     Animation<double> secondaryAnimation,
     Widget child,
   ) => withGesture(
-    AnimatedBuilder(
-      animation: Listenable.merge([animation, session.progress]),
-      child: super.buildTransitions(
-        context,
-        animation,
-        secondaryAnimation,
-        child,
-      ),
-      builder: (context, child) {
-        final closing =
-            session.progress.value > 0 ||
-            animation.status == AnimationStatus.reverse;
-        final progress = closing
-            ? 1 - openFraction
-            : (1 - animation.value).clamp(0.0, 1.0);
-        final radius =
-            kClosingCornerRadius *
-            Curves.easeInOut.transform(progress.clamp(0.0, 1.0));
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            boxShadow: [
-              if (radius > 0)
-                BoxShadow(
-                  color: CupertinoColors.black.withValues(
-                    alpha: 0.22 * progress,
-                  ),
-                  blurRadius: 24 * progress,
-                  offset: Offset(-5 * progress, 4 * progress),
-                ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius),
-            clipBehavior: radius == 0 ? Clip.none : Clip.antiAlias,
-            child: child,
-          ),
-        );
-      },
-    ),
+    super.buildTransitions(context, animation, secondaryAnimation, child),
   );
 }
 
@@ -847,7 +810,7 @@ class _IslandAppRoute extends IslandPageRoute<Object?> with _PageMotion {
             (ModalRoute.settingsOf(context)! as ExpandablePage).child,
         cornerRadius: kClosingCornerRadius,
         coveredScale: 0.94,
-        coveredOverlayColor: const Color(0x38000000),
+        coveredOverlayColor: const Color(0x73000000),
       );
 
   @override

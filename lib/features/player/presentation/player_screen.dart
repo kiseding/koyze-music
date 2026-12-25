@@ -1066,6 +1066,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void initState() {
     super.initState();
     _currentPage = widget.openLyrics ? 1 : 0;
+    setPlayerFlightArtworkActive(_currentPage == 0);
     _pageController = PageController(initialPage: _currentPage);
     _scrubSession = ScrubSession(
       begin: ref.read(beginScrubProvider),
@@ -1316,6 +1317,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void dispose() {
     _dragOperation = null;
     playerRouteProgress.removeListener(_syncStaggerProgress);
+    setPlayerFlightArtworkActive(true);
     _staggerProgress.dispose();
     _seekPreview.dispose();
     _routeSnapshot?.dispose();
@@ -1591,6 +1593,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         final studioLandscape =
             !cockpitLandscape && landscape && screenW >= 780 && screenH >= 460;
         final dualPaneStage = studioLandscape || cockpitLandscape;
+        setPlayerFlightArtworkActive(_currentPage == 0 || dualPaneStage);
         final bodySignature = (
           currentMusic,
           artwork,
@@ -2029,8 +2032,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                   flex: 6,
                                   child: PageView(
                                     controller: _pageController,
-                                    onPageChanged: (index) =>
-                                        setState(() => _currentPage = index),
+                                    onPageChanged: (index) {
+                                      setState(() => _currentPage = index);
+                                      setPlayerFlightArtworkActive(index == 0);
+                                    },
                                     allowImplicitScrolling: false,
                                     children: [
                                       _buildArtwork(fill: true),
@@ -2063,8 +2068,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             )
                           : PageView(
                               controller: _pageController,
-                              onPageChanged: (index) =>
-                                  setState(() => _currentPage = index),
+                              onPageChanged: (index) {
+                                setState(() => _currentPage = index);
+                                setPlayerFlightArtworkActive(index == 0);
+                              },
                               // 不缓存相邻页：封面/歌词互斥，页面切换无动画干扰。
                               allowImplicitScrolling: false,
                               children: [
@@ -3382,7 +3389,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               padding: EdgeInsets.all(spacious ? 12 : 8),
               child: KoyzeIcon(
                 CupertinoIcons.backward_end_fill,
-                color: AppColors.onScaffold(context),
+                color: AppColors.playbackIcon(context),
                 size: spacious ? 30 : (tightCompact ? 24 : 27),
                 fontWeight: FontWeight.w100,
               ),
@@ -3405,7 +3412,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               padding: EdgeInsets.all(spacious ? 12 : 8),
               child: KoyzeIcon(
                 CupertinoIcons.forward_end_fill,
-                color: AppColors.onScaffold(context),
+                color: AppColors.playbackIcon(context),
                 size: spacious ? 30 : (tightCompact ? 24 : 27),
                 fontWeight: FontWeight.w100,
               ),

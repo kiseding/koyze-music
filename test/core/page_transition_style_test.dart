@@ -112,7 +112,7 @@ void main() {
     PageTransitionStyle.cardStack,
     PageTransitionStyle.island,
   ]) {
-    testWidgets('$style 固定前景布局并裁剪 36px 圆角', (tester) async {
+    testWidgets('$style 固定前景布局并裁剪 45px 圆角', (tester) async {
       activePageTransitionStyle = style;
       final nav = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
@@ -233,6 +233,116 @@ void main() {
       expect(nav.currentState!.canPop(), isFalse);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('$style 左缘右滑返回时背景层平滑放大并变亮，不反向缩放或压暗', (
+      tester,
+    ) async {
+      activePageTransitionStyle = style;
+      final nav = GlobalKey<NavigatorState>();
+      const base = ValueKey('underlay-base');
+      await tester.pumpWidget(
+        CupertinoApp(
+          navigatorKey: nav,
+          home: const ColoredBox(key: base, color: CupertinoColors.white),
+        ),
+      );
+      final full = tester.getRect(find.byKey(base));
+
+      double underlayDimAlpha() {
+        final boxes = tester.widgetList<DecoratedBox>(
+          find.ancestor(
+            of: find.byKey(base),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is DecoratedBox &&
+                  w.position == DecorationPosition.foreground &&
+                  w.decoration is BoxDecoration,
+            ),
+          ),
+        );
+        if (boxes.isEmpty) return 0;
+        return (boxes.first.decoration as BoxDecoration).color?.a ?? 0;
+      }
+
+      double underlayScreenRadius() {
+        final clip = tester.widget<ClipRRect>(
+          find
+              .ancestor(of: find.byKey(base), matching: find.byType(ClipRRect))
+              .first,
+        );
+        final scale = tester.getRect(find.byKey(base)).width / full.width;
+        return clip.borderRadius.resolve(TextDirection.ltr).topLeft.x * scale;
+      }
+
+      final page = expandablePage(
+        ValueKey('underlay-${style.name}'),
+        const ColoredBox(color: CupertinoColors.black),
+      );
+      unawaited(nav.currentState!.push(page.createRoute(nav.currentContext!)));
+      await tester.pumpAndSettle();
+
+      final coveredWidth = tester.getRect(find.byKey(base)).width;
+      final coveredAlpha = underlayDimAlpha();
+      expect(coveredWidth, closeTo(full.width * 0.94, 0.5));
+      expect(coveredAlpha, closeTo(0x73 / 255, 0.01));
+      expect(underlayScreenRadius(), closeTo(kClosingCornerRadius, 0.05));
+
+      // 起手小幅右滑：背景层从 0.94/全暗 连续起步恢复，不能瞬间跳回满屏全亮。
+      final gesture = await tester.startGesture(const Offset(2, 300));
+      await gesture.moveBy(Offset(full.width * 0.08, 0));
+      await tester.pump();
+      final widthAtStart = tester.getRect(find.byKey(base)).width;
+      final alphaAtStart = underlayDimAlpha();
+      expect(widthAtStart, greaterThan(coveredWidth));
+      expect(widthAtStart, lessThan(full.width * 0.96));
+      expect(alphaAtStart, lessThan(coveredAlpha));
+      expect(alphaAtStart, greaterThan(coveredAlpha * 0.75));
+      expect(underlayScreenRadius(), closeTo(kClosingCornerRadius, 0.05));
+
+      // 继续右滑关闭：背景层单调放大、单调变亮，视觉圆角保持恒定不往直角收缩。
+      await gesture.moveBy(Offset(full.width * 0.30, 0));
+      await tester.pump();
+      final widthAtMid = tester.getRect(find.byKey(base)).width;
+      final alphaAtMid = underlayDimAlpha();
+      expect(widthAtMid, greaterThan(widthAtStart));
+      expect(alphaAtMid, lessThan(alphaAtStart));
+      expect(underlayScreenRadius(), closeTo(kClosingCornerRadius, 0.05));
+
+      await gesture.moveBy(Offset(full.width * 0.30, 0));
+      await tester.pump();
+      final widthAtLate = tester.getRect(find.byKey(base)).width;
+      final alphaAtLate = underlayDimAlpha();
+      expect(widthAtLate, greaterThan(widthAtMid));
+      expect(alphaAtLate, lessThan(alphaAtMid));
+      expect(underlayScreenRadius(), closeTo(kClosingCornerRadius, 0.05));
+      if (style == PageTransitionStyle.cardStack) {
+        // 卡片叠层只能给移动中的卡片本身加阴影，不能给整屏外框叠一层反向压暗的 BoxShadow。
+        final shadowBoxes = tester.widgetList<DecoratedBox>(
+          find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.decoration is BoxDecoration &&
+                ((w.decoration as BoxDecoration).boxShadow?.isNotEmpty ??
+                    false),
+          ),
+        );
+        expect(shadowBoxes.length, 1);
+      }
+
+      // 回拉取消：背景层重新缩小并变暗。
+      await gesture.moveBy(Offset(-full.width * 0.30, 0));
+      await tester.pump();
+      final widthAfterPullBack = tester.getRect(find.byKey(base)).width;
+      final alphaAfterPullBack = underlayDimAlpha();
+      expect(widthAfterPullBack, lessThan(widthAtLate));
+      expect(alphaAfterPullBack, greaterThan(alphaAtLate));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(nav.currentState!.canPop(), isFalse);
+      expect(tester.getRect(find.byKey(base)).width, closeTo(full.width, 0.5));
+      expect(tester.takeException(), isNull);
+    });
   }
 
   test('更改导航预设后重启，保留升级前的歌词收拢方式', () async {
@@ -298,7 +408,7 @@ void main() {
           radius.bottomLeft,
           radius.bottomRight,
         ]) {
-          expect(corner.x * front.width / full.width, closeTo(36, 0.01));
+          expect(corner.x * front.width / full.width, closeTo(45, 0.01));
         }
         expect(clip.clipBehavior, Clip.antiAlias);
       }

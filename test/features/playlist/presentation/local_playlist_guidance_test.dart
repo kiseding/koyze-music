@@ -6,6 +6,7 @@ import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/features/playlist/data/playlist_repository.dart';
 import 'package:koyze/features/playlist/domain/playlist.dart';
+import 'package:koyze/core/widgets/koyze_menu.dart';
 import 'package:koyze/features/playlist/presentation/playlist_detail_screen.dart';
 import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
@@ -109,7 +110,7 @@ void main() {
     expect(tester.getTopLeft(find.text('Song 0')).dx, lessThan(180));
     expect(find.text('Song 0').hitTestable(), findsOneWidget);
     expect(find.text('Shuffle'), findsNothing);
-    await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+    await tester.tap(find.byType(KoyzePopupMenuButton<String>));
     await tester.pumpAndSettle();
     expect(find.text('Play all'), findsOneWidget);
   });

@@ -746,20 +746,28 @@ class _PlayerTransitionRoute extends PageRoute<void> {
         final p = playerUnderlayDepth(playerRouteProgress.value);
         final scale = 1 - 0.06 * p;
         return ClipRRect(
-          borderRadius: BorderRadius.circular(36 * p),
+          borderRadius: BorderRadius.circular(
+            p == 0 ? 0 : kClosingCornerRadius,
+          ),
           clipBehavior: p == 0 ? Clip.none : Clip.antiAlias,
           child: DecoratedBox(
-            decoration: const BoxDecoration(color: Color(0xff000000)),
+            decoration: BoxDecoration(
+              color: p == 0 ? null : const Color(0xff000000),
+            ),
             child: Transform.scale(
               scale: scale,
               child: ClipRRect(
                 key: const ValueKey('player-underlay-window'),
-                borderRadius: BorderRadius.circular(36 * p / scale),
-                clipBehavior: p == 0 ? Clip.none : Clip.antiAlias,
+                borderRadius: BorderRadius.circular(
+                  p == 0 ? 0 : kClosingCornerRadius / scale,
+                ),
+                clipBehavior: p == 0
+                    ? Clip.none
+                    : Clip.antiAliasWithSaveLayer,
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
-                    color: const Color(0xff000000).withValues(alpha: 0.24 * p),
+                    color: const Color(0xff000000).withValues(alpha: 0.45 * p),
                   ),
                   child: child,
                 ),

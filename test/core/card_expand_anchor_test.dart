@@ -137,7 +137,22 @@ void main() {
           .widget<ClipRRect>(window)
           .borderRadius
           .resolve(TextDirection.ltr);
-      expect(radius, BorderRadius.circular(36));
+      // 收尾阶段（p <= 0.25）已完全贴合源卡片圆角，不再用大圆角裁剪卡片边角。
+      expect(radius, corners);
+      // 收尾阶段不在透明源快照底下铺额外的页面底色块，避免盖住设置分组卡片原本颜色。
+      final directColoredBacking = find.descendant(
+        of: window,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is ColoredBox &&
+              w.color == const Color(0xFFF2F2F7),
+        ),
+      );
+      expect(
+        tester.widgetList<ColoredBox>(directColoredBacking).length,
+        1,
+        reason: '窗口内仅详情页自身保留页面底色并随 pageOpacity 淡出，不能再叠一层实心底色盖住原卡片颜色',
+      );
       expect(sourceOpacity(tester), 0);
       expect(tester.widget<Opacity>(page).opacity, 1);
       // A ticker may render the exact endpoint before reporting dismissed.
@@ -200,10 +215,13 @@ void main() {
         tester.widget<SnapshotWidget>(snapshot).controller.allowSnapshotting,
         isTrue,
       );
-      expect(
-        tester.widget<ClipRRect>(window).borderRadius,
-        BorderRadius.circular(36),
-      );
+      final heldCorner = tester
+          .widget<ClipRRect>(window)
+          .borderRadius
+          .resolve(TextDirection.ltr)
+          .topLeft
+          .x;
+      expect(heldCorner, inExclusiveRange(corners.topLeft.x, 45.0));
       expect(held.left, greaterThan(0));
       final t = 104 / full.width;
       expect(held, rectMoreOrLessEquals(Rect.lerp(full, position.value, t)!));

@@ -10,6 +10,7 @@ import 'package:koyze/core/theme/app_theme.dart';
 import 'package:koyze/core/theme/cover_palette_provider.dart';
 import 'package:koyze/core/theme/glass_config.dart';
 import 'package:koyze/core/theme/system_bars.dart';
+import 'package:koyze/core/theme/theme_reveal.dart';
 
 import 'package:koyze/core/widgets/app_notification.dart';
 import 'package:koyze/core/widgets/compact_high_resolution_scale.dart';
@@ -195,9 +196,11 @@ class LxMusicApp extends ConsumerWidget {
         final glassTheme = simplifyEffects || !liquidGlassEnabled
             ? GlassThemeData.minimal(brightness: resolvedTheme.brightness)
             : GlassThemeData.ios26(brightness: resolvedTheme.brightness);
-        final wrapped = LiquidGlassWidgets.wrap(
-          theme: glassTheme,
-          child: framed,
+        final wrapped = ThemeRevealHost(
+          child: LiquidGlassWidgets.wrap(
+            theme: glassTheme,
+            child: framed,
+          ),
         );
         if (!LowMemory.active) return wrapped;
         return MediaQuery(

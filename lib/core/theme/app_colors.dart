@@ -73,8 +73,15 @@ abstract final class AppColors {
 
   static const Color lightMiniBar = Color(0xF2F9F9F9);
 
+  /// 播控三键（上一首 / 播放暂停 / 下一首）的柔和前景色：避免纯黑纯白刺眼。
+  static const Color playbackDarkInk = Color(0xFF2C2C2E);
+  static const Color playbackLightInk = Color(0xFFE5E5EA);
+
   static bool isDark(BuildContext c) =>
       CupertinoTheme.brightnessOf(c) == Brightness.dark;
+
+  static Color playbackIcon(BuildContext c) =>
+      isDark(c) ? playbackLightInk : playbackDarkInk;
 
   static Color scaffold(BuildContext c) => isDark(c) ? bg : lightBg;
 

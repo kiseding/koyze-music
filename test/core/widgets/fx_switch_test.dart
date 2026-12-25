@@ -3,6 +3,7 @@ import 'dart:ui' show SemanticsAction, Tristate;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/fx_switch.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 void main() {
   Future<LiquidGlassSwitch> pumpSwitch(
@@ -23,9 +24,11 @@ void main() {
     return tester.widget<LiquidGlassSwitch>(find.byType(LiquidGlassSwitch));
   }
 
-  testWidgets('用的是平台开关本身，不再是自绘胶囊', (tester) async {
+  testWidgets('用的是平台开关本身，不再是自绘胶囊，且常驻开启 I/O 标签', (tester) async {
     await pumpSwitch(tester, value: true, onChanged: (_) {});
     expect(find.byType(LiquidGlassSwitch), findsOneWidget);
+    final switchElement = tester.element(find.byType(GlassSwitch));
+    expect(MediaQuery.onOffSwitchLabelsOf(switchElement), isTrue);
   });
 
   testWidgets('强调色与 tap 目标跟「翻译行」那颗保持一致', (tester) async {

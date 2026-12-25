@@ -6,9 +6,10 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassButton;
 import '../../../l10n/app_strings.dart';
-import '../../../core/animations/micro_animations.dart';
 import '../../../core/motion/motion_tokens.dart';
 import '../../../core/pagination/page_range.dart';
 import '../../../core/platform/save_file_target.dart';
@@ -38,6 +39,7 @@ import '../../download/presentation/download_provider.dart';
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../../core/widgets/fx_icon_button.dart';
+import '../../../core/widgets/koyze_icon.dart';
 import '../../../core/widgets/koyze_menu.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
@@ -377,41 +379,37 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       child: CupertinoPageScaffold(
         backgroundColor: AppColors.scaffold(context),
         navigationBar: KoyzePageAppBar(
-            // 只能放一个按钮：AppBar 把 leading 约束成 56pt 宽，塞两个 48pt 的
-            // 图标按钮时第二个会溢出到标题上——画得出来，但点击落在盒子外，
-            // 命中不了。多出来的动作一律进 actions。
-            leading: FxIconButton(
-              tooltip: isSelectionMode
-                  ? S.of(context).exitMultiSelect
-                  : _isEditing
-                  ? S.of(context).cancelEdit
-                  : S.of(context).back,
-              icon: AnimatedIconSwitch(
-                icon: isSelectionMode
-                    ? CupertinoIcons.xmark
-                    : _isEditing
-                    ? CupertinoIcons.xmark
-                    : CupertinoIcons.back,
-                keyValue: isSelectionMode
-                    ? CupertinoIcons.xmark
-                    : _isEditing
-                    ? CupertinoIcons.xmark
-                    : CupertinoIcons.back,
-                color: AppColors.onScaffold(context),
-              ),
-              onPressed: () {
-                if (isSelectionMode) {
-                  setState(_selectedFavoriteIds.clear);
-                } else if (_isEditing) {
-                  setState(() {
-                    _isEditing = false;
-                    _syncReorderedSongs(playlist, force: true);
-                  });
-                } else {
-                  Navigator.pop(context);
-                }
-              },
-            ),
+            // 普通浏览态不传 leading，直接使用 KoyzePageAppBar 默认的 36x36
+            // 圆形液态玻璃返回键 + SF Symbols 图标；多选/编辑态使用同款玻璃 × 键。
+            leading: isSelectionMode || _isEditing
+                ? GlassButton(
+                    icon: SFIcon(
+                      SFIcons.sf_xmark,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.onScaffold(context),
+                    ),
+                    label: isSelectionMode
+                        ? S.of(context).exitMultiSelect
+                        : S.of(context).cancelEdit,
+                    width: 36,
+                    height: 36,
+                    iconSize: 16,
+                    iconColor: AppColors.onScaffold(context),
+                    useOwnLayer: true,
+                    stretch: 0.15,
+                    onTap: () {
+                      if (isSelectionMode) {
+                        setState(_selectedFavoriteIds.clear);
+                      } else if (_isEditing) {
+                        setState(() {
+                          _isEditing = false;
+                          _syncReorderedSongs(playlist, force: true);
+                        });
+                      }
+                    },
+                  )
+                : null,
             centerTitle: !isSelectionMode,
             title: isSelectionMode
                 ? S.of(context).selectedCount(_selectedFavoriteIds.length)
@@ -437,8 +435,12 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                           currentPageSongs,
                           allSelected: isAllFavoritesSelected,
                         ),
-                  icon: Icon(
-                    isAllFavoritesSelected ? CupertinoIcons.xmark_square : CupertinoIcons.checkmark_square,
+                  iconSize: 20,
+                  icon: KoyzeIcon(
+                    isAllFavoritesSelected
+                        ? CupertinoIcons.xmark_square
+                        : CupertinoIcons.checkmark_square,
+                    size: 20,
                     color: AppColors.accentOf(context),
                   ),
                 ),
@@ -447,8 +449,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                   onPressed: _selectionBusy
                       ? null
                       : () => _downloadSelectedFavorites(playlist),
-                  icon: Icon(
+                  iconSize: 20,
+                  icon: KoyzeIcon(
                     CupertinoIcons.arrow_down_to_line,
+                    size: 20,
                     color: AppColors.accentOf(context),
                   ),
                 ),
@@ -486,8 +490,11 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               else if (!isSelectionMode)
                 KoyzePopupMenuButton<String>(
                   tooltip: S.of(context).more,
-                  icon: Icon(
+                  iconSize: 19,
+                  icon: KoyzeIcon(
                     CupertinoIcons.ellipsis,
+                    size: 19,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.onScaffold(context),
                   ),
                   color: AppColors.dialogBg(context),
@@ -1513,7 +1520,7 @@ class _BatchUnfavoriteButton extends StatelessWidget {
                 width: 1,
               ),
             ),
-            child: Icon(CupertinoIcons.trash, size: 21, color: color),
+            child: KoyzeIcon(CupertinoIcons.trash, size: 19, color: color),
           ),
         ),
       ),

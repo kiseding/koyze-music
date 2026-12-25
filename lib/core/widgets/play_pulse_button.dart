@@ -153,13 +153,13 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
     final accent = AppColors.accentOf(context);
     final disabled = !widget.enabled || widget.onPressed == null;
     final bg = disabled ? AppColors.fill2(context) : accent;
-    // 黑白图标在亮度 0.10 至 0.30 的圆底上都能达到 3:1，优先跟随主题。
+    // 柔和深炭灰/柔雾白在亮度 0.10 至 0.30 的圆底上均满足 ≥ 3:1 对比度，优先跟随主题。
     final luminance = accent.computeLuminance();
     final fg = disabled || (luminance >= 0.10 && luminance <= 0.30)
-        ? AppColors.onScaffold(context)
+        ? AppColors.playbackIcon(context)
         : luminance > 0.30
-        ? CupertinoColors.black
-        : CupertinoColors.white;
+        ? AppColors.playbackDarkInk
+        : AppColors.playbackLightInk;
 
     final pressT = _pressCtrl.value;
     final displayScale = (1.0 - 0.18 * pressT) * _scale;

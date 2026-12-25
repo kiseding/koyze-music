@@ -9,6 +9,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import 'cupertino_kit.dart';
 import 'fx_icon_button.dart';
+import 'koyze_icon.dart';
 
 /// 纯 Cupertino 菜单项抽象基类。
 abstract class PopupMenuEntry<T> {
@@ -79,8 +80,9 @@ class KoyzePopupMenuButton<T> extends StatefulWidget {
     this.child,
     this.enabled = true,
     this.constraints,
+    this.buttonConstraints,
     this.color,
-    this.iconSize = 24,
+    this.iconSize = 22,
     this.padding = const EdgeInsets.all(8),
     this.anchorRadius,
   });
@@ -94,6 +96,7 @@ class KoyzePopupMenuButton<T> extends StatefulWidget {
   final Widget? child;
   final bool enabled;
   final BoxConstraints? constraints;
+  final BoxConstraints? buttonConstraints;
   final Color? color;
   final double iconSize;
   final EdgeInsetsGeometry padding;
@@ -143,9 +146,9 @@ class _KoyzePopupMenuButtonState<T> extends State<KoyzePopupMenuButton<T>> {
       tooltip: tooltip,
       onPressed: widget.enabled ? _show : null,
       padding: widget.padding,
-      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      constraints: widget.buttonConstraints,
       iconSize: widget.iconSize,
-      icon: widget.icon ?? const Icon(CupertinoIcons.ellipsis),
+      icon: widget.icon ?? const KoyzeIcon(CupertinoIcons.ellipsis),
     );
     final trigger = widget.child == null
         ? iconButton

@@ -37,7 +37,7 @@ LyricTransitionStyle activeLyricTransitionStyle =
 const double kProportionalClosingMinScale = 0.56;
 
 /// 关闭圆角（与卡片转场约定一致）。
-const double kTransitionClosingRadius = 36.0;
+const double kTransitionClosingRadius = 45.0;
 
 /// 一个转场窗口在某一帧的几何与透明度描述。
 typedef TransitionWindowFrame = ({Rect rect, double reveal, double radius});

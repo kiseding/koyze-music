@@ -17,7 +17,7 @@ class CardStackRoute<T> extends PageRoute<T> {
     this.tilt = 0.2,
     this.radius = 18,
     this.coveredScale = 0.94,
-    this.coveredOverlayColor = const Color(0x33000000),
+    this.coveredOverlayColor = const Color(0x73000000),
     super.settings,
   });
 
@@ -68,20 +68,23 @@ class CardStackRoute<T> extends PageRoute<T> {
       child: child,
       builder: (context, child) {
         final drag = dismissProgress?.value ?? 0;
+        final secondary = _cardStackCurve.transform(secondaryAnimation.value);
         final q = drag > 0
-            ? drag.clamp(0.0, 1.0)
-            : _cardStackCurve.transform(secondaryAnimation.value);
+            ? secondary * (1 - drag.clamp(0.0, 1.0))
+            : secondary;
         final scale = 1 - (1 - coveredScale) * q;
         return ClipRRect(
-          borderRadius: BorderRadius.circular(36 * q),
+          borderRadius: BorderRadius.circular(q == 0 ? 0 : 45),
           clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
           child: DecoratedBox(
             decoration: BoxDecoration(color: q == 0 ? null : Colors.black),
             child: Transform.scale(
               scale: scale,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(36 * q / scale),
-                clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
+                borderRadius: BorderRadius.circular(q == 0 ? 0 : 45 / scale),
+                clipBehavior: q == 0
+                    ? Clip.none
+                    : Clip.antiAliasWithSaveLayer,
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
@@ -140,10 +143,7 @@ class CardStackRoute<T> extends PageRoute<T> {
           final direction =
               Directionality.maybeOf(context) == TextDirection.rtl ? -1.0 : 1.0;
           final size = MediaQuery.sizeOf(context);
-          final radius = 36.0 *
-              Curves.easeInOut.transform(
-                (away / 0.18).clamp(0.0, 1.0),
-              );
+          final radius = away == 0 ? 0.0 : 45.0;
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -166,7 +166,9 @@ class CardStackRoute<T> extends PageRoute<T> {
                     child: ClipRRect(
                       key: const ValueKey('card-stack-page-window'),
                       borderRadius: BorderRadius.circular(radius),
-                      clipBehavior: away == 0 ? Clip.none : Clip.antiAlias,
+                      clipBehavior: away == 0
+                          ? Clip.none
+                          : Clip.antiAliasWithSaveLayer,
                       child: child,
                     ),
                   ),
@@ -188,9 +190,9 @@ class IslandPageRoute<T> extends PageRoute<T> {
     this.pillTop = 11,
     this.duration = defaultDuration,
     this.reverseDuration = defaultReverseDuration,
-    this.cornerRadius = 36,
+    this.cornerRadius = 45,
     this.coveredScale = 0.94,
-    this.coveredOverlayColor = const Color(0x33000000),
+    this.coveredOverlayColor = const Color(0x73000000),
     super.settings,
   });
 
@@ -249,28 +251,37 @@ class IslandPageRoute<T> extends PageRoute<T> {
       child: child,
       builder: (context, child) {
         final drag = dismissProgress?.value ?? 0;
+        final secondary = Curves.easeOutCubic.transform(
+          secondaryAnimation.value,
+        );
         final q = drag > 0
-            ? drag.clamp(0.0, 1.0)
-            : Curves.easeOutCubic.transform(secondaryAnimation.value);
+            ? secondary * (1 - drag.clamp(0.0, 1.0))
+            : secondary;
         final scale = 1 - (1 - coveredScale) * q;
         return ClipRRect(
-          borderRadius: BorderRadius.circular(cornerRadius * q),
+          borderRadius: BorderRadius.circular(q == 0 ? 0 : cornerRadius),
           clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
           child: DecoratedBox(
-            decoration: const BoxDecoration(color: Colors.black),
+            decoration: BoxDecoration(color: q == 0 ? null : Colors.black),
             child: Transform.scale(
               scale: scale,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(cornerRadius * q / scale),
-                clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
+                borderRadius: BorderRadius.circular(
+                  q == 0 ? 0 : cornerRadius / scale,
+                ),
+                clipBehavior: q == 0
+                    ? Clip.none
+                    : Clip.antiAliasWithSaveLayer,
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
-                    color: Color.lerp(
-                      coveredOverlayColor.withAlpha(0),
-                      coveredOverlayColor,
-                      q,
-                    ),
+                    color: q == 0
+                        ? null
+                        : Color.lerp(
+                            coveredOverlayColor.withAlpha(0),
+                            coveredOverlayColor,
+                            q,
+                          ),
                   ),
                   child: child,
                 ),
@@ -343,11 +354,14 @@ class IslandPageRoute<T> extends PageRoute<T> {
               fit: StackFit.expand,
               children: [
                 ColoredBox(
-                  color: const Color(0x8C000000).withValues(alpha: 0.55 * p),
+                  color: const Color(0x8C000000).withValues(alpha: 0.28 * p),
                 ),
                 ClipPath(
                   key: const ValueKey('island-page-window'),
                   clipper: _RoundedWindowClipper(window, radius),
+                  clipBehavior: radius == 0
+                      ? Clip.none
+                      : Clip.antiAliasWithSaveLayer,
                   child: Opacity(opacity: opacity, child: fixedPage),
                 ),
               ],
@@ -512,8 +526,15 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
         );
     final sourceRadius = origin?.radius ?? BorderRadius.circular(16);
     final window = Rect.lerp(source, Offset.zero & size, p)!;
+    // 关闭时从屏幕圆角平滑过渡到源卡片/选项圆角，在 p <= 0.25 的收尾交接阶段
+    // 严格贴合源圆角，避免大圆角裁剪选项/卡片的边角。
+    final closingCornerT = ((p - 0.25) / 0.75).clamp(0.0, 1.0);
     final radius = closing && p > 0 && closingRadius != null
-        ? BorderRadius.circular(closingRadius!)
+        ? BorderRadius.lerp(
+            sourceRadius,
+            BorderRadius.circular(closingRadius!),
+            closingCornerT,
+          )!
         : sourceRadius * (1 - p);
     final sourceChild = origin?.child;
     final sourceOpacity = sourceChildOpacity(p, closing);
@@ -524,7 +545,7 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
     final pageOpacity = origin?.keepVisible == true && sourceChild == null
         ? 1.0
         : (p / 0.3).clamp(0.0, 1.0);
-    const backdrop = Color(0x59000000);
+    const backdrop = Color(0x33000000);
     Rect centered(Size item) =>
         Alignment.center.inscribe(item, Offset.zero & window.size);
     final frameRadius = _frameRadius(p, closing);
@@ -554,13 +575,7 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  if (pageOpacity < 1 && sourceChild != null) ...[
-                    Positioned.fill(
-                      child: Opacity(
-                        opacity: sourceOpacity,
-                        child: ColoredBox(color: surfaceColor(context)),
-                      ),
-                    ),
+                  if (pageOpacity < 1 && sourceChild != null)
                     Positioned.fromRect(
                       rect: centered(source.size),
                       child: Opacity(
@@ -574,7 +589,6 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
                         ),
                       ),
                     ),
-                  ],
                   // Keep the destination mounted even when fully faded: the
                   // gesture can reverse direction or be cancelled at any time.
                   Positioned.fromRect(
@@ -597,11 +611,6 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
 
   BorderRadius _frameRadius(double progress, bool closing) {
     if (!closing && progress >= 1) return BorderRadius.zero;
-    final t = closing
-        ? ((1 - progress) / 0.10).clamp(0.0, 1.0)
-        : (progress / 0.10).clamp(0.0, 1.0);
-    return BorderRadius.circular(
-      (closingRadius ?? 36) * Curves.easeInOut.transform(t),
-    );
+    return BorderRadius.circular(closingRadius ?? 45);
   }
 }

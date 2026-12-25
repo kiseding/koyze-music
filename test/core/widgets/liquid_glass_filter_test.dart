@@ -275,6 +275,77 @@ void main() {
     expect(render.debugShaderBounds, full.topLeft & const Size(50, 20));
   }, skip: !ui.ImageFilter.isShaderFilterSupported);
 
+  testWidgets('缩放圆角离屏裁剪内液态玻璃原点归零且顶部圆角外保持纯黑', (tester) async {
+    await tester.runAsync(LiquidGlassShader.init);
+    expect(LiquidGlassShader.available, isTrue);
+    const frame = ValueKey('rrect-glass-frame');
+    const surface = ValueKey('rrect-glass-surface');
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(240, 320);
+    addTearDown(tester.view.reset);
+
+    const scale = 0.94;
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: RepaintBoundary(
+          key: frame,
+          child: ColoredBox(
+            color: const Color(0xFF000000),
+            child: Transform.scale(
+              scale: scale,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(45 / scale),
+                clipBehavior: Clip.antiAliasWithSaveLayer,
+                child: const ColoredBox(
+                  color: Color(0xFFF5F5F7),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 70,
+                      child: LiquidGlassBackdrop(
+                        key: surface,
+                        radius: 0,
+                        frost: 12,
+                        legible: true,
+                        bottomEdgeOnly: true,
+                        shareBackdrop: false,
+                        child: SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final render = tester.renderObject<RenderLiquidGlass>(find.byKey(surface));
+    expect(render.debugShaderBounds!.topLeft, Offset.zero);
+    expect(render.debugShaderBounds!.width, closeTo(240 * scale, 0.5));
+
+    final underlay = tester.getRect(find.byType(ClipRRect));
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(frame),
+    );
+    await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      try {
+        final data = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        int rgbaAt(double x, double y) =>
+            data.getUint32(4 * (y.round() * image.width + x.round()));
+        expect(rgbaAt(underlay.left + 2, underlay.top + 2), 0x000000FF);
+        expect(rgbaAt(underlay.right - 3, underlay.top + 2), 0x000000FF);
+      } finally {
+        image.dispose();
+      }
+    });
+  }, skip: !ui.ImageFilter.isShaderFilterSupported);
+
   testWidgets('Impeller 背景滤镜覆盖底部控件和视口顶缘', (tester) async {
     await tester.runAsync(LiquidGlassShader.init);
     expect(LiquidGlassShader.available, isTrue);

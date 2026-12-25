@@ -277,7 +277,9 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
               icon,
               size: 22,
               fontWeight: isSkip ? FontWeight.w100 : FontWeight.w500,
-              color: (enabled || isSkip) ? titleColor : subColor,
+              color: isSkip
+                  ? AppColors.playbackIcon(context)
+                  : (enabled ? titleColor : subColor),
             ),
           ),
         ),
@@ -465,11 +467,20 @@ class _MiniCover extends ConsumerWidget {
     final url = ref.watch(playerArtworkUrlProvider);
     return SizedBox.square(
       dimension: floating ? kMiniBarFloatingArtworkSize : kMiniBarArtworkSize,
-      child: ValueListenableBuilder<double>(
-        valueListenable: playerRouteProgress,
-        // 连同相框和唱片一起交给飞行层，原位不留空框。
-        builder: (_, progress, child) =>
-            Opacity(opacity: progress > 0 ? 0 : 1, child: child),
+      child: AnimatedBuilder(
+        animation: Listenable.merge([
+          playerRouteProgress,
+          playerFlightArtworkActive,
+        ]),
+        // 仅当转场存在飞行封面接管时隐藏原位封面；竖屏歌词页锚点缩回没有
+        // 飞行封面，原位封面保持可见，避免迷你栏左侧留白。
+        builder: (_, child) => Opacity(
+          opacity:
+              playerRouteProgress.value > 0 && playerFlightArtworkActive.value
+              ? 0
+              : 1,
+          child: child,
+        ),
         child: PlayerCoverFrame(
           progress: 0,
           floatingMini: floating,

@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/koyze_icon.dart';
 import 'package:koyze/core/widgets/koyze_menu.dart';
 
 Widget _host({
@@ -111,7 +112,10 @@ void main() {
       _host(onSelected: (_) {}, labels: List.generate(30, (i) => 'Action $i')),
     );
     final trigger = find.byKey(const ValueKey('menu-trigger'));
-    final dots = find.byIcon(CupertinoIcons.ellipsis);
+    final dots = find.descendant(
+      of: trigger,
+      matching: find.byType(KoyzeIcon),
+    );
     final original = tester.getRect(dots);
     void expectVisible() {
       expect(dots, findsOneWidget);

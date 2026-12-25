@@ -58,6 +58,8 @@ final Map<IconData, IconData> _cupertinoToSf = <IconData, IconData>{
   CupertinoIcons.checkmark: SFIcons.sf_checkmark,
   CupertinoIcons.checkmark_circle: SFIcons.sf_checkmark_circle,
   CupertinoIcons.checkmark_circle_fill: SFIcons.sf_checkmark_circle_fill,
+  CupertinoIcons.checkmark_square: SFIcons.sf_checkmark_square,
+  CupertinoIcons.xmark_square: SFIcons.sf_xmark_square,
 
   // 播放与音频控制
   CupertinoIcons.play_fill: SFIcons.sf_play_fill,
