@@ -606,14 +606,14 @@ Widget _buildStyledOrdinaryClose(
       return child;
     case PageTransitionStyle.proportionalScale:
       // 以右缘为缩放轴，不能再叠加整段水平位移。松手从当前帧淡出。
-      final swipe = tracking != null;
+      final swipe = tracking != null || edgeDragActive;
+      final swipeProgress = tracking?.progress.value ?? t;
+      final landing = tracking?.landing.value ?? 0.0;
       final scale = swipe
-          ? proportionalSwipeScale(tracking.progress.value)
+          ? proportionalSwipeScale(swipeProgress)
           : ui.lerpDouble(1.0, kProportionalClosingMinScale, t)!;
       return Opacity(
-        opacity: swipe
-            ? 1.0 - tracking.landing.value
-            : ((1 - t) / 0.50).clamp(0.0, 1.0),
+        opacity: swipe ? 1.0 - landing : ((1 - t) / 0.50).clamp(0.0, 1.0),
         child: Transform.scale(
           scale: scale,
           alignment: swipe ? Alignment.centerRight : Alignment.center,
