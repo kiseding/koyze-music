@@ -1478,9 +1478,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // 歌词页收拢窗口按设置选择的页面转场预设渲染；窗口内内容始终按
         // currentRect.width / screenW 等比缩放，不拉伸变形。
         final lyricWindow = lyricCollapsing &&
-                activePageTransitionStyle != PageTransitionStyle.anchorShrink
+                activeLyricTransitionStyle != LyricTransitionStyle.anchorShrink
             ? lyricCollapseWindowFrame(
-                style: activePageTransitionStyle,
+                style: activeLyricTransitionStyle,
                 fullRect: fullRect,
                 collapseTarget: collapseTarget,
                 progress: progress,
@@ -3383,9 +3383,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               padding: EdgeInsets.all(spacious ? 12 : 8),
               child: KoyzeIcon(
                 CupertinoIcons.backward_end_fill,
-                color: CupertinoColors.white,
+                color: AppColors.onScaffold(context),
                 size: spacious ? 34 : (tightCompact ? 27 : 30),
-                fontWeight: FontWeight.w300,
+                fontWeight: FontWeight.w200,
               ),
             ),
           ),
@@ -3406,9 +3406,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               padding: EdgeInsets.all(spacious ? 12 : 8),
               child: KoyzeIcon(
                 CupertinoIcons.forward_end_fill,
-                color: CupertinoColors.white,
+                color: AppColors.onScaffold(context),
                 size: spacious ? 34 : (tightCompact ? 27 : 30),
-                fontWeight: FontWeight.w300,
+                fontWeight: FontWeight.w200,
               ),
             ),
           ),

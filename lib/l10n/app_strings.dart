@@ -83,18 +83,9 @@ class S {
   String get coverTransitionNone => _l10n.coverTransitionNone;
   String get pageTransition => _l10n.pageTransition;
   String get pageTransitionAnchorShrink => _l10n.pageTransitionAnchorShrink;
-  String get pageTransitionProportionalScale =>
-      _l10n.pageTransitionProportionalScale;
-  String get pageTransitionSheetDrop => _l10n.pageTransitionSheetDrop;
-  String get pageTransitionFadeThrough => _l10n.pageTransitionFadeThrough;
   String get pageTransitionSlidePush => _l10n.pageTransitionSlidePush;
   String get pageTransitionAnchorShrinkDesc =>
       _l10n.pageTransitionAnchorShrinkDesc;
-  String get pageTransitionProportionalScaleDesc =>
-      _l10n.pageTransitionProportionalScaleDesc;
-  String get pageTransitionSheetDropDesc => _l10n.pageTransitionSheetDropDesc;
-  String get pageTransitionFadeThroughDesc =>
-      _l10n.pageTransitionFadeThroughDesc;
   String get pageTransitionSlidePushDesc => _l10n.pageTransitionSlidePushDesc;
   String get miniPlayer => _l10n.miniPlayer;
   String get miniPlayerSummary => _l10n.miniPlayerSummary;

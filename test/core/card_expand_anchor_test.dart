@@ -135,8 +135,7 @@ void main() {
           .widget<ClipRRect>(window)
           .borderRadius
           .resolve(TextDirection.ltr);
-      expect(radius.topLeft.x, closeTo((36 + 8) / 2, 0.01));
-      expect(radius.bottomRight.x, closeTo((36 + 23) / 2, 0.01));
+      expect(radius, BorderRadius.circular(36));
       expect(sourceOpacity(tester), 0);
       expect(tester.widget<Opacity>(page).opacity, 1);
       // A ticker may render the exact endpoint before reporting dismissed.
@@ -191,6 +190,18 @@ void main() {
       await gesture.moveBy(const Offset(60, 0));
       await tester.pump();
       final held = tester.getRect(window);
+      final snapshot = find.descendant(
+        of: window,
+        matching: find.byType(SnapshotWidget),
+      );
+      expect(
+        tester.widget<SnapshotWidget>(snapshot).controller.allowSnapshotting,
+        isTrue,
+      );
+      expect(
+        tester.widget<ClipRRect>(window).borderRadius,
+        BorderRadius.circular(36),
+      );
       expect(held.left, greaterThan(0));
       final t = held.left / full.width * 0.5;
       expect(held.top, closeTo(position.value!.top * t, 0.01));
@@ -199,6 +210,10 @@ void main() {
       await gesture.cancel();
       await tester.pumpAndSettle();
       expect(tester.getRect(window), full);
+      expect(
+        tester.widget<SnapshotWidget>(snapshot).controller.allowSnapshotting,
+        isFalse,
+      );
       expect(sourceOpacity(tester), 1);
     },
   );

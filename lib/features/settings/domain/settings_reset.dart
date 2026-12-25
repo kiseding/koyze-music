@@ -18,6 +18,7 @@ const List<String> kResettablePreferenceKeys = <String>[
   'player_cover_style',
   'player_cover_transition',
   'page_transition_style',
+  'legacy_lyric_transition_style',
   'mini_player_v1',
   // 通用
   'force_landscape',

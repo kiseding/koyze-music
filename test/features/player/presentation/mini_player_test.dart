@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/storage/storage_service.dart';
@@ -40,7 +41,11 @@ void main() {
   late _Player player;
   late ProviderContainer container;
 
-  Future<void> mount(WidgetTester tester, {bool idle = false}) async {
+  Future<void> mount(
+    WidgetTester tester, {
+    bool idle = false,
+    Brightness brightness = Brightness.light,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     StorageService.resetInstanceForTesting();
     player = _Player();
@@ -94,7 +99,13 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: CupertinoApp.router(routerConfig: router),
+        child: CupertinoApp.router(
+          theme: CupertinoThemeData(
+            brightness: brightness,
+            primaryColor: const Color(0xFF007AFF),
+          ),
+          routerConfig: router,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -111,15 +122,36 @@ void main() {
   Finder findKoyzeIcon(IconData icon) =>
       find.byWidgetPredicate((w) => w is KoyzeIcon && w.icon == icon);
 
-  testWidgets('迷你播放器切歌保留白色实心符号和原字号', (tester) async {
-    await mount(tester);
-    final next = tester.widget<KoyzeIcon>(
-      findKoyzeIcon(CupertinoIcons.forward_end_fill),
-    );
-    expect(next.color, CupertinoColors.white);
-    expect(next.fontWeight, FontWeight.w300);
-    expect(next.size, 22);
-  });
+  for (final brightness in Brightness.values) {
+    for (final idle in [false, true]) {
+      testWidgets('迷你播放器三个按键随主题反色，切歌符号减细 $brightness idle=$idle', (
+        tester,
+      ) async {
+        await mount(tester, idle: idle, brightness: brightness);
+        final expected = brightness == Brightness.dark
+            ? CupertinoColors.white
+            : CupertinoColors.black;
+        for (final symbol in [
+          CupertinoIcons.backward_end_fill,
+          CupertinoIcons.forward_end_fill,
+        ]) {
+          final skip = tester.widget<KoyzeIcon>(findKoyzeIcon(symbol));
+          expect(skip.color, expected);
+          expect(skip.fontWeight, FontWeight.w200);
+          expect(skip.size, 22);
+        }
+        final play = find.descendant(
+          of: find.byKey(const ValueKey(MiniControl.playPause)),
+          matching: find.byType(SFIcon),
+        );
+        expect(tester.widget<SFIcon>(play).color, expected);
+        if (idle) {
+          await tester.tap(play);
+          expect(player.calls, isEmpty);
+        }
+      });
+    }
+  }
 
   testWidgets('只在没有歌曲时隐藏空态', (tester) async {
     await mount(tester, idle: true);

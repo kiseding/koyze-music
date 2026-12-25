@@ -8,6 +8,14 @@ import 'package:koyze/features/sync/domain/syncable_settings.dart';
 /// 出现「A 改了传上去、B 收到不认识」的静默丢数据。所以这里把几件事钉死：
 /// 键不重复、可同步键与仅本地键不重叠、类型校验真的会拒绝脏值。
 void main() {
+  test('普通页面转场只同步经典平推和锚点缩回', () {
+    final entry = kSyncableSettings.singleWhere((s) => s.key == 'page_transition_style');
+    expect(entry.allowedValues, {'slidePush', 'anchorShrink'});
+    expect(entry.decode('slidePush'), 'slidePush');
+    expect(entry.decode('anchorShrink'), 'anchorShrink');
+    expect(entry.decode('sheetDrop'), isNull);
+  });
+
   test('同步键不重复', () {
     final keys = kSyncableSettings.map((setting) => setting.key).toList();
     expect(keys.toSet().length, keys.length, reason: '出现过重复的同步键');

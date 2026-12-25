@@ -1424,7 +1424,7 @@ class RootSideNav extends ConsumerWidget {
     final isSelected = index == selectedIndex;
     final accent = AppColors.accentOf(context);
     final isDark = AppColors.isDark(context);
-    final muted = isDark ? const Color(0xCCFFFFFF) : const Color(0xCC000000);
+    final foreground = AppColors.onScaffold(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: _sideNavItemOuterPadding),
       child: SizedBox(
@@ -1493,7 +1493,7 @@ class RootSideNav extends ConsumerWidget {
                                 icon: isSelected ? activeIcon : icon,
                                 keyValue: isSelected ? activeIcon : icon,
                                 size: 23,
-                                color: isSelected ? accent : muted,
+                                color: isSelected ? accent : foreground,
                               ),
                               const SizedBox(width: 9),
                               Expanded(
@@ -1502,7 +1502,7 @@ class RootSideNav extends ConsumerWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: isSelected ? accent : muted,
+                                    color: isSelected ? accent : foreground,
                                     fontSize: 14.5,
                                     fontWeight: isSelected
                                         ? FontWeight.w700

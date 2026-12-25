@@ -285,7 +285,7 @@ class _RootTabBarState extends State<RootTabBar>
     final scope = RootTabScope.maybeOf(context);
     final isDark = AppColors.isDark(context);
     final accent = AppColors.accentOf(context);
-    final idle = AppColors.secondaryText(context);
+    final idle = AppColors.onScaffold(context);
     const style = _kTextStyle;
 
     // 选中态用半透明玻璃透镜衬托主题色图标与文字：在深/浅色液态玻璃背板上保留

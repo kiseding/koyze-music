@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/page_transition_style.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
 import 'package:koyze/core/widgets/pressable.dart';
 import 'package:koyze/core/widgets/root_shell_layout.dart';
@@ -40,6 +41,8 @@ Future<GoRouter> _mountHomeSearch(
   SearchLoader? load,
   bool manySources = false,
 }) async {
+  activePageTransitionStyle = PageTransitionStyle.anchorShrink;
+  addTearDown(() => activePageTransitionStyle = PageTransitionStyle.defaultStyle);
   debugResetCardExpandOrigins();
   SharedPreferences.setMockInitialValues({});
   tester.view.devicePixelRatio = 1;
@@ -239,7 +242,7 @@ void main() {
     expect(tester.testTextInput.isVisible, isTrue);
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.pump();
-    expect(tester.getRect(_searchEntry), source);
+    expect(tester.getRect(_searchEntry).width, closeTo(source.width * 0.94, 0.1));
 
     final short = await _dragFromLeft(tester, 3);
     final held = tester.getRect(_cardWindow);

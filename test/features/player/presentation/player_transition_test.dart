@@ -328,8 +328,8 @@ void main() {
       final icon = tester.widget<KoyzeIcon>(
         find.byWidgetPredicate((w) => w is KoyzeIcon && w.icon == symbol).first,
       );
-      expect(icon.color, CupertinoColors.white);
-      expect(icon.fontWeight, FontWeight.w300);
+      expect(icon.color, CupertinoColors.black);
+      expect(icon.fontWeight, FontWeight.w200);
     }
     await tester.tap(
       find.byWidgetPredicate(

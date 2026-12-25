@@ -91,6 +91,8 @@ class LxMusicApp extends ConsumerWidget {
     final language = ref.watch(appLanguageProvider);
     final forceLandscape = ref.watch(landscapeShellProvider);
     final landscapeScale = ref.watch(landscapeScaleProvider);
+    // 首次进入子页之前加载导航偏好，无需先打开设置页。
+    ref.watch(pageTransitionStyleProvider.notifier);
     final simplifyEffects = ref.watch(simplifyEffectsProvider);
     LowMemory.active = simplifyEffects;
     GlassEffectConfig.applyPerformanceMode(reduceEffects: simplifyEffects);

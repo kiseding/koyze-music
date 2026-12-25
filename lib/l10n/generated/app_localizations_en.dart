@@ -115,36 +115,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pageTransitionAnchorShrink => 'Anchor shrink';
 
   @override
-  String get pageTransitionProportionalScale => 'Proportional scale';
-
-  @override
-  String get pageTransitionSheetDrop => 'Sheet drop';
-
-  @override
-  String get pageTransitionFadeThrough => 'Fade through';
-
-  @override
   String get pageTransitionSlidePush => 'Classic slide';
 
   @override
   String get pageTransitionAnchorShrinkDesc =>
-      'Shrink back into the card or mini player bar that opened the page';
-
-  @override
-  String get pageTransitionProportionalScaleDesc =>
-      'Scale down toward the center while keeping the screen proportions';
-
-  @override
-  String get pageTransitionSheetDropDesc =>
-      'Drop downward and shrink like a dismissing sheet';
-
-  @override
-  String get pageTransitionFadeThroughDesc =>
-      'Step back slightly and crossfade smoothly';
+      'Expand from a card or settings row and shrink back into place';
 
   @override
   String get pageTransitionSlidePushDesc =>
-      'Classic iOS horizontal slide-out with parallax';
+      'Slide in from the right as the previous page scales back';
 
   @override
   String get miniPlayer => 'Mini player';

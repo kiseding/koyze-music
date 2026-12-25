@@ -107,31 +107,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pageTransitionAnchorShrink => '锚点缩回';
 
   @override
-  String get pageTransitionProportionalScale => '等比缩放';
-
-  @override
-  String get pageTransitionSheetDrop => '抽屉下沉';
-
-  @override
-  String get pageTransitionFadeThrough => '景深淡出';
-
-  @override
   String get pageTransitionSlidePush => '经典平推';
 
   @override
-  String get pageTransitionAnchorShrinkDesc => '收回到打开页面时的卡片或底部迷你栏';
+  String get pageTransitionAnchorShrinkDesc => '从卡片或设置项展开，返回时缩回原位';
 
   @override
-  String get pageTransitionProportionalScaleDesc => '保持屏幕比例缩小至中央后淡出';
-
-  @override
-  String get pageTransitionSheetDropDesc => '页面向下滑落并缩小，像抽屉下沉收起';
-
-  @override
-  String get pageTransitionFadeThroughDesc => '轻微缩小后退并平滑交叉淡化';
-
-  @override
-  String get pageTransitionSlidePushDesc => 'iOS 经典横向滑出，底层页面视差归位';
+  String get pageTransitionSlidePushDesc => '页面从右侧推入，返回时底层页面同步放大复位';
 
   @override
   String get miniPlayer => '迷你播放器';

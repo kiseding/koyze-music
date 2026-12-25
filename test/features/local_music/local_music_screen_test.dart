@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/page_transition_style.dart';
 import 'package:koyze/core/music_source/platform/music_platform.dart';
 import 'package:koyze/core/music_source/platform/platform_manager.dart';
 import 'package:koyze/core/network/music_source_service.dart';
@@ -917,6 +918,8 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    activePageTransitionStyle = PageTransitionStyle.anchorShrink;
+    addTearDown(() => activePageTransitionStyle = PageTransitionStyle.defaultStyle);
     // 这个页面自己的展开原点也是全局记录，测试之间必须清掉。
     debugResetCardExpandOrigins();
     addTearDown(debugResetCardExpandOrigins);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,153 +13,39 @@ double _ratio(Rect r) => r.width / r.height;
 
 void main() {
   const fullRect = Rect.fromLTWH(0, 0, 400, 800);
-  const sourceRect = Rect.fromLTWH(24, 180, 352, 72);
   const miniBar = Rect.fromLTWH(10, 720, 380, 64);
 
   tearDown(() {
     activePageTransitionStyle = PageTransitionStyle.defaultStyle;
+    activeLyricTransitionStyle = LyricTransitionStyle.proportionalScale;
   });
 
-  test('5 种预设齐全，fromStorage 往返且未知值回退等比缩放', () {
-    expect(PageTransitionStyle.values.length, 5);
-    expect(
-      PageTransitionStyle.values.toSet(),
-      containsAll(<PageTransitionStyle>[
-        PageTransitionStyle.anchorShrink,
-        PageTransitionStyle.proportionalScale,
-        PageTransitionStyle.sheetDrop,
-        PageTransitionStyle.fadeThrough,
-        PageTransitionStyle.slidePush,
-      ]),
-    );
+  test('仅两种导航预设，旧值和未知值回退到经典平推', () {
+    expect(PageTransitionStyle.values, [
+      PageTransitionStyle.slidePush,
+      PageTransitionStyle.anchorShrink,
+    ]);
     for (final style in PageTransitionStyle.values) {
       expect(PageTransitionStyle.fromStorage(style.name), style);
     }
-    expect(
-      PageTransitionStyle.fromStorage(null),
-      PageTransitionStyle.proportionalScale,
-    );
-    expect(
-      PageTransitionStyle.fromStorage('bogus'),
-      PageTransitionStyle.proportionalScale,
-    );
+    for (final raw in [
+      null,
+      'bogus',
+      'sheetDrop',
+      'fadeThrough',
+      'proportionalScale',
+    ]) {
+      expect(
+        PageTransitionStyle.fromStorage(raw),
+        PageTransitionStyle.slidePush,
+      );
+    }
   });
 
-  group('卡片页关闭窗口几何', () {
-    test('anchorShrink 精确收回到源矩形锚点', () {
-      final start = cardWindowCloseFrame(
-        style: PageTransitionStyle.anchorShrink,
-        fullRect: fullRect,
-        sourceRect: sourceRect,
-        dismissT: 0,
-      );
-      final mid = cardWindowCloseFrame(
-        style: PageTransitionStyle.anchorShrink,
-        fullRect: fullRect,
-        sourceRect: sourceRect,
-        dismissT: 0.5,
-      );
-      final end = cardWindowCloseFrame(
-        style: PageTransitionStyle.anchorShrink,
-        fullRect: fullRect,
-        sourceRect: sourceRect,
-        dismissT: 1,
-      );
-      expect(start.rect, fullRect);
-      expect(end.rect.left, closeTo(sourceRect.left, 0.01));
-      expect(end.rect.top, closeTo(sourceRect.top, 0.01));
-      expect(end.rect.width, closeTo(sourceRect.width, 0.01));
-      expect(end.rect.height, closeTo(sourceRect.height, 0.01));
-      expect(mid.rect.width, lessThan(fullRect.width));
-      expect(mid.rect.width, greaterThan(sourceRect.width));
-      expect(end.radius, kTransitionClosingRadius);
-    });
-
-    test('proportionalScale 保持屏幕比例缩到 0.56，不收成源行尺寸', () {
-      final mid = cardWindowCloseFrame(
-        style: PageTransitionStyle.proportionalScale,
-        fullRect: fullRect,
-        sourceRect: sourceRect,
-        dismissT: 0.5,
-      );
-      final end = cardWindowCloseFrame(
-        style: PageTransitionStyle.proportionalScale,
-        fullRect: fullRect,
-        sourceRect: sourceRect,
-        dismissT: 1,
-      );
-      expect(end.rect.width, closeTo(fullRect.width * 0.56, 0.01));
-      expect(end.rect.height, closeTo(fullRect.height * 0.56, 0.01));
-      expect(_ratio(mid.rect), closeTo(_ratio(fullRect), 0.001));
-      expect(_ratio(end.rect), closeTo(_ratio(fullRect), 0.001));
-      expect((end.rect.center - sourceRect.center).distance, lessThan(200));
-      expect(mid.reveal, closeTo(1.0, 0.001));
-      expect(end.reveal, 0.0);
-    });
-
-    test('sheetDrop 窗口向下滑落且等比缩小', () {
-      Rect? prev;
-      for (final t in <double>[0.0, 0.2, 0.4, 0.6, 0.8, 1.0]) {
-        final frame = cardWindowCloseFrame(
-          style: PageTransitionStyle.sheetDrop,
-          fullRect: fullRect,
-          sourceRect: sourceRect,
-          dismissT: t,
-        );
-        expect(_ratio(frame.rect), closeTo(_ratio(fullRect), 0.001));
-        if (prev != null) {
-          expect(frame.rect.top, greaterThan(prev.top));
-          expect(frame.rect.width, lessThan(prev.width));
-        }
-        prev = frame.rect;
-      }
-    });
-
-    test('fadeThrough 从开头就连续淡出，仅轻微后退缩小', () {
-      final early = cardWindowCloseFrame(
-        style: PageTransitionStyle.fadeThrough,
-        fullRect: fullRect,
-        sourceRect: sourceRect,
-        dismissT: 0.2,
-      );
-      final end = cardWindowCloseFrame(
-        style: PageTransitionStyle.fadeThrough,
-        fullRect: fullRect,
-        sourceRect: sourceRect,
-        dismissT: 1,
-      );
-      expect(early.reveal, lessThan(1.0));
-      expect(early.reveal, greaterThan(0.7));
-      expect(end.reveal, 0.0);
-      expect(end.rect.width, closeTo(fullRect.width * 0.90, 0.5));
-    });
-
-    test('slidePush 窗口保持全屏尺寸横向平推出屏，无缩放无淡出', () {
-      final mid = cardWindowCloseFrame(
-        style: PageTransitionStyle.slidePush,
-        fullRect: fullRect,
-        sourceRect: sourceRect,
-        dismissT: 0.5,
-      );
-      final end = cardWindowCloseFrame(
-        style: PageTransitionStyle.slidePush,
-        fullRect: fullRect,
-        sourceRect: sourceRect,
-        dismissT: 1,
-      );
-      expect(mid.rect.size, fullRect.size);
-      expect(mid.rect.left, greaterThan(0));
-      expect(mid.reveal, 1.0);
-      expect(mid.radius, 0.0);
-      expect(end.rect.left, closeTo(fullRect.width, 0.5));
-      expect(end.rect.size, fullRect.size);
-    });
-  });
-
-  group('歌词页收拢窗口几何', () {
+  group('歌词页保留原有几何', () {
     test('anchorShrink 收进底部迷你栏胶囊', () {
       final end = lyricCollapseWindowFrame(
-        style: PageTransitionStyle.anchorShrink,
+        style: LyricTransitionStyle.anchorShrink,
         fullRect: fullRect,
         collapseTarget: miniBar,
         progress: 0,
@@ -170,7 +58,7 @@ void main() {
 
     test('proportionalScale 歌词收拢到 0.56 比例窗口', () {
       final end = lyricCollapseWindowFrame(
-        style: PageTransitionStyle.proportionalScale,
+        style: LyricTransitionStyle.proportionalScale,
         fullRect: fullRect,
         collapseTarget: miniBar,
         progress: 0,
@@ -182,7 +70,7 @@ void main() {
 
     test('slidePush 歌词页向右滑出屏幕外', () {
       final end = lyricCollapseWindowFrame(
-        style: PageTransitionStyle.slidePush,
+        style: LyricTransitionStyle.slidePush,
         fullRect: fullRect,
         collapseTarget: miniBar,
         progress: 0,
@@ -194,7 +82,7 @@ void main() {
     });
   });
 
-  test('PageTransitionStyleNotifier 默认等比缩放，持久化并同步全局开关', () async {
+  test('PageTransitionStyleNotifier 默认经典平推，持久化并同步全局开关', () async {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService.forTesting(
       await SharedPreferences.getInstance(),
@@ -203,8 +91,8 @@ void main() {
 
     final notifier = PageTransitionStyleNotifier(storage: () async => storage);
     await Future<void>.delayed(Duration.zero);
-    expect(notifier.value, PageTransitionStyle.proportionalScale);
-    expect(activePageTransitionStyle, PageTransitionStyle.proportionalScale);
+    expect(notifier.value, PageTransitionStyle.slidePush);
+    expect(activePageTransitionStyle, PageTransitionStyle.slidePush);
 
     await notifier.setStyle(PageTransitionStyle.anchorShrink);
     expect(storage.getString('page_transition_style'), 'anchorShrink');
@@ -213,81 +101,101 @@ void main() {
     final reloaded = PageTransitionStyleNotifier(storage: () async => storage);
     await Future<void>.delayed(Duration.zero);
     expect(reloaded.value, PageTransitionStyle.anchorShrink);
+    expect(activeLyricTransitionStyle, LyricTransitionStyle.proportionalScale);
     expect(activePageTransitionStyle, PageTransitionStyle.anchorShrink);
   });
 
-  testWidgets('普通二级页在非手势返回时响应所选预设', (tester) async {
-    Future<void> openAndPop(PageTransitionStyle style) async {
-      activePageTransitionStyle = style;
+  test('更改导航预设后重启，保留升级前的歌词收拢方式', () async {
+    SharedPreferences.setMockInitialValues({
+      'page_transition_style': 'sheetDrop',
+    });
+    final storage = StorageService.forTesting(
+      await SharedPreferences.getInstance(),
+    );
+    final notifier = PageTransitionStyleNotifier(storage: () async => storage);
+    await Future<void>.delayed(Duration.zero);
+    expect(notifier.value, PageTransitionStyle.slidePush);
+    await notifier.setStyle(PageTransitionStyle.anchorShrink);
+    await notifier.setStyle(PageTransitionStyle.slidePush);
+    final reloaded = PageTransitionStyleNotifier(storage: () async => storage);
+    await Future<void>.delayed(Duration.zero);
+    expect(reloaded.value, PageTransitionStyle.slidePush);
+    expect(activeLyricTransitionStyle, LyricTransitionStyle.sheetDrop);
+  });
+
+  for (final card in [false, true]) {
+    testWidgets('默认平推入场与返回同步缩放、四角裁剪、手势取消 card=$card', (tester) async {
+      debugResetCardExpandOrigins();
+      final nav = GlobalKey<NavigatorState>();
+      const base = ValueKey('base');
+      const detail = ValueKey('detail');
+      final frame = find.byKey(const ValueKey('slide-page-window'));
       await tester.pumpWidget(
         CupertinoApp(
-          home: Builder(
-            builder: (context) => CupertinoButton(
-              onPressed: () => Navigator.of(context).push(
-                expandablePage(
-                  const ValueKey('styled-plain-page'),
-                  const ColoredBox(
-                    key: ValueKey('styled-plain-body'),
-                    color: CupertinoColors.black,
-                  ),
-                ).createRoute(context),
-              ),
-              child: const Text('open'),
-            ),
-          ),
+          navigatorKey: nav,
+          home: const ColoredBox(key: base, color: CupertinoColors.white),
         ),
       );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      final page = expandablePage(
+        const ValueKey('route'),
+        const ColoredBox(key: detail, color: CupertinoColors.black),
+        expandRect: card ? const Rect.fromLTWH(25, 160, 340, 58) : null,
+      );
+      final full = tester.getRect(find.byKey(base));
+      unawaited(nav.currentState!.push(page.createRoute(nav.currentContext!)));
       await tester.pump();
-    }
-
-    // 1. 等比缩放：最小比例接近 0.56，且 sx == sy。
-    await openAndPop(PageTransitionStyle.proportionalScale);
-    final proportionalScales = <double>[];
-    for (var i = 0; i < 24; i++) {
-      for (final element
-          in find
-              .ancestor(
-                of: find.byKey(const ValueKey('styled-plain-body')),
-                matching: find.byType(Transform),
-              )
-              .evaluate()) {
-        final m = (element.widget as Transform).transform.storage;
-        if (m[0] < 0.999) {
-          expect(m[5], closeTo(m[0], 0.0001));
-          proportionalScales.add(m[0]);
-          break;
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 85));
+      bool snapshotActive() => tester
+          .widget<SnapshotWidget>(
+            find.descendant(of: frame, matching: find.byType(SnapshotWidget)),
+          )
+          .controller
+          .allowSnapshotting;
+      void checkMotion() {
+        expect(snapshotActive(), isTrue);
+        final front = tester.getRect(find.byKey(detail));
+        final back = tester.getRect(find.byKey(base));
+        expect(front.left, inExclusiveRange(0, full.width));
+        expect(front.width, inExclusiveRange(0.95 * full.width, full.width));
+        expect(back.width, inExclusiveRange(0.93 * full.width, full.width));
+        expect(back.center, offsetMoreOrLessEquals(full.center));
+        final clip = tester.widget<ClipRRect>(frame);
+        final radius = clip.borderRadius.resolve(TextDirection.ltr);
+        for (final corner in [
+          radius.topLeft,
+          radius.topRight,
+          radius.bottomLeft,
+          radius.bottomRight,
+        ]) {
+          expect(corner.x * front.width / full.width, closeTo(36, 0.01));
         }
+        expect(clip.clipBehavior, Clip.antiAlias);
       }
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    expect(proportionalScales, isNotEmpty);
-    expect(
-      proportionalScales.reduce((a, b) => a < b ? a : b),
-      closeTo(0.56, 0.05),
-    );
-    await tester.pumpAndSettle();
 
-    // 2. 经典平推：出现非零 FractionalTranslation.dx，页面不做整体缩小。
-    await openAndPop(PageTransitionStyle.slidePush);
-    var maxSlideDx = 0.0;
-    for (var i = 0; i < 20; i++) {
-      for (final element
-          in find
-              .ancestor(
-                of: find.byKey(const ValueKey('styled-plain-body')),
-                matching: find.byType(FractionalTranslation),
-              )
-              .evaluate()) {
-        final dx = (element.widget as FractionalTranslation).translation.dx;
-        if (dx > maxSlideDx) maxSlideDx = dx;
-      }
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    expect(maxSlideDx, greaterThan(0.3));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
+      checkMotion();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(detail)), full);
+      expect(snapshotActive(), isFalse);
+      expect(tester.widget<ClipRRect>(frame).clipBehavior, Clip.none);
+      final gesture = await tester.startGesture(const Offset(4, 150));
+      await gesture.moveBy(const Offset(100, 0));
+      await tester.pump();
+      checkMotion();
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(detail)), full);
+      expect(snapshotActive(), isFalse);
+      nav.currentState!.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      checkMotion();
+      final backWidth = tester.getRect(find.byKey(base)).width;
+      await tester.pump(const Duration(milliseconds: 70));
+      expect(tester.getRect(find.byKey(base)).width, greaterThan(backWidth));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(base)), full);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

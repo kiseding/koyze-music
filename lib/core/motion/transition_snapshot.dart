@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -22,12 +22,16 @@ class TransitionSnapshot extends StatefulWidget {
   const TransitionSnapshot({
     super.key,
     required this.animations,
+    this.gestureProgress,
     required this.child,
     this.refreshDelay = const Duration(milliseconds: 160),
   });
 
   /// 其中任意一个在播放（forward / reverse）时使用快照。
   final List<Animation<double>> animations;
+
+  /// 自绘侧滑时路由动画仍停在 completed，单独观察拖动和回弹。
+  final ValueListenable<double>? gestureProgress;
   final Widget child;
   final Duration refreshDelay;
 
@@ -44,11 +48,19 @@ class _TransitionSnapshotState extends State<TransitionSnapshot> {
   Timer? _refresh;
   bool _releaseScheduled = false;
 
-  bool get _animating => widget.animations.any(
-    (animation) =>
-        animation.status == AnimationStatus.forward ||
-        animation.status == AnimationStatus.reverse,
-  );
+  bool get _animating =>
+      (widget.gestureProgress?.value ?? 0) > 0 ||
+      widget.animations.any(
+        (animation) =>
+            animation.status == AnimationStatus.forward ||
+            animation.status == AnimationStatus.reverse,
+      );
+
+  void _syncGesture() {
+    if (_animating != _controller.allowSnapshotting || _releaseScheduled) {
+      _sync(AnimationStatus.dismissed);
+    }
+  }
 
   void _sync(AnimationStatus _) {
     if (_animating) {
@@ -79,6 +91,7 @@ class _TransitionSnapshotState extends State<TransitionSnapshot> {
   @override
   void initState() {
     super.initState();
+    widget.gestureProgress?.addListener(_syncGesture);
     for (final animation in widget.animations) {
       animation.addStatusListener(_sync);
     }
@@ -88,7 +101,12 @@ class _TransitionSnapshotState extends State<TransitionSnapshot> {
   @override
   void didUpdateWidget(TransitionSnapshot oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (listEquals(oldWidget.animations, widget.animations)) return;
+    final changed = oldWidget.gestureProgress != widget.gestureProgress;
+    if (changed) {
+      oldWidget.gestureProgress?.removeListener(_syncGesture);
+      widget.gestureProgress?.addListener(_syncGesture);
+    }
+    if (!changed && listEquals(oldWidget.animations, widget.animations)) return;
     for (final animation in oldWidget.animations) {
       animation.removeStatusListener(_sync);
     }
@@ -100,6 +118,7 @@ class _TransitionSnapshotState extends State<TransitionSnapshot> {
 
   @override
   void dispose() {
+    widget.gestureProgress?.removeListener(_syncGesture);
     _refresh?.cancel();
     for (final animation in widget.animations) {
       animation.removeStatusListener(_sync);

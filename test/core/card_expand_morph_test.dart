@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/page_transition_style.dart';
 
 /// 卡片展开转场的行为契约。
 ///
@@ -9,6 +10,9 @@ import 'package:koyze/core/card_expand.dart';
 /// morph，那种测试在重命变量时误报、在真正删掉 morph 时却可能仍然通过。
 /// 这里改为实际构造路由并检查产出。
 void main() {
+  setUp(() => activePageTransitionStyle = PageTransitionStyle.anchorShrink);
+  tearDown(() => activePageTransitionStyle = PageTransitionStyle.defaultStyle);
+
   Widget appWithPage(CustomTransitionPage<Object?> page) {
     return CupertinoApp(
       home: Builder(

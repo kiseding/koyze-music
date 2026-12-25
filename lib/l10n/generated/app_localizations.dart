@@ -290,24 +290,6 @@ abstract class AppLocalizations {
   /// **'Anchor shrink'**
   String get pageTransitionAnchorShrink;
 
-  /// No description provided for @pageTransitionProportionalScale.
-  ///
-  /// In en, this message translates to:
-  /// **'Proportional scale'**
-  String get pageTransitionProportionalScale;
-
-  /// No description provided for @pageTransitionSheetDrop.
-  ///
-  /// In en, this message translates to:
-  /// **'Sheet drop'**
-  String get pageTransitionSheetDrop;
-
-  /// No description provided for @pageTransitionFadeThrough.
-  ///
-  /// In en, this message translates to:
-  /// **'Fade through'**
-  String get pageTransitionFadeThrough;
-
   /// No description provided for @pageTransitionSlidePush.
   ///
   /// In en, this message translates to:
@@ -317,31 +299,13 @@ abstract class AppLocalizations {
   /// No description provided for @pageTransitionAnchorShrinkDesc.
   ///
   /// In en, this message translates to:
-  /// **'Shrink back into the card or mini player bar that opened the page'**
+  /// **'Expand from a card or settings row and shrink back into place'**
   String get pageTransitionAnchorShrinkDesc;
-
-  /// No description provided for @pageTransitionProportionalScaleDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Scale down toward the center while keeping the screen proportions'**
-  String get pageTransitionProportionalScaleDesc;
-
-  /// No description provided for @pageTransitionSheetDropDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Drop downward and shrink like a dismissing sheet'**
-  String get pageTransitionSheetDropDesc;
-
-  /// No description provided for @pageTransitionFadeThroughDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Step back slightly and crossfade smoothly'**
-  String get pageTransitionFadeThroughDesc;
 
   /// No description provided for @pageTransitionSlidePushDesc.
   ///
   /// In en, this message translates to:
-  /// **'Classic iOS horizontal slide-out with parallax'**
+  /// **'Slide in from the right as the previous page scales back'**
   String get pageTransitionSlidePushDesc;
 
   /// No description provided for @miniPlayer.

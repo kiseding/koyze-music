@@ -4,6 +4,43 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/play_pulse_button.dart';
 
 void main() {
+  testWidgets('播放与暂停跟随明暗主题，保留强调色圆底并保障对比度', (tester) async {
+    const black = CupertinoColors.black;
+    const white = CupertinoColors.white;
+    const blue = Color(0xFF007AFF);
+    for (final (brightness, accent, expected) in [
+      (Brightness.light, blue, black),
+      (Brightness.dark, blue, white),
+      (Brightness.dark, const Color(0xFF999999), black),
+      (Brightness.dark, white, black),
+      (Brightness.light, black, white),
+    ]) {
+      for (final playing in [false, true]) {
+        await tester.pumpWidget(
+          CupertinoApp(
+            theme: CupertinoThemeData(
+              brightness: brightness,
+              primaryColor: accent,
+              primaryContrastingColor: accent == white ? black : white,
+            ),
+            home: Center(
+              child: PlayPulseButton(isPlaying: playing, onPressed: () {}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.widget<SFIcon>(find.byType(SFIcon)).color, expected);
+        final circle = tester.widget<DecoratedBox>(
+          find.descendant(
+            of: find.byType(PlayPulseButton),
+            matching: find.byType(DecoratedBox),
+          ),
+        );
+        expect((circle.decoration as BoxDecoration).color, accent);
+      }
+    }
+  });
+
   testWidgets('迷你和全屏播放按钮切换时，播放和暂停图标都在圆心', (tester) async {
     for (final size in [38.0, 64.0]) {
       for (final playing in [false, true, false]) {

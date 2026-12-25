@@ -3019,10 +3019,6 @@ String _landscapeScaleLabel(S s, LandscapeUiScale scale) => switch (scale) {
 String _pageTransitionStyleLabel(S s, PageTransitionStyle style) =>
     switch (style) {
       PageTransitionStyle.anchorShrink => s.pageTransitionAnchorShrink,
-      PageTransitionStyle.proportionalScale =>
-        s.pageTransitionProportionalScale,
-      PageTransitionStyle.sheetDrop => s.pageTransitionSheetDrop,
-      PageTransitionStyle.fadeThrough => s.pageTransitionFadeThrough,
       PageTransitionStyle.slidePush => s.pageTransitionSlidePush,
     };
 
@@ -3036,34 +3032,16 @@ class _PageTransitionPickerDialog extends ConsumerWidget {
     final accent = AppColors.accentOf(context);
     final options = <(PageTransitionStyle, IconData, String, String)>[
       (
-        PageTransitionStyle.anchorShrink,
-        CupertinoIcons.crop,
-        s.pageTransitionAnchorShrink,
-        s.pageTransitionAnchorShrinkDesc,
-      ),
-      (
-        PageTransitionStyle.proportionalScale,
-        CupertinoIcons.zoom_out,
-        s.pageTransitionProportionalScale,
-        s.pageTransitionProportionalScaleDesc,
-      ),
-      (
-        PageTransitionStyle.sheetDrop,
-        CupertinoIcons.arrow_down_to_line,
-        s.pageTransitionSheetDrop,
-        s.pageTransitionSheetDropDesc,
-      ),
-      (
-        PageTransitionStyle.fadeThrough,
-        CupertinoIcons.circle_lefthalf_fill,
-        s.pageTransitionFadeThrough,
-        s.pageTransitionFadeThroughDesc,
-      ),
-      (
         PageTransitionStyle.slidePush,
         CupertinoIcons.arrow_right_square,
         s.pageTransitionSlidePush,
         s.pageTransitionSlidePushDesc,
+      ),
+      (
+        PageTransitionStyle.anchorShrink,
+        CupertinoIcons.crop,
+        s.pageTransitionAnchorShrink,
+        s.pageTransitionAnchorShrinkDesc,
       ),
     ];
     return _SettingsOptionPanel(

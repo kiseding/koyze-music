@@ -266,48 +266,26 @@ void main() {
     expect(tapped, 3);
   });
 
-  testWidgets('当前页那颗的图标和文字用主题色，其余仍是次要色', (tester) async {
-    await pumpBar(tester, onTap: (_) {});
-
-    final context = tester.element(find.byType(RootTabBar));
-    final accent = AppColors.accentOf(context);
-    final idle = AppColors.secondaryText(context);
-
-    // 选中的 0 号：图标与名字都蘸主题色。
-    expect(
-      tester.widget<KoyzeIcon>(findKoyzeIcon(CupertinoIcons.house_fill)).color,
-      accent,
-      reason: '当前 tab 页的图标应该是主题色',
-    );
-    final labels = labelsOf(tester);
-    expect(
-      tester.widget<Text>(find.text(labels[0])).style?.color,
-      accent,
-      reason: '当前 tab 页的名字应该是主题色',
-    );
-
-    // 其余仍是次要色，不能跟着一起染色。
-    expect(
-      tester.widget<KoyzeIcon>(findKoyzeIcon(CupertinoIcons.chart_bar)).color,
-      idle,
-    );
-    expect(
-      tester.widget<KoyzeIcon>(findKoyzeIcon(CupertinoIcons.gear)).color,
-      idle,
-    );
-
-    // 换到别的 tab，颜色跟着走。
-    await pumpBar(tester, onTap: (_) {}, selected: 1);
-    expect(
-      tester
-          .widget<KoyzeIcon>(findKoyzeIcon(CupertinoIcons.chart_bar_fill))
-          .color,
-      accent,
-    );
-    expect(
-      tester.widget<KoyzeIcon>(findKoyzeIcon(CupertinoIcons.house)).color,
-      idle,
-    );
+  testWidgets('切换主题和选中项时，未选中图标反色，选中图文保留强调色', (tester) async {
+    for (final (theme, foreground) in [
+      (AppTheme.darkTheme(), CupertinoColors.white),
+      (AppTheme.lightTheme(), CupertinoColors.black),
+    ]) {
+      for (final selected in [0, 1]) {
+        await pumpBar(tester, onTap: (_) {}, theme: theme, selected: selected);
+        final labels = labelsOf(tester);
+        for (var i = 0; i < labels.length; i++) {
+          final icon = tester.widget<KoyzeIcon>(
+            find.descendant(of: tabFinder(i), matching: find.byType(KoyzeIcon)),
+          );
+          expect(icon.color, i == selected ? theme.primaryColor : foreground);
+        }
+        expect(
+          tester.widget<Text>(find.text(labels[selected])).style?.color,
+          theme.primaryColor,
+        );
+      }
+    }
   });
 
   testWidgets('深色选中胶囊默认有半透明的主题深色底，随滑杆变实', (tester) async {

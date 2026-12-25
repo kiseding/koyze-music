@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/page_transition_style.dart';
 import 'package:koyze/core/theme/glass_config.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
 import 'package:koyze/core/widgets/liquid_glass_filter.dart';
@@ -24,6 +25,9 @@ import 'package:koyze/core/widgets/liquid_glass_filter.dart';
 ///
 /// 本文件分别钉住这三条。
 void main() {
+  setUp(() => activePageTransitionStyle = PageTransitionStyle.anchorShrink);
+  tearDown(() => activePageTransitionStyle = PageTransitionStyle.defaultStyle);
+
   final transitionWindow = find.byKey(const ValueKey('card-reveal-window'));
 
   List<Rect> transitionWindows() {
@@ -138,81 +142,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('展开时窗口之外必须有不透明底色，不能露出下层页面', (tester) async {
+  testWidgets('卡片展开和收回时可见的底页同步缩放', (tester) async {
     debugResetCardExpandOrigins();
-    await pushExpandable(
-      tester,
+    const base = ValueKey('card-depth-base');
+    await pushExpandable(tester,
       pageKey: const ValueKey('backdrop-probe'),
       sourceRect: const Rect.fromLTWH(16, 300, 380, 150),
+      backdrop: const ColoredBox(key: base, color: CupertinoColors.white),
     );
-
-    // 取动画中段（约 40%）：这时窗口还远没长满，窗口外一定要有东西挡着。
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-
-    final windows = transitionWindows();
-    expect(windows, isNotEmpty, reason: '中段应该有转场窗口');
-    final window = windows.first;
-
-    // 找一个明确在窗口之外、又在屏幕之内的点。
-    final screenHeight =
-        tester.view.physicalSize.height / tester.view.devicePixelRatio;
-    final screenWidth =
-        tester.view.physicalSize.width / tester.view.devicePixelRatio;
-    expect(
-      window.bottom,
-      lessThan(screenHeight - 8),
-      reason: '中段窗口应该还没长到屏幕底部，否则这条断言测不到东西',
-    );
-
-    // 判定「窗口之外有没有东西挡着」。
-    //
-    // 必须在**转场层内部**找，不能扫整棵树：测试脚手架的 Scaffold
-    // 自己就有一层 800x600@0,0 的背景，扫全树会把它当成兜底底色。
-    //
-    // 转场层里可能出现尺寸等于整屏的 ColoredBox 有两种来路：
-    //   · 兜底底色 —— 铺在窗口之下，起点在整屏原点
-    //   · 窗口内部那层背景被 OverflowBox/Transform 放大回整屏
-    //     —— 尺寸也是整屏，但**位置跟着窗口走**（旧实现实测 @4.7,68.9）
-    // 所以既要限定在转场层内，又要同时要求起点在原点。
-    final expandLayer = find.ancestor(
-      of: transitionWindow,
-      matching: find.byType(Stack),
-    );
-    final scopedBoxes = <Element>{
-      for (final stack in expandLayer.evaluate())
-        ...find
-            .descendant(
-              of: find.byWidget(stack.widget),
-              matching: find.byType(ColoredBox),
-            )
-            .evaluate(),
-    };
-    final fullScreenBackdrops = <Rect>[];
-    for (final element in scopedBoxes) {
-      final box = element.renderObject as RenderBox?;
-      if (box == null || !box.hasSize) continue;
-      final size = box.size;
-      if (size.width < screenWidth - 1) continue;
-      if (size.height < screenHeight - 1) continue;
-      final origin = box.localToGlobal(Offset.zero);
-      // 兜底底色固定在整屏原点；窗口内部的放大会带偏移。
-      if (origin.dx.abs() > 1 || origin.dy.abs() > 1) continue;
-      fullScreenBackdrops.add(origin & size);
-    }
-    expect(
-      fullScreenBackdrops,
-      isNotEmpty,
-      reason:
-          '中段（窗口 ${window.width.toStringAsFixed(0)}x'
-          '${window.height.toStringAsFixed(0)}，还没长满整屏 '
-          '${screenWidth.toStringAsFixed(0)}x${screenHeight.toStringAsFixed(0)}）'
-          '时，转场层里没有任何**铺满整屏且贴着原点**的底色：'
-          '窗口之外直接透明，首页会一直盖在详情页上'
-          '（现场症状：搜索框/功能卡片/迷你条在详情页铺满后仍然可见，'
-          '录屏 f684~f696 里搜索区与首页的像素差只有 0.6）。',
-    );
+    double width() => tester.getRect(find.byKey(base)).width;
+    final full = width();
+    await tester.pump(const Duration(milliseconds: 80));
+    final middle = width();
+    expect(middle, lessThan(full));
+    await tester.pumpAndSettle();
+    final covered = width();
+    expect(covered, lessThan(middle));
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    expect(width(), inExclusiveRange(covered, full));
+    await tester.pumpAndSettle();
+    expect(width(), full);
   });
 
   testWidgets('收拢时内容顶对齐，窗口变矮不会把顶栏裁掉', (tester) async {
@@ -270,7 +221,7 @@ void main() {
           builder: (context, color, _) => SizedBox(
             width: double.infinity,
             height: 90,
-            child: ColoredBox(color: color),
+            child: ColoredBox(key: const ValueKey('glass-tab-probe'), color: color),
           ),
         ),
       ),
@@ -292,7 +243,9 @@ void main() {
 
     final window = transitionWindows().single;
     final overlap = Offset(300, window.top.ceilToDouble() + 3);
-    const outside = Offset(795, 75);
+    // 下层同步缩小，采样点取自真实栏内、收拢窗口外。
+    final bar = tester.getRect(find.byKey(const ValueKey('glass-tab-probe')));
+    final outside = Offset(bar.right - 15, bar.center.dy);
     expect(window.contains(overlap), isTrue);
     expect(window.contains(outside), isFalse);
     expect(

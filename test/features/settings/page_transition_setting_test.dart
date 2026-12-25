@@ -11,7 +11,7 @@ import 'package:koyze/features/settings/presentation/settings_provider.dart';
 import 'package:koyze/features/settings/presentation/settings_screen.dart';
 
 void main() {
-  testWidgets('外观里默认显示等比缩放，可在五种转场中切换并持久化', (tester) async {
+  testWidgets('外观默认经典平推，仅提供经典平推和锚点缩回，选择可持久化', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -50,20 +50,16 @@ void main() {
     final rowTitle = find.text('Page transition');
     await tester.scrollUntilVisible(rowTitle, 200);
     await tester.pumpAndSettle();
-    expect(find.text('Proportional scale'), findsOneWidget);
+    expect(find.text('Classic slide'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(rowTitle);
     await tester.pumpAndSettle();
 
-    for (final label in [
-      'Anchor shrink',
-      'Proportional scale',
-      'Sheet drop',
-      'Fade through',
-      'Classic slide',
-    ]) {
-      expect(find.text(label), findsWidgets);
+    expect(find.text('Classic slide'), findsWidgets);
+    expect(find.text('Anchor shrink'), findsOneWidget);
+    for (final label in ['Proportional scale', 'Sheet drop', 'Fade through']) {
+      expect(find.text(label), findsNothing);
     }
     expect(find.textContaining('previous version'), findsNothing);
     expect(tester.takeException(), isNull);

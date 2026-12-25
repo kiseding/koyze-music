@@ -13,14 +13,7 @@ import 'motion/transition_snapshot.dart';
 import 'page_transition_style.dart';
 import '../core/logging/app_log.dart';
 
-/// 卡片"长成"全屏页的展开转场。
-///
-/// 点击卡片时先调用 [captureCardExpandRect] 记录卡片的屏幕矩形，
-/// 再 push 二级页；路由的 pageBuilder 通过 [consumeCardExpandRect]
-/// 一次性消费该矩形，transitionsBuilder 据此做「窗口从卡片矩形 lerp
-/// 到全屏，卡片界面元素跟着窗口一起移动；宽度跟着走，高度保持比例」的过渡。
-/// 弹窗里的卡片只用于展开，返回时弹窗已关闭，整页向右滑出。
-/// 没有源矩形的入口默认横向滑入、滑出。
+/// 经典平推与卡片展开共用路由，仅锚点模式消费入口几何和快照。
 typedef _ExpandOrigin = ({Rect rect, bool fromPopup, BorderRadius? radius});
 
 _ExpandOrigin? _pendingOrigin;
@@ -123,7 +116,6 @@ void debugResetCardExpandOrigins() {
     image.dispose();
   }
   _expandSnapshotByPage.clear();
-  _activeTransparentExpandRoutes = 0;
 }
 
 /// 当前返回转场的真实落点，从收拢开始隐藏，到转场结束恢复。
@@ -188,7 +180,10 @@ Rect? _anchorRect(BuildContext context) {
   if (box is! RenderBox || !box.attached || !box.hasSize || box.size.isEmpty) {
     return null;
   }
-  final center = box.localToGlobal(box.size.center(Offset.zero));
+  final localCenter = box.size.center(Offset.zero);
+  final depth = context.findAncestorStateOfType<_PageDepthState>();
+  final center =
+      depth?.centerOf(box, localCenter) ?? box.localToGlobal(localCenter);
   if (!center.isFinite) return null;
   return Rect.fromCenter(
     center: center,
@@ -223,7 +218,11 @@ Future<void> captureCardExpandOrigin(BuildContext context) async {
   captureCardExpandRect(context);
   final captureGeneration = _cardExpandCaptureGeneration;
   final boundary = context.findRenderObject();
-  if (_pendingOrigin == null || boundary is! RenderRepaintBoundary) return;
+  if (activePageTransitionStyle == PageTransitionStyle.slidePush ||
+      _pendingOrigin == null ||
+      boundary is! RenderRepaintBoundary) {
+    return;
+  }
   try {
     // 按设备像素密度截图（封顶 2x），否则收拢成卡片后快照被插值放大、
     // 文字发虚。
@@ -284,10 +283,6 @@ bool edgeDragActive = false;
 /// 否则 Navigator 反向动画会把已收拢的卡片先弹回全屏再关闭。
 bool cardDismissLocked = false;
 
-/// 活跃的透明路由计数（卡片展开 / 整页右滑）。大于 0 时抑制下层普通页的
-/// 横向视差偏移，确保卡片展开与收拢的屏幕坐标与落点严丝合缝。
-int _activeTransparentExpandRoutes = 0;
-
 /// 单条可展开路由的关闭会话。叠在透明卡片页上的设置页必须各用各的，
 /// 不能写进上面的全局 notifier。
 class _CardDismissSession {
@@ -304,9 +299,6 @@ class _CardDismissSession {
   Animation<double>? _curvedParent;
   bool? _curvedExpanding;
   CurvedAnimation? _curved;
-
-  Animation<double>? _secondaryParent;
-  CurvedAnimation? _secondaryCurved;
 
   CurvedAnimation curvedFor(
     Animation<double> parent, {
@@ -329,27 +321,11 @@ class _CardDismissSession {
     );
   }
 
-  CurvedAnimation secondaryCurvedFor(Animation<double> parent) {
-    if (identical(_secondaryParent, parent) && _secondaryCurved != null) {
-      return _secondaryCurved!;
-    }
-    _secondaryCurved?.dispose();
-    _secondaryParent = parent;
-    return _secondaryCurved = CurvedAnimation(
-      parent: parent,
-      curve: MotionCurve.iosSpring,
-      reverseCurve: MotionCurve.easeOut,
-    );
-  }
-
   void dispose() {
     _curved?.dispose();
     _curved = null;
     _curvedParent = null;
     _curvedExpanding = null;
-    _secondaryCurved?.dispose();
-    _secondaryCurved = null;
-    _secondaryParent = null;
     progress.dispose();
     offset.dispose();
     landing.dispose();
@@ -371,7 +347,7 @@ class _CardDismissScope extends InheritedWidget {
       oldWidget.session != session;
 }
 
-/// 二级页统一转场：有卡片矩形时从卡片展开，否则从右侧滑入。
+/// 二级页统一转场：经典平推，或在锚点模式下从来源展开。
 /// 页面级动画只允许出现在 PlayerScreen 内部，由 player_expand_test
 /// 文本守卫校验，因此这里不使用标准 Transition 封装组件。
 CustomTransitionPage<Object?> expandablePage(
@@ -386,7 +362,9 @@ CustomTransitionPage<Object?> expandablePage(
   // 祖先页在改栈时也会重跑 pageBuilder，它们只认自己记住的那一份。
   final firstBuild = _expandPageSeen.add(pageKey);
   final _ExpandOrigin? origin;
-  if (expandFromCard) {
+  if (expandFromCard &&
+      (!firstBuild ||
+          activePageTransitionStyle == PageTransitionStyle.anchorShrink)) {
     origin = firstBuild
         ? _adoptExpandOrigin(pageKey, expandRect)
         : _originByPage[pageKey];
@@ -451,11 +429,8 @@ CustomTransitionPage<Object?> expandablePage(
             curve: expanding ? Curves.easeOutCubic : MotionCurve.iosSpring,
             reverseCurve: expanding ? Curves.linear : MotionCurve.easeOut,
           );
-      final secondaryCurved = session?.secondaryCurvedFor(secondaryAnimation);
-      late final Widget transition;
+      final Widget transition;
       if (expanding) {
-        // 有源卡片矩形时必须走矩形 morph。fullWidthSwipe 只影响返回手势
-        // 范围，不能改成整页中心缩放——快捷卡半宽时那种缩放就是均匀放大。
         transition = _CardRevealTransition(
           animation: curved,
           sourceGlobalRect: sourceRect,
@@ -465,107 +440,17 @@ CustomTransitionPage<Object?> expandablePage(
           returnSourceKey: _expandSourceByPage[pageKey],
           child: child,
         );
-      } else if (fullWidthSwipe) {
-        transition = AnimatedBuilder(
-          animation: Listenable.merge([
-            curved,
-            dismissOffset,
-            dismissProgress,
-            if (session != null) session.landing,
-          ]),
-          child: _pageSnapshot(animation, child),
-          builder: (context, child) {
-            final width = MediaQuery.sizeOf(context).width;
-            final current = _CardDismissScope.maybeOf(context);
-            final gestureDriven =
-                (current?.dragActive ?? edgeDragActive) ||
-                (current?.locked ?? cardDismissLocked) ||
-                (current?.offset ?? dismissOffset).value > 0;
-            if (activePageTransitionStyle != PageTransitionStyle.anchorShrink &&
-                (gestureDriven ||
-                    animation.status == AnimationStatus.reverse)) {
-              final dismissT = gestureDriven
-                  ? (current?.offset ?? dismissOffset).value / width
-                  : 1 - curved.value;
-              return _buildStyledOrdinaryClose(
-                context,
-                child!,
-                dismissT,
-                tracking: gestureDriven ? current : null,
-              );
-            }
-            final dx = gestureDriven
-                ? (current?.offset ?? dismissOffset).value
-                : width * (1 - curved.value);
-            final t = gestureDriven
-                ? (current?.progress ?? dismissProgress).value.clamp(0.0, 1.0)
-                : (1 - curved.value).clamp(0.0, 1.0);
-            // 静止全屏态直接输出子页，避免常驻整屏 blurRadius: 28 投影与圆角裁剪。
-            if (!gestureDriven && t <= 0.0001 && dx.abs() <= 0.0001) {
-              return child!;
-            }
-            final scale = 1 - 0.10 * t;
-            return Transform.translate(
-              offset: Offset(dx, 12 * t),
-              child: Transform.scale(
-                scale: scale,
-                alignment: gestureDriven
-                    ? Alignment.centerLeft
-                    : Alignment.center,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(kClosingCornerRadius),
-                  child: child,
-                ),
-              ),
-            );
-          },
-        );
       } else {
-        // 普通二级页：iOS 风格横向滑入/滑出，带左缘细边界层次与底层轻量视差，
-        // 不叠全屏暗角遮罩，落稳全屏态零额外投影绘制。
         transition = AnimatedBuilder(
-          animation: Listenable.merge([
-            curved,
-            dismissProgress,
-            dismissOffset,
-            if (secondaryCurved != null) secondaryCurved,
-          ]),
-          child: _pageSnapshot(animation, child),
+          animation: Listenable.merge([curved, dismissProgress, dismissOffset]),
+          child: _pageSnapshot(animation, child, dismissProgress),
           builder: (context, child) {
-            final current = _CardDismissScope.maybeOf(context);
-            final gestureDriven =
-                (current?.dragActive ?? edgeDragActive) ||
-                (current?.locked ?? cardDismissLocked) ||
-                (current?.offset ?? dismissOffset).value > 0;
-            if (gestureDriven) return child!;
-            final t = curved.value.clamp(0.0, 1.0);
-            final sec =
-                _activeTransparentExpandRoutes == 0 && secondaryCurved != null
-                ? secondaryCurved.value.clamp(0.0, 1.0)
-                : 0.0;
-            if (activePageTransitionStyle != PageTransitionStyle.anchorShrink &&
-                animation.status == AnimationStatus.reverse) {
-              return _buildStyledOrdinaryClose(context, child!, 1 - t);
-            }
-            final inFlight = t > 0.0001 && t < 0.9999;
-            final Widget content = inFlight
-                ? _buildSlideEdgeChrome(
-                    context,
-                    edgeAlpha:
-                        (t * 2.2).clamp(0.0, 1.0) *
-                        ((1 - t) * 4.0).clamp(0.0, 1.0),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(kClosingCornerRadius),
-                      child: child!,
-                    ),
-                  )
-                : child!;
-            final dx = (1 - t) - 0.18 * sec;
-            if (dx.abs() <= 0.0001) return content;
-            return FractionalTranslation(
-              translation: Offset(dx, 0),
-              child: content,
-            );
+            final dragging = session?.dragActive ?? edgeDragActive;
+            final locked = session?.locked ?? cardDismissLocked;
+            final t = dragging || locked || dismissProgress.value > 0
+                ? dismissProgress.value
+                : 1 - curved.value;
+            return _slideSurface(context, t.clamp(0.0, 1.0), child!);
           },
         );
       }
@@ -586,129 +471,97 @@ CustomTransitionPage<Object?> expandablePage(
   );
 }
 
-/// 关闭页面时的固定圆角（36px）。
-const double kClosingCornerRadius = 36.0;
+const double kClosingCornerRadius = kTransitionClosingRadius;
 
-/// 无来源矩形时，非锚点预设由返回按钮与右滑手势共用。
-Widget _buildStyledOrdinaryClose(
-  BuildContext context,
-  Widget child,
-  double dismissT, {
-  _CardDismissSession? tracking,
-}) {
-  final style = activePageTransitionStyle;
-  // 缩放本身会把左缘推向中心。只补偿拖动期间的水平误差，松手后归零。
-  Widget follow(double scale, Widget page) {
-    if (tracking == null) return page;
-    final left = MediaQuery.sizeOf(context).width * (1 - scale) / 2;
-    final dx = tracking.releaseDx ?? tracking.offset.value;
-    return Transform.translate(
-      offset: Offset((dx - left) * (1 - tracking.landing.value), 0),
-      child: page,
-    );
-  }
-
-  final t = dismissT.clamp(0.0, 1.0);
-  if (t <= 0.0001) return child;
-  switch (style) {
-    case PageTransitionStyle.anchorShrink:
-      return child;
-    case PageTransitionStyle.proportionalScale:
-      // 以右缘为缩放轴，不能再叠加整段水平位移。松手从当前帧淡出。
-      final swipe = tracking != null || edgeDragActive;
-      final swipeProgress = tracking?.progress.value ?? t;
-      final landing = tracking?.landing.value ?? 0.0;
-      final scale = swipe
-          ? proportionalSwipeScale(swipeProgress)
-          : ui.lerpDouble(1.0, kProportionalClosingMinScale, t)!;
-      return Opacity(
-        opacity: swipe ? 1.0 - landing : ((1 - t) / 0.50).clamp(0.0, 1.0),
-        child: Transform.scale(
-          scale: scale,
-          alignment: swipe ? Alignment.centerRight : Alignment.center,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(kClosingCornerRadius),
-            child: child,
-          ),
-        ),
-      );
-    case PageTransitionStyle.sheetDrop:
-      final height = MediaQuery.sizeOf(context).height;
-      final scale = ui.lerpDouble(1.0, 0.90, t)!;
-      return follow(
-        scale,
-        Opacity(
-          opacity: ((1 - t) / 0.45).clamp(0.0, 1.0),
-          child: Transform.translate(
-            offset: Offset(0, height * 0.52 * Curves.easeInCubic.transform(t)),
-            child: Transform.scale(
-              scale: scale,
-              alignment: Alignment.topCenter,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(
-                  ui.lerpDouble(0.0, kClosingCornerRadius, t)!,
+/// 位移以左边缘为准，保证手指移动距离和页面位移相同。
+Widget _slideSurface(BuildContext context, double t, Widget child) {
+  final scale = 1 - 0.045 * t;
+  // 在缩放前补偿圆角，绘制出来的半径始终是 36 个逻辑像素。
+  final radius = t == 0
+      ? BorderRadius.zero
+      : BorderRadius.circular(kClosingCornerRadius / scale);
+  final shadow = (t * 8).clamp(0.0, 1.0) * (1 - t);
+  return FractionalTranslation(
+    translation: Offset(t, 0),
+    child: Transform.scale(
+      alignment: Alignment.centerLeft,
+      scale: scale,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            if (shadow > 0)
+              BoxShadow(
+                color: CupertinoColors.black.withValues(
+                  alpha: (AppColors.isDark(context) ? 0.28 : 0.12) * shadow,
                 ),
-                child: child,
+                blurRadius: 18,
+                offset: const Offset(-4, 0),
               ),
-            ),
-          ),
+          ],
         ),
-      );
-    case PageTransitionStyle.fadeThrough:
-      final scale = ui.lerpDouble(1.0, 0.90, Curves.easeOut.transform(t))!;
-      return follow(
-        scale,
-        Opacity(
-          opacity: ((1 - t) / 0.85).clamp(0.0, 1.0),
-          child: Transform.scale(
-            scale: scale,
-            alignment: Alignment.center,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(ui.lerpDouble(0.0, 24.0, t)!),
-              child: child,
-            ),
-          ),
+        child: ClipRRect(
+          key: const ValueKey('slide-page-window'),
+          borderRadius: radius,
+          clipBehavior: t == 0 ? Clip.none : Clip.antiAlias,
+          child: child,
         ),
-      );
-    case PageTransitionStyle.slidePush:
-      // 普通页 reverseCurve 已是 easeOut，直接用 dismissT 横向平推出屏。
-      return FractionalTranslation(translation: Offset(t, 0), child: child);
-  }
+      ),
+    ),
+  );
 }
 
-/// 横向滑入/右滑返回时的左缘物理层次：极轻侧向投影，不改变子页面几何坐标。
-Widget _buildSlideEdgeChrome(
-  BuildContext context, {
-  required double edgeAlpha,
-  required Widget child,
-}) {
-  if (edgeAlpha <= 0.001) return child;
-  final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-  return DecoratedBox(
-    decoration: BoxDecoration(
-      boxShadow: [
-        BoxShadow(
-          color: CupertinoColors.black.withValues(
-            alpha: (isDark ? 0.28 : 0.12) * edgeAlpha,
-          ),
-          blurRadius: 18,
-          offset: const Offset(-4, 0),
+/// 被覆盖的路由只做景深缩放。测量返回落点时跳过这层临时变换。
+class _PageDepth extends StatefulWidget {
+  const _PageDepth({required this.progress, required this.child});
+  final double progress;
+  final Widget child;
+
+  @override
+  State<_PageDepth> createState() => _PageDepthState();
+}
+
+class _PageDepthState extends State<_PageDepth> {
+  final _surface = GlobalKey();
+
+  Offset centerOf(RenderBox box, Offset center) {
+    final inner = _surface.currentContext?.findRenderObject();
+    final outer = context.findRenderObject();
+    if (inner is! RenderBox || outer is! RenderBox || !outer.hasSize) {
+      return box.localToGlobal(center);
+    }
+    return outer.localToGlobal(box.localToGlobal(center, ancestor: inner));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final depth = widget.progress;
+    return ColoredBox(
+      color: AppColors.scaffold(context),
+      child: Transform.scale(
+        scale: 1 - 0.06 * depth,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(kClosingCornerRadius * depth),
+          child: RepaintBoundary(key: _surface, child: widget.child),
         ),
-      ],
-    ),
-    child: child,
-  );
+      ),
+    );
+  }
 }
 
 /// 转场期间用位图代替实时页面。
 ///
 /// 位移每帧都在变，实时页面就要跟着整页重画：列表文字、封面、顶栏磨砂
 /// 全在里面。换成位图后每帧只剩一次贴图，页面多复杂都一样快。
-Widget _pageSnapshot(Animation<double> animation, Widget child) =>
-    TransitionSnapshot(
-      animations: <Animation<double>>[animation],
-      child: child,
-    );
+Widget _pageSnapshot(
+  Animation<double> animation,
+  Widget child,
+  ValueNotifier<double> gestureProgress,
+) => TransitionSnapshot(
+  animations: <Animation<double>>[animation],
+  gestureProgress: gestureProgress,
+  child: child,
+);
 
 class _CardExpandPage extends CustomTransitionPage<Object?> {
   const _CardExpandPage({
@@ -741,15 +594,43 @@ class _CardExpandRoute extends PageRoute<Object?> {
   GlobalKey? _hiddenSource;
   bool _visibilityUpdateQueued = false;
 
-  bool _countedTransparent = false;
+  // 由上层路由提供下层动效，根页面和多级子页面都能跟随同一次手势。
+  @override
+  DelegatedTransitionBuilder get delegatedTransition => _background;
+
+  Widget? _background(
+    BuildContext context,
+    Animation<double> primary,
+    Animation<double> secondary,
+    bool allowSnapshotting,
+    Widget? child,
+  ) {
+    if (child == null) return null;
+    final expanding = _originByPage.containsKey(_page.key);
+    final parent = animation!;
+    final curved = session.curvedFor(
+      expanding ? parent : TransitionStart.of(parent),
+      expanding: expanding,
+    );
+    return AnimatedBuilder(
+      animation: Listenable.merge([curved, session.progress, session.landing]),
+      child: child,
+      builder: (context, child) {
+        final t = session.progress.value;
+        // Hero 预布局临时将上层动画设为 1，底页须保持原尺寸。
+        final depth = offstage
+            ? 0.0
+            : session.locked || session.dragActive || t > 0
+            ? 1 - t
+            : curved.value;
+        return _PageDepth(progress: depth.clamp(0.0, 1.0), child: child!);
+      },
+    );
+  }
 
   @override
   void install() {
     super.install();
-    if (!_page.opaque) {
-      _countedTransparent = true;
-      _activeTransparentExpandRoutes++;
-    }
     animation!.addStatusListener(_handleAnimationStatus);
     session.progress.addListener(_syncSourceVisibility);
     session.offset.addListener(_syncSourceVisibility);
@@ -776,11 +657,7 @@ class _CardExpandRoute extends PageRoute<Object?> {
         (status == AnimationStatus.completed &&
             (session.progress.value > 0 || session.offset.value > 0));
     // 先确定由哪一层绘制，再同步切换源行；无快照时由详情窗口画到最后。
-    final source =
-        returning &&
-            activePageTransitionStyle == PageTransitionStyle.anchorShrink
-        ? _page.returnSourceKey
-        : null;
+    final source = returning ? _page.returnSourceKey : null;
     if (source == _hiddenSource) return;
     _restoreSource();
     if (source == null) return;
@@ -894,12 +771,7 @@ class _CardExpandRoute extends PageRoute<Object?> {
   @override
   void dispose() {
     final key = _page.key;
-    if (_countedTransparent) {
-      _countedTransparent = false;
-      if (_activeTransparentExpandRoutes > 0) {
-        _activeTransparentExpandRoutes--;
-      }
-    }
+
     animation?.removeStatusListener(_handleAnimationStatus);
     session.progress.removeListener(_syncSourceVisibility);
     session.offset.removeListener(_syncSourceVisibility);
@@ -967,7 +839,7 @@ class EdgeSwipeDismiss extends StatefulWidget {
 class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
     with SingleTickerProviderStateMixin {
   double _drag = 0;
-  double? _scaleTravel;
+
   // 形态进度（0..1，1 = 完全收拢成卡片）：与位移_独立，
   // 松手收拢时页面一边滑回原位一边持续收拢成卡片，绝不先放大再退出。
   double _morph = 0;
@@ -1190,34 +1062,10 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
     final route = ModalRoute.of(context);
     final opaqueRoute = route?.opaque ?? true;
     final ios = defaultTargetPlatform == TargetPlatform.iOS;
-    // 透明路由（卡片展开/播放器）必须只走内层矩形 morph 一套进度，
-    // 避免外层 translate/scale 与内层裁剪互相打架。
-    final cardMorph = !opaqueRoute;
-    final page = cardMorph
+    // expandablePage 自行驱动页面快照，播放器等透明路由也有自己的动效。
+    final page = _session != null || !opaqueRoute
         ? widget.child
-        : activePageTransitionStyle != PageTransitionStyle.anchorShrink
-        ? _buildStyledOrdinaryClose(
-            context,
-            widget.child,
-            width > 0 ? _drag / width : 0.0,
-            tracking: _session,
-          )
-        : Transform.translate(
-            offset: Offset(_drag, 0),
-            child: _drag > 0.5
-                ? _buildSlideEdgeChrome(
-                    context,
-                    edgeAlpha: (1 - (_drag / (width > 0 ? width : 1))).clamp(
-                      0.0,
-                      1.0,
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(kClosingCornerRadius),
-                      child: widget.child,
-                    ),
-                  )
-                : widget.child,
-          );
+        : _slideSurface(context, _morph, widget.child);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1240,19 +1088,7 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
                 return;
               }
               _settleController.stop();
-              // 整页手势可能从屏幕中间开始，按触点实际剩余行程换算。
-              // 取消动画中再次按下时沿用原行程，避免尺寸跳变。
-              if (_drag == 0) {
-                _scaleTravel = null;
-                if (_session != null &&
-                    widget.progress == null &&
-                    activePageTransitionStyle ==
-                        PageTransitionStyle.proportionalScale) {
-                  final travel =
-                      (context.size?.width ?? width) - details.localPosition.dx;
-                  if (travel > 0) _scaleTravel = travel;
-                }
-              }
+
               _setDragActive(true);
               _setUnderlyingPainted(true);
             },
@@ -1266,7 +1102,7 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
               if (max <= 0) return;
               setState(() {
                 _drag = (_drag + details.delta.dx).clamp(0.0, max);
-                _morph = (_drag / (_scaleTravel ?? max)).clamp(0.0, 1.0);
+                _morph = (_drag / max).clamp(0.0, 1.0);
               });
               _syncProgress();
             },
@@ -1281,13 +1117,7 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
                 // 反向动画，路由关闭不再回弹——普通页不能先回原位再播一遍
                 // 滑出，那会看到页面"弹回去又飞走"。
                 _settleTo(
-                  // 等比缩放已把页面锚定在右缘。松手后只完成缩小/淡出，
-                  // 不再把页面继续推到屏外，避免随后路由退场看起来折返。
-                  targetDrag:
-                      activePageTransitionStyle ==
-                          PageTransitionStyle.proportionalScale
-                      ? _drag
-                      : width,
+                  targetDrag: width,
                   targetMorph: 1,
                   duration: MotionDuration.normal,
                   velocityPx: velocity,
@@ -1445,7 +1275,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
         dismissOffset,
         if (session != null) session.landing,
       ]),
-      child: RepaintBoundary(child: widget.child),
+      child: _pageSnapshot(widget.animation, widget.child, dismissProgress),
       builder: (context, child) {
         final current = _CardDismissScope.maybeOf(context);
         final progress = current?.progress ?? dismissProgress;
@@ -1458,10 +1288,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             progress.value > 0 ||
             widget.animation.status == AnimationStatus.reverse;
         final key = widget.returnSourceKey;
-        final track =
-            dismissing &&
-            key != null &&
-            activePageTransitionStyle == PageTransitionStyle.anchorShrink;
+        final track = dismissing && key != null;
         final live = track ? _liveAnchor(key) : null;
         // 横屏侧栏里的 Navigator 有自己的坐标系；返回时重新换算两角。
         final global = live?.rect ?? widget.sourceGlobalRect;
@@ -1480,11 +1307,6 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
         final fingerDx = current?.releaseDx ?? offset.value;
         final double t;
         final Rect currentRect;
-        final customExit =
-            dismissing &&
-            !sliding &&
-            activePageTransitionStyle != PageTransitionStyle.anchorShrink;
-        TransitionWindowFrame? closeFrame;
         if (sliding) {
           t = 0;
           final dx = gestureDriven
@@ -1492,43 +1314,6 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
               : targetSize.width *
                     (1 - MotionCurve.easeOut.transform(widget.animation.value));
           currentRect = targetRect.shift(Offset(dx, 0));
-        } else if (customExit) {
-          t = gestureDriven
-              ? progress.value.clamp(0.0, 1.0)
-              : (1 - widget.animation.value).clamp(0.0, 1.0);
-          if (t >= 0.999 && (!gestureDriven || landing >= 1)) {
-            return const SizedBox.shrink();
-          }
-          closeFrame = cardWindowCloseFrame(
-            style: activePageTransitionStyle,
-            fullRect: targetRect,
-            sourceRect: sourceRect,
-            dismissT: t,
-          );
-          final frame = closeFrame.rect;
-          if (!gestureDriven) {
-            currentRect = frame;
-          } else if (activePageTransitionStyle ==
-              PageTransitionStyle.proportionalScale) {
-            final scale = proportionalSwipeScale(t);
-            currentRect = Alignment.centerRight.inscribe(
-              targetSize * scale,
-              targetRect,
-            );
-            closeFrame = (
-              rect: currentRect,
-              reveal: 1.0 - landing,
-              radius: closeFrame.radius,
-            );
-          } else if (activePageTransitionStyle ==
-              PageTransitionStyle.slidePush) {
-            // 手势的位移已是线性的，不能再叠加一次 easeOut。
-            currentRect = targetRect.shift(Offset(offset.value, 0));
-          } else {
-            currentRect = frame.shift(
-              Offset((fingerDx - frame.left) * (1 - landing), 0),
-            );
-          }
         } else if (gestureDriven && current != null) {
           // 左缘跟手，纵向位置和尺寸随拖动向锚点靠拢。按住时保留正文，
           // 松手后从同一个矩形继续，取消时沿原轨迹展开。
@@ -1559,17 +1344,11 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             (currentRect.top - sourceRect.top).abs() <= landingTolerance &&
             (currentRect.right - sourceRect.right).abs() <= landingTolerance &&
             (currentRect.bottom - sourceRect.bottom).abs() <= landingTolerance;
-        if (dismissing &&
-            !sliding &&
-            !customExit &&
-            handoffReady &&
-            !ownsSource) {
+        if (dismissing && !sliding && handoffReady && !ownsSource) {
           return const SizedBox.shrink();
         }
 
-        final reveal = closeFrame != null
-            ? closeFrame.reveal
-            : returningWithSnapshot
+        final reveal = returningWithSnapshot
             ? ((0.70 - t) / 0.12).clamp(0.0, 1.0)
             : ownsSource
             ? 1.0
@@ -1583,22 +1362,18 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
             : !dismissing && widget.sourceSnapshot != null
             ? ((t - 0.8) / 0.2).clamp(0.0, 1.0)
             : 0.0;
-        // 保留中段的窗口圆角，末段贴合来源的四个角（列表行可为直角）。
+        // 退场全程保持 36 的窗口圆角，贴合落点的交接帧恢复卡片原始四角。
         final closing = BorderRadius.circular(kClosingCornerRadius);
-        final radius = closeFrame != null
-            ? BorderRadius.circular(closeFrame.radius)
-            : !dismissing
+        final radius = !dismissing
             ? (sourceRadius ?? BorderRadius.circular(18)) * t
-            : BorderRadius.lerp(
-                closing * (t / 0.12).clamp(0.0, 1.0),
-                sourceRadius ?? closing,
-                ((t - 0.5) / 0.5).clamp(0.0, 1.0),
-              )!;
+            : !sliding && handoffReady
+            ? sourceRadius ?? closing
+            : closing;
         // 全宽入口（例如设置行）的 sourceRect 宽度接近全屏，仅按窗口宽度比
         // 几乎看不出缩放；关闭时额外保证内容随进度至少缩至 1 - 0.35*t，
         // 让设置页/歌单页关闭时的缩放感与半宽快捷卡一致。
         final widthScale = currentRect.width / targetRect.width;
-        final preferredScale = dismissing && !sliding && !customExit
+        final preferredScale = dismissing && !sliding
             ? (widthScale < 1 - 0.35 * t ? widthScale : 1 - 0.35 * t)
             : widthScale;
         // 宽而矮的卡片高度变化更快，限制正文高度，避免下沿逐行裁掉内容。
@@ -1711,42 +1486,30 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            // 展开过程中的"兜底底色"：卡片窗口还小的时候，窗口之外必须
-            // 有一层东西挡住下层页面。
-            //
-            // 这个透明路由（opaque=false）不会裁剪下层，所以窗口矩形以外
-            // 的区域直接露出首页。旧实现只有窗口内部那一层 ColoredBox，
-            // 于是整段展开里首页的搜索框、功能卡片、迷你条始终可见——
-            // 用户看到的就是"详情页铺开了，但首页还盖在上面"。
-            //
-            // 底色跟着 reveal 一起淡入（与窗口内背景同一条曲线），
-            // 窗口还小的时候它是半透明的，看起来像卡片在把整屏染成底色；
-            // 窗口长满时它已经是纯底色，无感。
-            if (!dismissing)
-              ColoredBox(
-                color: backgroundColor.withValues(
-                  alpha: ((1 - t) / 0.30).clamp(0.0, 1.0),
-                ),
+            // 在窗口之外保留下层页面的可见缩放，仅轻微压暗。
+            ColoredBox(
+              color: CupertinoColors.black.withValues(
+                alpha: sliding ? 0 : 0.08 * (1 - t),
               ),
+            ),
             Positioned.fromRect(
               rect: currentRect,
-              child: edgeFactor > 0.01
-                  ? DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: radius,
-                        boxShadow: [
-                          BoxShadow(
-                            color: CupertinoColors.black.withValues(
-                              alpha: (isDark ? 0.28 : 0.12) * edgeFactor,
-                            ),
-                            blurRadius: 20 * edgeFactor,
-                            offset: Offset(0, 5 * edgeFactor),
-                          ),
-                        ],
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  boxShadow: [
+                    if (edgeFactor > 0.01)
+                      BoxShadow(
+                        color: CupertinoColors.black.withValues(
+                          alpha: (isDark ? 0.28 : 0.12) * edgeFactor,
+                        ),
+                        blurRadius: 20 * edgeFactor,
+                        offset: Offset(0, 5 * edgeFactor),
                       ),
-                      child: windowClip,
-                    )
-                  : windowClip,
+                  ],
+                ),
+                child: windowClip,
+              ),
             ),
           ],
         );

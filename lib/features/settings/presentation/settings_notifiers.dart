@@ -500,20 +500,29 @@ class PageTransitionStyleNotifier
   }
 
   static const storageKey = 'page_transition_style';
+  static const _legacyLyricKey = 'legacy_lyric_transition_style';
 
   @override
   PageTransitionStyle? readFrom(StorageService storage) {
-    final next = PageTransitionStyle.fromStorage(storage.getString(storageKey));
+    final raw = storage.getString(storageKey);
+    activeLyricTransitionStyle = LyricTransitionStyle.fromStorage(
+      storage.getString(_legacyLyricKey) ?? raw,
+    );
+    final next = PageTransitionStyle.fromStorage(raw);
     activePageTransitionStyle = next;
     return next;
   }
 
   Future<void> setStyle(PageTransitionStyle value) async {
     activePageTransitionStyle = value;
-    await persist(
-      value,
-      (storage) => storage.setString(storageKey, value.name),
-    );
+    await persist(value, (storage) async {
+      // 首次更改导航偏好前保留升级前的歌词收拢方式，避免重启后联动。
+      if (storage.getString(_legacyLyricKey) == null) {
+        final lyric = LyricTransitionStyle.fromStorage(storage.getString(storageKey));
+        if (!await storage.setString(_legacyLyricKey, lyric.name)) return false;
+      }
+      return storage.setString(storageKey, value.name);
+    });
     activePageTransitionStyle = setting.value;
   }
 

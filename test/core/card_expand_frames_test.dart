@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/page_transition_style.dart';
 
 /// 卡片展开必须有逐帧中间态，不能一帧跳到底。
 ///
@@ -12,6 +13,9 @@ import 'package:koyze/core/card_expand.dart';
 /// 已有的 card_expand_morph_test 只断言 opaque / barrier / 时长非零，
 /// 全程没有检查过任何一帧的实际几何，所以 morph 丢光了它也不会红。
 void main() {
+  setUp(() => activePageTransitionStyle = PageTransitionStyle.anchorShrink);
+  tearDown(() => activePageTransitionStyle = PageTransitionStyle.defaultStyle);
+
   /// 定位转场窗口，读它的当前尺寸。
   List<Rect> transitionWindows() {
     final rects = <Rect>[];

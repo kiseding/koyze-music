@@ -31,6 +31,7 @@ Widget _dismissHarness() {
 
 void main() {
   setUp(() {
+    activePageTransitionStyle = PageTransitionStyle.anchorShrink;
     cardDismissProgress.value = 0;
     cardDismissOffset.value = 0;
     cardDismissLocked = false;
@@ -40,7 +41,10 @@ void main() {
     debugResetCardExpandOrigins();
   });
 
-  tearDown(debugResetCardExpandOrigins);
+  tearDown(() {
+    activePageTransitionStyle = PageTransitionStyle.defaultStyle;
+    debugResetCardExpandOrigins();
+  });
 
   testWidgets('iOS plain page stays opaque so system back gesture works', (
     tester,
@@ -90,7 +94,9 @@ void main() {
         );
         await tester.pumpAndSettle();
         final surface = find.byKey(
-          card ? const ValueKey('card-reveal-window') : body,
+          card && style == PageTransitionStyle.anchorShrink
+              ? const ValueKey('card-reveal-window')
+              : body,
         );
         final gesture = await tester.startGesture(const Offset(6, 230));
         double x = 0;
@@ -98,38 +104,10 @@ void main() {
           await gesture.moveBy(Offset(delta, 0));
           await tester.pump(const Duration(milliseconds: 16));
           x += delta;
-          final proportional = style == PageTransitionStyle.proportionalScale;
           expect(
             tester.getTopLeft(surface).dx,
-            closeTo(proportional ? x * 800 / 794 : x, 0.5),
+            closeTo(x, 0.5),
             reason: 'dx=$x',
-          );
-        }
-        if (style == PageTransitionStyle.proportionalScale) {
-          var previous = 800.0;
-          for (final finger in [540.0, 640.0, 730.0, 799.0]) {
-            await gesture.moveTo(Offset(finger, 230));
-            await tester.pump();
-            final rect = tester.getRect(surface);
-            expect(rect.right, closeTo(800, 0.5));
-            expect(rect.width, lessThan(previous));
-            expect(rect.width / rect.height, closeTo(800 / 600, 0.001));
-            expect(rect.center.dy, closeTo(300, 0.5));
-            previous = rect.width;
-            final layers = tester.widgetList<Opacity>(
-              find.ancestor(
-                of: find.byKey(body),
-                matching: find.byType(Opacity),
-              ),
-            );
-            expect(layers.map((layer) => layer.opacity), everyElement(1.0));
-          }
-          expect(previous, closeTo(144, 0.5));
-          await gesture.moveTo(const Offset(56, 230));
-          await tester.pump();
-          expect(
-            tester.getRect(surface).width,
-            closeTo(800 * (1 - 50 / 794), 0.5),
           );
         }
         await gesture.cancel();
@@ -167,10 +145,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final style in [
-      PageTransitionStyle.defaultStyle,
-      PageTransitionStyle.anchorShrink,
-    ]) {
+    for (final style in [PageTransitionStyle.anchorShrink]) {
       activePageTransitionStyle = style;
       final page = expandablePage(
         ValueKey('whole-${style.name}'),
@@ -229,90 +204,6 @@ void main() {
     expect(nav.currentState!.canPop(), isFalse);
   });
 
-  testWidgets('right swipe uses the selected page exit preset', (tester) async {
-    final savedStyle = activePageTransitionStyle;
-    addTearDown(() => activePageTransitionStyle = savedStyle);
-    activePageTransitionStyle = PageTransitionStyle.proportionalScale;
-    await tester.pumpWidget(
-      CupertinoApp(
-        home: Builder(
-          builder: (context) => CupertinoButton(
-            onPressed: () => Navigator.of(context).push(
-              expandablePage(
-                const ValueKey('swipe-style-page'),
-                const ColoredBox(
-                  key: ValueKey('swipe-style-body'),
-                  color: CupertinoColors.black,
-                ),
-                fullWidthSwipe: true,
-              ).createRoute(context),
-            ),
-            child: const Text('open swipe-style'),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open swipe-style'));
-    await tester.pumpAndSettle();
-
-    final gesture = await tester.startGesture(const Offset(200, 300));
-    await gesture.moveBy(const Offset(120, 0));
-    await tester.pump();
-    final scales = tester
-        .widgetList<Transform>(
-          find.ancestor(
-            of: find.byKey(const ValueKey('swipe-style-body')),
-            matching: find.byType(Transform),
-          ),
-        )
-        .map((widget) => widget.transform.storage[0])
-        .where((scale) => scale < 0.999);
-    expect(scales, isNotEmpty, reason: '右滑应实时呈现所选等比缩放预设');
-    await gesture.moveTo(const Offset(799, 300));
-    await tester.pump();
-    final endScales = tester
-        .widgetList<Transform>(
-          find.ancestor(
-            of: find.byKey(const ValueKey('swipe-style-body')),
-            matching: find.byType(Transform),
-          ),
-        )
-        .map((widget) => widget.transform.storage[0])
-        .where((scale) => scale < 0.999);
-    expect(
-      endScales,
-      contains(closeTo(kProportionalSwipeMinScale, 0.03)),
-      reason: '手势到末端时页面应已收拢到小尺寸',
-    );
-    final body = find.byKey(const ValueKey('swipe-style-body'));
-    final held = tester.getRect(body);
-    expect(held.right, closeTo(800, 0.5));
-    expect(held.width, closeTo(144, 0.5));
-    await gesture.moveTo(const Offset(680, 300));
-    await tester.pump();
-    final release = tester.getRect(body);
-    expect(release.width, greaterThan(held.width));
-    await gesture.up();
-    await tester.pump();
-    expect(tester.getRect(body), release);
-    await tester.pump(const Duration(milliseconds: 80));
-    if (body.evaluate().isNotEmpty) {
-      final settling = tester.getRect(body);
-      expect(settling.right, closeTo(release.right, 0.5));
-      expect(settling.width, lessThanOrEqualTo(release.width));
-    }
-    expect(
-      tester
-          .widgetList<Opacity>(
-            find.ancestor(of: body, matching: find.byType(Opacity)),
-          )
-          .map((layer) => layer.opacity),
-      everyElement(1.0),
-    );
-    await tester.pumpAndSettle();
-    expect(body, findsNothing);
-  });
-
   testWidgets('plain page enters by sliding in from the right', (tester) async {
     await tester.pumpWidget(
       CupertinoApp(
@@ -346,64 +237,6 @@ void main() {
         .widgetList<FractionalTranslation>(find.byType(FractionalTranslation))
         .where((w) => w.translation.dx > 0.01 && w.translation.dx < 0.99);
     expect(slides, isNotEmpty, reason: '普通页应横向滑入，而不是淡入');
-  });
-
-  testWidgets('等比缩放预设下普通二级页点返回时等比退场', (tester) async {
-    final savedStyle = activePageTransitionStyle;
-    addTearDown(() => activePageTransitionStyle = savedStyle);
-    activePageTransitionStyle = PageTransitionStyle.proportionalScale;
-    await tester.pumpWidget(
-      CupertinoApp(
-        home: Builder(
-          builder: (context) => CupertinoButton(
-            onPressed: () => Navigator.of(context).push(
-              expandablePage(
-                const ValueKey('plain-scale-close'),
-                const ColoredBox(
-                  key: ValueKey('plain-scale-body'),
-                  color: CupertinoColors.black,
-                ),
-              ).createRoute(context),
-            ),
-            child: const Text('open'),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    navigator.pop();
-    await tester.pump();
-
-    final scales = <double>[];
-    for (var i = 0; i < 40; i++) {
-      for (final element
-          in find
-              .ancestor(
-                of: find.byKey(const ValueKey('plain-scale-body')),
-                matching: find.byType(Transform),
-              )
-              .evaluate()) {
-        final widget = element.widget as Transform;
-        final sx = widget.transform.storage[0];
-        final sy = widget.transform.storage[5];
-        if (sx < 0.999) {
-          expect(sy, closeTo(sx, 0.0001), reason: '宽高缩放系数必须相等（等比例）');
-          scales.add(sx);
-          break;
-        }
-      }
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    await tester.pumpAndSettle();
-
-    expect(scales.length, greaterThanOrEqualTo(5), reason: '关闭途中应有可见的等比缩小中间帧');
-    expect(scales.first, lessThan(1.0));
-    expect(scales.last, lessThan(scales.first));
-    expect(scales.last, closeTo(kProportionalClosingMinScale, 0.05));
-    expect(find.text('open'), findsOneWidget);
   });
 
   testWidgets('expandFromCard false ignores a pending card rect', (
@@ -1035,7 +868,7 @@ void main() {
   );
 
   testWidgets(
-    'dragging a full-width settings page does not shrink the library underneath',
+    'dragging settings restores only the depth scale of the library underneath',
     (tester) async {
       await tester.pumpWidget(
         CupertinoApp(
@@ -1088,11 +921,13 @@ void main() {
       await gesture.moveBy(const Offset(220, 0));
       await tester.pump();
 
-      // 上层在拖，底下乐库必须仍是全屏，不能跟着全局进度收成卡片。
       final libraryDuring = tester.getRect(find.text('library-live'));
-      expect(libraryDuring.width, closeTo(libraryBefore.width, 1));
-      expect(libraryDuring.height, closeTo(libraryBefore.height, 1));
-
+      expect(libraryDuring.width, greaterThan(libraryBefore.width));
+      expect(libraryDuring.width / libraryBefore.width, lessThan(1.07));
+      expect(
+        libraryDuring.height / libraryBefore.height,
+        closeTo(libraryDuring.width / libraryBefore.width, 0.001),
+      );
       await gesture.up();
       await tester.pumpAndSettle();
       expect(find.text('library-live'), findsOneWidget);

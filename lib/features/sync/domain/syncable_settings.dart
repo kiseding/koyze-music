@@ -191,13 +191,7 @@ const List<SyncableSetting> kSyncableSettings = <SyncableSetting>[
     key: 'page_transition_style',
     label: '页面转场',
     kind: SyncSettingKind.choice,
-    allowedValues: {
-      'anchorShrink',
-      'proportionalScale',
-      'sheetDrop',
-      'fadeThrough',
-      'slidePush',
-    },
+    allowedValues: {'slidePush', 'anchorShrink'},
   ),
   SyncableSetting(
     key: 'player_backdrop_blur',

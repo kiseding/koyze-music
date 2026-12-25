@@ -151,10 +151,15 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
-    final onAccent = AppColors.onAccentOf(context);
     final disabled = !widget.enabled || widget.onPressed == null;
     final bg = disabled ? AppColors.fill2(context) : accent;
-    final fg = disabled ? AppColors.mutedText(context) : onAccent;
+    // 黑白图标在亮度 0.10 至 0.30 的圆底上都能达到 3:1，优先跟随主题。
+    final luminance = accent.computeLuminance();
+    final fg = disabled || (luminance >= 0.10 && luminance <= 0.30)
+        ? AppColors.onScaffold(context)
+        : luminance > 0.30
+        ? CupertinoColors.black
+        : CupertinoColors.white;
 
     final pressT = _pressCtrl.value;
     final displayScale = (1.0 - 0.18 * pressT) * _scale;
