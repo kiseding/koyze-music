@@ -1693,7 +1693,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         final morphRadius = lyricCollapsing
             ? (lyricWindow?.radius ??
                   (closeT <= 0.0001 ? 0.0 : kClosingCornerRadius))
-            : 16 * closeT;
+            : (closeT <= 0.0001
+                  ? 0.0
+                  : ui.lerpDouble(20.0, kClosingCornerRadius, progress)!);
         // 歌词页退出且尚未拿到位图快照时，直接把实时正文放进缩放矩形里收拢，
         // 避免发布包或首帧抓图未完成时整页停在原地看不出缩放转场。
         final liveLyricMorph =

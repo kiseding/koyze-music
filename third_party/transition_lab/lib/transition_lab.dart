@@ -526,16 +526,21 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
         );
     final sourceRadius = origin?.radius ?? BorderRadius.circular(16);
     final window = Rect.lerp(source, Offset.zero & size, p)!;
-    // 关闭时从屏幕圆角平滑过渡到源卡片/选项圆角，在 p <= 0.25 的收尾交接阶段
-    // 严格贴合源圆角，避免大圆角裁剪选项/卡片的边角。
+    // 打开时从源卡片/选项圆角平滑过渡到 45px 屏幕圆角；关闭时从屏幕圆角平滑回落，
+    // 在 p <= 0.25 的收尾交接阶段严格贴合源圆角，避免大圆角裁剪选项/卡片边角。
     final closingCornerT = ((p - 0.25) / 0.75).clamp(0.0, 1.0);
-    final radius = closing && p > 0 && closingRadius != null
-        ? BorderRadius.lerp(
-            sourceRadius,
-            BorderRadius.circular(closingRadius!),
-            closingCornerT,
-          )!
-        : sourceRadius * (1 - p);
+    final BorderRadius radius;
+    if (!closing && p >= 1) {
+      radius = BorderRadius.zero;
+    } else if (closingRadius != null) {
+      radius = BorderRadius.lerp(
+        sourceRadius,
+        BorderRadius.circular(closingRadius!),
+        closing ? closingCornerT : p,
+      )!;
+    } else {
+      radius = sourceRadius * (1 - p);
+    }
     final sourceChild = origin?.child;
     final sourceOpacity = sourceChildOpacity(p, closing);
     // A bitmap gives the source its own cross-fade, as in the upstream route.
@@ -571,7 +576,9 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
             child: ClipRRect(
               key: windowKey,
               borderRadius: radius,
-              clipBehavior: p == 1 && !closing ? Clip.none : Clip.antiAlias,
+              clipBehavior: p == 1 && !closing
+                  ? Clip.none
+                  : Clip.antiAliasWithSaveLayer,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [

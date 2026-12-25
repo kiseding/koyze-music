@@ -407,7 +407,7 @@ Widget _slideSurface(BuildContext context, double t, Widget child) {
         child: ClipRRect(
           key: const ValueKey('slide-page-window'),
           borderRadius: radius,
-          clipBehavior: t == 0 ? Clip.none : Clip.antiAlias,
+          clipBehavior: t == 0 ? Clip.none : Clip.antiAliasWithSaveLayer,
           child: child,
         ),
       ),

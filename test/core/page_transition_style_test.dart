@@ -410,7 +410,7 @@ void main() {
         ]) {
           expect(corner.x * front.width / full.width, closeTo(45, 0.01));
         }
-        expect(clip.clipBehavior, Clip.antiAlias);
+        expect(clip.clipBehavior, Clip.antiAliasWithSaveLayer);
       }
 
       checkMotion();

@@ -87,6 +87,16 @@ void main() {
       body: const ColoredBox(color: pageColor),
       captureKey: captureKey,
     );
+    await tester.pump(const Duration(milliseconds: 120));
+    final opening = tester.widget<ClipRRect>(transitionWindow);
+    final openingCorner =
+        opening.borderRadius.resolve(TextDirection.ltr).topLeft.x;
+    expect(
+      openingCorner,
+      inExclusiveRange(16.0, kClosingCornerRadius),
+      reason: '打开途中前景窗口圆角应平滑放大趋近屏幕圆角，而非缩成直角',
+    );
+    expect(opening.clipBehavior, Clip.antiAliasWithSaveLayer);
     await tester.pumpAndSettle();
 
     final screenSize = tester.view.physicalSize / tester.view.devicePixelRatio;
@@ -128,7 +138,7 @@ void main() {
     final closing = tester.widget<ClipRRect>(transitionWindow);
     final corner = closing.borderRadius.resolve(TextDirection.ltr).topLeft.x;
     expect(corner, inExclusiveRange(16.0, kClosingCornerRadius));
-    expect(closing.clipBehavior, Clip.antiAlias);
+    expect(closing.clipBehavior, Clip.antiAliasWithSaveLayer);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
