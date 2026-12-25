@@ -1540,9 +1540,17 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
         // 几乎看不出缩放；关闭时额外保证内容随进度至少缩至 1 - 0.35*t，
         // 让设置页/歌单页关闭时的缩放感与半宽快捷卡一致。
         final widthScale = currentRect.width / targetRect.width;
-        final contentScale = dismissing && !sliding && !customExit
+        final preferredScale = dismissing && !sliding && !customExit
             ? (widthScale < 1 - 0.35 * t ? widthScale : 1 - 0.35 * t)
             : widthScale;
+        // 宽而矮的卡片高度变化更快，限制正文高度，避免下沿逐行裁掉内容。
+        // 不改变来源快照、窗口轨迹或手势进度。
+        final heightScale = targetRect.height > 0
+            ? currentRect.height / targetRect.height
+            : preferredScale;
+        final contentScale = heightScale < preferredScale
+            ? heightScale
+            : preferredScale;
         // 收拢页先在自己的画布上完成玻璃采样，再把整个画面淡出。
         // 否则子页面的 BackdropFilter 可能读到下层已绘制的 Tab 栏底缘。
         // 真正落点的快照单独绘制，不进入这张供玻璃采样的画布。
@@ -1578,14 +1586,7 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
                     filterQuality: FilterQuality.high,
                   ),
                 ),
-              // 目的页按窗宽等比缩放。
-              //
-              // 对齐必须是 topCenter：收起时窗口从底部往上缩，只有
-              // 顶部（标题栏、返回键）始终留在窗口里。旧实现用 center，
-              // 窗口一矮就把顶栏裁掉——那段画面里详情页已经看不见标题，
-              // 只剩几行歌曲在窗口里漂着，观感是"页面散架了"。
-              // 展开方向 topCenter 也让标题栏贴着窗口上缘长出来，
-              // 而不是从屏幕正中往上下两边撑。
+              // 标题和正文作为整体等比缩放，顶部始终对齐窗口。
               // 关闭收尾阶段 reveal 归零后直接移除目的页子树，防止其内部
               // LiquidGlassBackdrop 在透明状态下继续向离屏画布提交玻璃边框。
               if (reveal > 0.001)

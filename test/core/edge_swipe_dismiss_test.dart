@@ -140,6 +140,51 @@ void main() {
     }
   }
 
+  testWidgets('宽卡片展开和缩回时正文底部不被窗口逐行裁掉', (tester) async {
+    final saved = activePageTransitionStyle;
+    addTearDown(() => activePageTransitionStyle = saved);
+    final nav = GlobalKey<NavigatorState>();
+    const key = ValueKey('whole-card-body');
+    final body = find.byKey(key);
+    final window = find.byKey(const ValueKey('card-reveal-window'));
+    await tester.pumpWidget(
+      CupertinoApp(navigatorKey: nav, home: const Text('under')),
+    );
+    Future<void> checkFrames() async {
+      var samples = 0;
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+        if (window.evaluate().isEmpty || body.evaluate().isEmpty) continue;
+        final frame = tester.getRect(window);
+        if (frame.height >= 599 || frame.height < 60) continue;
+        final page = tester.getRect(body);
+        expect(page.bottom, lessThanOrEqualTo(frame.bottom + 0.5));
+        expect(page.top, closeTo(frame.top, 0.5));
+        expect(page.width / page.height, closeTo(800 / 600, 0.001));
+        samples++;
+      }
+      expect(samples, greaterThan(1));
+      await tester.pumpAndSettle();
+    }
+
+    for (final style in [
+      PageTransitionStyle.defaultStyle,
+      PageTransitionStyle.anchorShrink,
+    ]) {
+      activePageTransitionStyle = style;
+      final page = expandablePage(
+        ValueKey('whole-${style.name}'),
+        const ColoredBox(key: key, color: CupertinoColors.black),
+        expandRect: const Rect.fromLTWH(16, 160, 768, 56),
+      );
+      unawaited(nav.currentState!.push(page.createRoute(nav.currentContext!)));
+      await checkFrames();
+      expect(tester.getRect(body), const Rect.fromLTWH(0, 0, 800, 600));
+      nav.currentState!.pop();
+      await checkFrames();
+    }
+  });
+
   testWidgets('anchor release continues from held frame and lands on row', (
     tester,
   ) async {
@@ -838,12 +883,15 @@ void main() {
       expect(positioned.width, closeTo(expected.width, 1));
       expect(positioned.height, closeTo(expected.height, 1));
 
-      // 目的页按当前窗宽等比缩放：宽度跟着走，高度不单独压扁。
+      // 目的页按窗口宽高中的更小比例整体等比缩放，避免底部被窗口裁出卷起感。
       final content = find.byKey(const ValueKey('content'));
       final scales = tester.widgetList<Transform>(
         find.ancestor(of: content, matching: find.byType(Transform)),
       );
-      final expectedScale = expected.width / media.width;
+      final expectedScale = (expected.width / media.width).clamp(
+        0.0,
+        expected.height / media.height,
+      );
       expect(
         scales.any((w) {
           final sx = w.transform.storage[0];
