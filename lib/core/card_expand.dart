@@ -605,18 +605,21 @@ Widget _buildStyledOrdinaryClose(
     case PageTransitionStyle.anchorShrink:
       return child;
     case PageTransitionStyle.proportionalScale:
-      final scale = ui.lerpDouble(1.0, kProportionalClosingMinScale, t)!;
-      return follow(
-        scale,
-        Opacity(
-          opacity: ((1 - t) / 0.50).clamp(0.0, 1.0),
-          child: Transform.scale(
-            scale: scale,
-            alignment: Alignment.center,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(kClosingCornerRadius),
-              child: child,
-            ),
+      // 以右缘为缩放轴，不能再叠加整段水平位移。松手从当前帧淡出。
+      final swipe = tracking != null;
+      final scale = swipe
+          ? proportionalSwipeScale(tracking.progress.value)
+          : ui.lerpDouble(1.0, kProportionalClosingMinScale, t)!;
+      return Opacity(
+        opacity: swipe
+            ? 1.0 - tracking.landing.value
+            : ((1 - t) / 0.50).clamp(0.0, 1.0),
+        child: Transform.scale(
+          scale: scale,
+          alignment: swipe ? Alignment.centerRight : Alignment.center,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(kClosingCornerRadius),
+            child: child,
           ),
         ),
       );
@@ -948,6 +951,7 @@ class EdgeSwipeDismiss extends StatefulWidget {
 class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
     with SingleTickerProviderStateMixin {
   double _drag = 0;
+  double? _scaleTravel;
   // 形态进度（0..1，1 = 完全收拢成卡片）：与位移_独立，
   // 松手收拢时页面一边滑回原位一边持续收拢成卡片，绝不先放大再退出。
   double _morph = 0;
@@ -1214,12 +1218,25 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
             behavior: HitTestBehavior.translucent,
             // 识别水平拖动后补上触摸阈值内的距离，不让页面始终落后一截。
             dragStartBehavior: DragStartBehavior.down,
-            onHorizontalDragStart: (_) {
+            onHorizontalDragStart: (details) {
               if (_session?.releaseDx != null ||
                   (_route != null && !_route!.canPop)) {
                 return;
               }
               _settleController.stop();
+              // 整页手势可能从屏幕中间开始，按触点实际剩余行程换算。
+              // 取消动画中再次按下时沿用原行程，避免尺寸跳变。
+              if (_drag == 0) {
+                _scaleTravel = null;
+                if (_session != null &&
+                    widget.progress == null &&
+                    activePageTransitionStyle ==
+                        PageTransitionStyle.proportionalScale) {
+                  final travel =
+                      (context.size?.width ?? width) - details.localPosition.dx;
+                  if (travel > 0) _scaleTravel = travel;
+                }
+              }
               _setDragActive(true);
               _setUnderlyingPainted(true);
             },
@@ -1233,7 +1250,7 @@ class _EdgeSwipeDismissState extends State<EdgeSwipeDismiss>
               if (max <= 0) return;
               setState(() {
                 _drag = (_drag + details.delta.dx).clamp(0.0, max);
-                _morph = _drag / max;
+                _morph = (_drag / (_scaleTravel ?? max)).clamp(0.0, 1.0);
               });
               _syncProgress();
             },
@@ -1430,6 +1447,18 @@ class _CardRevealTransitionState extends State<_CardRevealTransition> {
           final frame = closeFrame.rect;
           if (!gestureDriven) {
             currentRect = frame;
+          } else if (activePageTransitionStyle ==
+              PageTransitionStyle.proportionalScale) {
+            final scale = proportionalSwipeScale(t);
+            currentRect = Alignment.centerRight.inscribe(
+              targetSize * scale,
+              targetRect,
+            );
+            closeFrame = (
+              rect: currentRect,
+              reveal: 1.0 - landing,
+              radius: closeFrame.radius,
+            );
           } else if (activePageTransitionStyle ==
               PageTransitionStyle.slidePush) {
             // 手势的位移已是线性的，不能再叠加一次 easeOut。

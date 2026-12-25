@@ -42,6 +42,18 @@ PageTransitionStyle activePageTransitionStyle =
 /// 等比缩放退场的目标缩放系数。
 const double kProportionalClosingMinScale = 0.56;
 
+/// 右滑手势的收尾比例更小，确保页面随手指走完时已经明显收拢。
+const double kProportionalSwipeMinScale = 0.18;
+
+/// 右缘固定，先让触点随手指移动，最后一段平滑减速至最小尺寸。
+/// 两段在 remaining == tail 处的值和斜率都相等。
+double proportionalSwipeScale(double progress) {
+  const tail = 2 * kProportionalSwipeMinScale;
+  final remaining = 1.0 - _clamp01(progress);
+  if (remaining >= tail) return remaining;
+  return kProportionalSwipeMinScale + remaining * remaining / (2 * tail);
+}
+
 /// 关闭圆角（与卡片转场约定一致）。
 const double kTransitionClosingRadius = 36.0;
 

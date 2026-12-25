@@ -98,10 +98,38 @@ void main() {
           await gesture.moveBy(Offset(delta, 0));
           await tester.pump(const Duration(milliseconds: 16));
           x += delta;
+          final proportional = style == PageTransitionStyle.proportionalScale;
           expect(
             tester.getTopLeft(surface).dx,
-            closeTo(x, 0.5),
+            closeTo(proportional ? x * 800 / 794 : x, 0.5),
             reason: 'dx=$x',
+          );
+        }
+        if (style == PageTransitionStyle.proportionalScale) {
+          var previous = 800.0;
+          for (final finger in [540.0, 640.0, 730.0, 799.0]) {
+            await gesture.moveTo(Offset(finger, 230));
+            await tester.pump();
+            final rect = tester.getRect(surface);
+            expect(rect.right, closeTo(800, 0.5));
+            expect(rect.width, lessThan(previous));
+            expect(rect.width / rect.height, closeTo(800 / 600, 0.001));
+            expect(rect.center.dy, closeTo(300, 0.5));
+            previous = rect.width;
+            final layers = tester.widgetList<Opacity>(
+              find.ancestor(
+                of: find.byKey(body),
+                matching: find.byType(Opacity),
+              ),
+            );
+            expect(layers.map((layer) => layer.opacity), everyElement(1.0));
+          }
+          expect(previous, closeTo(144, 0.5));
+          await gesture.moveTo(const Offset(56, 230));
+          await tester.pump();
+          expect(
+            tester.getRect(surface).width,
+            closeTo(800 * (1 - 50 / 794), 0.5),
           );
         }
         await gesture.cancel();
@@ -195,8 +223,43 @@ void main() {
         .map((widget) => widget.transform.storage[0])
         .where((scale) => scale < 0.999);
     expect(scales, isNotEmpty, reason: '右滑应实时呈现所选等比缩放预设');
+    await gesture.moveTo(const Offset(799, 300));
+    await tester.pump();
+    final endScales = tester
+        .widgetList<Transform>(
+          find.ancestor(
+            of: find.byKey(const ValueKey('swipe-style-body')),
+            matching: find.byType(Transform),
+          ),
+        )
+        .map((widget) => widget.transform.storage[0])
+        .where((scale) => scale < 0.999);
+    expect(
+      endScales,
+      contains(closeTo(kProportionalSwipeMinScale, 0.03)),
+      reason: '手势到末端时页面应已收拢到小尺寸',
+    );
+    final body = find.byKey(const ValueKey('swipe-style-body'));
+    final held = tester.getRect(body);
+    expect(held.right, closeTo(800, 0.5));
+    expect(held.width, closeTo(144, 0.5));
+    await gesture.moveTo(const Offset(680, 300));
+    await tester.pump();
+    final release = tester.getRect(body);
+    expect(release.width, greaterThan(held.width));
     await gesture.up();
+    await tester.pump();
+    expect(tester.getRect(body), release);
+    expect(
+      tester
+          .widgetList<Opacity>(
+            find.ancestor(of: body, matching: find.byType(Opacity)),
+          )
+          .map((layer) => layer.opacity),
+      everyElement(1.0),
+    );
     await tester.pumpAndSettle();
+    expect(body, findsNothing);
   });
 
   testWidgets('plain page enters by sliding in from the right', (tester) async {
