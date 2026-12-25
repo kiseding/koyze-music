@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -210,11 +212,13 @@ void main() {
           home: const CupertinoPageScaffold(child: SizedBox.expand()),
         ),
       );
-      nav.currentState!.push(
-        CupertinoPageRoute<void>(
-          builder: (_) => const CupertinoPageScaffold(
-            navigationBar: KoyzePageAppBar(title: '详情'),
-            child: SizedBox.expand(),
+      unawaited(
+        nav.currentState!.push(
+          CupertinoPageRoute<void>(
+            builder: (_) => const CupertinoPageScaffold(
+              navigationBar: KoyzePageAppBar(title: '详情'),
+              child: SizedBox.expand(),
+            ),
           ),
         ),
       );

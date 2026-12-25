@@ -141,6 +141,80 @@ void main() {
     // 显式卸载以取消内部倒计时器。
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('手动滚动歌词时启用 iOS 滚轮选中条、3D 透视变换、磁吸对齐并支持点时间胶囊跳转', (
+    tester,
+  ) async {
+    final lines = [
+      for (var i = 0; i < 20; i++)
+        LyricLine(time: Duration(seconds: i * 5), text: '滚轮第 $i 行歌词'),
+    ];
+    final sought = <Duration>[];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentMusicProvider.overrideWithValue(_music('wheel-song')),
+          currentLineIndexProvider.overrideWithValue(0),
+          timedLineIndexProvider.overrideWithValue(0),
+          playerPositionProvider.overrideWith(PositionNotifier.new),
+          lyricLoaderProvider.overrideWithValue(
+            (_) async => Lyrics(raw: 'wheel-lyrics', lines: lines),
+          ),
+          seekProvider.overrideWithValue((position) async {
+            sought.add(position);
+          }),
+        ],
+        child: const CupertinoApp(
+          home: CupertinoPageScaffold(child: LyricView(isFullScreen: true)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 静止跟唱态不显示滚轮选中条与跳转胶囊。
+    expect(find.byKey(const ValueKey('lyric-wheel-selection-band')), findsNothing);
+    expect(find.byKey(const ValueKey('lyric-wheel-seek-chip')), findsNothing);
+
+    // 手动拖动一段非整行高度的距离（355px，行高 64px），松手后应通过
+    // _LyricWheelSnapPhysics 自动吸附到最近的整行偏移（64 * k）。
+    await tester.drag(find.byType(ListView), const Offset(0, -355));
+    await tester.pumpAndSettle();
+
+    final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+    final offset = scrollable.position.pixels;
+    final remainder = offset % 64.0;
+    final distanceToGrid = remainder < 32.0 ? remainder : 64.0 - remainder;
+    expect(
+      distanceToGrid,
+      lessThan(0.5),
+      reason: '松手后必须自动磁吸到最近整行歌词，实际 offset=$offset',
+    );
+
+    expect(
+      find.byKey(const ValueKey('lyric-wheel-selection-band')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('lyric-wheel-seek-chip')),
+      findsOneWidget,
+    );
+
+    // 至少存在带 3D 透视 entry(3, 2) > 0 的 Transform。
+    final wheelTransforms = tester.widgetList<Transform>(find.byType(Transform)).where(
+      (t) => t.transform.entry(3, 2) > 0,
+    );
+    expect(wheelTransforms, isNotEmpty);
+
+    // 点选时间胶囊直接跳转到选中行并退出滚轮态。
+    await tester.tap(find.byKey(const ValueKey('lyric-wheel-seek-chip')));
+    await tester.pumpAndSettle();
+    expect(sought, hasLength(1));
+    expect(sought.single, greaterThan(Duration.zero));
+    expect(find.byKey(const ValueKey('lyric-wheel-selection-band')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
 
 class _FixedLyricBlurNotifier extends LyricBlurNotifier {

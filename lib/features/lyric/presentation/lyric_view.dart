@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/physics.dart' show FrictionSimulation, ScrollSpringSimulation;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/koyze_icon.dart';
 import '../domain/lyric.dart';
 import '../presentation/lyric_provider.dart';
 import 'interlude_dots.dart';
@@ -38,6 +42,7 @@ class _LyricViewState extends ConsumerState<LyricView>
     with SingleTickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
   int _lastScrolledIndex = -1;
+  int _wheelFocusedIndex = -1;
   String _lyricsIdentity = '';
   bool _isUserScrolling = false;
   bool _programmaticScroll = false;
@@ -103,13 +108,40 @@ class _LyricViewState extends ConsumerState<LyricView>
 
   void _enterManualScroll() {
     _resumeFollowTimer?.cancel();
+    if (!_isUserScrolling) {
+      _wheelFocusedIndex = _nearestWheelIndex();
+    }
     _setUserScrolling(true);
+  }
+
+  int _nearestWheelIndex({Lyrics? lyrics, double? itemExtent}) {
+    final resolvedLyrics = lyrics ?? ref.read(displayLyricsProvider);
+    if (resolvedLyrics == null ||
+        resolvedLyrics.isEmpty ||
+        !_scrollController.hasClients) {
+      return -1;
+    }
+    final resolvedExtent =
+        itemExtent ?? _itemExtent(resolvedLyrics, ref.read(lyricScaleProvider));
+    if (resolvedExtent <= 0) return -1;
+    final rawIndex = (_scrollController.position.pixels / resolvedExtent)
+        .round();
+    return rawIndex.clamp(0, resolvedLyrics.lines.length - 1);
+  }
+
+  void _updateWheelHaptic() {
+    if (!_isUserScrolling || _programmaticScroll) return;
+    final focused = _nearestWheelIndex();
+    if (focused < 0 || focused == _wheelFocusedIndex) return;
+    _wheelFocusedIndex = focused;
+    unawaited(HapticFeedback.selectionClick());
   }
 
   void _scheduleResumeFollow() {
     _resumeFollowTimer?.cancel();
     _resumeFollowTimer = Timer(const Duration(seconds: 5), () {
       if (!mounted) return;
+      _wheelFocusedIndex = -1;
       _setUserScrolling(false);
       _lastScrolledIndex = -1;
       _scrollToCurrent(force: true);
@@ -127,6 +159,8 @@ class _LyricViewState extends ConsumerState<LyricView>
         _programmaticScroll = false;
         _enterManualScroll();
       }
+    } else if (notification is ScrollUpdateNotification) {
+      _updateWheelHaptic();
     } else if (notification is ScrollEndNotification) {
       if (_isUserScrolling && !_programmaticScroll) {
         _scheduleResumeFollow();
@@ -161,17 +195,14 @@ class _LyricViewState extends ConsumerState<LyricView>
       return;
     }
     final position = _scrollController.position;
-    final viewport = position.viewportDimension;
     final itemExtent =
         extent ??
         _itemExtent(
           ref.read(currentLyricProvider),
           ref.read(lyricScaleProvider),
         );
-    final double anchor = align ?? ref.read<double>(lyricAlignProvider);
-    // 固定行高估算：ListView.builder 未构建的行 ensureVisible 会失败
-    final rawOffset = _verticalPadding + index * itemExtent - viewport * anchor;
-    final target = rawOffset.clamp(0.0, position.maxScrollExtent);
+    // 顶部留白与 anchor 对齐，因此第 index 行恰好落在滚轮中心时的滚动位移就是 index * itemExtent。
+    final target = (index * itemExtent).clamp(0.0, position.maxScrollExtent);
 
     _programmaticScroll = true;
     if (reduceMotion(context)) {
@@ -266,6 +297,7 @@ class _LyricViewState extends ConsumerState<LyricView>
     }
 
     final scale = ref.watch(lyricScaleProvider);
+    final align = ref.watch(lyricAlignProvider);
     final textAlign = ref.watch(lyricTextAlignProvider);
     final showTranslation = ref.watch(lyricTranslationProvider);
     final blurAmount = ref.watch(lyricBlurProvider);
@@ -289,165 +321,6 @@ class _LyricViewState extends ConsumerState<LyricView>
     final restTransColor = muted.withValues(alpha: 0.55);
     final browseTransColor = secondary.withValues(alpha: 0.78);
 
-    final lyricList = NotificationListener<ScrollNotification>(
-      onNotification: _handleScrollNotification,
-      child: AnimatedBuilder(
-        animation: _focusBlurController,
-        builder: (context, _) {
-          final focus = _focusBlurController.value.clamp(0.0, 1.0);
-          final inactiveColor = Color.lerp(
-            browseInactiveColor,
-            restInactiveColor,
-            focus,
-          )!;
-          final inactiveTransBase = Color.lerp(
-            browseTransColor,
-            restTransColor,
-            focus,
-          )!;
-          final effectiveBlurAmount = blurAmount * focus;
-
-          Color fadeByDistance(Color base, int index) {
-            if (currentLineIndex < 0 || focus <= 0.001) return base;
-            final distance = (index - currentLineIndex).abs();
-            if (distance <= 1) return base;
-            // 远处歌词自然淡出，省去包裹整屏列表的高开销 ShaderMask saveLayer；
-            // 手动滚动浏览时平滑恢复清晰不透明度，避免远行歌词看不清。
-            final restFactor = (1.0 - (distance - 1) * 0.22).clamp(0.12, 1.0);
-            final factor = ui.lerpDouble(1.0, restFactor, focus)!;
-            return base.withValues(alpha: base.a * factor);
-          }
-
-          return ListView.builder(
-            controller: _scrollController,
-            padding: EdgeInsets.symmetric(vertical: _verticalPadding),
-            itemExtent: itemExtent,
-            itemCount: lyrics.lines.length,
-            itemBuilder: (context, index) {
-              final line = lyrics.lines[index];
-              final isCurrent = index == currentLineIndex;
-              final isHighlighted = isCurrent && index == timedLineIndex;
-              final lineColor = isCurrent
-                  ? (isHighlighted ? accent : upcomingColor)
-                  : fadeByDistance(inactiveColor, index);
-              final transColor = fadeByDistance(
-                isCurrent ? secondary : inactiveTransBase,
-                index,
-              );
-
-              final baseFontSize = isCurrent
-                  ? (widget.isFullScreen ? 20.0 : 16.0)
-                  : (widget.isFullScreen ? 16.0 : 14.0);
-              final fontSize = baseFontSize * scale;
-              final weight = isCurrent ? FontWeight.bold : FontWeight.normal;
-
-              // AnimatedDefaultTextStyle 的样式是整体替换而非合并：直接给一个裸
-              // TextStyle 会把主题字体（以及中文回退）一起丢掉。
-              final baseStyle = DefaultTextStyle.of(context).style;
-              final blur = lyricBlurSigmaFor(
-                distance: (index - currentLineIndex).abs(),
-                amount: effectiveBlurAmount,
-              );
-
-              // 原文与译文合并进单个 RepaintBoundary + 单次 lyricBlurred，
-              // 将每行离屏模糊层减半，并让非当前行免受逐字 KTV 刷新牵连。
-              final lineContent = Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: RepaintBoundary(
-                  child: lyricBlurred(
-                    Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      // 必须 stretch：Column 默认 center 会让子项按内容宽度收缩，
-                      // TextAlign / WrapAlignment 在没有富余宽度时完全不起作用，
-                      // 设置里切换靠左/居中/靠右在真机上就看不到任何变化。
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // 整行套一层动画样式，而不是给 Text 单独套：当前行放大时，逐字
-                        // 歌词也要跟着同一个插值变大。分开套的话，切到 KTV 的那一帧
-                        // 字号会直接跳到终值，看起来就是"闪一下"。
-                        AnimatedDefaultTextStyle(
-                          duration: MotionDuration.normal,
-                          curve: MotionCurve.easeOut,
-                          style: baseStyle.copyWith(
-                            color: lineColor,
-                            fontFamily: lyricFamily,
-                            fontSize: fontSize,
-                            fontWeight: weight,
-                            height: 1.15,
-                          ),
-                          child:
-                              showWords && isHighlighted && line.hasWordTiming
-                              ? _PositionedKtvLyricLine(
-                                  line: line,
-                                  lineIndex: index,
-                                  lyrics: lyrics,
-                                  activeColor: accent,
-                                  dimColor: primary,
-                                  textAlign: textAlign,
-                                )
-                              : Text(
-                                  line.text,
-                                  // 回拖到开唱之前时，未开唱的行立即恢复非高亮色。
-                                  style: index > timedLineIndex
-                                      ? TextStyle(color: lineColor)
-                                      : null,
-                                  textAlign: lyricTextAlignOf(textAlign),
-                                  maxLines: isCurrent && widget.isFullScreen
-                                      ? 2
-                                      : 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                        ),
-                        if (showTranslation &&
-                            line.translation != null &&
-                            line.translation!.isNotEmpty)
-                          AnimatedDefaultTextStyle(
-                            duration: MotionDuration.normal,
-                            curve: MotionCurve.easeOut,
-                            style: baseStyle.copyWith(
-                              color: transColor,
-                              fontFamily: lyricFamily,
-                              fontSize: (isCurrent ? 13.0 : 11.0) * scale,
-                              height: 1.15,
-                            ),
-                            child: Text(
-                              line.translation!,
-                              textAlign: lyricTextAlignOf(textAlign),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                    ),
-                    blur,
-                  ),
-                ),
-              );
-
-              void seekToLine() {
-                _resumeFollowTimer?.cancel();
-                _setUserScrolling(false);
-                ref.read(seekProvider)(line.time);
-              }
-
-              return GestureDetector(
-                onTap: seekToLine,
-                behavior: HitTestBehavior.opaque,
-                child: Semantics(
-                  button: true,
-                  selected: isCurrent,
-                  label: line.text,
-                  value: _formatLyricTime(line.time),
-                  onTap: seekToLine,
-                  child: ExcludeSemantics(child: lineContent),
-                ),
-              );
-            },
-          );
-        },
-      ),
-    );
-
     final currentText =
         currentLineIndex >= 0 && currentLineIndex < lyrics.lines.length
         ? lyrics.lines[currentLineIndex].text
@@ -460,54 +333,409 @@ class _LyricViewState extends ConsumerState<LyricView>
         : (currentLineIndex + 1).clamp(0, lyrics.lines.length - 1);
 
     final interlude = _resolveInterlude(lyrics, timedLineIndex);
-    // 列表永远待在同一个 Stack 里，间奏点只是浮在上面的一层。
-    //
-    // 之前是「有间奏才包一层 Stack」：进到长间奏那一行时树结构从 ListView
-    // 变成 Stack(ListView)，ListView 会被整个摘下来重建，滚动位置有一帧是
-    // 0，看起来就是歌词闪一下再滚回去——而且刚好发生在换行的瞬间。
-    final lyricStack = Stack(
-      children: [
-        Positioned.fill(child: lyricList),
-        if (interlude != null)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: _scrollController,
-                builder: (context, _) {
-                  if (!_scrollController.hasClients) {
-                    return const SizedBox.shrink();
+    // 用 LayoutBuilder 拿到精确视口高度，把首行和末行的上下留白精确对齐到
+    // 滚轮锚点：第 index 行的吸附位置恒等于 index * itemExtent，首行到末行
+    // 每一句都能完整滚进滚轮选中条正中。
+    final lyricStack = LayoutBuilder(
+      builder: (context, constraints) {
+        final viewport = constraints.maxHeight.isFinite &&
+                constraints.maxHeight > 0
+            ? constraints.maxHeight
+            : 0.0;
+        final topPad = viewport > 0
+            ? (viewport * align).clamp(0.0, viewport)
+            : _verticalPadding;
+        final bottomPad = viewport > 0
+            ? math.max(0.0, viewport - topPad - itemExtent)
+            : _verticalPadding;
+
+        final lyricList = NotificationListener<ScrollNotification>(
+          onNotification: _handleScrollNotification,
+          child: AnimatedBuilder(
+            animation: _focusBlurController,
+            builder: (context, _) {
+              final focus = _focusBlurController.value.clamp(0.0, 1.0);
+              final wheel = 1.0 - focus;
+              final reduced = reduceMotion(context);
+              final inactiveColor = Color.lerp(
+                browseInactiveColor,
+                restInactiveColor,
+                focus,
+              )!;
+              final inactiveTransBase = Color.lerp(
+                browseTransColor,
+                restTransColor,
+                focus,
+              )!;
+              final effectiveBlurAmount = blurAmount * focus;
+
+              Color fadeByDistance(Color base, int index) {
+                if (currentLineIndex < 0 || focus <= 0.001) return base;
+                final distance = (index - currentLineIndex).abs();
+                if (distance <= 1) return base;
+                // 远处歌词自然淡出，省去包裹整屏列表的高开销 ShaderMask saveLayer；
+                // 手动滚动浏览时平滑恢复清晰不透明度，避免远行歌词看不清。
+                final restFactor = (1.0 - (distance - 1) * 0.22).clamp(
+                  0.12,
+                  1.0,
+                );
+                final factor = ui.lerpDouble(1.0, restFactor, focus)!;
+                return base.withValues(alpha: base.a * factor);
+              }
+
+              return ListView.builder(
+                controller: _scrollController,
+                physics: _LyricWheelSnapPhysics(
+                  itemExtent: itemExtent,
+                  parent: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                ),
+                padding: EdgeInsets.only(top: topPad, bottom: bottomPad),
+                itemExtent: itemExtent,
+                itemCount: lyrics.lines.length,
+                itemBuilder: (context, index) {
+                  final line = lyrics.lines[index];
+                  final isCurrent = index == currentLineIndex;
+                  final isHighlighted = isCurrent && index == timedLineIndex;
+                  final lineColor = isCurrent
+                      ? (isHighlighted ? accent : upcomingColor)
+                      : fadeByDistance(inactiveColor, index);
+                  final transColor = fadeByDistance(
+                    isCurrent ? secondary : inactiveTransBase,
+                    index,
+                  );
+
+                  final baseFontSize = isCurrent
+                      ? (widget.isFullScreen ? 20.0 : 16.0)
+                      : (widget.isFullScreen ? 16.0 : 14.0);
+                  final fontSize = baseFontSize * scale;
+                  final weight =
+                      isCurrent ? FontWeight.bold : FontWeight.normal;
+
+                  // AnimatedDefaultTextStyle 的样式是整体替换而非合并：直接给一个裸
+                  // TextStyle 会把主题字体（以及中文回退）一起丢掉。
+                  final baseStyle = DefaultTextStyle.of(context).style;
+                  final blur = lyricBlurSigmaFor(
+                    distance: (index - currentLineIndex).abs(),
+                    amount: effectiveBlurAmount,
+                  );
+
+                  // 原文与译文合并进单个 RepaintBoundary + 单次 lyricBlurred，
+                  // 将每行离屏模糊层减半，并让非当前行免受逐字 KTV 刷新牵连。
+                  final lineContent = Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: RepaintBoundary(
+                      child: lyricBlurred(
+                        Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          // 必须 stretch：Column 默认 center 会让子项按内容宽度收缩，
+                          // TextAlign / WrapAlignment 在没有富余宽度时完全不起作用，
+                          // 设置里切换靠左/居中/靠右在真机上就看不到任何变化。
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // 整行套一层动画样式，而不是给 Text 单独套：当前行放大时，逐字
+                            // 歌词也要跟着同一个插值变大。分开套的话，切到 KTV 的那一帧
+                            // 字号会直接跳到终值，看起来就是"闪一下"。
+                            AnimatedDefaultTextStyle(
+                              duration: MotionDuration.normal,
+                              curve: MotionCurve.easeOut,
+                              style: baseStyle.copyWith(
+                                color: lineColor,
+                                fontFamily: lyricFamily,
+                                fontSize: fontSize,
+                                fontWeight: weight,
+                                height: 1.15,
+                              ),
+                              child:
+                                  showWords &&
+                                      isHighlighted &&
+                                      line.hasWordTiming
+                                  ? _PositionedKtvLyricLine(
+                                      line: line,
+                                      lineIndex: index,
+                                      lyrics: lyrics,
+                                      activeColor: accent,
+                                      dimColor: primary,
+                                      textAlign: textAlign,
+                                    )
+                                  : Text(
+                                      line.text,
+                                      // 回拖到开唱之前时，未开唱的行立即恢复非高亮色。
+                                      style: index > timedLineIndex
+                                          ? TextStyle(color: lineColor)
+                                          : null,
+                                      textAlign: lyricTextAlignOf(textAlign),
+                                      maxLines:
+                                          isCurrent && widget.isFullScreen
+                                          ? 2
+                                          : 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                            ),
+                            if (showTranslation &&
+                                line.translation != null &&
+                                line.translation!.isNotEmpty)
+                              AnimatedDefaultTextStyle(
+                                duration: MotionDuration.normal,
+                                curve: MotionCurve.easeOut,
+                                style: baseStyle.copyWith(
+                                  color: transColor,
+                                  fontFamily: lyricFamily,
+                                  fontSize: (isCurrent ? 13.0 : 11.0) * scale,
+                                  height: 1.15,
+                                ),
+                                child: Text(
+                                  line.translation!,
+                                  textAlign: lyricTextAlignOf(textAlign),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                        ),
+                        blur,
+                      ),
+                    ),
+                  );
+
+                  void seekToLine() {
+                    _resumeFollowTimer?.cancel();
+                    _wheelFocusedIndex = -1;
+                    _setUserScrolling(false);
+                    ref.read(seekProvider)(line.time);
                   }
-                  // 下一行的槽位（列表按固定行高排布，可以算术定位）。
-                  final top =
-                      _verticalPadding +
-                      interlude.nextLineIndex * itemExtent -
-                      _scrollController.offset;
-                  return Stack(
-                    children: [
-                      Positioned(
-                        top: top,
-                        left: 0,
-                        right: 0,
-                        child: Center(
-                          child: InterludeDots(
-                            start: interlude.start,
-                            end: interlude.end,
-                            position: () => ref.read(lyricPositionProvider),
-                            playing:
-                                ref.watch(isPlayingProvider).valueOrNull ??
-                                false,
-                            color: accent.withValues(alpha: 0.85),
-                            dotSize: widget.isFullScreen ? 4.5 : 3.5,
+
+                  Widget row = lineContent;
+                  if (wheel > 0.001 && !reduced) {
+                    row = AnimatedBuilder(
+                      animation: _scrollController,
+                      child: lineContent,
+                      builder: (context, child) {
+                        if (!_scrollController.hasClients) return child!;
+                        final pos = _scrollController.position;
+                        final vp = pos.viewportDimension;
+                        if (vp <= 0) return child!;
+                        final deltaPx = index * itemExtent - pos.pixels;
+                        final normalized = (deltaPx / (vp * 0.48)).clamp(
+                          -1.0,
+                          1.0,
+                        );
+                        final cylinder = math.cos(normalized * math.pi * 0.5);
+                        final tilt = -normalized * 0.52 * wheel;
+                        final wheelScale = ui.lerpDouble(
+                          1.0,
+                          0.84 + 0.22 * cylinder,
+                          wheel,
+                        )!;
+                        final wheelOpacity = ui.lerpDouble(
+                          1.0,
+                          0.55 + 0.45 * cylinder,
+                          wheel,
+                        )!;
+                        final matrix = Matrix4.identity()
+                          ..setEntry(3, 2, 0.0018 * wheel)
+                          ..rotateX(tilt)
+                          ..multiply(
+                            Matrix4.diagonal3Values(
+                              wheelScale,
+                              wheelScale,
+                              1.0,
+                            ),
+                          );
+                        return Opacity(
+                          opacity: wheelOpacity,
+                          child: Transform(
+                            alignment: Alignment.center,
+                            transform: matrix,
+                            child: child,
+                          ),
+                        );
+                      },
+                    );
+                  }
+
+                  return GestureDetector(
+                    onTap: seekToLine,
+                    behavior: HitTestBehavior.opaque,
+                    child: Semantics(
+                      button: true,
+                      selected: isCurrent,
+                      label: line.text,
+                      value: _formatLyricTime(line.time),
+                      onTap: seekToLine,
+                      child: ExcludeSemantics(child: row),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        );
+
+        final bandHeight = itemExtent.clamp(44.0, 68.0);
+        final bandTop = topPad + (itemExtent - bandHeight) * 0.5;
+        final isDark = AppColors.isDark(context);
+
+        final wheelSelectionBand = AnimatedBuilder(
+          animation: _focusBlurController,
+          builder: (context, _) {
+            final wheel = (1.0 - _focusBlurController.value).clamp(0.0, 1.0);
+            if (wheel <= 0.001 || viewport <= 0) {
+              return const SizedBox.shrink();
+            }
+            return Stack(
+              children: [
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  top: bandTop,
+                  height: bandHeight,
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: wheel,
+                      child: DecoratedBox(
+                        key: const ValueKey('lyric-wheel-selection-band'),
+                        decoration: BoxDecoration(
+                          color: (isDark ? AppColors.white : AppColors.black)
+                              .withValues(alpha: isDark ? 0.11 : 0.06),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: (isDark ? AppColors.white : AppColors.black)
+                                .withValues(alpha: isDark ? 0.16 : 0.08),
+                            width: 0.5,
                           ),
                         ),
                       ),
-                    ],
-                  );
-                },
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+
+        final wheelTimeSeekChip = AnimatedBuilder(
+          animation: Listenable.merge([_focusBlurController, _scrollController]),
+          builder: (context, _) {
+            final wheel = (1.0 - _focusBlurController.value).clamp(0.0, 1.0);
+            if (wheel <= 0.001 || viewport <= 0 || !_scrollController.hasClients) {
+              return const SizedBox.shrink();
+            }
+            final focusedIndex = _nearestWheelIndex(
+              lyrics: lyrics,
+              itemExtent: itemExtent,
+            );
+            if (focusedIndex < 0 || focusedIndex >= lyrics.lines.length) {
+              return const SizedBox.shrink();
+            }
+            final targetLine = lyrics.lines[focusedIndex];
+            return Stack(
+              children: [
+                Positioned(
+                  right: 20,
+                  top: bandTop + (bandHeight - 28) * 0.5,
+                  height: 28,
+                  child: IgnorePointer(
+                    ignoring: wheel < 0.5,
+                    child: Opacity(
+                      opacity: wheel,
+                      child: CupertinoButton(
+                        key: const ValueKey('lyric-wheel-seek-chip'),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 28),
+                        color: (isDark ? AppColors.white : AppColors.black)
+                            .withValues(alpha: isDark ? 0.16 : 0.09),
+                        borderRadius: BorderRadius.circular(999),
+                        onPressed: () {
+                          _resumeFollowTimer?.cancel();
+                          _wheelFocusedIndex = -1;
+                          _setUserScrolling(false);
+                          ref.read(seekProvider)(targetLine.time);
+                        },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            KoyzeIcon(
+                              CupertinoIcons.play_fill,
+                              size: 10,
+                              color: accent,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _formatLyricTime(targetLine.time),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: primary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+
+        // 列表永远待在同一个 Stack 里，间奏点只是浮在上面的一层。
+        //
+        // 之前是「有间奏才包一层 Stack」：进到长间奏那一行时树结构从 ListView
+        // 变成 Stack(ListView)，ListView 会被整个摘下来重建，滚动位置有一帧是
+        // 0，看起来就是歌词闪一下再滚回去——而且刚好发生在换行的瞬间。
+        return Stack(
+          children: [
+            Positioned.fill(child: wheelSelectionBand),
+            Positioned.fill(child: lyricList),
+            Positioned.fill(child: wheelTimeSeekChip),
+            if (interlude != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _scrollController,
+                    builder: (context, _) {
+                      if (!_scrollController.hasClients) {
+                        return const SizedBox.shrink();
+                      }
+                      // 下一行的槽位（列表按固定行高排布，可以算术定位）。
+                      final top =
+                          topPad +
+                          interlude.nextLineIndex * itemExtent -
+                          _scrollController.offset;
+                      return Stack(
+                        children: [
+                          Positioned(
+                            top: top,
+                            left: 0,
+                            right: 0,
+                            child: Center(
+                              child: InterludeDots(
+                                start: interlude.start,
+                                end: interlude.end,
+                                position: () => ref.read(lyricPositionProvider),
+                                playing:
+                                    ref.watch(isPlayingProvider).valueOrNull ??
+                                    false,
+                                color: accent.withValues(alpha: 0.85),
+                                dotSize: widget.isFullScreen ? 4.5 : 3.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
               ),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
     final body = LyricEntrance(
       style: entrance,
@@ -1167,4 +1395,99 @@ class _FractionClipper extends CustomClipper<Rect> {
   @override
   bool shouldReclip(covariant _FractionClipper oldClipper) =>
       oldClipper.fraction != fraction;
+}
+
+/// 仿 iOS `UIDatePicker` / `FixedExtentScrollPhysics` 的歌词滚轮吸附物理：
+/// 慢拖松手后由弹簧吸附到最近一行歌词，快滑惯性终点自动修正并精准落到
+/// 对应歌词行正中；边界越界仍交回 `BouncingScrollPhysics` 保留橡皮筋回弹。
+class _LyricWheelSnapPhysics extends ScrollPhysics {
+  const _LyricWheelSnapPhysics({
+    required this.itemExtent,
+    super.parent,
+  });
+
+  final double itemExtent;
+
+  @override
+  _LyricWheelSnapPhysics applyTo(ScrollPhysics? ancestor) {
+    return _LyricWheelSnapPhysics(
+      itemExtent: itemExtent,
+      parent: buildParent(ancestor),
+    );
+  }
+
+  double _nearestLineOffset(ScrollMetrics position, double proposedPixels) {
+    if (itemExtent <= 0) return proposedPixels;
+    final clamped = proposedPixels.clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    final index = (clamped / itemExtent).round();
+    return (index * itemExtent).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+  }
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    if (itemExtent <= 0) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+
+    // 越界回弹交回父级物理。
+    if ((velocity <= 0.0 && position.pixels <= position.minScrollExtent) ||
+        (velocity >= 0.0 && position.pixels >= position.maxScrollExtent)) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+
+    final testSimulation = super.createBallisticSimulation(position, velocity);
+    if (testSimulation != null) {
+      final naturalEnd = testSimulation.x(double.infinity);
+      if (naturalEnd <= position.minScrollExtent ||
+          naturalEnd >= position.maxScrollExtent) {
+        return super.createBallisticSimulation(position, velocity);
+      }
+    }
+
+    final proposed = testSimulation?.x(double.infinity) ?? position.pixels;
+    final settlingPixels = _nearestLineOffset(position, proposed);
+    final tolerance = toleranceFor(position);
+
+    if (velocity.abs() < tolerance.velocity &&
+        (settlingPixels - position.pixels).abs() < tolerance.distance) {
+      return null;
+    }
+
+    final currentIndex = (position.pixels / itemExtent).round();
+    final settlingIndex = (settlingPixels / itemExtent).round();
+    final movingTowardTarget = (settlingPixels - position.pixels) * velocity > 0;
+
+    // 慢速拖放或未越过下一行：用弹簧直接吸附回最近行。
+    if (settlingIndex == currentIndex ||
+        !movingTowardTarget ||
+        velocity.abs() <= tolerance.velocity) {
+      return ScrollSpringSimulation(
+        spring,
+        position.pixels,
+        settlingPixels,
+        velocity,
+        tolerance: tolerance,
+      );
+    }
+
+    // 快速甩动：平滑调整阻力使惯性恰好停在目标行正中。
+    return FrictionSimulation.through(
+      position.pixels,
+      settlingPixels,
+      velocity,
+      tolerance.velocity * velocity.sign,
+    );
+  }
+
+  @override
+  bool get allowImplicitScrolling => false;
 }

@@ -96,5 +96,63 @@ void main() {
       expect(settings.overlapFactor, 4);
       expect(settings.emitInterval.inMilliseconds, lessThanOrEqualTo(40));
     });
+
+    test('人声共振峰区灵敏度清晰，轻声清唱经 AGC 抬升但静音不被放大', () {
+      // 1.5 kHz 轻声人声（-42 dB）在单帧映射里就应有明显可见响应。
+      final vocal = _analyze(1500, 0.008);
+      expect(vocal.skip(14).take(10).reduce(math.max), greaterThan(0.25));
+
+      // 轻声段落让 AGC 慢慢放开后，同样轻声的人声起音会明显高于刚退出高潮副歌时；
+      // 同时静音帧严格归零，绝不放大底噪。
+      final loudChorus = List<double>.filled(32, 0.85);
+      final quietVerse = List<double>.filled(32, 0.0);
+      quietVerse[15] = 0.22;
+      final softVocalWord = List<double>.filled(32, 0.0);
+      softVocalWord[18] = 0.28;
+
+      final afterChorus = PlayerSpectrumDynamicShaper();
+      for (var i = 0; i < 40; i++) {
+        afterChorus.shape(loudChorus);
+      }
+      final chorusVocal = afterChorus.shape(softVocalWord)[18];
+
+      final afterVerse = PlayerSpectrumDynamicShaper();
+      for (var i = 0; i < 120; i++) {
+        afterVerse.shape(quietVerse);
+      }
+      final verseVocal = afterVerse.shape(softVocalWord)[18];
+
+      expect(verseVocal, greaterThan(chorusVocal + 0.12));
+      expect(verseVocal, greaterThan(0.55));
+      expect(
+        afterVerse.shape(List<double>.filled(32, 0.0)),
+        everyElement(0.0),
+      );
+    });
+
+    test('稳态伴奏铺底会回落让位，人声起音能明显跳出背景', () {
+      final shaper = PlayerSpectrumDynamicShaper();
+      // 连续 90 帧稳态伴奏铺底（中频持续 0.45）。
+      final bed = List<double>.filled(32, 0.0);
+      for (var i = 10; i <= 22; i++) {
+        bed[i] = 0.45;
+      }
+      late List<double> settledBed;
+      for (var i = 0; i < 90; i++) {
+        settledBed = shaper.shape(bed);
+      }
+
+      // 在铺底上叠加人声咬字起音（1.3–2.2 kHz 突然抬到 0.72）。
+      final withVocalOnset = List<double>.of(bed);
+      withVocalOnset[17] = 0.72;
+      withVocalOnset[18] = 0.75;
+      final onsetOut = shaper.shape(withVocalOnset);
+
+      expect(
+        onsetOut[18] - settledBed[18],
+        greaterThan(0.22),
+        reason: '人声起音应明显高出稳态伴奏铺底，而不是糊成平墙',
+      );
+    });
   });
 }
