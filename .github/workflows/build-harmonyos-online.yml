@@ -44,6 +44,7 @@ on:
       - 'third_party/**'
       - 'scripts/ohos/**'
       - '.github/workflows/build-harmonyos-online.yml'
+      - '!**.md'
     tags:
       - 'v*'
 

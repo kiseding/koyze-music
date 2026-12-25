@@ -7,9 +7,13 @@ name: Build Web image
 # 和「构建出来的容器能跑」，不推送到 registry——要拉镜像再说。
 
 on:
-  # 任何分支、任何 tag 的 push 都构建，不设 paths 过滤：
-  # 漏掉一次，问题就要等部署时才发现。
+  # 代码或构建配置变更时触发；仅改动 README / 文档 / 许可说明不触发镜像构建。
   push:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE*'
+      - 'NOTICE*'
   # PR 只在与镜像相关的东西变动时才跑——一个只改 README 的 PR 不值得
   # 烧 20 分钟 CI（构建里要下 1 GB Flutter SDK 再编译 Web）。
   pull_request:
@@ -23,6 +27,7 @@ on:
       - 'analysis_options.yaml'
       - '.dockerignore'
       - '.github/workflows/build-web-docker.yml'
+      - '!**.md'
   workflow_dispatch:
 
 permissions:

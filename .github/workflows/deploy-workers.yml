@@ -6,6 +6,7 @@ on:
     paths:
       - 'workers/**'
       - '.github/workflows/deploy-workers.yml'
+      - '!**.md'
   workflow_dispatch:
 
 permissions:

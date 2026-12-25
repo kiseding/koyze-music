@@ -30,16 +30,16 @@ Koyze 使用 Flutter 构建，把在线音乐平台的**元数据**（搜索、�
 
 ## 下载
 
-前往 [Releases](https://github.com/kiseding/koyze-music/releases) 获取当前版本 `v0.1.6` 的构建产物。安装后可在「设置 → 关于 → 检查更新」查看本版完整更新说明。
+前往 [Releases](https://github.com/kiseding/koyze-music/releases) 获取当前版本 `v0.1.8` 的构建产物。安装后可在「设置 → 关于 → 检查更新」查看本版完整更新说明。
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | `Koyze-0.1.6-arm64-v8a.apk`<br>`Koyze-0.1.6-armeabi-v7a.apk`<br>`Koyze-0.1.6-x86_64.apk` | 按 ABI 拆分，已签名。旧版用户可在应用内检查更新。手动升级请下载对应架构的完整 APK，`.kzd` 差分包不能直接安装 |
+| Android | `Koyze-0.1.8-arm64-v8a.apk`<br>`Koyze-0.1.8-armeabi-v7a.apk`<br>`Koyze-0.1.8-x86_64.apk` | 按 ABI 拆分，已签名。旧版用户可在应用内检查更新。手动升级请下载对应架构的完整 APK，`.kzd` 差分包不能直接安装 |
 | Windows | `Koyze-Windows-x64.zip` | 免安装压缩包，解压后运行 `Koyze.exe` |
 | macOS | `Koyze-macOS.zip` | 未签名 `Koyze.app`，首次打开需在“隐私与安全性”中放行 |
 | Linux | `Koyze-Linux-x64.tar.gz` | 便携包，解压后运行 `koyze` |
 | iOS | `Koyze-Apple-ID-Sideload.ipa` | 未签名，需自行用 Apple ID 侧载；不含小组件与 Live Activity 扩展 |
-| HarmonyOS | `Koyze-0.1.6-ohos-arm64.hap`<br>`Koyze-0.1.6-ohos-x64.hap` | 已用发布证书签名，可直接 `hdc install`。真机用 arm64，x86_64 模拟器用 x64 |
+| HarmonyOS | `Koyze-0.1.8-ohos-arm64.hap`<br>`Koyze-0.1.8-ohos-x64.hap` | 已用发布证书签名，可直接 `hdc install`。真机用 arm64，x86_64 模拟器用 x64 |
 | Web | 源码自带 `webapp/` | 见下方 [Web](#web) 构建章节，自行编译托管 |
 | 校验 | `SHA256SUMS.txt`<br>`SHA256SUMS.<平台>.txt` | 全部产物的 SHA-256；另附按平台拆分的校验文件（android / ios / macos / windows / linux / harmonyos） |
 
@@ -52,9 +52,11 @@ Koyze 使用 Flutter 构建，把在线音乐平台的**元数据**（搜索、�
 
 ### 界面与适配
 
+- 全站采用纯原生 Cupertino 界面与 iOS 26 液态玻璃控件（开关常驻 `I / O` 状态图形、滑块、分段控件、60pt 液态玻璃子页顶栏）及 SF Symbols 27 矢量图标体系。
 - 手机竖屏、平板与桌面宽屏共用一套响应式布局：宽屏进入 Studio 双栏，设置页在平板与桌面并排两列。
 - 横屏与车机宽屏有独立布局，适配 1920×720 等 8:3 座舱屏；横屏缩放可选自动、1.0x、1.5x 与 2.0x。
 - 鸿蒙设备连接 HiCar 认证车机或超级桌面后可自动进入车机模式，也可在设置中强制开启；其它平台可手动强制横屏。
+- 支持「经典平推」「锚点缩回」「卡片叠放」「灵动岛」四种可选页面转场预设（统一 45px 圆角与底页景深压暗），切换明暗主题或强调色时从屏幕中心向外圆形扩散过渡。
 - 首页快捷功能可逐项勾选并拖动排序；强调色可手动选择或跟随当前封面取色，深浅主题可跟随系统，玻璃质感的模糊与透明度可调。低内存设备默认关闭特效，也可手动切换。
 
 ### 搜索与音源
@@ -78,8 +80,8 @@ Koyze 使用 Flutter 构建，把在线音乐平台的**元数据**（搜索、�
 - 支持顺序播放、随机播放、单曲循环、播放队列、进度拖动与前后 10 秒跳转。
 - 迷你播放器与全屏播放器共用封面样式，可在设置中预览并选择六种封面样式和六种切歌效果。
 - 自动预取后续歌曲并保存播放会话，可按设置在下次启动时恢复。
-- 支持 LRC、逐字歌词、翻译歌词、腾讯 QRC 与网易 YRC，逐字歌词可显示 KTV 填充效果；歌词文字可设置靠左、居中或靠右，并可调整模糊、字号与时间偏移，导入 TTF/OTF 自定义字体。Android、iOS 和 HarmonyOS 开启锁屏歌词后，系统媒体卡片的歌手栏会收到当前歌词行，实际显示取决于系统卡片样式和锁屏隐私设置。
-- 内置均衡器，提供预设与自定义频段调节；另有交叉馈送、响度均衡、播放淡入淡出、跳过开头静音、播放速度与实时频谱。均衡器由 libmpv 的音频滤镜链实现，在所有使用该引擎的原生平台可用。
+- 支持 LRC、逐字歌词、翻译歌词、腾讯 QRC 与网易 YRC，逐字歌词可显示 KTV 填充效果；手动滚动歌词采用仿 iOS 日期选择器的 3D 滚轮交互，带居中选中高亮条、时间戳跳转胶囊、逐行轻触震动反馈与松手物理磁吸对齐；歌词文字可设置靠左、居中或靠右，并可调整模糊、字号与时间偏移，导入 TTF/OTF 自定义字体。Android、iOS 和 HarmonyOS 开启锁屏歌词后，系统媒体卡片的歌手栏会收到当前歌词行，实际显示取决于系统卡片样式和锁屏隐私设置。
+- 内置 10 段横向均衡器，提供预设与自定义频段调节；另有交叉馈送、响度均衡、播放淡入淡出、跳过开头静音、播放速度与人声优化的自适应实时频谱（Mel 感知分频 + 慢速 AGC + 稳态伴奏铺底抑制）。均衡器由 libmpv 的音频滤镜链实现，在所有使用该引擎的原生平台可用。
 - 提供 128 kbps、320 kbps、FLAC、FLAC 24-bit 和 Hi-Res 目标音质；实际音质取决于音源返回的结果，界面显示最终值。
 - 支持 10、15、30、60、90 分钟睡眠定时，也可选择「播完本曲」；可设置结束前 10 秒淡出。
 - Windows 与 Linux 提供独立桌面歌词窗口，可置顶、锁定与调整字号。
@@ -332,8 +334,8 @@ Docker 构建的 context 是仓库根目录（要编译 `lib/`），分两阶段
 SDK 编出 Web 产物，再把产物与 Node 服务打进 `node:22-alpine`。运行镜像约
 几十 MB，暴露 8080 端口并带 `HEALTHCHECK`。细节见 [webapp/README.md](webapp/README.md)。
 
-CI 里 `build-web-docker.yml` 会在**每次 push** 时构建这个镜像并起容器冒烟测试
-（健康检查、界面产物、口令拦截），所以镜像坏掉不会等到部署才发现。
+CI 里 `build-web-docker.yml` 会在**代码或配置变动 push** 时构建这个镜像并起容器冒烟测试
+（健康检查、界面产物、口令拦截），所以镜像坏掉不会等到部署才发现；仅修改文档/说明类文件时不触发。
 
 构建脚本会先把源码同步到 `build/web-workspace/` 副本，再依次做三件事：
 把 `import 'dart:io'` 收敛改写为 Web 安全的 `io_shim`、覆盖 Web 专用实现、
@@ -535,7 +537,7 @@ npm ci
 npm run validate
 ```
 
-持续集成按职责拆分：`quality.yml` 在 Pull Request、推送 `main` 与 `v*` 标签时跑分析、4 分片测试、Workers 校验与文档链接检查，是唯一的分析 / 全量测试门禁；各平台构建在推送 `main` 或 `v*` 标签时运行，只负责出包；`build-web-docker.yml` 在每次 push 时构建 Web 镜像并做容器冒烟测试。标签构建会把产物上传到对应的 GitHub Release；全部平台构建结束后，`release-checksums.yml` 从 Release 下载产物并汇总出唯一的 `SHA256SUMS.txt`。
+持续集成按职责拆分：`quality.yml` 在 Pull Request、推送 `main` 与 `v*` 标签时跑分析、4 分片测试、Workers 校验与文档链接检查，是唯一的分析 / 全量测试门禁；各平台构建在推送 `main` 或 `v*` 标签时运行，只负责出包；`build-web-docker.yml` 在代码或配置变更 push 时构建 Web 镜像并做容器冒烟测试。仅修改 `**.md`、`docs/**`、`LICENSE*`、`NOTICE*` 等文档/说明类文件时，不会自动触发任何构建工作流（`v*` 发版标签仍正常触发全量发版）。标签构建会把产物上传到对应的 GitHub Release；全部平台构建结束后，`release-checksums.yml` 从 Release 下载产物并汇总出唯一的 `SHA256SUMS.txt`。
 
 | 工作流 | 覆盖范围 | 产物 / 检查 |
 | --- | --- | --- |
