@@ -10,20 +10,10 @@ import 'package:koyze/core/theme/glass_config.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
 import 'package:koyze/core/widgets/liquid_glass_filter.dart';
 
-/// 卡片展开 / 收拢的**画面正确性**契约。
-///
-/// 已有的 card_expand_frames_test 只钉住「窗口宽度有中间态」，
-/// card_expand_morph_test 只钉住 opaque / barrier / 时长。两者合起来
-/// 仍然漏掉了现场的三个真实症状：
-///
-/// 1. 打开时首页元素一直盖在详情页上（搜索框、功能卡片、迷你条），
-///    因为透明路由不裁剪下层，而转场层只在窗口内部铺底色——窗口之外
-///    全透明。录屏 f684~f696 里搜索区与首页像素差只有 0.6。
-/// 2. 收拢时窗口把顶栏先裁掉（`Alignment.center`），页面看起来散架。
-/// 3. 收尾几帧窗口先收缩（203→163）又反向涨回 201，然后冻结 7 帧，
-///    最后硬切——用户说的"收尾闪烁"。
-///
-/// 本文件分别钉住这三条。
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassButton;
+
+/// 容器转场的几何、快照交接、玻璃采样和景深联动。
 void main() {
   setUp(() => activePageTransitionStyle = PageTransitionStyle.anchorShrink);
   tearDown(() => activePageTransitionStyle = PageTransitionStyle.defaultStyle);
@@ -64,7 +54,8 @@ void main() {
             : (context, child) =>
                   RepaintBoundary(key: captureKey, child: child),
         home: Builder(
-          builder: (context) => CupertinoPageScaffold(child: Stack(
+          builder: (context) => CupertinoPageScaffold(
+            child: Stack(
               fit: StackFit.expand,
               children: [
                 if (backdrop != null) backdrop,
@@ -145,7 +136,8 @@ void main() {
   testWidgets('卡片展开和收回时可见的底页同步缩放', (tester) async {
     debugResetCardExpandOrigins();
     const base = ValueKey('card-depth-base');
-    await pushExpandable(tester,
+    await pushExpandable(
+      tester,
       pageKey: const ValueKey('backdrop-probe'),
       sourceRect: const Rect.fromLTWH(16, 300, 380, 150),
       backdrop: const ColoredBox(key: base, color: CupertinoColors.white),
@@ -158,6 +150,13 @@ void main() {
     await tester.pumpAndSettle();
     final covered = width();
     expect(covered, lessThan(middle));
+    final depthClip = tester.widget<ClipRRect>(
+      find.byKey(const ValueKey('card-depth-window')),
+    );
+    expect(
+      depthClip.borderRadius,
+      BorderRadius.circular(kClosingCornerRadius / 0.94),
+    );
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 90));
@@ -166,7 +165,7 @@ void main() {
     expect(width(), full);
   });
 
-  testWidgets('收拢时内容顶对齐，窗口变矮不会把顶栏裁掉', (tester) async {
+  testWidgets('收拢时窗口中心对齐，内容保持原尺寸', (tester) async {
     debugResetCardExpandOrigins();
     await pushExpandable(
       tester,
@@ -174,34 +173,15 @@ void main() {
       sourceRect: const Rect.fromLTWH(16, 300, 380, 150),
       body: const _TopMarkedBody(),
     );
-
-    // 跑到接近全屏，再让窗口收缩一小段（不 pop，只读几何）。
-    for (var i = 0; i < 19; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-
-    // 内容层是被 Transform.scale 包住的整屏 SizedBox。它的对齐方式决定了
-    // 窗口变矮时裁掉哪一头。
-    var topAlignedContent = 0;
-    var centerAlignedContent = 0;
-    for (final element in find.byType(OverflowBox).evaluate()) {
-      final box = element.widget as OverflowBox;
-      final maxHeight = box.maxHeight;
-      if (maxHeight == null || maxHeight < 300) continue;
-      if (box.alignment == Alignment.topCenter) {
-        topAlignedContent++;
-      } else if (box.alignment == Alignment.center) {
-        centerAlignedContent++;
-      }
-    }
-    expect(
-      topAlignedContent,
-      greaterThan(0),
-      reason:
-          '目的页应顶对齐（topCenter）。用 center 时窗口一矮就先把'
-          '标题栏和返回键裁掉，收拢过程看起来像页面散架'
-          '（center 对齐的发现 $centerAlignedContent 处）',
-    );
+    await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    final frame = tester.getRect(transitionWindow);
+    final body = tester.getRect(find.byType(_TopMarkedBody));
+    expect(frame.height, lessThan(body.height));
+    expect(body.size, const Size(800, 600));
+    expect(body.center, offsetMoreOrLessEquals(frame.center));
   });
 
   testWidgets('收拢页的玻璃不采样下层 Tab 栏', (tester) async {
@@ -221,7 +201,10 @@ void main() {
           builder: (context, color, _) => SizedBox(
             width: double.infinity,
             height: 90,
-            child: ColoredBox(key: const ValueKey('glass-tab-probe'), color: color),
+            child: ColoredBox(
+              key: const ValueKey('glass-tab-probe'),
+              color: color,
+            ),
           ),
         ),
       ),
@@ -239,7 +222,7 @@ void main() {
     await tester.pumpAndSettle();
     tester.state<NavigatorState>(find.byType(Navigator).last).pop();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 40));
+    await tester.pump(const Duration(milliseconds: 28));
 
     final window = transitionWindows().single;
     final overlap = Offset(300, window.top.ceilToDouble() + 3);
@@ -283,9 +266,9 @@ void main() {
   });
 
   for (final (name, sourceRect, fullWidthSwipe, elapsed) in [
-    ('普通子页', null, false, 175),
-    ('整页右滑子页', null, true, 175),
-    ('卡片子页', const Rect.fromLTWH(16, 260, 368, 90), false, 80),
+    ('普通子页', null, false, 30),
+    ('整页右滑子页', null, true, 30),
+    ('卡片子页', const Rect.fromLTWH(16, 210, 368, 420), false, 20),
   ]) {
     testWidgets('$name返回时玻璃下缘跟随标题栏和正文', (tester) async {
       await tester.runAsync(LiquidGlassShader.init);
@@ -362,19 +345,19 @@ void main() {
       final gestureStart = Offset(fullWidthSwipe ? 140 : 4, 240);
       final cancelled = await tester.startGesture(gestureStart);
       await cancelled.moveBy(const Offset(30, 0));
-      await cancelled.moveBy(const Offset(42, 0));
+      await cancelled.moveBy(const Offset(10, 0));
       await tester.pump();
-      expect(tester.getTopLeft(find.byKey(bodyKey)).dx, greaterThan(0));
+      expect(tester.getRect(transitionWindow).height, lessThan(800));
       await expectAlignedEdge();
       await cancelled.cancel();
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(find.byKey(bodyKey)), Offset.zero);
       await expectAlignedEdge();
 
-      await tester.tap(find.byType(CupertinoNavigationBarBackButton));
+      await tester.tap(find.byType(GlassButton).first);
       await tester.pump();
       await tester.pump(Duration(milliseconds: elapsed));
-      expect(tester.getTopLeft(find.byKey(bodyKey)).dx, greaterThan(0));
+      expect(tester.getRect(transitionWindow).height, lessThan(800));
       await expectAlignedEdge();
       await tester.pumpAndSettle();
       expect(find.byKey(titleKey), findsNothing);
@@ -383,12 +366,12 @@ void main() {
       await tester.pumpAndSettle();
       final committed = await tester.startGesture(gestureStart);
       await committed.moveBy(const Offset(30, 0));
-      await committed.moveBy(const Offset(110, 0));
+      await committed.moveBy(const Offset(65, 0));
       await tester.pump();
       await committed.up();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
-      expect(tester.getTopLeft(find.byKey(bodyKey)).dx, greaterThan(0));
+      expect(tester.getRect(transitionWindow).height, lessThan(800));
       await expectAlignedEdge();
       await tester.pumpAndSettle();
       expect(find.byKey(titleKey), findsNothing);
@@ -404,9 +387,7 @@ void main() {
     );
 
     // 先跑完展开
-    for (var i = 0; i < 22; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
+    await tester.pumpAndSettle();
     final expandedWidth = transitionWindows().isEmpty
         ? null
         : transitionWindows().first.width;
@@ -465,9 +446,7 @@ void main() {
       body: const ColoredBox(color: Color(0xFFFF00FF)),
     );
 
-    for (var i = 0; i < 22; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
+    await tester.pumpAndSettle();
 
     final navigator = tester.state<NavigatorState>(find.byType(Navigator).last);
     navigator.pop();
@@ -510,81 +489,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('收拢节奏均匀：末段每帧仍可见位移，不会越走越慢直到静止', (tester) async {
+  testWidgets('收拢采用 ContainerTransformRoute 的 easeOutCubic，窗口与底页同步', (
+    tester,
+  ) async {
     debugResetCardExpandOrigins();
-    const sourceRect = Rect.fromLTWH(16, 300, 380, 150);
+    const source = Rect.fromLTWH(16, 300, 380, 150);
+    const base = ValueKey('curve-base');
     await pushExpandable(
       tester,
       pageKey: const ValueKey('rhythm-probe'),
-      sourceRect: sourceRect,
+      sourceRect: source,
+      backdrop: const SizedBox.expand(key: base),
     );
-
-    for (var i = 0; i < 22; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator).last);
-    navigator.pop();
+    await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pump();
-
-    final widths = <double>[];
-    for (var i = 0; i < 40; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      final windows = transitionWindows();
-      if (windows.isEmpty) break;
-      widths.add(windows.first.width);
+    for (var i = 1; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 19));
+      final t = Curves.easeOutCubic.transform(i / 20);
+      final expected = Rect.lerp(
+        const Rect.fromLTWH(0, 0, 800, 600),
+        source,
+        t,
+      )!;
+      expect(tester.getRect(transitionWindow), rectMoreOrLessEquals(expected));
+      expect(
+        tester.getRect(find.byKey(base)).width,
+        closeTo(800 * (0.94 + 0.06 * t), 0.001),
+      );
     }
-    expect(
-      widths.length,
-      greaterThanOrEqualTo(6),
-      reason: '收拢应该有足够多的采样帧，实际 ${widths.length} 帧',
-    );
-
-    // 逐帧位移量。这就是"收尾闪烁"的可测量本质：
-    //
-    // 旧实现的反向曲线是 easeInCubic，`t = 1 - animation.value` 把它翻过来
-    // 之后，逐帧位移是 -90, -84, -70, -55, -41, -28, -19, -13, -9, -6——
-    // 越走越慢，最后几帧几乎不动。用户先感到"动画已经结束了"，随后路由
-    // pop 完成、画面硬切回首页，那一下就是闪烁。
-    //
-    // 线性反向之后逐帧位移是恒定的（实测 -37 × 11 帧），全程都有变化。
-    final deltas = <double>[];
-    for (var i = 1; i < widths.length; i++) {
-      deltas.add(widths[i] - widths[i - 1]);
-    }
-
-    // 每个位移都必须是负的（纯收缩）
-    expect(
-      deltas.every((d) => d <= 0.5),
-      isTrue,
-      reason:
-          '收拢过程出现反向增长：'
-          '${deltas.map((d) => d.toStringAsFixed(0)).join(", ")}',
-    );
-
-    // 末帧位移不能塌到接近 0——那意味着最后一段时间画面是静止的。
-    //
-    // 用「末三段平均位移 / 中段位移」衡量节奏。线性反向下两条曲线相同，
-    // 比值应该接近 1；easeInCubic 反向是 -84,-70,-55,-41,-28,-19,-13,-9,-6，
-    // 末段只剩中段的 1/3，画面越走越慢直到停住。
-    //
-    // 阈值 0.7 就是这么定的：新实现实测 ≈1.0，旧实现实测 0.329，
-    // 两边都留了余量，不会因为帧率抖动误报。
-    final n = deltas.length;
-    final mid = deltas[n ~/ 2].abs();
-    final tail =
-        deltas.sublist(n - 3).map((d) => d.abs()).reduce((a, b) => a + b) / 3;
-    expect(
-      tail,
-      greaterThan(mid * 0.7),
-      reason:
-          '收拢末段明显减速（中段每帧 ${mid.toStringAsFixed(1)}px，'
-          '末段每帧 ${tail.toStringAsFixed(1)}px，比值 '
-          '${(tail / mid).toStringAsFixed(2)}）。'
-          '位移越走越小、末尾趋近于零 = 动画提前"结束"，之后才硬切——'
-          '这就是收尾闪烁。逐帧位移：'
-          '${deltas.map((d) => d.toStringAsFixed(0)).join(", ")}',
-    );
+    await tester.pumpAndSettle();
   });
 }
 

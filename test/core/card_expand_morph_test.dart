@@ -1,6 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:koyze/core/card_expand.dart';
 import 'package:koyze/core/page_transition_style.dart';
 
@@ -13,10 +14,11 @@ void main() {
   setUp(() => activePageTransitionStyle = PageTransitionStyle.anchorShrink);
   tearDown(() => activePageTransitionStyle = PageTransitionStyle.defaultStyle);
 
-  Widget appWithPage(CustomTransitionPage<Object?> page) {
+  Widget appWithPage(ExpandablePage page) {
     return CupertinoApp(
       home: Builder(
-        builder: (context) => CupertinoPageScaffold(child: Center(
+        builder: (context) => CupertinoPageScaffold(
+          child: Center(
             child: CupertinoButton(
               onPressed: () =>
                   Navigator.of(context).push(page.createRoute(context)),
@@ -39,12 +41,13 @@ void main() {
     expect(page.barrierDismissible, isTrue);
   });
 
-  testWidgets('没有源矩形时页面不透明，保留系统返回手势', (tester) async {
+  testWidgets('无源子页保留透明背景以便居中收拢', (tester) async {
     final page = expandablePage(
       const ValueKey('k2'),
       const ColoredBox(color: CupertinoColors.white),
     );
-    expect(page.opaque, isTrue);
+    expect(page.opaque, isFalse);
+    expect(page.sourceRect, isNull);
     expect(page.barrierDismissible, isFalse);
   });
 
@@ -67,9 +70,14 @@ void main() {
     expect(first.opaque, isFalse);
 
     // go_router 重跑 pageBuilder 时通常不会再传 rect，
-    // 此时必须复用第一次记住的矩形，否则 morph 丢失、页面变成不透明。
-    final second = expandablePage(key, const ColoredBox(color: CupertinoColors.white));
+    // 此时必须复用第一次记住的矩形和预设。
+    activePageTransitionStyle = PageTransitionStyle.slidePush;
+    final second = expandablePage(
+      key,
+      const ColoredBox(color: CupertinoColors.white),
+    );
     expect(second.opaque, isFalse, reason: '同一 pageKey 应沿用记住的源矩形，保持 morph 能力');
+    expect(second.sourceRect, const Rect.fromLTWH(0, 0, 100, 100));
   });
 
   testWidgets('打开展开页后能正常渲染内容', (tester) async {
@@ -106,12 +114,43 @@ void main() {
     expect((route as PageRoute<Object?>).allowSnapshotting, isFalse);
   });
 
-  testWidgets('转场时长比普通页面短，打开与关闭使用不同节奏', (tester) async {
+  testWidgets('锚点使用 ContainerTransformRoute 默认时长', (tester) async {
     final page = expandablePage(
       const ValueKey('timing'),
       const ColoredBox(color: CupertinoColors.white),
     );
-    expect(page.transitionDuration, isNot(equals(Duration.zero)));
-    expect(page.reverseTransitionDuration, isNot(equals(Duration.zero)));
+    expect(page.transitionDuration, const Duration(milliseconds: 450));
+    expect(page.reverseTransitionDuration, const Duration(milliseconds: 380));
+  });
+
+  testWidgets('锚点模式使用 Container Transform 窗口并保持正文原尺寸', (tester) async {
+    final page = expandablePage(
+      const ValueKey('container-transform'),
+      const ColoredBox(
+        key: ValueKey('container-content'),
+        color: CupertinoColors.white,
+      ),
+      expandRect: const Rect.fromLTWH(20, 100, 200, 80),
+    );
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      CupertinoApp(
+        navigatorKey: nav,
+        home: const ColoredBox(color: CupertinoColors.black),
+      ),
+    );
+    unawaited(nav.currentState!.push(page.createRoute(nav.currentContext!)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 180));
+    expect(find.byKey(const ValueKey('card-reveal-window')), findsOneWidget);
+    final content = tester.getRect(
+      find.byKey(const ValueKey('container-content')),
+    );
+    expect(content.size, const Size(800, 600));
+    final window = tester.getRect(
+      find.byKey(const ValueKey('card-reveal-window')),
+    );
+    expect(window.width, inExclusiveRange(200, 800));
+    expect(window.height, inExclusiveRange(80, 600));
   });
 }

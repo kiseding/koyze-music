@@ -162,7 +162,19 @@ void main() {
     }
   });
 
-  testWidgets('弹窗进入的页面叠加子页后，点返回仍整页向右滑出', (tester) async {
+  final window = find.byKey(const ValueKey('card-reveal-window'));
+  void expectCentered(WidgetTester tester, Finder page) {
+    final frame = tester.getRect(window);
+    expect(frame.center, offsetMoreOrLessEquals(const Offset(195, 422)));
+    expect(frame.width, inExclusiveRange(234, 390));
+    expect(frame.height, inExclusiveRange(506.4, 844));
+    expect(
+      tester.getRect(page),
+      rectMoreOrLessEquals(const Rect.fromLTWH(0, 0, 390, 844)),
+    );
+  }
+
+  testWidgets('弹窗入口消失后，叠加子页再点返回仍然居中收拢', (tester) async {
     final router = await openSettings(tester);
     final page = await openFromSheet(
       tester,
@@ -176,22 +188,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(CupertinoNavigationBarBackButton));
     await tester.pump();
-    var left = 0.0;
+    var width = 390.0;
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 50));
-      final rect = tester.getRect(page);
-      expect(rect.left, greaterThan(left));
-      expect(rect.top, 0);
-      expect(rect.size, const Size(390, 844));
-      left = rect.left;
+      expectCentered(tester, page);
+      final next = tester.getRect(window).width;
+      expect(next, lessThan(width));
+      width = next;
     }
-    expect(left, greaterThan(320));
     await tester.pumpAndSettle();
     expect(page, findsNothing);
     expect(find.text('Download settings'), findsOneWidget);
   });
 
-  testWidgets('系统返回时弹窗子页从右侧滑出', (tester) async {
+  testWidgets('系统返回时弹窗子页居中收拢', (tester) async {
     await openSettings(tester);
     final page = await openFromSheet(
       tester,
@@ -202,15 +212,12 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 160));
-    final rect = tester.getRect(page);
-    expect(rect.left, inExclusiveRange(0, 390));
-    expect(rect.top, 0);
-    expect(rect.size, const Size(390, 844));
+    expectCentered(tester, page);
     await tester.pumpAndSettle();
     expect(page, findsNothing);
   });
 
-  testWidgets('弹窗子页侧滑保持原尺寸，短滑后复位，长滑可退出', (tester) async {
+  testWidgets('弹窗子页侧滑居中收拢，短滑后复位，长滑可退出', (tester) async {
     await openSettings(tester);
     final page = await openFromSheet(
       tester,
@@ -223,10 +230,8 @@ void main() {
     await gesture.moveBy(const Offset(30, 0));
     await gesture.moveBy(const Offset(35, 0));
     await tester.pump();
-    final rect = tester.getRect(page);
-    expect(rect.left, inExclusiveRange(0, 85));
-    expect(rect.top, 0);
-    expect(rect.size, const Size(390, 844));
+    expectCentered(tester, page);
+    expect(tester.getRect(window).width, closeTo(390 - 65 * 0.4, 0.01));
     await gesture.up();
     await tester.pumpAndSettle();
     expect(tester.getRect(page), const Rect.fromLTWH(0, 0, 390, 844));
@@ -234,7 +239,8 @@ void main() {
     await tester.dragFrom(const Offset(8, 400), const Offset(220, 0));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(tester.getRect(page).left, greaterThan(200));
+    expectCentered(tester, page);
+    expect(tester.getRect(window).width, lessThan(390 - 220 * 0.4));
     await tester.pumpAndSettle();
     expect(page, findsNothing);
     expect(find.text('Download settings'), findsOneWidget);

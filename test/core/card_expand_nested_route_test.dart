@@ -16,9 +16,7 @@ class _RouteRecorder extends NavigatorObserver {
     super.didPush(route, previousRoute);
   }
 
-  /// 只有拿到源矩形的页面才会被设成非不透明（做矩形 morph）；
-  /// 拿不到就是普通不透明页 + 上滑淡入。
-  bool get lastOpaque => (pushed.last as ModalRoute<dynamic>).opaque;
+  Rect? get lastSource => (pushed.last.settings as ExpandablePage).sourceRect;
 }
 
 /// 模拟「卡片 / 设置行」：点一下先记住自己的矩形，再跳到 [path]。
@@ -121,7 +119,7 @@ void main() {
     }
 
     await open(parentAnchor, '/parent');
-    expect(recorder.lastOpaque, isFalse, reason: '第一层应当从卡片矩形展开');
+    expect(recorder.lastSource, isNotNull, reason: '第一层应当从卡片矩形展开');
 
     // 模拟立即导航的卡片：几何先消费，GPU 回读在路由建好以后才发布。
     await tester.runAsync(() async {
@@ -135,7 +133,7 @@ void main() {
     // 关键：改栈时整栈的 pageBuilder 都会重跑，祖先页先跑。若祖先把这次
     // 新记录的原点消费掉，第三层（设置 → 本地音乐 → 文件管理）就永远只能
     // 上滑淡入——和别的设置页手感对不上。
-    expect(recorder.lastOpaque, isFalse, reason: '祖先页不能抢走子页的展开原点');
+    expect(recorder.lastSource, isNotNull, reason: '祖先页不能抢走子页的展开原点');
 
     double opacityOf(Finder child) => tester
         .widget<Opacity>(
@@ -154,7 +152,7 @@ void main() {
       expect(opacityOf(source), 0, reason: '返回第一帧即隐藏真实原行');
       var sawSnapshot = false;
       var landed = false;
-      for (var frame = 0; frame < 50; frame++) {
+      for (var frame = 0; frame < 100; frame++) {
         final visible = opacityOf(source) == 1;
         final hasSnapshot = rawImages.evaluate().isNotEmpty;
         if (hasSnapshot) {

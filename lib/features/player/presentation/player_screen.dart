@@ -3384,8 +3384,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               child: KoyzeIcon(
                 CupertinoIcons.backward_end_fill,
                 color: AppColors.onScaffold(context),
-                size: spacious ? 34 : (tightCompact ? 27 : 30),
-                fontWeight: FontWeight.w200,
+                size: spacious ? 30 : (tightCompact ? 24 : 27),
+                fontWeight: FontWeight.w100,
               ),
             ),
           ),
@@ -3407,8 +3407,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               child: KoyzeIcon(
                 CupertinoIcons.forward_end_fill,
                 color: AppColors.onScaffold(context),
-                size: spacious ? 34 : (tightCompact ? 27 : 30),
-                fontWeight: FontWeight.w200,
+                size: spacious ? 30 : (tightCompact ? 24 : 27),
+                fontWeight: FontWeight.w100,
               ),
             ),
           ),

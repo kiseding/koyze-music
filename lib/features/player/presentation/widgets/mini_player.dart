@@ -276,7 +276,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
             child: KoyzeIcon(
               icon,
               size: 22,
-              fontWeight: isSkip ? FontWeight.w200 : FontWeight.w500,
+              fontWeight: isSkip ? FontWeight.w100 : FontWeight.w500,
               color: (enabled || isSkip) ? titleColor : subColor,
             ),
           ),

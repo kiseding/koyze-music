@@ -91,7 +91,7 @@ void main() {
       const ValueKey('anchor-test'),
       const ColoredBox(color: Color(0xffbb0000)),
     ).createRoute(nav.currentContext!);
-    duration = (route as TransitionRoute<Object?>).reverseTransitionDuration;
+    duration = route.reverseTransitionDuration;
     unawaited(nav.currentState!.push(route));
     await tester.pumpAndSettle();
     expect(window, findsOneWidget);
@@ -129,7 +129,9 @@ void main() {
       await tester.pump(duration * 0.75);
       expect(
         tester.getRect(window),
-        rectMoreOrLessEquals(Rect.lerp(full, moved, 0.75)!),
+        rectMoreOrLessEquals(
+          Rect.lerp(full, moved, Curves.easeOutCubic.transform(0.75))!,
+        ),
       );
       final radius = tester
           .widget<ClipRRect>(window)
@@ -155,7 +157,7 @@ void main() {
 
   for (final removed in [true, false]) {
     testWidgets(
-      'slide away when source is ${removed ? "unmounted" : "off screen"}',
+      'center fallback when source is ${removed ? "unmounted" : "off screen"}',
       (tester) async {
         await mount(tester);
         captureCardExpandRect(anchor.currentContext!);
@@ -167,8 +169,8 @@ void main() {
         await tester.pump();
         await tester.pump(duration * 0.5);
         final rect = tester.getRect(window);
-        expect(rect.size, full.size);
-        expect(rect.left, greaterThan(0));
+        expect(rect.center, offsetMoreOrLessEquals(full.center));
+        expect(rect.width, inExclusiveRange(full.width * 0.6, full.width));
         expect(cardExpandSourceHidden.value, isFalse);
         await tester.pumpAndSettle();
       },
@@ -203,9 +205,8 @@ void main() {
         BorderRadius.circular(36),
       );
       expect(held.left, greaterThan(0));
-      final t = held.left / full.width * 0.5;
-      expect(held.top, closeTo(position.value!.top * t, 0.01));
-      expect(held.size, Size.lerp(full.size, position.value!.size, t));
+      final t = 104 / full.width;
+      expect(held, rectMoreOrLessEquals(Rect.lerp(full, position.value, t)!));
       expect(sourceOpacity(tester), 0);
       await gesture.cancel();
       await tester.pumpAndSettle();
@@ -241,7 +242,8 @@ void main() {
       if (window.evaluate().isEmpty) break;
       expect(sourceOpacity(tester), 0);
       final rect = tester.getRect(window);
-      expect(rect.left, lessThanOrEqualTo(previous.left + 0.01));
+      expect(rect.left, greaterThanOrEqualTo(previous.left - 0.01));
+      expect(rect.left, lessThanOrEqualTo(moved.left + 0.01));
       expect(rect.height, lessThanOrEqualTo(previous.height + 0.01));
       previous = rect;
     }
@@ -290,7 +292,10 @@ void main() {
           find.descendant(of: window, matching: find.byType(RawImage)),
           useBitmap ? findsOneWidget : findsNothing,
         );
-        expect(page, useBitmap ? findsNothing : findsOneWidget);
+        expect(
+          tester.widget<Opacity>(page).opacity,
+          useBitmap ? lessThan(0.1) : equals(1),
+        );
         await tester.pumpAndSettle();
         expect(sourceOpacity(tester), 1);
         expect(cardExpandSourceHidden.value, isFalse);

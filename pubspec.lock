@@ -1017,6 +1017,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.11"
+  transition_lab:
+    dependency: "direct main"
+    description:
+      path: "third_party/transition_lab"
+      relative: true
+    source: path
+    version: "0.3.0+koyze.1"
   typed_data:
     dependency: transitive
     description:

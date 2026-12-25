@@ -329,7 +329,7 @@ void main() {
         find.byWidgetPredicate((w) => w is KoyzeIcon && w.icon == symbol).first,
       );
       expect(icon.color, CupertinoColors.black);
-      expect(icon.fontWeight, FontWeight.w200);
+       expect(icon.fontWeight, FontWeight.w100);
     }
     await tester.tap(
       find.byWidgetPredicate(

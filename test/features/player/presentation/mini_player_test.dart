@@ -137,7 +137,7 @@ void main() {
         ]) {
           final skip = tester.widget<KoyzeIcon>(findKoyzeIcon(symbol));
           expect(skip.color, expected);
-          expect(skip.fontWeight, FontWeight.w200);
+          expect(skip.fontWeight, FontWeight.w100);
           expect(skip.size, 22);
         }
         final play = find.descendant(

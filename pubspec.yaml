@@ -30,6 +30,8 @@ dependencies:
   
   # 路由
   go_router: ^14.8.1
+  transition_lab:
+    path: third_party/transition_lab
   
   # 音频播放：生产只用 libmpv；just_audio 仍被 handler 的类型与测试引用。
   just_audio: ^0.9.42

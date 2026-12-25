@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassButton;
 import 'package:koyze/core/card_expand.dart';
 import 'package:koyze/core/page_transition_style.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
@@ -32,6 +33,10 @@ Finder get _searchPage => find.byType(SearchScreen);
 Finder get _searchField =>
     find.descendant(of: _searchPage, matching: find.byType(CupertinoTextField));
 Finder get _cardWindow => find.byKey(const ValueKey('card-reveal-window'));
+Finder get _backButton => find.descendant(
+  of: find.byType(KoyzePageAppBar),
+  matching: find.byType(GlassButton),
+).hitTestable();
 
 /// Use the real homepage and root search routes, without preloading unrelated tabs.
 Future<GoRouter> _mountHomeSearch(
@@ -212,7 +217,7 @@ void main() {
     expect(find.text('Trending song'), findsOneWidget);
     expect(tester.testTextInput.isVisible, isTrue);
 
-    await tester.tap(find.byType(CupertinoNavigationBarBackButton));
+    await tester.tap(_backButton);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
     final returning = tester.getRect(_cardWindow);
@@ -313,7 +318,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: artist,
-        matching: find.byType(CupertinoNavigationBarBackButton),
+        matching: find.byType(GlassButton),
       ),
     );
     await tester.pumpAndSettle();
@@ -322,7 +327,7 @@ void main() {
     expect(tester.widget<CupertinoTextField>(_searchField).controller!.text, 'song');
     expect(tester.testTextInput.isVisible, isFalse);
 
-    await tester.tap(find.byType(CupertinoNavigationBarBackButton));
+    await tester.tap(_backButton);
     await tester.pumpAndSettle();
     await tester.tap(_searchEntry);
     await tester.pumpAndSettle();

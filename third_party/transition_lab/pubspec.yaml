@@ -1,0 +1,11 @@
+name: transition_lab
+version: 0.3.0+koyze.1
+description: ContainerTransformRoute from transition_lab, adapted for Koyze.
+publish_to: none
+repository: https://github.com/RB105/transition_lab
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+  flutter: '>=3.27.0'
+dependencies:
+  flutter:
+    sdk: flutter

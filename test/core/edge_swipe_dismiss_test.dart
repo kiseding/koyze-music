@@ -46,10 +46,9 @@ void main() {
     debugResetCardExpandOrigins();
   });
 
-  testWidgets('iOS plain page stays opaque so system back gesture works', (
-    tester,
-  ) async {
+  testWidgets('iOS classic page stays opaque at rest', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    activePageTransitionStyle = PageTransitionStyle.slidePush;
     final page = expandablePage(const ValueKey('detail'), const SizedBox());
     debugDefaultTargetPlatformOverride = null;
 
@@ -94,7 +93,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         final surface = find.byKey(
-          card && style == PageTransitionStyle.anchorShrink
+          style == PageTransitionStyle.anchorShrink
               ? const ValueKey('card-reveal-window')
               : body,
         );
@@ -104,11 +103,27 @@ void main() {
           await gesture.moveBy(Offset(delta, 0));
           await tester.pump(const Duration(milliseconds: 16));
           x += delta;
-          expect(
-            tester.getTopLeft(surface).dx,
-            closeTo(x, 0.5),
-            reason: 'dx=$x',
-          );
+          if (style == PageTransitionStyle.anchorShrink) {
+            final target = card
+                ? const Rect.fromLTWH(132, 216, 200, 70)
+                : const Rect.fromLTWH(160, 120, 480, 360);
+            expect(
+              tester.getRect(surface),
+              rectMoreOrLessEquals(
+                Rect.lerp(
+                  const Rect.fromLTWH(0, 0, 800, 600),
+                  target,
+                  x / 800,
+                )!,
+              ),
+            );
+          } else {
+            expect(
+              tester.getTopLeft(surface).dx,
+              closeTo(x, 0.5),
+              reason: 'dx=$x',
+            );
+          }
         }
         await gesture.cancel();
         await tester.pumpAndSettle();
@@ -118,7 +133,7 @@ void main() {
     }
   }
 
-  testWidgets('宽卡片展开和缩回时正文底部不被窗口逐行裁掉', (tester) async {
+  testWidgets('宽卡片展开和缩回时整页保持原尺寸并对齐窗口中心', (tester) async {
     final saved = activePageTransitionStyle;
     addTearDown(() => activePageTransitionStyle = saved);
     final nav = GlobalKey<NavigatorState>();
@@ -136,9 +151,8 @@ void main() {
         final frame = tester.getRect(window);
         if (frame.height >= 599 || frame.height < 60) continue;
         final page = tester.getRect(body);
-        expect(page.bottom, lessThanOrEqualTo(frame.bottom + 0.5));
-        expect(page.top, closeTo(frame.top, 0.5));
-        expect(page.width / page.height, closeTo(800 / 600, 0.001));
+        expect(page.center, offsetMoreOrLessEquals(frame.center));
+        expect(page.size, const Size(800, 600));
         samples++;
       }
       expect(samples, greaterThan(1));
@@ -183,7 +197,12 @@ void main() {
     await gesture.moveBy(const Offset(300, 0));
     await tester.pump();
     final held = tester.getRect(window);
-    expect(held.left, closeTo(300, 0.5));
+    expect(
+      held,
+      rectMoreOrLessEquals(
+        Rect.lerp(const Rect.fromLTWH(0, 0, 800, 600), source, 300 / 800)!,
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 120));
     expect(tester.getRect(window), held);
     await gesture.up();
@@ -205,6 +224,7 @@ void main() {
   });
 
   testWidgets('plain page enters by sliding in from the right', (tester) async {
+    activePageTransitionStyle = PageTransitionStyle.slidePush;
     await tester.pumpWidget(
       CupertinoApp(
         home: Builder(
@@ -258,14 +278,14 @@ void main() {
     );
     expect(expanded.opaque, isFalse);
 
-    // 显式声明不展开的页面必须忽略它，并保持不透明。
+    expect(expanded.sourceRect, isNotNull);
     captureCardExpandRect(context);
     final plain = expandablePage(
       const ValueKey('plain-page-2'),
       const SizedBox(),
       expandFromCard: false,
     );
-    expect(plain.opaque, isTrue);
+    expect(plain.sourceRect, isNull);
   });
 
   testWidgets('full-width page stays transparent for two-way fly', (
@@ -280,26 +300,27 @@ void main() {
     expect(page.opaque, isFalse);
   });
 
+  Future<NavigatorState> pushPage(
+    WidgetTester tester,
+    ExpandablePage page,
+  ) async {
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      CupertinoApp(navigatorKey: nav, home: const SizedBox()),
+    );
+    unawaited(nav.currentState!.push(page.createRoute(nav.currentContext!)));
+    await tester.pump();
+    await tester.pump();
+    return nav.currentState!;
+  }
+
   testWidgets('edge swipe wraps the complete card transition', (tester) async {
     final page = expandablePage(
       const ValueKey('detail'),
       const ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
       expandRect: const Rect.fromLTWH(20, 20, 120, 80),
     );
-
-    await tester.pumpWidget(
-      CupertinoApp(
-        home: Builder(
-          builder: (context) => page.transitionsBuilder(
-            context,
-            const AlwaysStoppedAnimation(1),
-            const AlwaysStoppedAnimation(0),
-            page.child,
-          ),
-        ),
-      ),
-    );
-
+    await pushPage(tester, page);
     expect(find.byType(EdgeSwipeDismiss), findsOneWidget);
     expect(
       find.descendant(
@@ -491,6 +512,7 @@ void main() {
   );
 
   testWidgets('opaque expandablePage pops by edge drag on iOS', (tester) async {
+    activePageTransitionStyle = PageTransitionStyle.slidePush;
     final observer = _PopObserver();
     final page = expandablePage(
       const ValueKey('settings-child'),
@@ -604,34 +626,22 @@ void main() {
     expect(cardDismissLocked, isFalse);
   });
 
-  testWidgets('full-width transition uses card scale and rounded surface', (
+  testWidgets('classic full-width transition uses scale and rounded surface', (
     tester,
   ) async {
+    activePageTransitionStyle = PageTransitionStyle.slidePush;
     final page = expandablePage(
       const ValueKey('full-width-card-motion'),
       const ColoredBox(color: CupertinoColors.black),
       fullWidthSwipe: true,
     );
-
-    await tester.pumpWidget(
-      CupertinoApp(
-        home: Builder(
-          builder: (context) => page.transitionsBuilder(
-            context,
-            const AlwaysStoppedAnimation(0.5),
-            const AlwaysStoppedAnimation(0),
-            page.child,
-          ),
-        ),
-      ),
-    );
-
-    expect(find.byType(Transform), findsWidgets);
+    await pushPage(tester, page);
+    await tester.pump(const Duration(milliseconds: 100));
+    final frame = find.byKey(const ValueKey('slide-page-window'));
+    expect(tester.getRect(frame).width, lessThan(800));
     expect(
-      tester
-          .widgetList<ClipRRect>(find.byType(ClipRRect))
-          .any((clip) => clip.borderRadius != BorderRadius.zero),
-      isTrue,
+      tester.widget<ClipRRect>(frame).borderRadius,
+      isNot(BorderRadius.zero),
     );
   });
 
@@ -683,86 +693,30 @@ void main() {
     },
   );
 
-  testWidgets(
-    'card reveal scales destination content with the expanding source rect',
-    (tester) async {
-      // 半宽矮卡：窗高比和宽比差很大，独立 scaleY 会压扁，等比跟宽则不会。
-      const source = Rect.fromLTWH(20, 400, 352, 80);
-      final page = expandablePage(
-        const ValueKey('detail'),
-        const ColoredBox(
-          key: ValueKey('content'),
-          color: CupertinoColors.black,
-        ),
-        expandRect: source,
-      );
-
-      await tester.pumpWidget(
-        CupertinoApp(
-          home: Builder(
-            builder: (context) => page.transitionsBuilder(
-              context,
-              const AlwaysStoppedAnimation(0.5),
-              const AlwaysStoppedAnimation(0),
-              page.child,
-            ),
-          ),
-        ),
-      );
-
-      final media = tester.getSize(find.byType(CupertinoApp));
-      final curvedT = Curves.easeOutCubic.transform(0.5);
-      final expected = Rect.lerp(source, Offset.zero & media, curvedT)!;
-      final positioned = tester
-          .widgetList<Positioned>(find.byType(Positioned))
-          .where((w) => w.width != null && w.width! > 50)
-          .first;
-      expect(positioned.left, closeTo(expected.left, 1));
-      expect(positioned.top, closeTo(expected.top, 1));
-      expect(positioned.width, closeTo(expected.width, 1));
-      expect(positioned.height, closeTo(expected.height, 1));
-
-      // 目的页按窗口宽高中的更小比例整体等比缩放，避免底部被窗口裁出卷起感。
-      final content = find.byKey(const ValueKey('content'));
-      final scales = tester.widgetList<Transform>(
-        find.ancestor(of: content, matching: find.byType(Transform)),
-      );
-      final expectedScale = (expected.width / media.width).clamp(
-        0.0,
-        expected.height / media.height,
-      );
-      expect(
-        scales.any((w) {
-          final sx = w.transform.storage[0];
-          final sy = w.transform.storage[5];
-          return (sx - expectedScale).abs() < 0.02 &&
-              (sy - expectedScale).abs() < 0.02;
-        }),
-        isTrue,
-      );
-
-      final overflow = tester
-          .widgetList<OverflowBox>(
-            find.ancestor(of: content, matching: find.byType(OverflowBox)),
-          )
-          .first;
-      // 必须是 topCenter，不能是 center。
-      //
-      // 窗口收到比整屏矮时，居中裁切会把页面**上下对称**截掉——顶栏和
-      // 返回键正好落在被裁掉的上半截里，收拢过程看起来像页面散架。
-      // 顶对齐保证只要窗口还有高度，顶栏就一直在窗口内。
-      // （本条断言原本写的是 center，那是把当时的实现缺陷当成了契约。）
-      expect(overflow.alignment, Alignment.topCenter);
-      expect(
-        scales.any(
-          (w) =>
-              w.alignment == Alignment.topCenter &&
-              (w.transform.storage[0] - expectedScale).abs() < 0.02,
-        ),
-        isTrue,
-      );
-    },
-  );
+  testWidgets('container opens from card with centered full-size content', (
+    tester,
+  ) async {
+    const source = Rect.fromLTWH(20, 400, 352, 80);
+    final page = expandablePage(
+      const ValueKey('detail'),
+      const ColoredBox(key: ValueKey('content'), color: CupertinoColors.black),
+      expandRect: source,
+    );
+    await pushPage(tester, page);
+    await tester.pump(page.transitionDuration * 0.5);
+    final expected = Rect.lerp(
+      source,
+      const Rect.fromLTWH(0, 0, 800, 600),
+      Curves.easeOutCubic.transform(0.5),
+    )!;
+    final frame = tester.getRect(
+      find.byKey(const ValueKey('card-reveal-window')),
+    );
+    expect(frame, rectMoreOrLessEquals(expected));
+    final content = tester.getRect(find.byKey(const ValueKey('content')));
+    expect(content.center, offsetMoreOrLessEquals(frame.center));
+    expect(content.size, const Size(800, 600));
+  });
 
   testWidgets(
     'card library stays full screen even if leftover global dismiss progress remains',
@@ -983,7 +937,7 @@ void main() {
 
       expect(find.text('settings-live'), findsNothing);
       expect(find.text('library-live'), findsOneWidget);
-      expect(libraryPage().opaque, isFalse);
+      expect(libraryPage().sourceRect, source);
 
       final dragDetectors = tester.widgetList<GestureDetector>(
         find.byType(GestureDetector),
@@ -1027,128 +981,60 @@ void main() {
     await tester.pumpAndSettle();
 
     final later = expandablePage(pageKey, const SizedBox());
-    expect(later.opaque, isTrue);
+    expect(later.sourceRect, isNull);
   });
 
-  testWidgets(
-    'expandRect wins over fullWidthSwipe so shortcuts keep the card morph',
-    (tester) async {
-      const source = Rect.fromLTWH(20, 400, 120, 80);
-      final page = expandablePage(
-        const ValueKey('detail'),
-        const ColoredBox(
-          key: ValueKey('content'),
-          color: CupertinoColors.black,
-        ),
-        expandRect: source,
-        fullWidthSwipe: true,
+  testWidgets('explicit source wins over the full-width gesture fallback', (
+    tester,
+  ) async {
+    const source = Rect.fromLTWH(20, 400, 120, 80);
+    final page = expandablePage(
+      const ValueKey('detail'),
+      const SizedBox(),
+      expandRect: source,
+      fullWidthSwipe: true,
+    );
+    await pushPage(tester, page);
+    expect(find.byType(EdgeSwipeDismiss), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('card-reveal-window'))),
+      source,
+    );
+  });
+
+  testWidgets('plain pop lands at source and fades over last 30 percent', (
+    tester,
+  ) async {
+    const source = Rect.fromLTWH(210, 300, 120, 80);
+    final page = expandablePage(
+      const ValueKey('detail'),
+      const SizedBox(),
+      expandRect: source,
+    );
+    final nav = await pushPage(tester, page);
+    await tester.pumpAndSettle();
+    nav.pop();
+    await tester.pump();
+    for (var i = 1; i < 10; i++) {
+      await tester.pump(page.reverseTransitionDuration * 0.1);
+      final p = 1 - Curves.easeOutCubic.transform(i / 10);
+      final rect = tester.getRect(
+        find.byKey(const ValueKey('card-reveal-window')),
       );
-
-      await tester.pumpWidget(
-        CupertinoApp(
-          home: Builder(
-            builder: (context) => page.transitionsBuilder(
-              context,
-              const AlwaysStoppedAnimation(0),
-              const AlwaysStoppedAnimation(0),
-              page.child,
-            ),
-          ),
-        ),
-      );
-
-      expect(find.byType(EdgeSwipeDismiss), findsOneWidget);
-      final positioned = tester
-          .widgetList<Positioned>(find.byType(Positioned))
-          .where((w) => w.left != null && w.width != null && w.width! > 50)
-          .first;
-      expect(positioned.left, closeTo(source.left, 1));
-      expect(positioned.top, closeTo(source.top, 1));
-      expect(positioned.width, closeTo(source.width, 1));
-      expect(positioned.height, closeTo(source.height, 1));
-    },
-  );
-
-  testWidgets(
-    'plain pop without drag collapses the card back to its source position',
-    (tester) async {
-      const source = Rect.fromLTWH(210, 300, 120, 80);
-      final page = expandablePage(
-        const ValueKey('detail'),
-        const ColoredBox(
-          key: ValueKey('content'),
-          color: CupertinoColors.black,
-        ),
-        expandRect: source,
-      );
-
-      // 路由反向动画完成（t=1）：卡片必须回到源卡片原位，不能飞到左缘。
-      await tester.pumpWidget(
-        CupertinoApp(
-          home: Builder(
-            builder: (context) => page.transitionsBuilder(
-              context,
-              const AlwaysStoppedAnimation(0),
-              const AlwaysStoppedAnimation(0),
-              page.child,
-            ),
-          ),
+      expect(
+        rect,
+        rectMoreOrLessEquals(
+          Rect.lerp(source, const Rect.fromLTWH(0, 0, 800, 600), p)!,
         ),
       );
-
-      final positioned = tester
-          .widgetList<Positioned>(find.byType(Positioned))
-          .where((w) => w.left != null && w.width != null && w.width! > 50)
-          .first;
-      expect(positioned.left, closeTo(source.left, 1));
-      expect(positioned.top, closeTo(source.top, 1));
-    },
-  );
-
-  testWidgets(
-    'card reveal keeps background and content opacity synced to the rect',
-    (tester) async {
-      final page = expandablePage(
-        const ValueKey('detail'),
-        const ColoredBox(
-          key: ValueKey('content'),
-          color: CupertinoColors.black,
-        ),
-        expandRect: const Rect.fromLTWH(20, 20, 120, 80),
+      final opacity = tester.widget<Opacity>(
+        find.byKey(const ValueKey('card-reveal-page')),
       );
-
-      // 收拢中途（t=0.4）：背景与内容必须与矩形进度同源，不得出现
-      // 全屏内容或独立淡出的半透明背景（各自不同步）。
-      for (final t in [0.4, 0.7, 0.9]) {
-        await tester.pumpWidget(
-          CupertinoApp(
-            home: Builder(
-              builder: (context) => page.transitionsBuilder(
-                context,
-                AlwaysStoppedAnimation<double>(t),
-                const AlwaysStoppedAnimation(0),
-                page.child,
-              ),
-            ),
-          ),
-        );
-        final synced = tester
-            .widgetList<Opacity>(find.byType(Opacity))
-            .where((w) => w.opacity > 0 && w.opacity < 1)
-            .map((w) => w.opacity)
-            .toList();
-        // 背景与内容必须取相同矩形进度（成对出现）；快照仅收尾浮现。
-        // 收缩早期保持实心（无过渡透明度），允许该帧没有过渡元素。
-        if (synced.isNotEmpty) {
-          final grouped = synced.fold<Map<double, int>>({}, (m, o) {
-            m[o] = (m[o] ?? 0) + 1;
-            return m;
-          });
-          expect(grouped.values.any((count) => count >= 2), isTrue);
-        }
-      }
-    },
-  );
+      expect(opacity.opacity, closeTo((p / 0.3).clamp(0, 1), 0.0001));
+    }
+    await tester.pumpAndSettle();
+    expect(nav.canPop(), isFalse);
+  });
 }
 
 class _PopObserver extends NavigatorObserver {

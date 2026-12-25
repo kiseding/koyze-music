@@ -972,12 +972,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('file-manager'), findsOneWidget);
-    // expandablePage 只有拿到源矩形才把路由设成透明（卡片矩形 morph）；
-    // 拿不到就退化成不透明页 + 上滑淡入，也就是"和设置页手感不一样"。
     expect(
-      (recorder.pushed.last as ModalRoute<dynamic>).opaque,
-      isFalse,
-      reason: '入口必须先 captureCardExpandOrigin，否则转场退回上滑淡入',
+      (recorder.pushed.last.settings as ExpandablePage).sourceRect,
+      isNotNull,
+      reason: '文件管理必须从真实入口展开，不能退回居中窗口',
     );
   });
 
