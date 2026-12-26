@@ -19,15 +19,18 @@
 ///   fish 就是被它挡住的。已删除，不要加回来。
 /// * 递归判据曾把 `const md5 = (s) => utils.crypto.md5(s)` 这种包装函数当成
 ///   自递归，现在只认直接调用，见 [_hasBareSelfCall]。
+/// * 压缩代码时曾把所有空白直接删掉，`return await f()` 会被粘成
+///   `returnawaitf()`，出口判据找不到 `return`，于是正常异步循环被误拒
+///   （fish 的 `for(;;){try{return await ...}catch{...}}` 就是这样挂的）。
+///   现在 [_compactCode] 只在空白两侧都是词字符时保留一个空格，既保持紧凑
+///   匹配，又不破坏 token 边界。
 ///
 /// 增长型循环（`for(...; i<n; ...){ arr.push(x); n = arr.length; }`）**不**在
 /// 这个函数里判，原因见 [hasSynchronousGrowthLoop]。
 ///
 /// 这个启发式不是沙箱，也不能用来「授权」执行：它只负责拦已知会卡死的形状。
 bool hasUnsafeSynchronousLoop(String script) {
-  final code = _withoutCommentsAndStrings(
-    script,
-  ).replaceAll(RegExp(r'\s+'), '');
+  final code = _compactCode(script);
   // These conditions are statically truthy and do not depend on runtime
   // input. Detect the common minified forms as well as `true` so they never
   // reach a runtime that cannot interrupt synchronous JavaScript evaluation.
@@ -39,7 +42,7 @@ bool hasUnsafeSynchronousLoop(String script) {
     return true;
   }
   final recursive = RegExp(
-    r'(?:function([\w$]+)|([\w$]+)=function)\([^)]*\)\{([^{}]{0,1600})\}',
+    r'(?:function\s*([\w$]+)|([\w$]+)\s*=\s*function)\s*\([^)]*\)\s*\{([^{}]{0,1600})\}',
   );
   for (final match in recursive.allMatches(code)) {
     final name = match.group(1) ?? match.group(2);
@@ -52,7 +55,7 @@ bool hasUnsafeSynchronousLoop(String script) {
     }
   }
   final arrowRecursive = RegExp(
-    r'(?:const|let|var)([\w$]+)=\([^)]*\)=>(?:\{)?([^{};]{0,800})',
+    r'(?:const|let|var)\s*([\w$]+)\s*=\s*\([^)]*\)\s*=>\s*(?:\{)?([^{};]{0,800})',
   );
   for (final match in arrowRecursive.allMatches(code)) {
     if (_hasBareSelfCall(match.group(2)!, match.group(1)!)) {
@@ -133,15 +136,52 @@ const int _loopExitWindow = 4096;
 /// 否则 `const md5 = (s) => utils.crypto.md5(s)` 这种普通包装函数会被误判成
 /// 递归死循环（jiexiang、xinghai 就栽在这里）。
 ///
-/// 注意 [body] 已经去掉空白，`return a()` 会变成 `returna()`，所以这里只排除
-/// 紧贴 `.` 的属性调用，不能按「前一个字符是标识符」判否，否则真正的递归
-/// `function a(){return a()}` 会漏掉。
+/// 注意 [body] 的词间空白是保留的（`return a()` 不会粘成 `returna()`），
+/// 但空白压缩不保证保留所有分隔，所以这里只按「不是紧贴 `.` 属性访问」判直接
+/// 调用：不能按「前一个字符是标识符」判否，否则真正的递归
+/// `function a(){return a()}` 仍会因调用前的空白差异被漏掉。
 bool _hasBareSelfCall(String body, String name) {
   for (final match in RegExp('${RegExp.escape(name)}\\(').allMatches(body)) {
     if (match.start == 0) return true;
     if (body.codeUnitAt(match.start - 1) != 0x2E) return true;
   }
   return false;
+}
+
+/// 去掉注释与字符串字面量，并压缩空白，同时保留真正的 token 边界。
+///
+/// 空白只在**两侧都是词字符**时保留一个空格：`for ( ;; )` 压成 `for(;;)`，
+/// 但 `return await` 仍是两个词，不会被粘成 `returnawait`。注释和字符串
+/// 一律替换为一个空格，避免 `return/*x*/await` 这类写法把前后 token 粘在
+/// 一起导致出口判据漏判。
+String _compactCode(String source) {
+  final spaced = _withoutCommentsAndStrings(
+    source,
+  ).replaceAll(RegExp(r'\s+'), ' ');
+  final output = StringBuffer();
+  for (var i = 0; i < spaced.length; i++) {
+    final unit = spaced.codeUnitAt(i);
+    if (unit == 0x20) {
+      if (i > 0 &&
+          i + 1 < spaced.length &&
+          _isJsWordCodeUnit(spaced.codeUnitAt(i - 1)) &&
+          _isJsWordCodeUnit(spaced.codeUnitAt(i + 1))) {
+        output.writeCharCode(unit);
+      }
+      continue;
+    }
+    output.writeCharCode(unit);
+  }
+  return output.toString();
+}
+
+bool _isJsWordCodeUnit(int unit) {
+  return (unit >= 0x30 && unit <= 0x39) ||
+      (unit >= 0x41 && unit <= 0x5A) ||
+      (unit >= 0x61 && unit <= 0x7A) ||
+      unit == 0x24 ||
+      unit == 0x5F ||
+      unit >= 0x80;
 }
 
 String _withoutCommentsAndStrings(String source) {
@@ -179,12 +219,15 @@ String _withoutCommentsAndStrings(String source) {
     }
     if (char == 47 && next == 47) {
       lineComment = true;
+      output.writeCharCode(0x20);
       i++;
     } else if (char == 47 && next == 42) {
       blockComment = true;
+      output.writeCharCode(0x20);
       i++;
     } else if (char == 34 || char == 39 || char == 96) {
       quote = char;
+      output.writeCharCode(0x20);
     } else {
       output.writeCharCode(char);
     }

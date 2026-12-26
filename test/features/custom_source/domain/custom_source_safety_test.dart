@@ -77,6 +77,29 @@ void main() {
     expect(hasUnsafeSynchronousLoop('while (1) spin();'), isTrue);
   });
 
+  test('whitespace-separated loop exits are not glued into one token', () {
+    // 回归用例：压缩代码时删掉空白会把 `return await` 粘成 `returnawait`，
+    // 出口正则认不出 `return`，fish 的异步循环因此被预检误拒。
+    const scripts = [
+      'for (;;) { try { return await next(); } catch (e) {} }',
+      'while (true) { return await next(); }',
+      'for (;;) { throw new Error("stop"); }',
+      'while (true) { break outer; }',
+      'for (;;) { return /* retry */ await next(); }',
+      'for (;;) { return // retry\n await next(); }',
+    ];
+    for (final script in scripts) {
+      expect(hasUnsafeSynchronousLoop(script), isFalse, reason: script);
+    }
+  });
+
+  test('spaced declarations and loops still catch unbounded code', () {
+    expect(hasUnsafeSynchronousLoop('function f() { f(); }'), isTrue);
+    expect(hasUnsafeSynchronousLoop('const f = () => f();'), isTrue);
+    expect(hasUnsafeSynchronousLoop('for (;;) { spin(); }'), isTrue);
+    expect(hasUnsafeSynchronousLoop('while ( true ) { spin(); }'), isTrue);
+  });
+
   test('growth loop is reported separately and does not block', () {
     const growth =
         'for(let i=0,n=items.length;i<n;i++){items.push(1);n=items.length;}'
