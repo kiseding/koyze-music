@@ -112,12 +112,42 @@ void main() {
     expect(
       hasUnsafeSynchronousLoop('''
 const md5 = (str) => utils.crypto.md5(str)
+const u = (str) => _u(str)
 function isBuffer(obj) {
   return typeof Buffer !== 'undefined' && Buffer.isBuffer(obj)
 }
 '''),
       isFalse,
     );
+  });
+
+  test('semicolon-free arrow helper followed by call on next line is safe', () {
+    // 回归用例：星澜聚合音源（xinglan）采用无分号（ASI）写法，单行箭头函数
+    // 后紧跟下一行对该函数的调用；压缩代码去掉换行后曾把下一行吞进函数体，
+    // 导致误判成无限自递归。
+    expect(
+      hasUnsafeSynchronousLoop('''
+function sha256Hex(h0, h1) {
+  const toHex = (x) => ('00000000' + (x >>> 0).toString(16)).slice(-8)
+  return toHex(h0) + toHex(h1)
+}
+'''),
+      isFalse,
+    );
+    expect(
+      hasUnsafeSynchronousLoop('''
+const fact = (n) => (n <= 1 ? 1 : n * fact(n - 1))
+const walk = (n) => {
+  if (n <= 0) return 0
+  return walk(n - 1)
+}
+'''),
+      isFalse,
+    );
+    // 真正的无条件箭头递归（同行、跨行、块体）依然必须拦住。
+    expect(hasUnsafeSynchronousLoop('const f = () => f()'), isTrue);
+    expect(hasUnsafeSynchronousLoop('const f = () =>\n  f()'), isTrue);
+    expect(hasUnsafeSynchronousLoop('const f = () => { return f() }'), isTrue);
   });
 
   test('truthy loop text inside comments and strings is ignored', () {    expect(

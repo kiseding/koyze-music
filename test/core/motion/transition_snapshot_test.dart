@@ -86,6 +86,42 @@ void main() {
       expect(deferred.value, lessThan(1));
       controller.stop();
     });
+
+    testWidgets('首帧耗时超过转场总时长时，deferredSimulation 仍从 0 播满完整时长', (
+      tester,
+    ) async {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        duration: const Duration(milliseconds: 300),
+      );
+      addTearDown(controller.dispose);
+
+      TransitionStart.hold();
+      unawaited(
+        controller.animateWith(
+          TransitionStart.deferredSimulation(const Duration(milliseconds: 300)),
+        ),
+      );
+      await tester.pump();
+
+      // 模拟鸿蒙模拟器 / 慢首帧：首帧耗时 350ms（已超过 300ms 转场时长）。
+      TransitionStart.hold();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(controller.value, 0, reason: '首帧期间必须停在 0，不能被耗时吃掉');
+      expect(controller.isAnimating, isTrue);
+
+      // 首帧放行后，第一帧锁起点为 0，随后完整跑满 300ms。
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(controller.value, 0);
+
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(controller.value, closeTo(0.5, 0.02));
+      expect(controller.isAnimating, isTrue);
+
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(controller.value, 1.0);
+      expect(controller.isCompleted, isTrue);
+    });
   });
 
   group('TransitionSnapshot', () {

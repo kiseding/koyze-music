@@ -24,6 +24,11 @@
 ///   （fish 的 `for(;;){try{return await ...}catch{...}}` 就是这样挂的）。
 ///   现在 [_compactCode] 只在空白两侧都是词字符时保留一个空格，既保持紧凑
 ///   匹配，又不破坏 token 边界。
+/// * 表达式箭头函数递归判据曾直接跑在去掉换行的压缩串上，无分号（ASI）
+///   写法如 `const toHex = (x) => (...).slice(-8)\nreturn toHex(h0)` 会把
+///   下一行的调用吞进箭头函数体导致误拒（星澜音源 xinglan 就栽在这里）。
+///   现在块体箭头函数与单行表达式箭头函数分开匹配，后者保留换行边界并
+///   排除含条件分支（`?`）的递归。
 ///
 /// 增长型循环（`for(...; i<n; ...){ arr.push(x); n = arr.length; }`）**不**在
 /// 这个函数里判，原因见 [hasSynchronousGrowthLoop]。
@@ -50,15 +55,34 @@ bool hasUnsafeSynchronousLoop(String script) {
     if (name != null &&
         _hasBareSelfCall(body, name) &&
         !body.contains('if(') &&
+        !body.contains('?') &&
         !RegExp(r'\b(?:while|for)\(').hasMatch(body)) {
       return true;
     }
   }
-  final arrowRecursive = RegExp(
-    r'(?:const|let|var)\s*([\w$]+)\s*=\s*\([^)]*\)\s*=>\s*(?:\{)?([^{};]{0,800})',
+  final arrowBlockRecursive = RegExp(
+    r'(?:const|let|var)\s+([\w$]+)\s*=\s*\([^)]*\)\s*=>\s*\{([^{}]{0,1600})\}',
   );
-  for (final match in arrowRecursive.allMatches(code)) {
-    if (_hasBareSelfCall(match.group(2)!, match.group(1)!)) {
+  for (final match in arrowBlockRecursive.allMatches(code)) {
+    final name = match.group(1)!;
+    final body = match.group(2)!;
+    if (_hasBareSelfCall(body, name) &&
+        !body.contains('if(') &&
+        !body.contains('?') &&
+        !RegExp(r'\b(?:while|for)\(').hasMatch(body)) {
+      return true;
+    }
+  }
+  // 无大括号的表达式箭头函数必须保留换行边界，否则无分号（ASI）源码里
+  // 下一行的普通调用会被粘进箭头表达式体。
+  final lineCode = _compactCode(script, preserveNewlines: true);
+  final arrowExprRecursive = RegExp(
+    r'(?:const|let|var)\s+([\w$]+)\s*=\s*\([^)]*\)\s*=>[ \t]*(?:\n[ \t]*)?(?!\{)([^\n{};]{0,800})',
+  );
+  for (final match in arrowExprRecursive.allMatches(lineCode)) {
+    final name = match.group(1)!;
+    final body = match.group(2)!;
+    if (_hasBareSelfCall(body, name) && !body.contains('?')) {
       return true;
     }
   }
@@ -132,18 +156,18 @@ const int _loopExitWindow = 4096;
 
 /// [body] 里是否存在对 [name] 的**直接**调用。
 ///
-/// `utils.crypto.md5(str)`、`Buffer.isBuffer(obj)` 这类属性访问不算自递归。
-/// 否则 `const md5 = (s) => utils.crypto.md5(s)` 这种普通包装函数会被误判成
-/// 递归死循环（jiexiang、xinghai 就栽在这里）。
+/// `utils.crypto.md5(str)`、`Buffer.isBuffer(obj)` 这类属性访问，以及
+/// `_u(str)` / `toHex(x)` 这类仅后缀相同的其他标识符调用都不算自递归。
+/// 否则 `const md5 = (s) => utils.crypto.md5(s)` 或 `const u = (s) => _u(s)`
+/// 这种普通包装函数会被误判成递归死循环（jiexiang、xinghai 就栽在这里）。
 ///
-/// 注意 [body] 的词间空白是保留的（`return a()` 不会粘成 `returna()`），
-/// 但空白压缩不保证保留所有分隔，所以这里只按「不是紧贴 `.` 属性访问」判直接
-/// 调用：不能按「前一个字符是标识符」判否，否则真正的递归
-/// `function a(){return a()}` 仍会因调用前的空白差异被漏掉。
+/// [_compactCode] 保留了词间空格（`return a()` 不会粘成 `returna()`），
+/// 所以调用前一个字符既不能是 `.` 也不能是标识符字符。
 bool _hasBareSelfCall(String body, String name) {
   for (final match in RegExp('${RegExp.escape(name)}\\(').allMatches(body)) {
     if (match.start == 0) return true;
-    if (body.codeUnitAt(match.start - 1) != 0x2E) return true;
+    final prev = body.codeUnitAt(match.start - 1);
+    if (prev != 0x2E && !_isJsWordCodeUnit(prev)) return true;
   }
   return false;
 }
@@ -154,10 +178,17 @@ bool _hasBareSelfCall(String body, String name) {
 /// 但 `return await` 仍是两个词，不会被粘成 `returnawait`。注释和字符串
 /// 一律替换为一个空格，避免 `return/*x*/await` 这类写法把前后 token 粘在
 /// 一起导致出口判据漏判。
-String _compactCode(String source) {
-  final spaced = _withoutCommentsAndStrings(
-    source,
-  ).replaceAll(RegExp(r'\s+'), ' ');
+///
+/// [preserveNewlines] 为 true 时保留换行符，供无分号（ASI）语句边界判断使用。
+String _compactCode(String source, {bool preserveNewlines = false}) {
+  final stripped = _withoutCommentsAndStrings(source);
+  final spaced = preserveNewlines
+      ? stripped
+            .replaceAll('\r\n', '\n')
+            .replaceAll('\r', '\n')
+            .replaceAll(RegExp(r'[ \t\f\v]+'), ' ')
+            .replaceAll(RegExp(r' *\n+ *'), '\n')
+      : stripped.replaceAll(RegExp(r'\s+'), ' ');
   final output = StringBuffer();
   for (var i = 0; i < spaced.length; i++) {
     final unit = spaced.codeUnitAt(i);

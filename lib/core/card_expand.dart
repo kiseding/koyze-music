@@ -535,6 +535,12 @@ mixin _PageMotion on PageRoute<Object?> {
   }
 
   @override
+  Simulation? createSimulation({required bool forward}) {
+    if (!forward || transitionDuration <= Duration.zero) return null;
+    return TransitionStart.deferredSimulation(transitionDuration);
+  }
+
+  @override
   TickerFuture didPush() {
     TransitionStart.hold();
     return super.didPush();

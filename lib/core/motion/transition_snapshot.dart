@@ -228,6 +228,15 @@ abstract final class TransitionStart {
     SchedulerBinding.instance.addPostFrameCallback((_) => _holding = false);
   }
 
+  /// 创建「首帧画完后才开始计时」的线性推入模拟。
+  ///
+  /// 普通的 `AnimationController.forward()` 从 `didPush` 当帧就开始倒计时，
+  /// 在模拟器或中低端设备的冷开首帧耗时 150~300ms 时会把总时长吃掉大半甚至
+  /// 全部，导致转场被压进几十毫秒里闪完。交给 `TransitionRoute.createSimulation`
+  /// 后，首帧释放后才从 0 开始跑满完整 [duration]。
+  static Simulation deferredSimulation(Duration duration) =>
+      _DeferredLinearSimulation(duration);
+
   static final Expando<_DeferredStart> _cache = Expando<_DeferredStart>();
 
   /// 包装转场动画：推入时延后起步（见 [hold]），手势与反向动画照常跟手。
@@ -270,5 +279,46 @@ class _DeferredStart extends Animation<double>
     if (!_fromZero) return current;
     final start = _start ??= current;
     return start >= 1 ? 1 : ((current - start) / (1 - start)).clamp(0.0, 1.0);
+  }
+}
+
+class _DeferredLinearSimulation extends Simulation {
+  _DeferredLinearSimulation(Duration duration)
+    : _durationSeconds =
+          duration.inMicroseconds / Duration.microsecondsPerSecond;
+
+  final double _durationSeconds;
+  double? _originSeconds;
+
+  double _elapsed(double time) {
+    if (TransitionStart.holding) return 0.0;
+    final origin = _originSeconds ??= time;
+    return time - origin;
+  }
+
+  @override
+  double x(double time) {
+    if (_durationSeconds <= 0) return 1.0;
+    final elapsed = _elapsed(time);
+    if (elapsed <= 0) return 0.0;
+    return (elapsed / _durationSeconds).clamp(0.0, 1.0);
+  }
+
+  @override
+  double dx(double time) {
+    if (_durationSeconds <= 0) return 0.0;
+    final elapsed = _elapsed(time);
+    return (elapsed >= 0 && elapsed < _durationSeconds)
+        ? 1.0 / _durationSeconds
+        : 0.0;
+  }
+
+  @override
+  bool isDone(double time) {
+    if (_durationSeconds <= 0) return true;
+    if (TransitionStart.holding) return time >= _durationSeconds + 2.0;
+    final origin = _originSeconds;
+    if (origin == null) return false;
+    return (time - origin) >= _durationSeconds;
   }
 }
