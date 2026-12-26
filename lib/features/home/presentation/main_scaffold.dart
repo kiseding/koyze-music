@@ -1399,7 +1399,7 @@ class RootSideNav extends ConsumerWidget {
         child: SizedBox(
           width: compact ? 24 : 28,
           height: compact ? 24 : 28,
-          child: Icon(
+          child: KoyzeIcon(
             CupertinoIcons.square_arrow_left,
             size: compact ? 14 : 16,
             color: AppColors.error,

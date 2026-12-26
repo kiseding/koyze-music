@@ -26,6 +26,7 @@ import 'album_tracks_provider.dart';
 import 'artist_detail_provider.dart';
 import 'search_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class ArtistDetailScreen extends ConsumerStatefulWidget {
   const ArtistDetailScreen({
     super.key,
@@ -504,7 +505,7 @@ class _AlbumHeader extends StatelessWidget {
                   ? S.of(context).unfavorite
                   : S.of(context).favorite,
               onPressed: albumSongs.isEmpty ? null : onFavorite,
-              icon: Icon(
+              icon: KoyzeIcon(
                 albumFavorited
                     ? CupertinoIcons.heart_fill
                     : CupertinoIcons.heart,
@@ -519,7 +520,7 @@ class _AlbumHeader extends StatelessWidget {
                 turns: expanded ? 0.5 : 0,
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
-                child: Icon(
+                child: KoyzeIcon(
                   CupertinoIcons.chevron_down,
                   size: 20,
                   color: AppColors.secondaryText(context),

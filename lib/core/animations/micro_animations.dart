@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../motion/motion_tokens.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 图标/状态切换动效：150ms 淡入 + 0.9→1 微缩放。
 /// 全项目图标切换统一使用，保证同一类型元素动效一致。
 class AnimatedIconSwitch extends StatelessWidget {
@@ -32,7 +33,7 @@ class AnimatedIconSwitch extends StatelessWidget {
           child: FadeTransition(opacity: animation, child: child),
         );
       },
-      child: Icon(icon, key: ValueKey(keyValue), color: color, size: size),
+      child: KoyzeIcon(icon, key: ValueKey(keyValue), color: color, size: size),
     );
   }
 }

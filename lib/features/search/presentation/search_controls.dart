@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/cupertino_kit.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 搜索页和设置搜索共用的胶囊输入行。
 ///
 /// 左侧是放大镜，清除与提交按钮随输入出现在右侧。聚焦时用更亮的中性边、
@@ -133,7 +134,7 @@ class _SearchFieldBarState extends State<SearchFieldBar> {
               child: Row(
                 children: [
                   const SizedBox(width: 15),
-                  Icon(
+                  KoyzeIcon(
                     CupertinoIcons.search,
                     size: 17,
                     color: _focused ? accentText : muted,
@@ -188,7 +189,7 @@ class _SearchFieldBarState extends State<SearchFieldBar> {
                                   size: 20,
                                   hitSize: 36,
                                   background: primary.withValues(alpha: 0.10),
-                                  icon: Icon(
+                                  icon: KoyzeIcon(
                                     CupertinoIcons.xmark,
                                     size: 13,
                                     color: primary.withValues(alpha: 0.72),
@@ -202,7 +203,7 @@ class _SearchFieldBarState extends State<SearchFieldBar> {
                                     size: 28,
                                     hitSize: 36,
                                     background: accent,
-                                    icon: Icon(
+                                    icon: KoyzeIcon(
                                       CupertinoIcons.arrow_right,
                                       size: 16,
                                       color: AppColors.onAccentOf(context),

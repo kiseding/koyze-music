@@ -13,6 +13,7 @@ import '../../../core/platform/save_file_target.dart';
 import '../../../l10n/app_strings.dart';
 import '../data/play_history_store.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 从播放历史聚合出海报所需的全部数据。
 ///
 /// 单独提出来是为了能脱离 Flutter 直接单测：时段分桶、最常听歌手这类
@@ -165,7 +166,7 @@ class _ListeningReportDialogState extends State<_ListeningReportDialog> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(CupertinoIcons.arrow_down_to_line, size: 18),
+                      const KoyzeIcon(CupertinoIcons.arrow_down_to_line, size: 18),
                       const SizedBox(width: 6),
                       Text(_saving ? s.savingNow : s.lyricShareSave),
                     ],

@@ -37,6 +37,7 @@ import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/logging/app_log.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 本地音乐管理页：选择文件夹 → 扫描 → 刮削 → 写入「本地音乐」歌单。
 class LocalMusicScreen extends ConsumerStatefulWidget {
   const LocalMusicScreen({super.key});
@@ -171,7 +172,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
               color: accent.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(
+            child: KoyzeIcon(
               CupertinoIcons.music_albums_fill,
               color: AppColors.accentTextOf(context),
             ),
@@ -198,7 +199,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
             ),
           ),
           if (hasSongs)
-            Icon(
+            KoyzeIcon(
               CupertinoIcons.chevron_right,
               color: AppColors.mutedText(context),
               semanticLabel: s.openLocalPlaylist,
@@ -284,7 +285,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
+          KoyzeIcon(
             canImport
                 ? CupertinoIcons.music_note_2
                 : CupertinoIcons.folder_badge_plus,
@@ -317,7 +318,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
+            KoyzeIcon(
               CupertinoIcons.folder_badge_plus,
               size: 18,
               color: AppColors.accentTextOf(context),
@@ -388,7 +389,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
                   child: AppLoadingIndicator(strokeWidth: 2),
                 )
               else
-                Icon(icon, size: 18, color: color),
+                KoyzeIcon(icon, size: 18, color: color),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -401,7 +402,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
               if (!_busy)
                 FxIconButton(
                   tooltip: S.of(context).close,
-                  icon: const Icon(CupertinoIcons.xmark, size: 18),
+                  icon: const KoyzeIcon(CupertinoIcons.xmark, size: 18),
                   onPressed: () => setState(() => _lastResult = null),
                 ),
             ],
@@ -481,7 +482,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
+                  KoyzeIcon(
                     _showAllSources
                         ? CupertinoIcons.chevron_up
                         : CupertinoIcons.chevron_down,
@@ -516,7 +517,7 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
       isPath: true,
       trailing: FxIconButton(
         tooltip: '${s.remove} · $title',
-        icon: Icon(CupertinoIcons.xmark, size: 18, color: AppColors.mutedText(context)),
+        icon: KoyzeIcon(CupertinoIcons.xmark, size: 18, color: AppColors.mutedText(context)),
         onPressed: _busy ? null : () => _removeDirectory(path),
       ),
     );

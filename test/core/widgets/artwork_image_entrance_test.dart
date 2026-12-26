@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/artwork_image.dart';
 
+import '../../test_helpers/icon_finder.dart';
 /// 封面在路由入场动效期间不该发起加载：首屏十几张一起开图会把连接和解码
 /// 全压进动效那几帧。占位先顶上，动效播完再换成真图。
 void main() {
@@ -49,12 +50,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
 
     expect(find.byType(Image), findsNothing);
-    expect(find.byIcon(CupertinoIcons.music_note), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.music_note), findsOneWidget);
 
     await tester.pumpAndSettle();
 
     expect(find.byType(Image), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.music_note), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.music_note), findsNothing);
   });
 
   testWidgets('deferDuringEntrance: false 时立刻建 Image', (tester) async {

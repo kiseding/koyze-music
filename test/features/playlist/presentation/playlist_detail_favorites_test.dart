@@ -8,6 +8,7 @@ import 'package:koyze/features/playlist/domain/playlist.dart';
 import 'package:koyze/features/playlist/presentation/playlist_detail_screen.dart';
 import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 void main() {
   test(
     'playlist list more menu uses the same bottom sheet as other actions',
@@ -81,7 +82,7 @@ void main() {
       contains('S.of(context).selectedCount(_selectedFavoriteIds.length)'),
     );
     expect(source, contains('_downloadSelectedFavorites'));
-    expect(source, contains('_removeSelectedFavorites'));
+    expect(source, isNot(contains('_BatchUnfavoriteButton')));
     expect(source, contains('_toggleAllFavoriteSelection'));
     expect(source, contains('currentPageSongs'));
     expect(source, contains('_selectedFavoriteIds.clear();'));
@@ -100,10 +101,6 @@ void main() {
     expect(source, contains('S.of(context).selectAll'));
     expect(source, contains('CupertinoIcons.checkmark_square'));
     expect(source, contains('CupertinoIcons.xmark_square'));
-    expect(
-      source,
-      contains('removeSongsFromPlaylist(playlist.id, selectedIds)'),
-    );
     expect(source, contains('ref.read(downloadSongProvider)'));
   });
 
@@ -162,7 +159,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Playlist not found'), findsOneWidget);
-      expect(find.byIcon(CupertinoIcons.ellipsis), findsNothing);
+      expect(findKoyzeIcon(CupertinoIcons.ellipsis), findsNothing);
     },
   );
 }

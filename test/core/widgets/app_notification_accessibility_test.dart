@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/app_notification.dart';
 
+import '../../test_helpers/icon_finder.dart';
 void main() {
   testWidgets('error notification is a live region with keyboard dismiss', (
     tester,
@@ -24,7 +25,7 @@ void main() {
         .singleWhere((widget) => widget.properties.liveRegion == true);
     expect(liveRegion.properties.label, 'Error: 无法收藏');
     expect(liveRegion.properties.onDismiss, isNotNull);
-    expect(find.byIcon(CupertinoIcons.xmark), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.xmark), findsNothing);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -77,7 +78,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getCenter(banner), original);
     await tester.drag(
-      find.byIcon(CupertinoIcons.info_circle),
+      findKoyzeIcon(CupertinoIcons.info_circle),
       const Offset(0, -65),
     );
     await tester.pumpAndSettle();

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/features/lyric/presentation/lyric_share_card.dart';
 
+import '../../test_helpers/icon_finder.dart';
 /// 分享卡片会被导出成 PNG，画错之后用户保存下来的图是修不回来的。
 /// 这里钉住两类最容易悄悄回归的问题。
 
@@ -93,7 +94,7 @@ void main() {
 
   testWidgets('没有封面时不留下空洞', (tester) async {
     await tester.pumpWidget(_host(dark: false));
-    expect(find.byIcon(CupertinoIcons.waveform), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.waveform), findsOneWidget);
   });
 
   testWidgets('三段歌词与曲目信息都在卡片里', (tester) async {

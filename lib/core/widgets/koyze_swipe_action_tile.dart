@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../motion/motion_tokens.dart';
 import '../theme/app_colors.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 协调同一列表内多个 [KoyzeSwipeActionTile] 的展开状态：
 /// 同一时刻最多只允许一行左滑露出操作按钮，并在滚动或切换页码时统一收起。
 class KoyzeSwipeController extends ChangeNotifier {
@@ -281,7 +282,7 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(
+                                  KoyzeIcon(
                                     widget.actionIcon,
                                     color: CupertinoColors.white,
                                     size: widget.iconOnly ? 26 : 20,

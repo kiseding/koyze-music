@@ -16,6 +16,7 @@ import '../domain/nas_url.dart';
 import 'nas_provider.dart';
 import '../../../core/widgets/loading_widget.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class NasSettingsScreen extends ConsumerStatefulWidget {
   const NasSettingsScreen({super.key, required this.kind});
 
@@ -308,7 +309,7 @@ class _NasSettingsScreenState extends ConsumerState<NasSettingsScreen> {
                       tooltip: _obscurePassword
                           ? S.of(context).showPassword
                           : S.of(context).hidePassword,
-                      icon: Icon(
+                      icon: KoyzeIcon(
                         _obscurePassword
                             ? CupertinoIcons.eye
                             : CupertinoIcons.eye_slash,

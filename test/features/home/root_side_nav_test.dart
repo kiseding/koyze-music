@@ -8,6 +8,7 @@ import 'package:koyze/core/widgets/root_shell_layout.dart';
 import 'package:koyze/features/cloud/presentation/cloud_provider.dart';
 import 'package:koyze/features/home/presentation/main_scaffold.dart';
 
+import '../../test_helpers/icon_finder.dart';
 void main() {
   /// 手机横屏的逻辑高度（393）。低于 420，侧栏走紧凑档，行高 46。
   const railHeight = 393.0;
@@ -55,7 +56,7 @@ void main() {
     await pumpRail(tester, onTap: tapped.add);
 
     // 选中态是实心 home，未选中时是描边；这里 selectedIndex 0，取实心那颗。
-    final home = find.byIcon(CupertinoIcons.house_fill).first;
+    final home = findKoyzeIcon(CupertinoIcons.house_fill).first;
     final hot = find
         .ancestor(of: home, matching: find.byType(Pressable))
         .first;
@@ -75,7 +76,7 @@ void main() {
     final tapped = <int>[];
     await pumpRail(tester, onTap: tapped.add);
 
-    final homeCenter = tester.getCenter(find.byIcon(CupertinoIcons.house_fill).first);
+    final homeCenter = tester.getCenter(findKoyzeIcon(CupertinoIcons.house_fill).first);
     // 紧凑档行高 46、间距 6：中心下方 25 已落进下面的缝隙。
     await tester.tapAt(homeCenter + const Offset(0, 25));
     await tester.pumpAndSettle();

@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import 'windows_caption_bar.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 enum _WindowsCloseAction { tray, exit }
 
 class WindowsCloseHandler extends StatefulWidget {
@@ -141,7 +142,7 @@ class _WindowsCloseDialogState extends State<_WindowsCloseDialog> {
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
     return KoyzeDialog(
-      icon: Icon(CupertinoIcons.music_note, color: accent, size: 30),
+      icon: KoyzeIcon(CupertinoIcons.music_note, color: accent, size: 30),
       title: const Text('关闭 Koyze？'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
@@ -185,7 +186,7 @@ class _WindowsCloseDialogState extends State<_WindowsCloseDialog> {
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(CupertinoIcons.power, size: 16),
+              KoyzeIcon(CupertinoIcons.power, size: 16),
               SizedBox(width: 6),
               Text('退出'),
             ],
@@ -200,7 +201,7 @@ class _WindowsCloseDialogState extends State<_WindowsCloseDialog> {
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(CupertinoIcons.chevron_down, size: 16),
+              KoyzeIcon(CupertinoIcons.chevron_down, size: 16),
               SizedBox(width: 6),
               Text('最小化到托盘'),
             ],

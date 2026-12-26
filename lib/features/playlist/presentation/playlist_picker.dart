@@ -9,6 +9,7 @@ import 'playlist_provider.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/koyze_swipe_action_tile.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class PlaylistSwipeList extends StatefulWidget {
   const PlaylistSwipeList({super.key, required this.builder});
   final Widget Function(KoyzeSwipeController controller) builder;
@@ -271,7 +272,7 @@ class _PlaylistPickerContentState
             ),
             shape: BoxShape.circle,
           ),
-          child: Icon(
+          child: KoyzeIcon(
             _showCreateField ? CupertinoIcons.xmark : CupertinoIcons.add,
             size: 20,
             color: accent,

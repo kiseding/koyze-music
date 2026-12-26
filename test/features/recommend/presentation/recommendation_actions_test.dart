@@ -15,6 +15,7 @@ import 'package:koyze/features/recommend/presentation/recommendation_provider.da
 import 'package:koyze/features/recommend/presentation/recommendation_screen.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 List<RecommendedSong> _songs() => [
   RecommendedSong(
     song: MusicItem(
@@ -35,7 +36,7 @@ void main() {
     await _pumpScreen(tester, const AiConfig());
 
     expect(find.byType(FavoriteButton), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.play_circle), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.play_circle), findsNothing);
 
     final aiButton = find.byTooltip('让 AI 改进猜你喜欢');
     expect(aiButton, findsOneWidget);

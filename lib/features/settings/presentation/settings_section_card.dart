@@ -46,7 +46,12 @@ class SettingsRowIconBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
     final base = tone ?? AppColors.accentOf(context);
-    final fg = isDark ? base : Color.lerp(base, CupertinoColors.black, 0.14)!;
+    final resolved = resolveBadgeSfIcon(icon);
+    final fg = resolved.isFilled
+        ? (isDark ? base : Color.lerp(base, CupertinoColors.black, 0.14)!)
+        : (isDark
+              ? Color.lerp(base, CupertinoColors.white, 0.20)!
+              : Color.lerp(base, CupertinoColors.black, 0.22)!);
     return Container(
       width: 30,
       height: 30,
@@ -56,9 +61,9 @@ class SettingsRowIconBadge extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: KoyzeIcon(
-        icon,
+        resolved.icon,
         size: 16.5,
-        fontWeight: FontWeight.w500,
+        fontWeight: resolved.isFilled ? FontWeight.w500 : FontWeight.w600,
         color: fg,
       ),
     );

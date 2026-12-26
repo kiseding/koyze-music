@@ -13,6 +13,7 @@ import 'package:koyze/features/settings/presentation/settings_screen.dart';
 import 'package:koyze/features/settings/presentation/settings_section_card.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 /// 设置页的行高与「外观」分区的归位：
 ///
 /// * 纯标题行、带副标题行、带开关行必须是同一个高度，不能再出现三级台阶；
@@ -109,7 +110,7 @@ void main() {
     await tap('控制按钮自定义');
     await tap('收藏');
     await tester.drag(
-      find.byIcon(CupertinoIcons.line_horizontal_3).first,
+      findKoyzeIcon(CupertinoIcons.line_horizontal_3).first,
       const Offset(0, 110),
     );
     await tester.pumpAndSettle();
@@ -171,7 +172,7 @@ void main() {
       'Live, 伴奏, DJ Mix',
     );
     await tester.enterText(find.byType(CupertinoTextField), 'Remix');
-    await tester.tap(find.byIcon(CupertinoIcons.xmark));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.xmark));
     await tester.pumpAndSettle();
     expect(container.read(searchHiddenKeywordsProvider), [
       'Live',

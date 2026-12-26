@@ -11,6 +11,7 @@ import 'package:koyze/features/settings/presentation/settings_provider.dart';
 import '../../domain/player_spectrum_settings.dart';
 import 'player_spectrum_painter.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 频谱样式在界面上的名字。
 String spectrumStyleLabel(S s, SpectrumStyle style) => switch (style) {
   SpectrumStyle.bars => s.playerSpectrumStyleBars,
@@ -235,7 +236,7 @@ class _SpectrumStyleTile extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (selected) Icon(CupertinoIcons.checkmark, size: 18, color: accent),
+                if (selected) KoyzeIcon(CupertinoIcons.checkmark, size: 18, color: accent),
               ],
             ),
           ),

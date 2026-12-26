@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/koyze_sheet.dart';
 import 'package:koyze/features/sync/presentation/admin_users_sheet.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 Future<void> _open(
   WidgetTester tester, {
   int count = 2,
@@ -45,7 +46,7 @@ void main() {
     expect(tester.getSize(find.byType(AdminUsersSheet)).height, lessThan(250));
     expect(find.text('Admin · id=1'), findsOneWidget);
     expect(find.byTooltip('Delete name1'), findsNothing);
-    expect(find.byIcon(CupertinoIcons.trash), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.trash), findsOneWidget);
     await tester.tap(find.text('name1'));
     await tester.pumpAndSettle();
     expect(deleted, isEmpty);

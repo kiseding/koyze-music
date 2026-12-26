@@ -7,6 +7,7 @@ import '../../../../core/widgets/song_artwork.dart';
 import '../../domain/music_item.dart';
 import '../player_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 final _missingArtworkProvider = FutureProvider.autoDispose
     .family<String?, MusicItem>(
       (ref, song) => ref.watch(artworkFillProvider).resolve(song),
@@ -51,7 +52,7 @@ class _CoverPlaceholder extends StatelessWidget {
     builder: (context, constraints) => ColoredBox(
       color: AppColors.cardAlt(context),
       child: Center(
-        child: Icon(
+        child: KoyzeIcon(
           CupertinoIcons.music_note,
           color: AppColors.mutedText(context),
           size: (constraints.biggest.shortestSide * 0.46).clamp(0.0, 80.0),

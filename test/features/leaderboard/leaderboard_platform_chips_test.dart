@@ -38,6 +38,7 @@ import 'package:koyze/features/settings/presentation/imported_platform_provider.
 import 'package:koyze/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../test_helpers/icon_finder.dart';
 class _StaticLeaderboardPlatform extends MusicPlatform {
   _StaticLeaderboardPlatform(
     this.id,
@@ -293,7 +294,7 @@ void main() {
     for (final tab in [pill, missing]) {
       final note = find.descendant(
         of: tab,
-        matching: find.byIcon(CupertinoIcons.music_note),
+        matching: findKoyzeIcon(CupertinoIcons.music_note),
       );
       expect(note, findsOneWidget);
       expect(tester.getSize(note), const Size.square(16));

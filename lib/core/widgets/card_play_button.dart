@@ -67,10 +67,11 @@ class _CardPlayButtonState extends State<CardPlayButton>
   }
 
   Widget _opticallyCenteredIcon(Widget icon) {
+    // SF Symbols（KoyzeIcon / SFIcon）的 sf_play_fill 字体本身已内建光学右偏，
+    // 再叠加水平偏移反而会显得靠右；仅对旧版原生 CupertinoIcons.play_fill 补微调。
     if (icon is Icon && icon.icon == CupertinoIcons.play_fill) {
       final size = icon.size ?? widget.size * 0.5;
       return Transform.translate(
-        // 播放三角形重心偏左，在圆形按钮内向右微调以视觉居中。
         offset: Offset(size * 0.09, 0),
         child: icon,
       );

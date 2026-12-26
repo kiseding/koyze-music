@@ -13,6 +13,7 @@ import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 void main() {
   MusicItem track(int index) => MusicItem(
     id: 'track-$index',
@@ -110,7 +111,7 @@ void main() {
       expect(find.text('2'), findsOneWidget);
       final rowOverflowIcons = find.descendant(
         of: find.byType(KoyzeSwipeActionTile),
-        matching: find.byIcon(CupertinoIcons.ellipsis),
+        matching: findKoyzeIcon(CupertinoIcons.ellipsis),
       );
       expect(rowOverflowIcons, findsNothing);
 
@@ -122,7 +123,7 @@ void main() {
 
       if (playlistId == 'favorites') {
         expect(find.text('Remove'), findsNothing);
-        await tester.tap(find.byIcon(CupertinoIcons.text_badge_plus));
+        await tester.tap(findKoyzeIcon(CupertinoIcons.text_badge_plus));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Road Trip'));
         await tester.pumpAndSettle();

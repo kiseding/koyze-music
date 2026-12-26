@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/features/playlist/data/playlist_repository.dart';
 import 'package:koyze/features/playlist/domain/playlist.dart';
 import 'package:koyze/features/playlist/presentation/playlist_detail_screen.dart';
@@ -9,6 +8,7 @@ import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 /// 收藏列表的多选工具条。
 ///
 /// 这里锁的是一个很容易复发的布局约束：AppBar 把 `leading` 收成 56pt 宽，
@@ -87,16 +87,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: '多选工具条出现时不该有 RenderFlex 溢出');
 
-    expect(find.byIcon(CupertinoIcons.checkmark_square), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.checkmark_square), findsOneWidget);
     expect(find.byTooltip('全选'), findsOneWidget);
 
     // 关键断言：这个按钮必须真的能被点到。位置若落在 leading 盒子外，
     // tap 会因为目标不在命中链上而失败。
-    await tester.tap(find.byIcon(CupertinoIcons.checkmark_square));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.checkmark_square));
     await tester.pumpAndSettle();
 
     expect(
-      find.byIcon(CupertinoIcons.xmark_square),
+      findKoyzeIcon(CupertinoIcons.xmark_square),
       findsOneWidget,
       reason: '全选后按钮应切换成「取消全选」',
     );
@@ -110,18 +110,18 @@ void main() {
     await tester.longPress(find.text('Song 0'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(CupertinoIcons.checkmark_square));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.checkmark_square));
     await tester.pumpAndSettle();
     expect(find.text('已选 30 首'), findsOneWidget);
 
-    await tester.tap(find.byIcon(CupertinoIcons.xmark_square));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.xmark_square));
     await tester.pumpAndSettle();
 
     // 取消全选后没有选中项，多选工具条自动收起。
-    expect(find.byIcon(CupertinoIcons.checkmark_square), findsNothing);
-    expect(find.byIcon(CupertinoIcons.xmark_square), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.checkmark_square), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.xmark_square), findsNothing);
     expect(
-      find.byIcon(CupertinoIcons.ellipsis),
+      findKoyzeIcon(CupertinoIcons.ellipsis),
       findsOneWidget,
       reason: '回到普通模式的工具栏（收藏页只留三点菜单）',
     );
@@ -133,85 +133,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('关闭键右侧显示已选数量，垃圾桶可批量取消收藏', (tester) async {
+  testWidgets('关闭键右侧显示已选数量，多选栏不显示删除按钮', (tester) async {
     await pumpFavorites(tester, favoritesWith(30));
 
     await tester.longPress(find.text('Song 0'));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(CupertinoIcons.trash), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.trash), findsNothing);
+    expect(find.byTooltip('取消收藏已选歌曲'), findsNothing);
     final count = tester.getRect(find.text('已选 1 首'));
-    final close = tester.getRect(find.byIcon(CupertinoIcons.xmark));
+    final close = tester.getRect(findKoyzeIcon(CupertinoIcons.xmark));
     expect(count.left - close.right, inInclusiveRange(0, 32));
-    await tester.tap(find.byIcon(CupertinoIcons.checkmark_square));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.checkmark_square));
     await tester.pumpAndSettle();
     expect(find.text('已选 30 首'), findsOneWidget);
-
-    // 关键：这个按钮必须真的能点到（不能像 leading 里那样落在盒子外）。
-    expect(
-      find.byTooltip('取消收藏已选歌曲'),
-      findsOneWidget,
-      reason: '批量取消收藏按钮应带有「取消收藏」提示',
-    );
-    await tester.tap(find.byTooltip('取消收藏已选歌曲'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('批量取消收藏有专属 error 色底座，不是裸图标', (tester) async {
-    await pumpFavorites(tester, favoritesWith(30));
-
-    await tester.longPress(find.text('Song 0'));
-    await tester.pumpAndSettle();
-
-    // 这个动作一次抹掉整批收藏且不可撤销，必须和旁边「全选」「下载」两个
-    // 透明底裸图标有实体层级差：专属描边底座 + error 色。
-    // 只查图标形状不够——描边/实心靠的是材质，底座才是「这是个按钮」的
-    // 主要信号。
-    final pill = find.descendant(
-      of: find.byTooltip('取消收藏已选歌曲'),
-      matching: find.byType(DecoratedBox),
-    );
-    expect(pill, findsWidgets, reason: '批量取消收藏应有带装饰的底座');
-
-    final decorated = tester
-        .widgetList<DecoratedBox>(pill)
-        .map((box) {
-          final d = box.decoration;
-          return d is BoxDecoration ? d : null;
-        })
-        .whereType<BoxDecoration>()
-        .toList();
-
-    final pillBase = decorated.where(
-      (d) => d.border != null && d.borderRadius == BorderRadius.circular(14),
-    );
-    expect(pillBase, isNotEmpty, reason: '底座应该是圆角 14 的填充 + 描边，和裸图标按钮区分开');
-
-    // 底色和描边都必须是 error 色（destructive），且是半透明淡色底——
-    // 实心红底会读成「主操作」，而这个动作是破坏性的。
-    final base = pillBase.first;
-    bool near(double actual, double expected) =>
-        (actual - expected).abs() < 0.02;
-    bool sameRgb(Color? c) =>
-        c != null &&
-        near(c.r, AppColors.error.r) &&
-        near(c.g, AppColors.error.g) &&
-        near(c.b, AppColors.error.b);
-
-    expect(
-      sameRgb(base.color) && near(base.color!.a, 0.13),
-      isTrue,
-      reason: '底座底色应是 error 色 13% 淡化，实际 ${base.color}',
-    );
-
-    final border = base.border;
-    final borderColor = border is Border ? border.top.color : null;
-    expect(
-      sameRgb(borderColor) && near(borderColor!.a, 0.55),
-      isTrue,
-      reason: '描边应是 error 色 55% 淡化，实际 $borderColor',
-    );
+    expect(find.byTooltip('下载已选歌曲'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -224,10 +160,10 @@ void main() {
     expect(find.byTooltip('取消收藏已选歌曲'), findsNothing);
     // 收藏页右上角只有三点菜单：播放键已移除，「播放全部」从菜单进。
     expect(find.byTooltip('播放全部'), findsNothing);
-    expect(find.byIcon(CupertinoIcons.play_circle_fill), findsNothing);
-    expect(find.byIcon(CupertinoIcons.ellipsis), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.play_circle_fill), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.ellipsis), findsOneWidget);
     // 收藏列表歌曲行尾不再显示三点菜单按钮，仅保留顶栏三点菜单与行尾心形收藏。
-    expect(find.byIcon(CupertinoIcons.ellipsis), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.ellipsis), findsNothing);
     expect(find.byTooltip('更多操作'), findsNothing);
   });
 }

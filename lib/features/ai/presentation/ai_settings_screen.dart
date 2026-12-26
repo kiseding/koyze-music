@@ -15,6 +15,7 @@ import '../domain/ai_config.dart';
 import 'ai_failure_text.dart';
 import 'ai_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// AI 服务配置：地址、密钥、模型。
 ///
 /// 只有地址和模型名落盘；密钥写进系统安全存储，按接口地址做命名空间隔离。
@@ -277,7 +278,7 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: fieldDecoration,
             suffix: FxIconButton(
-              icon: Icon(
+              icon: KoyzeIcon(
                 _obscure ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
                 size: 20,
               ),
@@ -343,7 +344,7 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
+                        KoyzeIcon(
                           CupertinoIcons.antenna_radiowaves_left_right,
                           size: 18,
                           color: AppColors.accentOf(context),

@@ -10,6 +10,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 OverlayEntry? _diagnosticLogEntry;
 final _diagnosticLogKey = GlobalKey<_DiagnosticLogOverlayState>();
 
@@ -174,7 +175,7 @@ class _DiagnosticLogOverlayState extends State<_DiagnosticLogOverlay>
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
+                    KoyzeIcon(
                       CupertinoIcons.ant,
                       size: 15,
                       color: AppColors.accentOf(context),
@@ -348,7 +349,7 @@ class _AppLogScreenState extends State<AppLogScreen> {
               color: AppColors.accentOf(context).withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(
+            child: KoyzeIcon(
               CupertinoIcons.chevron_left_slash_chevron_right,
               size: 18,
               color: AppColors.accentOf(context),
@@ -402,19 +403,19 @@ class _AppLogScreenState extends State<AppLogScreen> {
             FxIconButton(
               tooltip: s.minimize,
               onPressed: widget.onMinimize,
-              icon: const Icon(CupertinoIcons.minus),
+              icon: const KoyzeIcon(CupertinoIcons.minus),
             ),
           FxIconButton(
             // 文案从「复制全部」改成「复制当前标签」：按钮只复制筛出来的那部分，
             // tooltip 还写「全部」就是在骗人。
             tooltip: s.copyVisible,
             onPressed: visible.isEmpty ? null : () => _copyLogs(visible),
-            icon: const Icon(CupertinoIcons.doc_on_doc),
+            icon: const KoyzeIcon(CupertinoIcons.doc_on_doc),
           ),
           FxIconButton(
             tooltip: s.clearMemoryLog,
             onPressed: entries.isEmpty ? null : widget.log.clear,
-            icon: const Icon(CupertinoIcons.trash),
+            icon: const KoyzeIcon(CupertinoIcons.trash),
           ),
           if (widget.onClose != null)
             FxIconButton(
@@ -423,7 +424,7 @@ class _AppLogScreenState extends State<AppLogScreen> {
               // 关闭键用 error 红：这一排四颗图标都是描边灰，只有位置能区分
               // 「最小化 / 复制 / 清空 / 关闭」，而按错的代价是整块面板消失。
               color: AppColors.error,
-              icon: const Icon(CupertinoIcons.xmark),
+              icon: const KoyzeIcon(CupertinoIcons.xmark),
             ),
         ],
       ),
@@ -477,7 +478,7 @@ class _AppLogScreenState extends State<AppLogScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              KoyzeIcon(
                 CupertinoIcons.tray,
                 size: 34,
                 color: AppColors.mutedText(context).withValues(alpha: 0.5),

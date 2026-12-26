@@ -46,6 +46,7 @@ import '../../../core/widgets/koyze_modal.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/loading_widget.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 enum PlaylistSortMode { recent, name, songCount }
 
 class PlaylistScreen extends ConsumerStatefulWidget {
@@ -135,7 +136,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               title: s.playlists,
               actions: [
                 FxIconButton(
-                  icon: Icon(
+                  icon: KoyzeIcon(
                     CupertinoIcons.text_badge_plus,
                     color: AppColors.onScaffold(context),
                   ),
@@ -171,7 +172,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                 shareBackdrop: false,
                 child: Row(
                   children: [
-                    Icon(
+                    KoyzeIcon(
                       CupertinoIcons.search,
                       size: 19,
                       color: AppColors.secondaryText(context),
@@ -204,7 +205,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                     if (_searchQuery.isNotEmpty)
                       FxIconButton(
                         tooltip: S.of(context).clearSearch,
-                        icon: Icon(
+                        icon: KoyzeIcon(
                           CupertinoIcons.xmark,
                           size: 17,
                           color: AppColors.secondaryText(context),
@@ -554,7 +555,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               tooltip: S.of(context).newPlaylist,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              icon: Icon(
+              icon: KoyzeIcon(
                 CupertinoIcons.add,
                 color: AppColors.secondaryText(context),
                 size: 21,
@@ -566,7 +567,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               tooltip: S.of(context).sortPlaylists,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              icon: Icon(
+              icon: KoyzeIcon(
                 CupertinoIcons.arrow_up_arrow_down,
                 color: sortActive
                     ? AppColors.accentTextOf(context)
@@ -677,7 +678,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
       onTap: () => _openPlaylist(context, playlist, focusSongId: song.id),
       trailing: FxIconButton(
         tooltip: S.of(context).play,
-        icon: Icon(
+        icon: KoyzeIcon(
           CupertinoIcons.play_fill,
           color: AppColors.accentTextOf(context),
         ),
@@ -1103,7 +1104,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                 tooltip: S.of(context).more,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                icon: Icon(
+                icon: KoyzeIcon(
                   CupertinoIcons.ellipsis,
                   color: AppColors.secondaryText(context),
                   size: 19,
@@ -1390,7 +1391,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
       label: label,
       selected: isSelected,
       trailing: isSelected
-          ? Icon(CupertinoIcons.checkmark, color: accent, size: 20)
+          ? KoyzeIcon(CupertinoIcons.checkmark, color: accent, size: 20)
           : null,
       onTap: () {
         setState(() => _sortMode = mode);
@@ -1554,7 +1555,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                 width: 0.8,
                               ),
                             ),
-                            child: Icon(
+                            child: KoyzeIcon(
                               CupertinoIcons.text_badge_plus,
                               color: accentText,
                               size: 23,
@@ -1673,7 +1674,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Icon(
+                                      const KoyzeIcon(
                                         CupertinoIcons.info_circle,
                                         color: AppColors.error,
                                         size: 16,
@@ -1754,7 +1755,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(
+                                          KoyzeIcon(
                                             CupertinoIcons.doc_on_clipboard,
                                             size: 13,
                                             color: accentText,
@@ -1812,7 +1813,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                         left: 12,
                                         bottom: 20,
                                       ),
-                                      child: Icon(
+                                      child: KoyzeIcon(
                                         CupertinoIcons.link,
                                         size: 19,
                                         color: AppColors.secondaryText(ctx),
@@ -1829,7 +1830,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                               tooltip: S
                                                   .of(context)
                                                   .clearSearch,
-                                              icon: Icon(
+                                              icon: KoyzeIcon(
                                                 CupertinoIcons
                                                     .xmark_circle_fill,
                                                 size: 18,
@@ -1881,7 +1882,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                         ),
                                         borderRadius: BorderRadius.circular(16),
                                       ),
-                                      child: Icon(
+                                      child: KoyzeIcon(
                                         CupertinoIcons.doc_text,
                                         size: 25,
                                         color: accentText,
@@ -1925,7 +1926,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Icon(
+                                    KoyzeIcon(
                                       CupertinoIcons.info_circle,
                                       size: 15,
                                       color: AppColors.mutedText(ctx),
@@ -1962,7 +1963,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(
+                                    const KoyzeIcon(
                                       CupertinoIcons.exclamationmark_circle,
                                       size: 16,
                                       color: AppColors.error,
@@ -2095,7 +2096,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                         ),
                                       )
                                     else
-                                      const Icon(
+                                      const KoyzeIcon(
                                         CupertinoIcons.sparkles,
                                         size: 18,
                                       ),
@@ -2147,7 +2148,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(
+                                    const KoyzeIcon(
                                       CupertinoIcons.folder_open,
                                       size: 18,
                                     ),
@@ -2371,7 +2372,7 @@ class _PresetCard extends StatelessWidget {
                     color: tone.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(_iconExtent * 0.29),
                   ),
-                  child: Icon(icon, color: tone, size: _iconExtent * 0.5),
+                  child: KoyzeIcon(icon, color: tone, size: _iconExtent * 0.5),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -2413,7 +2414,7 @@ class _PresetCard extends StatelessWidget {
                     curve: MotionCurve.easeInOut,
                     child: SizedBox.square(
                       dimension: 42,
-                      child: Icon(
+                      child: KoyzeIcon(
                         CupertinoIcons.chevron_down,
                         color: AppColors.mutedText(context),
                       ),
@@ -2431,7 +2432,7 @@ class _PresetCard extends StatelessWidget {
                               ? CupertinoColors.white.withValues(alpha: 0.08)
                               : CupertinoColors.black.withValues(alpha: 0.06)),
                     onPressed: onPlay,
-                    icon: Icon(
+                    icon: KoyzeIcon(
                       CupertinoIcons.play_fill,
                       color: onPlay == null
                           ? AppColors.mutedText(context).withValues(alpha: 0.45)
@@ -2577,7 +2578,7 @@ class _ImportPlatformSelector extends StatelessWidget {
     final selected = value == option.id;
     final color = platformBrandColor(context, option.id);
     final isDark = AppColors.isDark(context);
-    final fallbackIcon = Icon(
+    final fallbackIcon = KoyzeIcon(
       option.icon,
       size: 16,
       color: selected ? color : AppColors.mutedText(context),

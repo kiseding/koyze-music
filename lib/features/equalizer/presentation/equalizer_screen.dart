@@ -25,6 +25,7 @@ import 'package:koyze/features/settings/presentation/settings_section_card.dart'
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/origo_chrome.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 均衡器。频段数由设备决定（Android 上常见 5 段，也有 10 段实现），
 /// 所以这里一律按播放器上报的布局渲染。
 class EqualizerScreen extends ConsumerStatefulWidget {
@@ -96,9 +97,8 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
             FxIconButton(
               tooltip: S.of(context).autoEqImport,
               onPressed: state.supported ? () => _importAutoEq() : null,
-              icon: Icon(
+              icon: KoyzeIcon(
                 CupertinoIcons.doc,
-                size: 20,
                 color: AppColors.onScaffold(
                   context,
                 ).withValues(alpha: state.supported ? 1.0 : 0.36),
@@ -116,7 +116,7 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  KoyzeIcon(
                     CupertinoIcons.refresh_circled,
                     size: 17,
                     color: state.supported
@@ -287,7 +287,7 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
+            KoyzeIcon(
               fallback
                   ? CupertinoIcons.exclamationmark_triangle_fill
                   : CupertinoIcons.info_circle,
@@ -384,7 +384,7 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
           children: [
             Row(
               children: [
-                Icon(
+                KoyzeIcon(
                   CupertinoIcons.slider_horizontal_3,
                   size: 18,
                   color: AppColors.accentOf(context),

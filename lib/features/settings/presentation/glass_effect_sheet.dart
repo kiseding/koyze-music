@@ -13,6 +13,7 @@ import '../../../l10n/app_strings.dart';
 import '../../player/presentation/player_provider.dart';
 import 'settings_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 「界面质感」面板：不透明度 + 虚化两根滑杆。
 ///
 /// 以前这两项直接摆在设置列表里，拖的时候只能看周围的分区卡片。可设置页的
@@ -181,7 +182,7 @@ class _GlassPreview extends ConsumerWidget {
                     child: Row(
                       children: [
                         const SizedBox(width: 6),
-                        Icon(
+                        KoyzeIcon(
                           CupertinoIcons.back,
                           size: 20,
                           color: foreground,

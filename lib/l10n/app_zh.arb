@@ -1039,7 +1039,7 @@
   "lyricShareSaved": "歌词卡片已保存",
   "lyricShareFailed": "保存失败：{error}",
   "smartPlaylists": "智能歌单",
-  "smartPlaylistsSubtitle": "按规则自动整理，无需维护",
+  "smartPlaylistsSubtitle": "按规则自动整理",
   "smartRecentlyAdded": "最近添加",
   "smartRecentlyAddedHint": "最新入库的歌曲",
   "smartMostPlayed": "最常播放",
@@ -1335,5 +1335,15 @@
   "platformApiEditModified": "已修改",
   "platformApiEditReplaced": "已替换",
   "platformApiEditInvalidJson": "「{field}」必须是 JSON 对象",
-  "platformApiEditOpenCall": "编辑这个接口"
+  "platformApiEditOpenCall": "编辑这个接口",
+  "downloadFileNaming": "文件命名规则",
+  "downloadFileNamingTitle": "选择文件命名规则",
+  "downloadFileNamingSingerSong": "歌手 - 歌曲名",
+  "downloadFileNamingSongSinger": "歌曲名 - 歌手",
+  "downloadFileNamingSongOnly": "仅歌曲名",
+  "downloadFileNamingSingerAlbumSong": "歌手 - 专辑 - 歌曲名",
+  "downloadFileNamingSampleSingerSong": "示例：周杰伦 - 晴天.flac",
+  "downloadFileNamingSampleSongSinger": "示例：晴天 - 周杰伦.flac",
+  "downloadFileNamingSampleSongOnly": "示例：晴天.flac",
+  "downloadFileNamingSampleSingerAlbumSong": "示例：周杰伦 - 叶惠美 - 晴天.flac"
 }

@@ -10,6 +10,7 @@ import 'package:koyze/features/local_music/presentation/local_music_provider.dar
 import 'package:koyze/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../test_helpers/icon_finder.dart';
 /// 只服务这个页面的替身：`listDirectory` 同步返回固定内容。
 ///
 /// 不用真实 `IoFileSystem`——widget 测试跑在假异步里，真实文件 IO 的
@@ -153,7 +154,7 @@ void main() {
     await pumpScreen(tester);
 
     // 未选中时没有勾选标记，路径条上给的是「全选」。
-    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.checkmark_circle_fill), findsNothing);
     expect(find.text('Select all'), findsOneWidget);
 
     await tester.tap(find.text('a.mp3'));
@@ -162,26 +163,26 @@ void main() {
     await tester.pumpAndSettle();
 
     // 多选的关键是「点了有反馈」——修复前只有一层几乎看不出的底纹。
-    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsNWidgets(2));
+    expect(findKoyzeIcon(CupertinoIcons.checkmark_circle_fill), findsNWidgets(2));
     expect(find.text('2 selected'), findsOneWidget);
 
     // 全选：三个文件全选上，子目录不算。
     await tester.tap(find.text('Select all'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsNWidgets(3));
+    expect(findKoyzeIcon(CupertinoIcons.checkmark_circle_fill), findsNWidgets(3));
     expect(find.text('3 selected'), findsOneWidget);
     expect(find.text('Deselect all'), findsOneWidget);
 
     await tester.tap(find.text('Deselect all'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.checkmark_circle_fill), findsNothing);
     expect(find.text('Select all'), findsOneWidget);
   });
 
   testWidgets('重命名对话框退场时不会用到已释放的 controller', (tester) async {
     await pumpScreen(tester);
 
-    await tester.tap(find.byIcon(CupertinoIcons.ellipsis).first);
+    await tester.tap(findKoyzeIcon(CupertinoIcons.ellipsis).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
@@ -208,15 +209,15 @@ void main() {
 
     await tester.tap(find.text('a.mp3'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.checkmark_circle_fill), findsOneWidget);
 
     await tester.tap(find.text('a.mp3'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.checkmark_circle_fill), findsNothing);
     // 动作栏随选中出现，取消后应消失。
     expect(find.text('1 selected'), findsNothing);
 
     // 目录行没有勾选圈，只有文件夹图标。
-    expect(find.byIcon(CupertinoIcons.folder_fill), findsWidgets);
+    expect(findKoyzeIcon(CupertinoIcons.folder_fill), findsWidgets);
   });
 }

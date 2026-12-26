@@ -12,6 +12,7 @@ import 'package:koyze/core/widgets/adaptive_song_list.dart';
 import 'package:koyze/core/widgets/compact_high_resolution_scale.dart';
 import 'package:koyze/core/widgets/frosted_tab_header.dart';
 import 'package:koyze/core/widgets/gradient_bar_backgrounds.dart';
+import 'package:koyze/core/widgets/koyze_icon.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
 import 'package:koyze/core/widgets/landscape_split_pane.dart';
 import 'package:koyze/core/widgets/play_pulse_button.dart';
@@ -48,6 +49,7 @@ import 'package:koyze/features/stats/presentation/stats_screen.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 
+import '../../test_helpers/icon_finder.dart';
 class _MemoryPlaylistRepository implements PlaylistRepository {
   _MemoryPlaylistRepository(this.snapshot);
 
@@ -156,13 +158,13 @@ void main() {
     expect(tester.getTopLeft(rightStage).dx, greaterThan(450));
 
     // 点击顶栏分段胶囊切换到内联队列
-    await tester.tap(find.byIcon(CupertinoIcons.list_bullet).first);
+    await tester.tap(findKoyzeIcon(kPlayQueueIcon).first);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('studio-stage-queue')), findsOneWidget);
     expect(find.byType(LyricView), findsNothing);
 
     // 切回歌词
-    await tester.tap(find.byIcon(CupertinoIcons.text_quote).first);
+    await tester.tap(findKoyzeIcon(CupertinoIcons.text_quote).first);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('studio-stage-lyrics')), findsOneWidget);
     expect(find.byType(LyricView), findsOneWidget);
@@ -662,7 +664,7 @@ void main() {
     expect(stageRect.left, greaterThan(titleRect.left));
 
     // 可一键切换队列且无溢出
-    await tester.tap(find.byIcon(CupertinoIcons.list_bullet).first);
+    await tester.tap(findKoyzeIcon(kPlayQueueIcon).first);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('studio-stage-queue')), findsOneWidget);
     expect(tester.takeException(), isNull);

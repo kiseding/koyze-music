@@ -26,6 +26,7 @@ import '../../recommend/presentation/recommendation_provider.dart';
 import '../../subsonic/presentation/subsonic_provider.dart';
 import '../../../core/logging/app_log.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 首页大卡片：对应歌单 tab 顶部那五张，同一时间只能启用一张。
 enum HomeHeroCardId { favorites, recommend, local, nas, recent }
 
@@ -252,7 +253,7 @@ class HomeHeroCardSettings extends ConsumerWidget {
                     horizontal: 20,
                     vertical: 6,
                   ),
-                  leading: Icon(
+                  leading: KoyzeIcon(
                     spec.icon,
                     color: spec.colorOf(context),
                     size: 22,
@@ -307,7 +308,7 @@ class HomeHeroCardSettings extends ConsumerWidget {
                     horizontal: 20,
                     vertical: 6,
                   ),
-                  leading: Icon(mode.icon, color: onSurface, size: 22),
+                  leading: KoyzeIcon(mode.icon, color: onSurface, size: 22),
                   title: Text(
                     mode.titleFor(S.of(context)),
                     style: TextStyle(
@@ -996,7 +997,7 @@ class _HeroStage extends ConsumerWidget {
               Positioned(
                 right: -constraints.maxHeight * 0.26,
                 bottom: -constraints.maxHeight * 0.26,
-                child: Icon(
+                child: KoyzeIcon(
                   CupertinoIcons.waveform,
                   size: constraints.maxHeight * 0.85,
                   color: onAccent.withValues(
@@ -1019,7 +1020,7 @@ class _HeroStage extends ConsumerWidget {
                           width: 0.8,
                         ),
                       ),
-                      child: Icon(
+                      child: KoyzeIcon(
                         spec.icon,
                         color: iconColor,
                         size: compact ? 21 : (tall || spread ? 25 : 24),
@@ -1118,7 +1119,7 @@ class _HeroStage extends ConsumerWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
+                            KoyzeIcon(
                               CupertinoIcons.play_fill,
                               color: deep,
                               size: compact ? 15 : 17,

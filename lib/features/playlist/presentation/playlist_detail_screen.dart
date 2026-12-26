@@ -10,14 +10,12 @@ import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassButton;
 import '../../../l10n/app_strings.dart';
-import '../../../core/motion/motion_tokens.dart';
 import '../../../core/pagination/page_range.dart';
 import '../../../core/platform/save_file_target.dart';
 import '../../../core/storage/storage_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
-import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/koyze_song_tile.dart';
 import '../../../core/widgets/koyze_swipe_action_tile.dart';
 import '../../../core/widgets/song_artwork.dart';
@@ -27,7 +25,6 @@ import '../../../core/widgets/adaptive_song_list.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/page_navigation_bar.dart';
-import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../data/playlist_repository.dart';
 import '../domain/playlist.dart';
@@ -255,7 +252,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       final action = await showKoyzeDialog<String>(
         context: context,
         builder: (dialogContext) => KoyzeDialog(
-          icon: const Icon(CupertinoIcons.photo),
+          icon: const KoyzeIcon(CupertinoIcons.photo),
           title: Text(S.of(dialogContext).localArtworkMissingTitle),
           content: Text(S.of(dialogContext).localArtworkMissingBody),
           actions: [
@@ -435,12 +432,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                           currentPageSongs,
                           allSelected: isAllFavoritesSelected,
                         ),
-                  iconSize: 20,
                   icon: KoyzeIcon(
                     isAllFavoritesSelected
                         ? CupertinoIcons.xmark_square
                         : CupertinoIcons.checkmark_square,
-                    size: 20,
                     color: AppColors.accentOf(context),
                   ),
                 ),
@@ -449,17 +444,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                   onPressed: _selectionBusy
                       ? null
                       : () => _downloadSelectedFavorites(playlist),
-                  iconSize: 20,
                   icon: KoyzeIcon(
                     CupertinoIcons.arrow_down_to_line,
-                    size: 20,
                     color: AppColors.accentOf(context),
                   ),
-                ),
-                _BatchUnfavoriteButton(
-                  count: _selectedFavoriteIds.length,
-                  busy: _selectionBusy,
-                  onPressed: () => _removeSelectedFavorites(playlist),
                 ),
               ],
               if (!isSelectionMode && _isEditing)
@@ -792,7 +780,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                                   vertical: 8,
                                   horizontal: 2,
                                 ),
-                                child: Icon(
+                                child: KoyzeIcon(
                                   CupertinoIcons.line_horizontal_3,
                                   color: AppColors.mutedText(context),
                                 ),
@@ -1119,31 +1107,6 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       );
     } catch (error) {
       _showMutationError(S.of(context).downloadFailed, error);
-    } finally {
-      if (mounted) setState(() => _selectionBusy = false);
-    }
-  }
-
-  Future<void> _removeSelectedFavorites(Playlist playlist) async {
-    if (_selectedFavoriteIds.isEmpty || _selectionBusy) return;
-    final selectedIds = _selectedFavoriteIds.toList(growable: false);
-    setState(() => _selectionBusy = true);
-    try {
-      final removed = await ref
-          .read(playlistServiceProvider)
-          .removeSongsFromPlaylist(playlist.id, selectedIds);
-      if (!mounted) return;
-      setState(() => _selectedFavoriteIds.removeAll(selectedIds));
-      showAppNotification(
-        removed > 0
-            ? S.of(context).unfavoritedSongs(removed)
-            : S.of(context).nothingSelectedToUnfavorite,
-        type: removed > 0
-            ? AppNotificationType.success
-            : AppNotificationType.info,
-      );
-    } catch (error) {
-      _showMutationError(S.of(context).unfavoriteFailed, error);
     } finally {
       if (mounted) setState(() => _selectionBusy = false);
     }
@@ -1476,54 +1439,5 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   void _showMutationError(String action, Object error) {
     if (!mounted) return;
     showAppNotification('$action: $error', type: AppNotificationType.error);
-  }
-}
-
-/// 批量取消收藏：选中模式下唯一一个「成批破坏性」动作。
-class _BatchUnfavoriteButton extends StatelessWidget {
-  const _BatchUnfavoriteButton({
-    required this.count,
-    required this.busy,
-    required this.onPressed,
-  });
-
-  /// 当前选中的歌曲数。0 表示还没选，按钮置灰不可点。
-  final int count;
-  final bool busy;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final enabled = count > 0 && !busy;
-    // 置灰时不保留 error 色：一颗灰掉的红色按钮读起来像「出错了」，
-    // 而这里只是「还没选东西」。降成 muted 才不会误判。
-    final color = enabled ? AppColors.error : AppColors.mutedText(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-      child: CupertinoTooltip(
-        message: s.unfavoriteSelected,
-        child: Pressable(
-          semanticLabel: s.unfavoriteSelected,
-          onTap: enabled ? onPressed : null,
-          scale: 0.95,
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: motionDuration(context, MotionDuration.micro),
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: enabled ? 0.13 : 0.07),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: color.withValues(alpha: enabled ? 0.55 : 0.22),
-                width: 1,
-              ),
-            ),
-            child: KoyzeIcon(CupertinoIcons.trash, size: 19, color: color),
-          ),
-        ),
-      ),
-    );
   }
 }

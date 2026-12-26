@@ -15,6 +15,7 @@ import '../domain/source_check_runner.dart';
 import 'source_check_details.dart';
 import 'source_check_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 音源卡片里的那一栏「音源检测」。
 ///
 /// 检测结论放在脚本自己的卡片上，用户不用跳去检测页才知道这个源通不通；
@@ -87,7 +88,7 @@ class SourceCheckStrip extends ConsumerWidget {
             height: 18,
             child: running
                 ? AppLoadingIndicator(strokeWidth: 2, color: tone)
-                : Icon(icon, size: 18, color: tone),
+                : KoyzeIcon(icon, size: 18, color: tone),
           ),
           const SizedBox(width: 10),
           Expanded(

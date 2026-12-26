@@ -8,6 +8,7 @@ import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../domain/webdav_client.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 挑 WebDAV 目录。返回的路径相对服务地址（`/` 表示服务根）。
 Future<String?> showWebDavDirectoryPicker(
   BuildContext context, {
@@ -129,7 +130,7 @@ class _WebDavDirectoryPickerState extends State<_WebDavDirectoryPicker> {
                 children: [
                   FxIconButton(
                     tooltip: S.of(context).back,
-                    icon: Icon(CupertinoIcons.back, color: on),
+                    icon: KoyzeIcon(CupertinoIcons.back, color: on),
                     onPressed: _path == '/'
                         ? null
                         : () => _load(_parent),
@@ -176,7 +177,7 @@ class _WebDavDirectoryPickerState extends State<_WebDavDirectoryPicker> {
                       itemBuilder: (context, index) {
                         final dir = _directories[index];
                         return CupertinoListTile(
-                          leading: Icon(
+                          leading: KoyzeIcon(
                             CupertinoIcons.folder,
                             color: accent,
                             size: 22,

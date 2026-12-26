@@ -27,6 +27,7 @@ import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
 import 'subsonic_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class SubsonicLibraryScreen extends ConsumerStatefulWidget {
   const SubsonicLibraryScreen({super.key});
 
@@ -110,7 +111,7 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
         actions: [
           FxIconButton(
             tooltip: S.of(context).connectionSettings,
-            icon: Icon(CupertinoIcons.gear, color: on),
+            icon: KoyzeIcon(CupertinoIcons.gear, color: on),
             onPressed: () =>
                 context.push(AppRoutes.subsonicSettingsUri(kind: kind)),
           ),
@@ -122,7 +123,7 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
                       tooltip: _scraping
                           ? S.of(context).scraping
                           : S.of(context).scrapeArtworkLyrics,
-                      icon: Icon(
+                      icon: KoyzeIcon(
                         CupertinoIcons.wand_stars,
                         color: _scraping ? accent : on,
                       ),
@@ -144,7 +145,7 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
                         color: accent,
                       ),
                     )
-                  : Icon(CupertinoIcons.refresh, color: on),
+                  : KoyzeIcon(CupertinoIcons.refresh, color: on),
               onPressed: _scraping || _refreshing
                   ? null
                   : () => _refreshSongs(kind),
@@ -349,7 +350,7 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
                                             context,
                                             style: AppGlassStyle.regular,
                                           ),
-                                          child: Icon(
+                                          child: KoyzeIcon(
                                             icon,
                                             color: muted,
                                             size: 22,
@@ -358,7 +359,7 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
                                       : ArtworkImage(
                                           collection.artwork!,
                                           fit: BoxFit.cover,
-                                          errorBuilder: (_, _, _) => Icon(
+                                          errorBuilder: (_, _, _) => KoyzeIcon(
                                             icon,
                                             color: muted,
                                             size: 22,
@@ -406,7 +407,7 @@ class _SubsonicLibraryScreenState extends ConsumerState<SubsonicLibraryScreen> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              Icon(
+                              KoyzeIcon(
                                 CupertinoIcons.chevron_right,
                                 color: muted,
                                 size: 20,

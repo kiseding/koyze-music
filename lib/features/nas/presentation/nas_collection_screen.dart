@@ -15,6 +15,7 @@ import '../domain/nas_library_groups.dart';
 import 'nas_library_screen.dart';
 import '../../../core/logging/app_log.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 专辑 / 艺术家 / 文件夹的详情页。三者结构一样，只是标题和来源不同。
 class NasCollectionScreen extends ConsumerWidget {
   const NasCollectionScreen({super.key, required this.collection});
@@ -33,7 +34,7 @@ class NasCollectionScreen extends ConsumerWidget {
         actions: [
           FxIconButton(
             tooltip: S.of(context).downloadCollection,
-            icon: Icon(CupertinoIcons.arrow_down_to_line, color: on),
+            icon: KoyzeIcon(CupertinoIcons.arrow_down_to_line, color: on),
             onPressed: () => _downloadAll(context, ref, songs),
           ),
         ],

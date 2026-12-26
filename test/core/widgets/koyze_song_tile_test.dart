@@ -5,6 +5,7 @@ import 'package:koyze/core/widgets/koyze_song_tile.dart';
 import 'package:koyze/core/widgets/song_artwork.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 
+import '../../test_helpers/icon_finder.dart';
 void main() {
   final sampleSong = MusicItem(
     id: 'track-1',
@@ -106,7 +107,7 @@ void main() {
       find.byKey(const ValueKey('song-playing-indicator-bar')),
       findsOneWidget,
     );
-    expect(find.byIcon(CupertinoIcons.waveform), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.waveform), findsOneWidget);
   });
 
   testWidgets('高序号歌曲（如 1024）单行缩放不换行不溢出', (tester) async {

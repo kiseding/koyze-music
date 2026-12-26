@@ -18,6 +18,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:dio/dio.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// Image load result
 class ImageLoadResult {
   final ui.Image? image;
@@ -387,7 +388,7 @@ class _AdvancedImageState extends State<AdvancedImage> with SingleTickerProvider
       width: widget.width,
       height: widget.height,
       color: CupertinoColors.systemGrey6,
-      child: const Icon(
+      child: const KoyzeIcon(
         CupertinoIcons.photo,
         size: 48,
         color: CupertinoColors.systemGrey2,

@@ -5,6 +5,7 @@ import '../../../core/widgets/auto_text_input.dart';
 import '../../../core/widgets/koyze_menu.dart';
 import '../../../l10n/app_strings.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// The parent always receives the complete address, including any manual scheme.
 class SyncServerField extends StatefulWidget {
   const SyncServerField({
@@ -139,7 +140,7 @@ class _SyncServerFieldState extends State<SyncServerField> {
                         ),
                       ),
                       const SizedBox(width: 2),
-                      Icon(
+                      KoyzeIcon(
                         CupertinoIcons.chevron_down,
                         size: 13,
                         color: AppColors.mutedText(context),

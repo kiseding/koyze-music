@@ -38,6 +38,7 @@ import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/route_entrance_gate.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 const double _searchContentInset = 20;
 const double _compactActionWidth = 96;
 
@@ -1237,7 +1238,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _DurationLabel(duration: item.duration),
-                        Icon(
+                        KoyzeIcon(
                           CupertinoIcons.chevron_right,
                           size: 20,
                           color: AppColors.mutedText(context),
@@ -1256,7 +1257,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         FxIconButton(
                           tooltip: S.of(context).moreActions,
                           padding: const EdgeInsets.all(8),
-                          icon: Icon(
+                          icon: KoyzeIcon(
                             CupertinoIcons.ellipsis,
                             color: AppColors.mutedText(context),
                             size: 19,
@@ -1308,7 +1309,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  KoyzeIcon(
                     CupertinoIcons.trash,
                     size: 14,
                     color: AppColors.secondaryText(context),
@@ -1579,7 +1580,7 @@ class _ResultIndex extends StatelessWidget {
       width: 26,
       child: Center(
         child: playing
-            ? Icon(
+            ? KoyzeIcon(
                 CupertinoIcons.waveform,
                 size: 16,
                 color: AppColors.accentTextOf(context),
@@ -1818,7 +1819,7 @@ class _ArtworkTile extends StatelessWidget {
   }
 
   Widget _fallback(BuildContext context) => Center(
-    child: Icon(
+    child: KoyzeIcon(
       fallbackIcon,
       size: size * 0.42,
       color: AppColors.secondaryText(context),
@@ -1857,7 +1858,7 @@ class _HistoryChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            KoyzeIcon(
               CupertinoIcons.clock,
               size: 13.5,
               color: AppColors.mutedText(context),
@@ -1936,7 +1937,7 @@ class _HotRow extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(
+              KoyzeIcon(
                 CupertinoIcons.arrow_up_right,
                 size: 14,
                 color: AppColors.mutedText(context).withValues(alpha: 0.6),
@@ -2100,7 +2101,7 @@ class _CompactResultTile extends StatelessWidget {
                         width: 48,
                         child: isSonglist
                             ? Center(
-                                child: Icon(
+                                child: KoyzeIcon(
                                   CupertinoIcons.chevron_right,
                                   size: 18,
                                   color: AppColors.mutedText(context),
@@ -2109,7 +2110,7 @@ class _CompactResultTile extends StatelessWidget {
                             : FxIconButton(
                                 tooltip: S.of(context).moreActions,
                                 padding: const EdgeInsets.all(6),
-                                icon: Icon(
+                                icon: KoyzeIcon(
                                   CupertinoIcons.ellipsis,
                                   color: AppColors.mutedText(context),
                                   size: 18,
@@ -2446,7 +2447,7 @@ class _SearchStatePanel extends StatelessWidget {
                   width: 1,
                 ),
               ),
-              child: Icon(
+              child: KoyzeIcon(
                 icon,
                 size: 30,
                 color: tone ?? AppColors.accentTextOf(context),
@@ -2612,7 +2613,7 @@ class _FeedSectionHeader extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 2),
-                    Icon(
+                    KoyzeIcon(
                       CupertinoIcons.arrow_right,
                       size: 15,
                       color: accentText,
@@ -2688,7 +2689,7 @@ class _FeedLoadMoreButton extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Icon(
+                      KoyzeIcon(
                         CupertinoIcons.chevron_down,
                         size: 16,
                         color: accentText,

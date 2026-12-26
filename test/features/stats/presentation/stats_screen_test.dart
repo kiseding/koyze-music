@@ -7,6 +7,7 @@ import 'package:koyze/features/stats/presentation/stats_screen.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -171,7 +172,7 @@ void main() {
     // 空态整个 Column 中心应为屏幕中心（450），而不是 SafeArea 裁出的
     // 866 的中心（433）。
     final column = find.ancestor(
-      of: find.byIcon(CupertinoIcons.chart_bar),
+      of: findKoyzeIcon(CupertinoIcons.chart_bar),
       matching: find.byType(Column),
     );
     final box = tester.renderObject<RenderBox>(column.first);

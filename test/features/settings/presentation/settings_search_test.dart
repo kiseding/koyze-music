@@ -14,6 +14,7 @@ import 'package:koyze/features/settings/presentation/settings_entry.dart';
 import 'package:koyze/features/settings/presentation/settings_screen.dart';
 import 'package:koyze/features/settings/presentation/settings_search_layer.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 void _setViewport(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -278,12 +279,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(CupertinoIcons.search));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FrostedHeaderButton),
+        matching: findKoyzeIcon(CupertinoIcons.search),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(SettingsSearchLayer), findsOneWidget);
     expect(find.byType(SearchFieldBar), findsOneWidget);
     // 开着搜索时，右上角那颗按钮变成关闭。
-    expect(find.byIcon(CupertinoIcons.xmark), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.xmark), findsOneWidget);
 
     await tester.enterText(find.byType(CupertinoTextField), 'audio focus');
     await tester.pumpAndSettle();
@@ -357,7 +363,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(CupertinoIcons.search));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FrostedHeaderButton),
+        matching: findKoyzeIcon(CupertinoIcons.search),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(CupertinoTextField), 'language');
     await tester.pumpAndSettle();
@@ -366,12 +377,18 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(FrostedHeaderButton),
-        matching: find.byIcon(CupertinoIcons.xmark),
+        matching: findKoyzeIcon(CupertinoIcons.xmark),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.byType(SettingsSearchLayer), findsNothing);
-    expect(find.byIcon(CupertinoIcons.search), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FrostedHeaderButton),
+        matching: findKoyzeIcon(CupertinoIcons.search),
+      ),
+      findsOneWidget,
+    );
     // 列表还在原处：第一屏那一行没被搜索层带走。
     // （用首行做锚点，分组调整不会把它挪出首屏。）
     expect(find.text('Cloud account'), findsOneWidget);

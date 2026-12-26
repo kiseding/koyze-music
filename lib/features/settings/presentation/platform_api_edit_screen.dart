@@ -15,6 +15,7 @@ import '../../../core/widgets/koyze_sheet.dart';
 import '../../../l10n/app_strings.dart';
 import 'imported_platform_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 编辑用户导入的配置。请求以外的映射与能力声明随原配置保留。
 class PlatformApiEditScreen extends ConsumerStatefulWidget {
   const PlatformApiEditScreen({super.key, required this.platformId});
@@ -70,7 +71,7 @@ class _PlatformApiEditScreenState extends ConsumerState<PlatformApiEditScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  KoyzeIcon(
                     CupertinoIcons.checkmark,
                     size: 17,
                     color: AppColors.accentOf(context),
@@ -476,7 +477,7 @@ class _HintCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(CupertinoIcons.slider_horizontal_3, size: 18, color: accent),
+          KoyzeIcon(CupertinoIcons.slider_horizontal_3, size: 18, color: accent),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -618,7 +619,7 @@ class _CallRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Icon(
+              KoyzeIcon(
                 CupertinoIcons.pencil,
                 size: 17,
                 color: AppColors.mutedText(context),

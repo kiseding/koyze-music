@@ -23,6 +23,7 @@ import '../../../core/widgets/fx_switch.dart';
 import '../../../core/motion/list_entrance.dart';
 import '../../../core/widgets/origo_chrome.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 首页：搜索入口 + 可切换的歌单大卡片 + 快捷功能。
 /// 竖屏单列、大屏居中并自适应列数，底部导航由 MainScaffold 提供。
 class HomeScreen extends ConsumerWidget {
@@ -352,7 +353,7 @@ class HomeScreen extends ConsumerWidget {
         solidBehind: true,
         child: Row(
           children: [
-            Icon(CupertinoIcons.search, color: hint, size: 21),
+            KoyzeIcon(CupertinoIcons.search, color: hint, size: 21),
             const SizedBox(width: 11),
             Expanded(
               child: Text(
@@ -368,7 +369,7 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Icon(CupertinoIcons.arrow_right, color: hint, size: 17),
+            KoyzeIcon(CupertinoIcons.arrow_right, color: hint, size: 17),
           ],
         ),
       ),
@@ -531,7 +532,7 @@ class HomeScreen extends ConsumerWidget {
                           horizontal: 16,
                           vertical: 8,
                         ),
-                        leading: Icon(
+                        leading: KoyzeIcon(
                           feature.icon,
                           color: AppColors.accentOf(context),
                         ),
@@ -561,7 +562,7 @@ class HomeScreen extends ConsumerWidget {
                             const SizedBox(width: 8),
                             ReorderableDragStartListener(
                               index: index,
-                              child: Icon(
+                              child: KoyzeIcon(
                                 CupertinoIcons.line_horizontal_3,
                                 color: AppColors.mutedText(context),
                               ),
@@ -707,7 +708,7 @@ class _QuickEntryCard extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(badgeExtent * 0.30),
                       border: Border.all(color: color.withValues(alpha: 0.22)),
                     ),
-                    child: Icon(
+                    child: KoyzeIcon(
                       entry.icon,
                       color: color,
                       size: badgeExtent * 0.52,
@@ -774,7 +775,7 @@ class _QuickEntryCard extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(iconExtent * 0.29),
                     border: Border.all(color: color.withValues(alpha: 0.20)),
                   ),
-                  child: Icon(entry.icon, color: color, size: iconExtent * 0.5),
+                  child: KoyzeIcon(entry.icon, color: color, size: iconExtent * 0.5),
                 ),
                 if (_activeDownloadCount(ref) case final count when count > 0)
                   Positioned(

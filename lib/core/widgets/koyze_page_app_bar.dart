@@ -5,6 +5,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../theme/app_colors.dart';
 import 'cupertino_kit.dart';
 import 'gradient_bar_backgrounds.dart';
+import 'koyze_icon.dart';
 
 /// 独立子页面的原生 iOS Cupertino 导航栏，带与根 Tab 栏一致的液态玻璃/磨砂背板。
 ///
@@ -36,6 +37,10 @@ class KoyzePageAppBar extends StatelessWidget
 
   static const double titleSize = 17;
   static const FontWeight titleWeight = FontWeight.w600;
+  static const double horizontalPadding = 16;
+  static const double chromeButtonExtent = 36;
+  static const double chromeIconSize = 17;
+  static const FontWeight chromeIconWeight = FontWeight.w600;
 
   @override
   Size get preferredSize =>
@@ -83,18 +88,34 @@ class KoyzePageAppBar extends StatelessWidget
     final Widget? trailing = actions == null || actions!.isEmpty
         ? null
         : showGlassBackground
-        ? AdaptiveGlass(
+        ? GlassContainer(
+            height: chromeButtonExtent,
             shape: const LiquidRoundedSuperellipse(borderRadius: 18),
-            settings: const LiquidGlassSettings(),
             useOwnLayer: true,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: actions!.length > 1 ? 2 : 0,
+            padding: EdgeInsets.symmetric(
+              horizontal: actions!.length > 1 ? 2 : 0,
+            ),
+            child: KoyzeAppBarActionScope(
+              iconSize: chromeIconSize,
+              fontWeight: chromeIconWeight,
+              buttonExtent: chromeButtonExtent,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: actions!,
               ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: actions!),
             ),
           )
-        : Row(mainAxisSize: MainAxisSize.min, children: actions!);
+        : KoyzeAppBarActionScope(
+            iconSize: chromeIconSize,
+            fontWeight: chromeIconWeight,
+            buttonExtent: chromeButtonExtent,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: actions!,
+            ),
+          );
 
     final canPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
     final useGlassBackButton =
@@ -106,14 +127,14 @@ class KoyzePageAppBar extends StatelessWidget
         ? GlassButton(
             icon: SFIcon(
               SFIcons.sf_chevron_left,
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
+              fontSize: chromeIconSize,
+              fontWeight: chromeIconWeight,
               color: color,
             ),
             label: CupertinoLocalizations.of(context).backButtonLabel,
-            width: 36,
-            height: 36,
-            iconSize: 17,
+            width: chromeButtonExtent,
+            height: chromeButtonExtent,
+            iconSize: chromeIconSize,
             iconColor: color,
             useOwnLayer: true,
             stretch: 0.15,
@@ -151,7 +172,9 @@ class KoyzePageAppBar extends StatelessWidget
                 width: 0.5,
               ),
             ),
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: horizontalPadding,
+      ),
     );
 
     final topPadding = MediaQuery.paddingOf(context).top;
@@ -196,7 +219,7 @@ class KoyzePageAppBar extends StatelessWidget
       children: [
         surface,
         PositionedDirectional(
-          start: 10,
+          start: horizontalPadding,
           top:
               topPadding +
               6 +

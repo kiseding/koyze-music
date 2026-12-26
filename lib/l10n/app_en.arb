@@ -1839,7 +1839,7 @@
   "lyricShareFailed": "Save failed: {error}",
   "@lyricShareFailed": {"placeholders": {"error": {"type": "String"}}},
   "smartPlaylists": "Smart playlists",
-  "smartPlaylistsSubtitle": "Built from rules, nothing to maintain",
+  "smartPlaylistsSubtitle": "Built from rules",
   "smartRecentlyAdded": "Recently added",
   "smartRecentlyAddedHint": "Newest tracks in your library",
   "smartMostPlayed": "Most played",
@@ -2278,5 +2278,15 @@
       }
     }
   },
-  "platformApiEditOpenCall": "Edit this endpoint"
+  "platformApiEditOpenCall": "Edit this endpoint",
+  "downloadFileNaming": "File naming",
+  "downloadFileNamingTitle": "File naming rule",
+  "downloadFileNamingSingerSong": "Artist - Title",
+  "downloadFileNamingSongSinger": "Title - Artist",
+  "downloadFileNamingSongOnly": "Title only",
+  "downloadFileNamingSingerAlbumSong": "Artist - Album - Title",
+  "downloadFileNamingSampleSingerSong": "Example: Coldplay - Yellow.flac",
+  "downloadFileNamingSampleSongSinger": "Example: Yellow - Coldplay.flac",
+  "downloadFileNamingSampleSongOnly": "Example: Yellow.flac",
+  "downloadFileNamingSampleSingerAlbumSong": "Example: Coldplay - Parachutes - Yellow.flac"
 }

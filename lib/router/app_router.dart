@@ -50,6 +50,7 @@ import '../features/subsonic/presentation/subsonic_playlist_detail_screen.dart';
 import '../features/subsonic/presentation/subsonic_settings_screen.dart';
 import '../features/lyric/presentation/lyric_display_screen.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<SwipeBranchContainerState> _swipeBranchKey =
     GlobalKey<SwipeBranchContainerState>();
@@ -643,7 +644,7 @@ class _RouteNotFoundScreen extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: accent.withValues(alpha: 0.12),
                 ),
-                child: Icon(
+                child: KoyzeIcon(
                   CupertinoIcons.compass,
                   size: 30,
                   color: accent,

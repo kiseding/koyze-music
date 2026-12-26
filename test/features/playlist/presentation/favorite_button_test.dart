@@ -9,6 +9,7 @@ import 'package:koyze/features/playlist/data/playlist_repository.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/core/widgets/favorite_button.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 void main() {
   test('favorite button animates with scale on tap', () {
     final source = File(
@@ -215,15 +216,15 @@ void main() {
       ),
     );
 
-    expect(find.byIcon(CupertinoIcons.heart_fill), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.heart_fill), findsOneWidget);
     await tester.tap(find.byType(FavoriteButton));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));
-    expect(find.byIcon(CupertinoIcons.heart), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.heart), findsOneWidget);
 
     await tester.tap(find.text('skip'));
     await tester.pump();
-    expect(find.byIcon(CupertinoIcons.heart_fill), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.heart), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.heart_fill), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.heart), findsNothing);
   });
 }

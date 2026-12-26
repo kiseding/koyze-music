@@ -13,6 +13,7 @@ import '../../stats/presentation/play_history_provider.dart';
 import '../domain/song_comment.dart';
 import 'song_info_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 「关于这首歌」面板。
 ///
 /// 歌曲标签与播放记忆始终独立展示；网易歌曲另附公开评论和相似歌曲。
@@ -110,7 +111,7 @@ class _TagCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(CupertinoIcons.tag, size: 15, color: AppColors.accentOf(context)),
+              KoyzeIcon(CupertinoIcons.tag, size: 15, color: AppColors.accentOf(context)),
               const SizedBox(width: 6),
               Text(s.songInfoTags, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.accentOf(context))),
             ],
@@ -185,7 +186,7 @@ class _MemoryCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(CupertinoIcons.location, size: 15, color: accent),
+              KoyzeIcon(CupertinoIcons.location, size: 15, color: accent),
               const SizedBox(width: 6),
               Text(
                 s.songInfoMemory,
@@ -253,7 +254,7 @@ class _CommentsSection extends ConsumerWidget {
                   text: s.songInfoCommentsTotal(page.total),
                   trailing: page.hot.isEmpty
                       ? null
-                      : Icon(
+                      : KoyzeIcon(
                           CupertinoIcons.flame,
                           size: 15,
                           color: AppColors.mutedText(context),
@@ -303,7 +304,7 @@ class _CommentTile extends StatelessWidget {
                     width: 30,
                     height: 30,
                     color: AppColors.fill(context),
-                    child: Icon(
+                    child: KoyzeIcon(
                       CupertinoIcons.person,
                       size: 16,
                       color: secondary,
@@ -334,7 +335,7 @@ class _CommentTile extends StatelessWidget {
                     ),
                     if (comment.likedCount > 0) ...[
                       const SizedBox(width: 8),
-                      Icon(
+                      KoyzeIcon(
                         CupertinoIcons.heart_fill,
                         size: 10,
                         color: secondary.withValues(alpha: 0.6),
@@ -451,7 +452,7 @@ class _SimilarRow extends ConsumerWidget {
                       width: 40,
                       height: 40,
                       color: AppColors.fill(context),
-                      child: Icon(CupertinoIcons.music_note, size: 18, color: secondary),
+                      child: KoyzeIcon(CupertinoIcons.music_note, size: 18, color: secondary),
                     )
                   : ArtworkImage(
                       artwork,
@@ -490,7 +491,7 @@ class _SimilarRow extends ConsumerWidget {
                 ),
               ),
             ),
-            Icon(CupertinoIcons.play_fill, size: 18, color: secondary),
+            KoyzeIcon(CupertinoIcons.play_fill, size: 18, color: secondary),
           ],
         ),
       ),

@@ -16,6 +16,7 @@ import '../../../core/theme/glass_config.dart';
 import '../../../core/widgets/compact_high_resolution_scale.dart';
 import '../../nas/domain/nas_url.dart';
 import '../../player/domain/player_backdrop.dart';
+import '../../download/domain/download_file_naming.dart';
 import '../../player/domain/mini_player_settings.dart';
 import '../../player/domain/player_spectrum_settings.dart';
 import 'settings_provider.dart' show AudioQualityOption, audioQualityToken;
@@ -368,6 +369,33 @@ class WifiOnlyDownloadNotifier extends _PersistedSettingNotifier<bool> {
 
   void applyCommitted(bool value) {
     applyCommittedValue(value);
+  }
+}
+
+class DownloadFileNamingNotifier
+    extends _PersistedSettingNotifier<DownloadFileNamingRule> {
+  DownloadFileNamingNotifier({super.storage})
+    : super(DownloadFileNamingRule.singerDashSong) {
+    startLoad();
+  }
+
+  static const String storageKey = 'download_file_naming_rule';
+
+  @override
+  DownloadFileNamingRule? readFrom(StorageService storage) {
+    final raw = storage.getString(storageKey);
+    return raw == null ? null : DownloadFileNamingRule.fromStorage(raw);
+  }
+
+  Future<void> setRule(DownloadFileNamingRule rule) async {
+    await persist(
+      rule,
+      (storage) => storage.setString(storageKey, rule.storageKey),
+    );
+  }
+
+  void applyCommitted(DownloadFileNamingRule rule) {
+    applyCommittedValue(rule);
   }
 }
 

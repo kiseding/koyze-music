@@ -18,6 +18,7 @@ import 'package:koyze/features/settings/presentation/platform_api_screen.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 /// 链接导入的来源换成固定文本，避免测试里真的发网络请求。
 class _StubImportSource extends PlatformApiImportSource {
   _StubImportSource(this.payload) : super(dio: Dio());
@@ -151,7 +152,7 @@ void main() {
     expect(find.textContaining('api.example.com'), findsNothing);
     expect(find.text('来源：migu.json'), findsNothing);
 
-    await tester.tap(find.byIcon(CupertinoIcons.trash));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.trash));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(CupertinoButton, '删除'));
     await tester.pumpAndSettle();
@@ -329,7 +330,7 @@ void main() {
       jsonEncode(_platformJson('b2', '新名称', 'B')),
     );
     await showRefreshScreen(tester, store, source);
-    await tester.tap(find.byIcon(CupertinoIcons.refresh));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.refresh));
     await tester.pumpAndSettle();
     expect(find.text('platform.json'), findsNWidgets(2));
     await tester.tap(find.textContaining('b2.example.com'));
@@ -377,7 +378,7 @@ void main() {
     expect(ImportedPlatformRegistry.get('migu')!.api.name, '咪咕音乐（新）');
     expect(ImportedPlatformRegistry.get('migu')!.url, single);
     source.payload = jsonEncode(_platformJson('kuwo', '酷我音乐', '酷我'));
-    await tester.tap(find.byIcon(CupertinoIcons.refresh));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.refresh));
     await tester.pumpAndSettle();
     expect(source.fetched, [single, bundle]);
     expect(find.widgetWithText(CupertinoListTile, '酷我'), findsOneWidget);
@@ -396,7 +397,7 @@ void main() {
     await store.importApi(parsePlatformApiMap(api), source: 'file');
     final source = _StubImportSource('invalid');
     await showRefreshScreen(tester, store, source);
-    final refresh = find.byIcon(CupertinoIcons.refresh);
+    final refresh = findKoyzeIcon(CupertinoIcons.refresh);
     await tester.tap(refresh);
     await tester.pumpAndSettle();
     expect(find.text('还没有保存的平台链接'), findsOneWidget);
@@ -567,7 +568,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(CupertinoIcons.add));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.add));
     await tester.pumpAndSettle();
     await tester.tap(find.text('从链接导入'));
     await tester.pumpAndSettle();
@@ -859,7 +860,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(CupertinoIcons.add));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.add));
     await tester.pumpAndSettle();
     await tester.tap(find.text('从链接导入'));
     await tester.pumpAndSettle();
@@ -941,7 +942,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(CupertinoIcons.add));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.add));
     await tester.pumpAndSettle();
     await tester.tap(find.text('从链接导入'));
     await tester.pumpAndSettle();
@@ -1007,7 +1008,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(CupertinoIcons.add));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.add));
     await tester.pumpAndSettle();
     await tester.tap(find.text('从链接导入'));
     await tester.pumpAndSettle();
@@ -1063,7 +1064,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(CupertinoIcons.add));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.add));
     await tester.pumpAndSettle();
     await tester.tap(find.text('从链接导入'));
     await tester.pumpAndSettle();
@@ -1075,12 +1076,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // 每个平台都有拖动手柄，把第一个（咪咕）拖到最下面。
-    expect(find.byIcon(CupertinoIcons.line_horizontal_3), findsNWidgets(3));
+    expect(findKoyzeIcon(CupertinoIcons.line_horizontal_3), findsNWidgets(3));
     final tile = find.byKey(const ValueKey('import-platform-migu'));
     // 把第一个（咪咕）往下拖一格：手柄触发的拖动会重排，落盘顺序跟着变。
     final tileHeight = tester.getSize(tile).height;
     final gesture = await tester.startGesture(
-      tester.getCenter(find.byIcon(CupertinoIcons.line_horizontal_3).first),
+      tester.getCenter(findKoyzeIcon(CupertinoIcons.line_horizontal_3).first),
     );
     await tester.pump();
     await gesture.moveBy(Offset(0, tileHeight * 2.5));

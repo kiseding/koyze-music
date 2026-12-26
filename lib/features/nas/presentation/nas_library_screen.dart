@@ -25,6 +25,7 @@ import '../../playlist/presentation/playlist_provider.dart';
 import '../domain/nas_kind.dart';
 import 'nas_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class NasLibraryScreen extends ConsumerStatefulWidget {
   const NasLibraryScreen({super.key, required this.kind});
 
@@ -56,7 +57,7 @@ class _NasLibraryScreenState extends ConsumerState<NasLibraryScreen> {
         actions: [
           FxIconButton(
             tooltip: S.of(context).connectionSettings,
-            icon: Icon(CupertinoIcons.gear, color: on),
+            icon: KoyzeIcon(CupertinoIcons.gear, color: on),
             onPressed: () => context.push(kind.settingsRoute),
           ),
           if (connected)
@@ -67,7 +68,7 @@ class _NasLibraryScreenState extends ConsumerState<NasLibraryScreen> {
                       tooltip: _scraping
                           ? S.of(context).scraping
                           : S.of(context).scrapeArtworkLyrics,
-                      icon: Icon(
+                      icon: KoyzeIcon(
                         CupertinoIcons.wand_stars,
                         color: _scraping ? accent : on,
                       ),
@@ -78,7 +79,7 @@ class _NasLibraryScreenState extends ConsumerState<NasLibraryScreen> {
           if (connected)
             FxIconButton(
               tooltip: S.of(context).refresh,
-              icon: Icon(CupertinoIcons.refresh, color: on),
+              icon: KoyzeIcon(CupertinoIcons.refresh, color: on),
               onPressed: _scraping
                   ? null
                   : () => ref.invalidate(nasLibrarySongsProvider(kind)),

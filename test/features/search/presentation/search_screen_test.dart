@@ -24,6 +24,7 @@ import 'package:koyze/features/search/presentation/search_provider.dart';
 import 'package:koyze/features/search/presentation/search_screen.dart';
 import 'package:koyze/features/settings/presentation/settings_provider.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 void main() {
   test('pagination keeps a stable result list key', () {
     final source = File(
@@ -1101,7 +1102,7 @@ void main() {
     expect(tester.getSize(trigger).width, lessThanOrEqualTo(140));
     // 默认「全网」带地球图标。
     expect(
-      find.descendant(of: trigger, matching: find.byIcon(CupertinoIcons.globe)),
+      find.descendant(of: trigger, matching: findKoyzeIcon(CupertinoIcons.globe)),
       findsOneWidget,
     );
 
@@ -1125,14 +1126,14 @@ void main() {
     expect(
       find.descendant(
         of: menuSurface,
-        matching: find.byIcon(CupertinoIcons.folder_fill),
+        matching: findKoyzeIcon(CupertinoIcons.folder_fill),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
         of: menuSurface,
-        matching: find.byIcon(CupertinoIcons.heart_fill),
+        matching: findKoyzeIcon(CupertinoIcons.heart_fill),
       ),
       findsOneWidget,
     );

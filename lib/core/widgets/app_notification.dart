@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import '../motion/motion_tokens.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 enum AppNotificationType { info, success, warning, error }
 
 class AppNotification {
@@ -336,7 +337,7 @@ class _AppNotificationBanner extends StatelessWidget {
                         color: accent.withValues(alpha: 0.18),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(icon, size: 15, color: accent),
+                      child: KoyzeIcon(icon, size: 15, color: accent),
                     ),
                   ),
                   const SizedBox(width: 10),

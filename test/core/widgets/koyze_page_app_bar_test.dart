@@ -2,12 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassButton;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassButton, GlassContainer;
 import 'package:koyze/core/theme/app_theme.dart';
 import 'package:koyze/core/theme/glass_config.dart';
+import 'package:koyze/core/widgets/fx_icon_button.dart';
 import 'package:koyze/core/widgets/glass_backdrop.dart';
 import 'package:koyze/core/widgets/gradient_bar_backgrounds.dart';
+import 'package:koyze/core/widgets/koyze_icon.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
 import 'package:koyze/core/widgets/origo_chrome.dart';
 import 'package:koyze/features/stats/data/play_history_store.dart';
@@ -226,6 +230,11 @@ void main() {
 
       final backButton = find.byType(GlassButton);
       expect(backButton, findsOneWidget);
+      // 圆形返回键左边缘与子页标准 16dp 内容边距对齐。
+      expect(
+        tester.getTopLeft(backButton).dx,
+        KoyzePageAppBar.horizontalPadding,
+      );
       // 不能挂在自带 44pt ClipRect 的 CupertinoNavigationBar 内部，也不能被祖先 ClipRect 裁剪。
       expect(
         find.ancestor(
@@ -286,6 +295,62 @@ void main() {
       await tester.tap(closeButton);
       await tester.pumpAndSettle();
       expect(tapped, isTrue);
+    });
+
+    testWidgets('右上角操作胶囊与左侧返回键保持同等 36dp 高度、垂直居中与 17pt/w600 图标规格', (
+      tester,
+    ) async {
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        CupertinoApp(
+          navigatorKey: nav,
+          theme: AppTheme.darkTheme(),
+          home: const CupertinoPageScaffold(child: SizedBox.expand()),
+        ),
+      );
+      unawaited(
+        nav.currentState!.push(
+          CupertinoPageRoute<void>(
+            builder: (_) => CupertinoPageScaffold(
+              navigationBar: KoyzePageAppBar(
+                title: '平台接口',
+                actions: [
+                  FxIconButton(
+                    icon: const KoyzeIcon(CupertinoIcons.add),
+                    onPressed: () {},
+                  ),
+                  FxIconButton(
+                    icon: const KoyzeIcon(CupertinoIcons.refresh),
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final backRect = tester.getRect(find.byType(GlassButton));
+      final trailingGlass = find.byType(GlassContainer);
+      expect(trailingGlass, findsOneWidget);
+      final trailingRect = tester.getRect(trailingGlass);
+
+      expect(backRect.height, KoyzePageAppBar.chromeButtonExtent);
+      expect(trailingRect.height, KoyzePageAppBar.chromeButtonExtent);
+      expect(trailingRect.center.dy, closeTo(backRect.center.dy, 0.5));
+
+      final trailingIcons = tester
+          .widgetList<SFIcon>(
+            find.descendant(of: trailingGlass, matching: find.byType(SFIcon)),
+          )
+          .toList();
+      expect(trailingIcons, hasLength(2));
+      for (final icon in trailingIcons) {
+        expect(icon.fontSize, KoyzePageAppBar.chromeIconSize);
+        expect(icon.fontWeight, KoyzePageAppBar.chromeIconWeight);
+      }
     });
   });
 

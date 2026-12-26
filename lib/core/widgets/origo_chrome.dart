@@ -8,6 +8,7 @@ import '../theme/glass_config.dart';
 import 'glass_backdrop.dart';
 import 'route_animation_gate.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// Shared chrome surface for floating controls.
 ///
 /// The gradient, tint and shadow all live in [GlassSurface]; this widget only
@@ -168,7 +169,7 @@ class KoyzeChoicePill extends StatelessWidget {
                   centerLabel ? MainAxisAlignment.center : MainAxisAlignment.start,
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: dense ? 16 : 18, color: foreground),
+                  KoyzeIcon(icon, size: dense ? 16 : 18, color: foreground),
                   const SizedBox(width: 6),
                 ],
                 Text(

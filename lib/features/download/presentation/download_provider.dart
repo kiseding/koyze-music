@@ -19,11 +19,13 @@ final downloadServiceProvider = Provider<DownloadService>((ref) {
   // Startup hydrates these notifiers before constructing the service. Do not
   // watch changing configuration here: rebuilding would cancel active downloads.
   final wifiOnly = ref.read(wifiOnlyDownloadProvider);
+  final fileNamingRule = ref.read(downloadFileNamingProvider);
   // 目录只在创建时读一次；之后改设置走 switchDownloadDirectoryProvider，
   // 那条路径会同时更新运行中的服务，不需要重建 provider（重建会中断下载）。
   final customDirectory = ref.read(downloadDirectoryProvider);
   final connectivity = Connectivity();
   final service = DownloadService(
+    fileNamingRule: fileNamingRule,
     metadataWriter: DownloadMetadataWriter(
       loadLyrics: (song) => ref.read(lyricLoaderProvider)(song),
       loadCover: (song) async {
@@ -99,6 +101,14 @@ final setWifiOnlyDownloadProvider = Provider<void Function(bool)>((ref) {
     ref.read(downloadServiceProvider).setWifiOnly(value);
   };
 });
+
+// 同步「下载文件命名规则」到下载服务（服务实例保持存活）
+final setDownloadFileNamingProvider =
+    Provider<void Function(DownloadFileNamingRule)>((ref) {
+      return (rule) {
+        ref.read(downloadServiceProvider).setFileNamingRule(rule);
+      };
+    });
 
 // 版本号，用于触发 UI 刷新
 final downloadVersionProvider = StateProvider<int>((ref) => 0);

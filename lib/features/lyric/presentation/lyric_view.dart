@@ -270,7 +270,7 @@ class _LyricViewState extends ConsumerState<LyricView>
 
     if (loadState.error != null) {
       return _buildStatusState(
-        icon: Icon(CupertinoIcons.exclamationmark_circle, size: 34, color: muted),
+        icon: KoyzeIcon(CupertinoIcons.exclamationmark_circle, size: 34, color: muted),
         title: S.of(context).lyricsFailed,
         message: S.of(context).checkNetwork,
         actionLabel: S.of(context).retry,
@@ -283,7 +283,7 @@ class _LyricViewState extends ConsumerState<LyricView>
 
     if (lyrics.isEmpty) {
       return _buildStatusState(
-        icon: Icon(CupertinoIcons.music_note, size: 34, color: muted),
+        icon: KoyzeIcon(CupertinoIcons.music_note, size: 34, color: muted),
         title: S.of(context).lyricsEmpty,
         message: currentMusic != null
             ? '${currentMusic.name} - ${currentMusic.singer}'

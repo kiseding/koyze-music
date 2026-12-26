@@ -33,6 +33,7 @@ import '../../../core/theme/platform_colors.dart';
 import 'leaderboard_settings_screen.dart';
 import '../../../core/logging/app_log.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 主卡区卡片高度：主卡与下方两张并排长方形副卡共用同一高度，避免副卡喧宾夺主。
 /// 由 `_HeroCollage._boxHeight` (72) + 上下内边距 (14×2) 得出。
 const double kHeroChartCardHeight = 100;
@@ -113,7 +114,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
               title: s.charts,
               actions: [
                 FxIconButton(
-                  icon: const Icon(CupertinoIcons.square_grid_2x2),
+                  icon: const KoyzeIcon(CupertinoIcons.square_grid_2x2),
                   tooltip: s.chartSettings,
                   onPressed: openSettings,
                 ),
@@ -1429,7 +1430,7 @@ class _PlaceholderChartCard extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: CupertinoColors.black.withValues(alpha: 0.35),
                 ),
-                child: Icon(
+                child: KoyzeIcon(
                   CupertinoIcons.slider_horizontal_3,
                   size: 18,
                   color: CupertinoColors.white.withValues(alpha: 0.95),
@@ -1761,13 +1762,13 @@ class _TilePlayButton extends ConsumerWidget {
       icon: isNowPlaying
           ? _NowPlayingSpin(
               spinning: isPlaying,
-              child: Icon(
+              child: KoyzeIcon(
                 CupertinoIcons.music_note,
                 color: CupertinoColors.white,
                 size: diameter * 0.62,
               ),
             )
-          : Icon(
+          : KoyzeIcon(
               CupertinoIcons.play_fill,
               color: iconColor,
               size: diameter * 0.78,
@@ -1981,7 +1982,7 @@ class _PlatformTab extends StatelessWidget {
             PlatformIcon(
               url: iconUrl,
               size: iconSize,
-              fallback: Icon(
+              fallback: KoyzeIcon(
                 CupertinoIcons.music_note,
                 size: iconSize,
                 color: selected
@@ -2260,7 +2261,7 @@ class _LeaderboardPlaceholder extends StatelessWidget {
             ),
           ),
           Center(
-            child: Icon(
+            child: KoyzeIcon(
               CupertinoIcons.chart_bar_fill,
               color: CupertinoColors.white.withValues(alpha: 0.94),
               size: iconSize,

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/theme/app_theme.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 enum StartupBootstrapPhase { loading, ready, failed }
 
 final class StartupBootstrapState {
@@ -73,7 +74,7 @@ class _StartupStatusPage extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              KoyzeIcon(
                 failed
                     ? CupertinoIcons.exclamationmark_triangle_fill
                     : CupertinoIcons.waveform,
@@ -113,7 +114,7 @@ class _StartupStatusPage extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(CupertinoIcons.refresh, size: 18),
+                      const KoyzeIcon(CupertinoIcons.refresh, size: 18),
                       const SizedBox(width: 8),
                       Text(S.of(context).retryStartup),
                     ],

@@ -9,6 +9,7 @@ import '../../features/player/presentation/player_provider.dart';
 import '../../l10n/app_strings.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 睡眠定时弹窗（设置页与首页快捷入口共用）。
 ///
 /// 和选项面板同一套排版：把手 + 大标题 + 关闭键 + 图标块行，倒计时直接
@@ -47,7 +48,7 @@ void showSleepTimerSheet(BuildContext context, WidgetRef ref) {
                 icon: CupertinoIcons.music_note,
                 label: s.untilTrackEnd,
                 trailing: untilTrackEnd
-                    ? Icon(CupertinoIcons.checkmark, size: 20, color: accent)
+                    ? KoyzeIcon(CupertinoIcons.checkmark, size: 20, color: accent)
                     : null,
                 onTap: () {
                   Navigator.pop(context);
@@ -67,7 +68,7 @@ void showSleepTimerSheet(BuildContext context, WidgetRef ref) {
                   trailing:
                       state is SleepTimerRunning &&
                           state.duration == Duration(minutes: minutes)
-                      ? Icon(CupertinoIcons.checkmark, size: 20, color: accent)
+                      ? KoyzeIcon(CupertinoIcons.checkmark, size: 20, color: accent)
                       : null,
                   onTap: () {
                     Navigator.pop(context);

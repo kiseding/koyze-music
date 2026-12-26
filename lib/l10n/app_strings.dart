@@ -1507,6 +1507,21 @@ class S {
   String platformApiEditInvalidJson(String field) =>
       _l10n.platformApiEditInvalidJson(field);
   String get platformApiEditOpenCall => _l10n.platformApiEditOpenCall;
+  String get downloadFileNaming => _l10n.downloadFileNaming;
+  String get downloadFileNamingTitle => _l10n.downloadFileNamingTitle;
+  String get downloadFileNamingSingerSong => _l10n.downloadFileNamingSingerSong;
+  String get downloadFileNamingSongSinger => _l10n.downloadFileNamingSongSinger;
+  String get downloadFileNamingSongOnly => _l10n.downloadFileNamingSongOnly;
+  String get downloadFileNamingSingerAlbumSong =>
+      _l10n.downloadFileNamingSingerAlbumSong;
+  String get downloadFileNamingSampleSingerSong =>
+      _l10n.downloadFileNamingSampleSingerSong;
+  String get downloadFileNamingSampleSongSinger =>
+      _l10n.downloadFileNamingSampleSongSinger;
+  String get downloadFileNamingSampleSongOnly =>
+      _l10n.downloadFileNamingSampleSongOnly;
+  String get downloadFileNamingSampleSingerAlbumSong =>
+      _l10n.downloadFileNamingSampleSingerAlbumSong;
 }
 
 /// Maps a runtime message produced by the audio layer (currently Chinese,

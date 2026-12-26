@@ -202,7 +202,7 @@ void main() {
     );
     expect(find.text('Artist'), findsOneWidget);
     expect(findKoyzeIcon(CupertinoIcons.forward_end_fill), findsNothing);
-    await tester.tap(findKoyzeIcon(CupertinoIcons.list_bullet));
+    await tester.tap(findKoyzeIcon(kPlayQueueIcon));
     await tester.pumpAndSettle();
     expect(find.byType(KoyzeSheetTitle), findsOneWidget);
   });

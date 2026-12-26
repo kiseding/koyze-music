@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 统一的空状态 / 错误提示面板：柔和光晕图标徽章 + 清晰主副文案 + 圆角胶囊 CTA。
 class EmptyWidget extends StatelessWidget {
   final String message;
@@ -46,7 +47,7 @@ class EmptyWidget extends StatelessWidget {
                     width: 1,
                   ),
                 ),
-                child: Icon(
+                child: KoyzeIcon(
                   icon,
                   size: 32,
                   color: iconColor ?? AppColors.accentTextOf(context),

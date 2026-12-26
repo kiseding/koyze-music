@@ -20,6 +20,7 @@ import '../theme/app_colors.dart';
 import '../widgets/cupertino_kit.dart';
 import '../widgets/fx_icon_button.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// Accessibility helper
 class A11yHelper {
   /// Check if screen reader is enabled
@@ -119,7 +120,7 @@ class AccessibleIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget button = FxIconButton(
-      icon: Icon(icon),
+      icon: KoyzeIcon(icon),
       onPressed: onPressed,
     );
 

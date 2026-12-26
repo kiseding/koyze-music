@@ -3,8 +3,10 @@ import 'package:koyze/l10n/app_strings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import 'fx_icon_button.dart';
+import 'liquid_glass.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class PageNavigationBar extends StatelessWidget {
   const PageNavigationBar({
     super.key,
@@ -45,27 +47,24 @@ class PageNavigationBar extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: bottomClearance),
         child: Align(
           alignment: Alignment.bottomCenter,
-          child: GlassSurface(
-            style: AppGlassStyle.bar,
+          child: LiquidGlassSurface.controlBar(
+            context,
             borderRadius: BorderRadius.circular(29),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-            emphasized: true,
-            boxShadow: AppGlass.shadowFor(
-              context,
-              style: AppGlassStyle.bar,
-              emphasized: true,
-            ),
-            child: SizedBox(
-              height: 50,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildArrowButton(context, isPrevious: true),
-                  const SizedBox(width: 2),
-                  _buildPageTextButton(context),
-                  const SizedBox(width: 2),
-                  _buildArrowButton(context, isPrevious: false),
-                ],
+            floating: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: SizedBox(
+                height: 50,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildArrowButton(context, isPrevious: true),
+                    const SizedBox(width: 2),
+                    _buildPageTextButton(context),
+                    const SizedBox(width: 2),
+                    _buildArrowButton(context, isPrevious: false),
+                  ],
+                ),
               ),
             ),
           ),
@@ -106,7 +105,7 @@ class PageNavigationBar extends StatelessWidget {
         onPressed: arrowEnabled
             ? () => onPageChanged(pageIndex + (isPrevious ? -1 : 1))
             : null,
-        icon: Icon(
+        icon: KoyzeIcon(
           isPrevious ? CupertinoIcons.chevron_left : CupertinoIcons.chevron_right,
           size: 20,
           color: foreground,

@@ -10,6 +10,7 @@ import '../../../core/widgets/koyze_sheet.dart';
 import '../../../l10n/app_strings.dart';
 import '../domain/source_check_report.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 统一的检测时间写法：`10/28 11:20`。卡片和详情弹窗共用，避免两处格式漂移。
 String formatSourceCheckTime(DateTime time) {
   final local = time.toLocal();
@@ -198,7 +199,7 @@ class SourceCheckDetailsPanel extends ConsumerWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(_iconOf(result.verdict), size: 14, color: tone),
+            child: KoyzeIcon(_iconOf(result.verdict), size: 14, color: tone),
           ),
           const SizedBox(width: 7),
           Expanded(

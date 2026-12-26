@@ -17,6 +17,7 @@ import '../../../core/network/source_media_transport.dart';
 import '../../../core/storage/portable_mode.dart';
 import '../../../core/storage/storage_service.dart';
 import '../../player/domain/music_item.dart';
+import 'download_file_naming.dart';
 import 'download_task.dart';
 import 'download_metadata.dart';
 import '../../../core/logging/app_log.dart';
@@ -125,6 +126,7 @@ final class _DownloadAttempt {
   final int revision;
   final CancelToken cancelToken;
   late final Future<void> future;
+  String? targetSavePath;
   int _lastReceived = 0;
   DateTime _lastSampleAt;
 
@@ -231,6 +233,8 @@ class DownloadService {
   Completer<void>? _idleCompleter;
   final int _maxConcurrent;
   bool _wifiOnly;
+  DownloadFileNamingRule _fileNamingRule;
+  final Set<String> _reservedFinalPaths = <String>{};
   final DownloadExecutor? _downloader;
   final DownloadMetadataWriter metadataWriter;
   final String Function() _taskIdFactory;
@@ -293,6 +297,13 @@ class DownloadService {
 
   bool get wifiOnly => _wifiOnly;
 
+  DownloadFileNamingRule get fileNamingRule => _fileNamingRule;
+
+  /// 更新下载文件命名规则，对后续完成的新下载立即生效，不中断当前任务。
+  void setFileNamingRule(DownloadFileNamingRule rule) {
+    _fileNamingRule = rule;
+  }
+
   /// 更新「仅 WiFi 下载」策略，不影响下载服务实例本身。
   void setWifiOnly(bool value) {
     if (_wifiOnly == value) return;
@@ -316,6 +327,7 @@ class DownloadService {
     Dio? dio,
     int maxConcurrent = 3,
     this._wifiOnly = false,
+    this._fileNamingRule = DownloadFileNamingRule.singerDashSong,
     Stream<DownloadNetwork>? connectivity,
     Future<DownloadNetwork> Function()? currentNetwork,
     String Function()? taskIdFactory,
@@ -1245,7 +1257,8 @@ class DownloadService {
     String quality,
   ) async {
     bool current() => _isCurrent(attempt) && !attempt.cancelToken.isCancelled;
-    final savePath = _finalPathFor(task.id, attempt.revision, extension);
+    final savePath = _reserveFinalPathFor(task, extension);
+    attempt.targetSavePath = savePath;
     try {
       if (!current()) return false;
       final room =
@@ -1291,6 +1304,7 @@ class DownloadService {
       );
       return true;
     } finally {
+      _reservedFinalPaths.remove(savePath);
       await _safeDeleteOwned(part.path, attempt);
     }
   }
@@ -1376,9 +1390,21 @@ class DownloadService {
     return '$_downloadDir/${completedPathName(taskId, revision, '', songName: task?.name)}.part';
   }
 
-  String _finalPathFor(String taskId, int revision, String extension) {
-    final task = _taskById(taskId);
-    return '$_downloadDir/${completedPathName(taskId, revision, extension, songName: task?.name)}';
+  String _reserveFinalPathFor(DownloadTask task, String extension) {
+    final stem = formatDownloadFileStem(
+      rule: _fileNamingRule,
+      songName: task.name,
+      singer: task.singer,
+      album: task.album,
+    );
+    final candidate = resolveUniqueDownloadPath(
+      directory: _downloadDir!,
+      stem: stem,
+      extension: extension,
+      occupiedPaths: _reservedFinalPaths,
+    );
+    _reservedFinalPaths.add(candidate);
+    return candidate;
   }
 
   void cancelTask(String taskId) {
@@ -1757,6 +1783,9 @@ class DownloadService {
   }
 
   bool _isAttemptOwnedPath(String path, _DownloadAttempt attempt) {
+    if (attempt.targetSavePath != null && path == attempt.targetSavePath) {
+      return true;
+    }
     final name = File(path).uri.pathSegments.last;
     if (name.isEmpty) return false;
     final dot = name.lastIndexOf('.');

@@ -20,6 +20,7 @@ import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/loading_widget.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 同步页：管理同步服务和登录状态。
 class SyncScreen extends ConsumerStatefulWidget {
   const SyncScreen({super.key});
@@ -94,7 +95,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                         fontSize: 12,
                       ),
                     ),
-                    trailing: Icon(
+                    trailing: KoyzeIcon(
                       CupertinoIcons.pencil,
                       color: AppColors.mutedText(context),
                       size: 18,
@@ -170,7 +171,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 1),
-                      child: Icon(
+                      child: KoyzeIcon(
                         _messageIsError
                             ? CupertinoIcons.exclamationmark_circle
                             : CupertinoIcons.info_circle,
@@ -305,7 +306,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Icon(icon, size: 13, color: color),
+              child: KoyzeIcon(icon, size: 13, color: color),
             ),
             const SizedBox(width: 8),
             Expanded(child: Text(text, style: body)),
@@ -358,7 +359,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                     color: AppColors.accentOf(context).withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(
+                  child: KoyzeIcon(
                     CupertinoIcons.person_crop_circle,
                     color: AppColors.accentOf(context),
                     size: 26,
@@ -420,7 +421,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               ),
               prefix: Padding(
                 padding: const EdgeInsets.only(left: 12),
-                child: Icon(
+                child: KoyzeIcon(
                   CupertinoIcons.person,
                   color: AppColors.mutedText(context),
                   size: 18,
@@ -458,7 +459,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               ),
               prefix: Padding(
                 padding: const EdgeInsets.only(left: 12),
-                child: Icon(
+                child: KoyzeIcon(
                   CupertinoIcons.lock,
                   color: AppColors.mutedText(context),
                   size: 18,
@@ -468,7 +469,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                 tooltip: _obscurePass
                     ? S.of(context).showPassword
                     : S.of(context).hidePassword,
-                icon: Icon(
+                icon: KoyzeIcon(
                   _obscurePass
                       ? CupertinoIcons.eye
                       : CupertinoIcons.eye_slash,
@@ -498,7 +499,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                         ),
                       )
                     else
-                      Icon(
+                      KoyzeIcon(
                         _isLoginMode
                             ? CupertinoIcons.square_arrow_right
                             : CupertinoIcons.person_badge_plus_fill,
@@ -552,7 +553,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                 fontSize: 12,
               ),
             ),
-            trailing: Icon(
+            trailing: KoyzeIcon(
               CupertinoIcons.chevron_right,
               color: AppColors.mutedText(context),
             ),
@@ -697,7 +698,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
           S.of(context).userAdminHint,
           style: TextStyle(color: AppColors.mutedText(context), fontSize: 12),
         ),
-        trailing: Icon(
+        trailing: KoyzeIcon(
           CupertinoIcons.chevron_right,
           color: AppColors.mutedText(context),
         ),

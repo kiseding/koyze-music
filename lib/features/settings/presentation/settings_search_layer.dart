@@ -9,6 +9,7 @@ import '../domain/settings_search.dart';
 import 'settings_entry.dart';
 import 'settings_section_card.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// Full-page search over the settings rows.
 ///
 /// Drawn inside the settings page instead of on its own route: the rows stay
@@ -240,7 +241,7 @@ class _SearchResultTile extends StatelessWidget {
               // 和列表里那一行保持一致：主题色还是那颗色点，睡眠定时还带
               // 「取消」，没自定义的直接给箭头。
               entry.trailing ??
-                  Icon(
+                  KoyzeIcon(
                     CupertinoIcons.chevron_right,
                     size: 20,
                     color: AppColors.mutedText(context),
@@ -265,7 +266,7 @@ class _EmptyResult extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            KoyzeIcon(
               CupertinoIcons.search,
               size: 30,
               color: AppColors.mutedText(context).withValues(alpha: 0.7),

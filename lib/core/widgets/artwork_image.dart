@@ -14,6 +14,7 @@ import '../network/outbound_url.dart';
 import 'artwork_disk_cache.dart';
 import 'route_entrance_gate.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 const String kArtworkUserAgent =
     'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 
@@ -366,7 +367,7 @@ class ArtworkPlaceholder extends StatelessWidget {
     return ColoredBox(
       color: tint.withValues(alpha: 0.06),
       child: Center(
-        child: Icon(
+        child: KoyzeIcon(
           CupertinoIcons.music_note,
           size: side,
           color: tint.withValues(alpha: 0.3),

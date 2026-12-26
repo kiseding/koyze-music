@@ -6,6 +6,7 @@ import 'package:koyze/features/player/presentation/widgets/spectrum_style_sheet.
 import 'package:koyze/features/settings/presentation/settings_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 /// 样式面板的两个约定：光点排第一（也就是默认值），以及右上角有关闭键。
 ///
 /// 面板挂在设置页「播放」区的一行上，这里用一个按钮把它打开，避免把整页
@@ -68,7 +69,7 @@ void main() {
         )
         .first;
     expect(
-      find.descendant(of: dotsRow, matching: find.byIcon(CupertinoIcons.checkmark)),
+      find.descendant(of: dotsRow, matching: findKoyzeIcon(CupertinoIcons.checkmark)),
       findsOneWidget,
       reason: '空存储下默认样式是光点，勾应该在这一行',
     );
@@ -79,8 +80,8 @@ void main() {
 
     // 这一层只有选项和离开两种动作，没有确定键；缺了关闭键就只能下滑或
     // 点遮罩，和设置页其它选择弹窗不一致。
-    expect(find.byIcon(CupertinoIcons.xmark), findsOneWidget);
-    await tester.tap(find.byIcon(CupertinoIcons.xmark));
+    expect(findKoyzeIcon(CupertinoIcons.xmark), findsOneWidget);
+    await tester.tap(findKoyzeIcon(CupertinoIcons.xmark));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Spectrum style'), findsNothing);

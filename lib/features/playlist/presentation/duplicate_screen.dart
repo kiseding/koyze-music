@@ -20,6 +20,7 @@ import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/loading_widget.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class DuplicateScreen extends ConsumerStatefulWidget {
   const DuplicateScreen({super.key});
 
@@ -140,7 +141,7 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        const KoyzeIcon(
                           CupertinoIcons.trash,
                           size: 18,
                           color: CupertinoColors.white,
@@ -234,7 +235,7 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
               ),
               FxIconButton(
                 tooltip: S.of(context).play,
-                icon: Icon(
+                icon: KoyzeIcon(
                   CupertinoIcons.play_fill,
                   size: 22,
                   color: AppColors.accentTextOf(context),
@@ -293,7 +294,7 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    const KoyzeIcon(
                       CupertinoIcons.trash,
                       size: 16,
                       color: AppColors.error,

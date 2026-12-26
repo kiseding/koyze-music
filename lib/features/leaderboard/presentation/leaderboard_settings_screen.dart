@@ -15,6 +15,7 @@ import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/pressable.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 打开榜单设置弹窗。
 ///
 /// 设置项按平台分页，一次只铺一个平台，四十多个榜不会挤成一条长列表。
@@ -219,7 +220,7 @@ class _LeaderboardSettingsViewState
                 color: color.withValues(alpha: 0.13),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(CupertinoIcons.music_albums_fill, color: color, size: 20),
+              child: KoyzeIcon(CupertinoIcons.music_albums_fill, color: color, size: 20),
             ),
             const SizedBox(width: 11),
             Expanded(
@@ -261,7 +262,7 @@ class _LeaderboardSettingsViewState
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(
             children: [
-              Icon(CupertinoIcons.eye_slash_fill, size: 14, color: muted),
+              KoyzeIcon(CupertinoIcons.eye_slash_fill, size: 14, color: muted),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -327,7 +328,7 @@ class _LeaderboardSettingsViewState
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(CupertinoIcons.info_circle, size: 14, color: muted),
+            KoyzeIcon(CupertinoIcons.info_circle, size: 14, color: muted),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -406,7 +407,7 @@ class _PlatformTabs extends StatelessWidget {
                   ),
                   if (hidden) ...[
                     const SizedBox(width: 4),
-                    Icon(
+                    KoyzeIcon(
                       CupertinoIcons.eye_slash_fill,
                       size: 12,
                       color: AppColors.mutedText(context),
@@ -464,7 +465,7 @@ class _CategoryVisibilityTile extends StatelessWidget {
                 ),
               ),
               child: visible
-                  ? const Icon(
+                  ? const KoyzeIcon(
                       CupertinoIcons.checkmark,
                       color: CupertinoColors.white,
                       size: 14,
@@ -486,7 +487,7 @@ class _CategoryVisibilityTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Icon(
+            KoyzeIcon(
               visible ? CupertinoIcons.eye_fill : CupertinoIcons.eye_slash_fill,
               size: 16,
               color: visible ? color : muted.withValues(alpha: 0.7),
@@ -517,7 +518,7 @@ class _RestoreAllButton extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(CupertinoIcons.checkmark_alt, size: 15, color: accent),
+          KoyzeIcon(CupertinoIcons.checkmark_alt, size: 15, color: accent),
           const SizedBox(width: 4),
           Text(
             S.of(context).showAll,
@@ -619,7 +620,7 @@ class LeaderboardSettingsScreen extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(CupertinoIcons.eye_fill, size: 17, color: accent),
+                KoyzeIcon(CupertinoIcons.eye_fill, size: 17, color: accent),
                 const SizedBox(width: 4),
                 Text(
                   S.of(context).showAll,

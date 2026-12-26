@@ -9,6 +9,7 @@ import 'package:koyze/features/ai/presentation/ai_assistant_screen.dart';
 import 'package:koyze/features/ai/presentation/ai_provider.dart';
 import 'package:koyze/features/ai/presentation/ai_schedules_screen.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -59,9 +60,9 @@ void main() {
     expect(title.left - back.right, inInclusiveRange(0, 8));
     expect(status.left, closeTo(title.left + 10, 1)); // 状态圆点与间距
     expect(status.top, greaterThanOrEqualTo(title.bottom));
-    final add = tester.getCenter(find.byIcon(CupertinoIcons.chat_bubble_text));
-    final tasks = find.byIcon(CupertinoIcons.clock_fill);
-    final settings = tester.getCenter(find.byIcon(CupertinoIcons.slider_horizontal_3));
+    final add = tester.getCenter(findKoyzeIcon(CupertinoIcons.chat_bubble_text));
+    final tasks = findKoyzeIcon(CupertinoIcons.clock_fill);
+    final settings = tester.getCenter(findKoyzeIcon(CupertinoIcons.slider_horizontal_3));
     expect(tester.getCenter(tasks).dx, closeTo((add.dx + settings.dx) / 2, 1));
     await tester.tap(tasks);
     await tester.pumpAndSettle();

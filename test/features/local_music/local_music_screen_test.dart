@@ -36,6 +36,7 @@ import 'package:koyze/features/search/presentation/search_provider.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../test_helpers/icon_finder.dart';
 class _BlockingScanner extends LocalMusicScanner {
   final Completer<void> scanStarted = Completer<void>();
   final Completer<void> finishScan = Completer<void>();
@@ -535,7 +536,7 @@ void main() {
     expect(find.byTooltip(saf), findsOneWidget);
     final remove = find.descendant(
       of: find.byKey(const ValueKey(live)),
-      matching: find.byIcon(CupertinoIcons.xmark),
+      matching: findKoyzeIcon(CupertinoIcons.xmark),
     );
     await tapRow(remove);
     expect(fixture.library.directories, contains(saf));
@@ -697,7 +698,7 @@ void main() {
       find.ancestor(of: rescanLabel, matching: find.byType(CupertinoNavigationBar)),
       findsNothing,
     );
-    expect(find.byIcon(CupertinoIcons.refresh), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.refresh), findsOneWidget);
     expect(find.text('已收录 0 首 · 已配置 2 个目录'), findsOneWidget);
     expect(find.text('重新扫描音乐来源，再匹配封面和歌词'), findsOneWidget);
     expect(find.text('刮削封面和歌词'), findsNothing);
@@ -852,7 +853,7 @@ void main() {
 
     // 手动添加的目录可以移除；下载目录由下载功能托管，不给移除按钮。
     expect(
-      find.descendant(of: sourcesCard, matching: find.byIcon(CupertinoIcons.xmark)),
+      find.descendant(of: sourcesCard, matching: findKoyzeIcon(CupertinoIcons.xmark)),
       findsOneWidget,
     );
   });
@@ -1077,7 +1078,7 @@ void main() {
         .ancestor(of: find.text(musicDir), matching: find.byType(GlassSurface))
         .first;
     await tester.tap(
-      find.descendant(of: libraryCard, matching: find.byIcon(CupertinoIcons.xmark)),
+      find.descendant(of: libraryCard, matching: findKoyzeIcon(CupertinoIcons.xmark)),
     );
     // 歌单同步还卡在 Completer 上，这里只推进一帧。
     await tester.pump();

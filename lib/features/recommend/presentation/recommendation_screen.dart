@@ -22,6 +22,7 @@ import '../../../core/widgets/adaptive_song_list.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/loading_widget.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 const Color kRecommendColor = Color(0xFFFF8F1F);
 const Color _kRecommendColorLight = Color(0xFFC86400);
 
@@ -72,20 +73,17 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
         actions: [
           FxIconButton(
             tooltip: S.of(context).refresh,
-            icon: const Icon(CupertinoIcons.refresh),
+            icon: const KoyzeIcon(CupertinoIcons.refresh),
             onPressed: () =>
                 ref.read(recommendationProvider.notifier).retry(),
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FxIconButton(
-              tooltip: S.of(context).aiRecommend,
-              color: aiReady
-                  ? AppColors.accentOf(context)
-                  : AppColors.mutedText(context),
-              icon: const Icon(CupertinoIcons.sparkles),
-              onPressed: () => _requestAiRecommendation(context, ref),
-            ),
+          FxIconButton(
+            tooltip: S.of(context).aiRecommend,
+            color: aiReady
+                ? AppColors.accentOf(context)
+                : AppColors.mutedText(context),
+            icon: const KoyzeIcon(CupertinoIcons.sparkles),
+            onPressed: () => _requestAiRecommendation(context, ref),
           ),
         ],
       ),
@@ -244,7 +242,7 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
       padding: const EdgeInsets.fromLTRB(16, 4, 12, 8),
       child: Row(
         children: [
-          Icon(CupertinoIcons.sparkles, size: 14, color: accentText),
+          KoyzeIcon(CupertinoIcons.sparkles, size: 14, color: accentText),
           const SizedBox(width: 6),
           Expanded(
             child: Text(

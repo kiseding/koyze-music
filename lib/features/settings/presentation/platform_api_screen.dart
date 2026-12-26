@@ -34,6 +34,7 @@ import '../../search/presentation/search_provider.dart';
 import 'imported_platform_provider.dart';
 import 'settings_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 查看、编辑、替换或删除用户导入的平台配置。
 class PlatformApiScreen extends ConsumerStatefulWidget {
   const PlatformApiScreen({super.key, this.apis});
@@ -489,7 +490,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
       final api = item.api;
       (links[url] ??= []).add(api.shortName.isEmpty ? api.name : api.shortName);
     }
-    const icon = Icon(CupertinoIcons.refresh);
+    const icon = KoyzeIcon(CupertinoIcons.refresh);
     if (links.length > 1 && !_refreshing) {
       return KoyzePopupMenuButton<String>(
         icon: icon,
@@ -580,7 +581,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(CupertinoIcons.cube, size: 48),
+                const KoyzeIcon(CupertinoIcons.cube, size: 48),
                 const SizedBox(height: 16),
                 Text(
                   s.en ? 'No platform imported' : '还没有导入平台',
@@ -609,7 +610,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(CupertinoIcons.add, size: 18),
+                        const KoyzeIcon(CupertinoIcons.add, size: 18),
                         const SizedBox(width: 6),
                         Text(s.platformApiImport),
                       ],
@@ -634,7 +635,7 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
         actions: [
           if (widget.apis == null)
             FxIconButton(
-              icon: const Icon(CupertinoIcons.add),
+              icon: const KoyzeIcon(CupertinoIcons.add),
               tooltip: s.platformApiImport,
               onPressed: _showImportSheet,
             ),
@@ -1245,7 +1246,7 @@ class _ImportPlatformTile extends StatelessWidget {
           // 命中区放宽一点：图标配窄边距时手指经常擦边抓空，
           // 拖动排序变成要瞄准的苦差事。
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Icon(
+          child: KoyzeIcon(
             CupertinoIcons.line_horizontal_3,
             size: 22,
             color: AppColors.mutedText(context),
@@ -1564,7 +1565,7 @@ class _SummaryAction extends StatelessWidget {
                 height: 17,
                 child: busy
                     ? CupertinoActivityIndicator(radius: 8, color: tint)
-                    : Icon(icon, size: 17, color: tint),
+                    : KoyzeIcon(icon, size: 17, color: tint),
               ),
               const SizedBox(height: 4),
               Text(
@@ -1653,7 +1654,7 @@ class _ImportOption extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: AppColors.accentOf(context)),
+              KoyzeIcon(icon, size: 20, color: AppColors.accentOf(context)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1750,7 +1751,7 @@ class _ApiCallCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Icon(
+                  KoyzeIcon(
                     expanded
                         ? CupertinoIcons.chevron_up
                         : CupertinoIcons.chevron_down,
@@ -1946,7 +1947,7 @@ class _CallDetails extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    KoyzeIcon(
                       CupertinoIcons.doc_on_doc,
                       size: 15,
                       color: AppColors.accentOf(context),

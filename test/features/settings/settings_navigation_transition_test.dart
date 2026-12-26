@@ -15,6 +15,8 @@ import 'package:koyze/features/player/presentation/widgets/player_cover_frame.da
 import 'package:koyze/features/settings/presentation/settings_provider.dart';
 import 'package:koyze/features/settings/presentation/settings_screen.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
+import '../../test_helpers/icon_finder.dart';
 void _setViewport(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -88,13 +90,13 @@ void main() {
       } else {
         expect(preview.animation.value, inExclusiveRange(0, 1));
         expect(
-          find.descendant(of: view, matching: find.byType(Icon)),
+          find.descendant(of: view, matching: find.byType(KoyzeIcon)),
           findsNWidgets(2),
         );
       }
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: view, matching: find.byType(Icon)),
+        find.descendant(of: view, matching: find.byType(KoyzeIcon)),
         findsOneWidget,
       );
     }
@@ -102,7 +104,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Iris'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(CupertinoIcons.xmark));
+    await tester.tap(findKoyzeIcon(CupertinoIcons.xmark));
     await tester.pumpAndSettle();
     expect(storage.getString('player_cover_transition'), 'iris');
     container.invalidate(coverTransitionProvider);
@@ -215,7 +217,7 @@ void main() {
       expect(panel.right, lessThanOrEqualTo(390 - 12));
       final close = find.descendant(
         of: sheet,
-        matching: find.byIcon(CupertinoIcons.xmark),
+        matching: findKoyzeIcon(CupertinoIcons.xmark),
       );
       expect(close, findsOneWidget);
       await tester.tap(close);

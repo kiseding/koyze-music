@@ -80,6 +80,7 @@ import '../../player/data/playable_song_store.dart';
 import '../../ai/presentation/ai_schedule_provider.dart';
 import '../../local_music/presentation/scrape_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 const double settingsOptionMaxWidth = 340;
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -216,7 +217,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: s.settings,
                   actions: [
                     FxIconButton(
-                      icon: Icon(searchIcon),
+                      icon: KoyzeIcon(searchIcon),
                       tooltip: searchLabel,
                       onPressed: toggleSearch,
                     ),
@@ -1211,6 +1212,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 captureExpandOrigin: true,
               ),
               SettingsEntry(
+                title: s.downloadFileNaming,
+                subtitle: _downloadFileNamingLabel(
+                  s,
+                  scope.watch(downloadFileNamingProvider),
+                ),
+                icon: CupertinoIcons.doc_text,
+                iconTone: toneDownloads,
+                keywords: const [
+                  '文件名',
+                  '命名',
+                  '命名规则',
+                  '歌曲名',
+                  '歌手',
+                  '专辑',
+                  'file naming',
+                  'filename',
+                  'naming rule',
+                  'download',
+                ],
+                onTap: () => _showDownloadFileNamingSheet(context),
+              ),
+              SettingsEntry(
                 title: s.downloadManager,
                 subtitle: s.downloadManagerSubtitle,
                 icon: CupertinoIcons.arrow_down_circle_fill,
@@ -1721,6 +1744,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _showQualityDialog(context, ref, S.of(context).chooseDownloadQuality, true);
   }
 
+  void _showDownloadFileNamingSheet(BuildContext context) {
+    showKoyzeSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _DownloadFileNamingSheet(),
+    );
+  }
+
   void _showQualityDialog(
     BuildContext context,
     WidgetRef ref,
@@ -1787,6 +1818,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         audioQualityProvider,
         downloadQualityProvider,
         wifiOnlyDownloadProvider,
+        downloadFileNamingProvider,
         autoResumePlaybackProvider,
         resumeAfterInterruptionProvider,
         androidFloatingPlayerProvider,
@@ -1832,6 +1864,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ]) {
         ref.invalidate(provider);
       }
+      ref.read(setDownloadFileNamingProvider)(
+        DownloadFileNamingRule.singerDashSong,
+      );
       if (!context.mounted) return;
       showAppNotification(
         s.resetSettingsDone(removed),
@@ -2459,7 +2494,7 @@ class _SleepTimerTrailing extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final running = ref.watch(sleepTimerProvider) is SleepTimerRunning;
     if (!running) {
-      return Icon(
+      return KoyzeIcon(
         CupertinoIcons.chevron_right,
         size: 20,
         color: AppColors.mutedText(context),
@@ -2479,7 +2514,7 @@ class _SleepTimerTrailing extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          KoyzeIcon(
             CupertinoIcons.timer,
             size: 16,
             color: AppColors.accentOf(context),
@@ -2521,7 +2556,7 @@ class _AccentColorTrailing extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Icon(
+        KoyzeIcon(
           CupertinoIcons.chevron_right,
           size: 20,
           color: AppColors.mutedText(context),
@@ -2613,7 +2648,7 @@ class _SettingsNavTileState extends State<_SettingsNavTile> {
             ),
             const SizedBox(width: 8),
             widget.trailing ??
-                Icon(
+                KoyzeIcon(
                   CupertinoIcons.chevron_right,
                   size: 20,
                   color: AppColors.mutedText(context),
@@ -2727,7 +2762,7 @@ class _SettingsOptionTile extends StatelessWidget {
                           : AppColors.fill(context),
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: Icon(
+                    child: KoyzeIcon(
                       icon,
                       color: selected ? accent : AppColors.mutedText(context),
                       size: 19,
@@ -2775,13 +2810,66 @@ class _SettingsOptionTile extends StatelessWidget {
                       scale: selected ? 1 : 0,
                       duration: const Duration(milliseconds: 180),
                       curve: Curves.easeOutBack,
-                      child: Icon(CupertinoIcons.checkmark, size: 20, color: accent),
+                      child: KoyzeIcon(CupertinoIcons.checkmark, size: 20, color: accent),
                     ),
                   ),
                 ],
               ),
             ),
         ),
+      ),
+    );
+  }
+}
+
+String _downloadFileNamingLabel(S s, DownloadFileNamingRule rule) =>
+    switch (rule) {
+      DownloadFileNamingRule.singerDashSong => s.downloadFileNamingSingerSong,
+      DownloadFileNamingRule.songDashSinger => s.downloadFileNamingSongSinger,
+      DownloadFileNamingRule.songOnly => s.downloadFileNamingSongOnly,
+      DownloadFileNamingRule.singerAlbumSong =>
+        s.downloadFileNamingSingerAlbumSong,
+    };
+
+String _downloadFileNamingSample(S s, DownloadFileNamingRule rule) =>
+    switch (rule) {
+      DownloadFileNamingRule.singerDashSong =>
+        s.downloadFileNamingSampleSingerSong,
+      DownloadFileNamingRule.songDashSinger =>
+        s.downloadFileNamingSampleSongSinger,
+      DownloadFileNamingRule.songOnly => s.downloadFileNamingSampleSongOnly,
+      DownloadFileNamingRule.singerAlbumSong =>
+        s.downloadFileNamingSampleSingerAlbumSong,
+    };
+
+class _DownloadFileNamingSheet extends ConsumerWidget {
+  const _DownloadFileNamingSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = S.of(context);
+    final current = ref.watch(downloadFileNamingProvider);
+    final accent = AppColors.accentOf(context);
+    return _SettingsOptionPanel(
+      title: s.downloadFileNamingTitle,
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 12),
+        children: [
+          for (final rule in DownloadFileNamingRule.values)
+            _SettingsOptionTile(
+              icon: CupertinoIcons.doc_text,
+              name: _downloadFileNamingLabel(s, rule),
+              description: _downloadFileNamingSample(s, rule),
+              selected: current == rule,
+              accent: accent,
+              onTap: () {
+                ref.read(downloadFileNamingProvider.notifier).setRule(rule);
+                ref.read(setDownloadFileNamingProvider)(rule);
+                Navigator.pop(context);
+              },
+            ),
+        ],
       ),
     );
   }
@@ -3345,7 +3433,7 @@ class _AccentSwatch extends StatelessWidget {
           ),
           child: selected
               // 勾号跟着色块明暗走：亮黄、亮橙上用白勾等于没画。
-              ? Icon(
+              ? KoyzeIcon(
                   CupertinoIcons.checkmark,
                   size: 18,
                   color: AppThemes.onAccentColor(color),

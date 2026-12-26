@@ -9,6 +9,7 @@ import 'pressable.dart';
 import 'root_tab_bar.dart';
 import 'origo_chrome.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 根页面的顶部 chrome。
 ///
 /// 在根壳层里（存在 [RootTabScope]）它只有一行：图标 tab（[RootTabBar]）
@@ -171,7 +172,7 @@ class FrostedTabHeader extends StatelessWidget {
                       padding: const EdgeInsets.all(10),
                       accent: accent,
                       emphasized: true,
-                      child: Icon(leadingIcon, color: accent, size: 21),
+                      child: KoyzeIcon(leadingIcon, color: accent, size: 21),
                     ),
                     const SizedBox(width: 12),
                   ],
@@ -262,7 +263,7 @@ class FrostedHeaderButton extends StatelessWidget {
     final hasLabel = trimmedLabel != null && trimmedLabel.isNotEmpty;
     if (solid) {
       final color = AppColors.secondaryText(context);
-      final iconWidget = Icon(
+      final iconWidget = KoyzeIcon(
         icon,
         color: dimmed ? color.withValues(alpha: 0.38) : color,
         size: iconSize,
@@ -347,7 +348,7 @@ class FrostedHeaderButton extends StatelessWidget {
                 )),
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: compact ? 16 : 17, color: fgColor),
+                  KoyzeIcon(icon, size: compact ? 16 : 17, color: fgColor),
                   const SizedBox(width: 5),
                   Text(
                     trimmedLabel,
@@ -376,7 +377,7 @@ class FrostedHeaderButton extends StatelessWidget {
             width: kRootTabBarHeight - 2 * inset,
             height: kRootTabBarHeight - 2 * inset,
             child: Center(
-              child: Icon(icon, color: fgColor, size: iconSize),
+              child: KoyzeIcon(icon, color: fgColor, size: iconSize),
             ),
           );
         }

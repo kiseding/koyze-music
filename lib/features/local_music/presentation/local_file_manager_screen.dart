@@ -17,6 +17,7 @@ import 'package:koyze/features/local_music/presentation/local_file_manager_provi
 import 'package:koyze/features/local_music/presentation/local_music_provider.dart';
 import 'package:koyze/l10n/app_strings.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 本地音乐文件管理。
 ///
 /// 目的很具体：移动端应用的数据目录在系统文件管理器里看不到，用户想把
@@ -323,10 +324,9 @@ class _LocalFileManagerScreenState
           actions: [
             FxIconButton(
               tooltip: S.of(context).fileManagerPickFolder,
-              icon: Icon(
+              icon: KoyzeIcon(
                 CupertinoIcons.folder_open,
                 color: AppColors.onScaffold(context),
-                size: 22,
               ),
               onPressed: _busy ? null : _pickDirectory,
             ),
@@ -380,7 +380,7 @@ class _LocalFileManagerScreenState
       ),
       child: Row(
         children: [
-          Icon(
+          KoyzeIcon(
             CupertinoIcons.folder_fill,
             size: 18,
             color: AppColors.mutedText(context),
@@ -481,7 +481,7 @@ class _LocalFileManagerScreenState
                   // 主题里几乎看不出来，用户会以为点了没反应、多选没做。目录行保留
                   // 文件夹图标——点它是「进去」，没有选中这回事。
                   entry.isDirectory
-                      ? Icon(
+                      ? KoyzeIcon(
                           CupertinoIcons.folder_fill,
                           color: AppColors.accentOf(context),
                         )
@@ -515,14 +515,14 @@ class _LocalFileManagerScreenState
                     ),
                   ),
                   if (entry.isDirectory)
-                    Icon(
+                    KoyzeIcon(
                       CupertinoIcons.chevron_right,
                       size: 18,
                       color: AppColors.mutedText(context),
                     )
                   else
                     FxIconButton(
-                      icon: const Icon(CupertinoIcons.ellipsis, size: 18),
+                      icon: const KoyzeIcon(CupertinoIcons.ellipsis, size: 18),
                       onPressed: _busy ? null : () => _showEntryMenu(entry),
                     ),
                 ],
@@ -610,7 +610,7 @@ class _LocalFileManagerScreenState
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
+                KoyzeIcon(
                   CupertinoIcons.info_circle,
                   size: 14,
                   color: AppColors.mutedText(context),
@@ -740,7 +740,7 @@ class _SelectionMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Icon(
+    return KoyzeIcon(
       selected
           ? CupertinoIcons.checkmark_circle_fill
           : CupertinoIcons.circle,
@@ -780,7 +780,7 @@ class _ActionButton extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 20, color: color),
+            KoyzeIcon(icon, size: 20, color: color),
             const SizedBox(height: 4),
             Text(label, style: TextStyle(fontSize: 12, color: color)),
           ],

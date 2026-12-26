@@ -1369,7 +1369,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
+              KoyzeIcon(
                 CupertinoIcons.music_note,
                 size: 64,
                 color: AppColors.mutedText(context),
@@ -2268,7 +2268,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 15, color: active ? accentText : iconColor),
+                KoyzeIcon(icon, size: 15, color: active ? accentText : iconColor),
                 const SizedBox(width: 6),
                 Text(
                   label,
@@ -2298,7 +2298,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               scale: 0.9,
               onTap: _dismissPlayer,
               child: circularChromeButton(
-                child: Icon(
+                child: KoyzeIcon(
                   CupertinoIcons.chevron_down,
                   color: iconColor,
                   size: 22,
@@ -2319,7 +2319,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     segmentPill(0, CupertinoIcons.text_quote, S.of(context).lyrics),
                     segmentPill(
                       1,
-                      CupertinoIcons.list_bullet,
+                      kPlayQueueIcon,
                       S.of(context).queue,
                     ),
                   ],
@@ -2331,7 +2331,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               scale: 0.9,
               onTap: () => _showMoreMenu(context, music),
               child: circularChromeButton(
-                child: Icon(
+                child: KoyzeIcon(
                   CupertinoIcons.ellipsis,
                   color: iconColor,
                   size: 20,
@@ -2378,7 +2378,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   const Duration(milliseconds: 320),
                 ),
                 curve: MotionCurve.iosSpring,
-                child: Icon(
+                child: KoyzeIcon(
                   CupertinoIcons.chevron_down,
                   color: iconColor,
                   size: 22,
@@ -2409,7 +2409,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             scale: 0.9,
             onTap: () => _showMoreMenu(context, music),
             child: circularChromeButton(
-              child: Icon(CupertinoIcons.ellipsis, color: iconColor, size: 20),
+              child: KoyzeIcon(CupertinoIcons.ellipsis, color: iconColor, size: 20),
             ),
           ),
         ],
@@ -3008,7 +3008,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                 ),
                               ),
                               const SizedBox(width: 2),
-                              Icon(
+                              KoyzeIcon(
                                 CupertinoIcons.chevron_right,
                                 size: 15,
                                 color: AppColors.accentOf(
@@ -3058,7 +3058,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             },
             child: Padding(
               padding: const EdgeInsets.all(10),
-              child: Icon(
+              child: KoyzeIcon(
                 CupertinoIcons.arrow_down_to_line,
                 color: AppColors.secondaryText(context),
                 size: 24,
@@ -3071,6 +3071,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             song: music,
             iconSize: 28,
             activeColor: AppColors.error,
+            inactiveColor: AppColors.secondaryText(context),
           ),
         ],
       ),
@@ -3164,7 +3165,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               ),
                             ),
                             const SizedBox(width: 2),
-                            Icon(
+                            KoyzeIcon(
                               CupertinoIcons.chevron_right,
                               size: 14,
                               color: AppColors.accentOf(
@@ -3320,9 +3321,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     bool spacious = false,
     double density = 1,
   }) {
-    final modeColor = playMode != PlayMode.sequential
-        ? AppColors.accentTextOf(context)
-        : AppColors.mutedText(context);
+    final modeColor = AppColors.mutedText(context);
+    final sideIconSize = spacious ? 24.0 : 22.0;
+    final sideSlotSize = spacious ? 34.0 : 30.0;
+    final sidePadding = EdgeInsets.all(spacious ? 8 : 7);
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 8 : 28,
@@ -3344,31 +3346,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               applyPlayMode(playerService, nextMode);
             },
             child: Padding(
-              padding: EdgeInsets.all(spacious ? 13 : 11),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedSwitcher(
-                    duration: motionDuration(
-                      context,
-                      const Duration(milliseconds: 300),
-                    ),
-                    switchInCurve: Curves.easeOutCubic,
-                    transitionBuilder: (child, animation) => ScaleTransition(
-                      scale: Tween<double>(
-                        begin: 0.82,
-                        end: 1,
-                      ).animate(animation),
-                      child: FadeTransition(opacity: animation, child: child),
-                    ),
-                    child: Icon(
-                      playModeIcon(playMode),
-                      key: ValueKey(playMode),
-                      color: modeColor,
-                      size: spacious ? 24 : 22,
-                    ),
+              padding: sidePadding,
+              child: SizedBox.square(
+                dimension: sideSlotSize,
+                child: AnimatedSwitcher(
+                  duration: motionDuration(
+                    context,
+                    const Duration(milliseconds: 300),
                   ),
-                ],
+                  switchInCurve: Curves.easeOutCubic,
+                  transitionBuilder: (child, animation) => ScaleTransition(
+                    scale: Tween<double>(
+                      begin: 0.82,
+                      end: 1,
+                    ).animate(animation),
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+                  child: KoyzeIcon(
+                    playModeIcon(playMode),
+                    key: ValueKey(playMode),
+                    color: modeColor,
+                    size: sideIconSize,
+                  ),
+                ),
               ),
             ),
           ),
@@ -3428,11 +3428,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               showPlaybackQueue(context, playerService);
             },
             child: Padding(
-              padding: EdgeInsets.all(spacious ? 13 : 11),
-              child: Icon(
-                CupertinoIcons.list_bullet,
-                color: AppColors.mutedText(context),
-                size: spacious ? 24 : 22,
+              padding: sidePadding,
+              child: SizedBox.square(
+                dimension: sideSlotSize,
+                child: KoyzeIcon(
+                  kPlayQueueIcon,
+                  color: AppColors.mutedText(context),
+                  size: sideIconSize,
+                ),
               ),
             ),
           ),
@@ -3589,7 +3592,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
               child: Row(
                 children: [
-                  Icon(
+                  KoyzeIcon(
                     CupertinoIcons.speedometer,
                     color: AppColors.accentOf(context),
                     size: 20,
@@ -3645,7 +3648,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
                   child: Row(
                     children: [
-                      Icon(
+                      KoyzeIcon(
                         CupertinoIcons.music_note,
                         color: AppColors.accentOf(context),
                         size: 20,
@@ -3788,7 +3791,7 @@ class _SpeedTile extends StatelessWidget {
         ),
       ),
       trailing: selected
-          ? Icon(CupertinoIcons.checkmark, color: AppColors.accentOf(context))
+          ? KoyzeIcon(CupertinoIcons.checkmark, color: AppColors.accentOf(context))
           : null,
     );
   }
@@ -3946,7 +3949,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                     color: accent,
                     alphaScale: 0.55,
                     shareBackdrop: false,
-                    child: Icon(
+                    child: KoyzeIcon(
                       CupertinoIcons.forward_end_fill,
                       size: 26,
                       color: accent,
@@ -4169,7 +4172,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                               width: 28,
                               child: Center(
                                 child: isPlaying
-                                    ? Icon(
+                                    ? KoyzeIcon(
                                         CupertinoIcons.play_fill,
                                         color: accentText,
                                         size: 20,
@@ -4354,9 +4357,10 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
           ? FxIconButton(
               tooltip: s.queueEditTitle,
               onPressed: _startEditing,
-              icon: Icon(
+              icon: KoyzeIcon(
                 CupertinoIcons.pencil,
-                size: 19,
+                size: 20,
+                fontWeight: FontWeight.w700,
                 color: AppColors.secondaryText(context),
               ),
             )
@@ -4405,7 +4409,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
           if (_editItems.isEmpty)
             Expanded(
               child: EmptyWidget(
-                icon: CupertinoIcons.list_bullet,
+                icon: kPlayQueueIcon,
                 message: s.queueEmpty,
               ),
             )
@@ -4433,7 +4437,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                             width: 44,
                             height: 48,
                             child: Center(
-                              child: Icon(
+                              child: KoyzeIcon(
                                 CupertinoIcons.line_horizontal_3,
                                 color: muted,
                                 size: 22,
@@ -4480,7 +4484,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                                 HapticFeedback.selectionClick();
                                 _playNextFromEdit(index);
                               },
-                              icon: Icon(
+                              icon: KoyzeIcon(
                                 CupertinoIcons.forward_end_fill,
                                 color: muted,
                                 size: 22,
@@ -4493,7 +4497,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                                   HapticFeedback.selectionClick();
                                   _removeEditItem(index);
                                 },
-                                icon: Icon(
+                                icon: KoyzeIcon(
                                   CupertinoIcons.minus_circle,
                                   color: AppColors.error.withValues(alpha: 0.85),
                                   size: 20,
@@ -4535,7 +4539,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
             Expanded(
               child: EmptyWidget(
                 icon: fallbackReason == null
-                    ? CupertinoIcons.list_bullet
+                    ? kPlayQueueIcon
                     : CupertinoIcons.exclamationmark_circle,
                 iconColor: fallbackReason == null ? null : AppColors.error,
                 message: fallbackReason == null
@@ -4608,7 +4612,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                                       width: 28,
                                       child: Center(
                                         child: isPlaying
-                                            ? Icon(
+                                            ? KoyzeIcon(
                                                 CupertinoIcons.play_fill,
                                                 color: accentText,
                                                 size: 20,
@@ -4993,7 +4997,7 @@ class _StudioInlineQueue extends ConsumerWidget {
                         width: 28,
                         child: Center(
                           child: isCurrent
-                              ? Icon(
+                              ? KoyzeIcon(
                                   CupertinoIcons.waveform,
                                   size: 18,
                                   color: accentText,

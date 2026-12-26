@@ -22,6 +22,7 @@ import '../presentation/lyric_effects.dart';
 import '../presentation/lyric_font_provider.dart';
 import 'lyric_preview.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 歌词显示设置页。
 ///
 /// 从底部弹窗改成整页：这一页现在有模糊、字号、偏移、字体、附加行好几组，
@@ -231,7 +232,7 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      KoyzeIcon(
                         CupertinoIcons.refresh_circled,
                         size: 16,
                         color: AppColors.secondaryText(context),
@@ -620,7 +621,7 @@ class _FontTile extends StatelessWidget {
                           color: accent,
                         ),
                       )
-                    : Icon(
+                    : KoyzeIcon(
                         CupertinoIcons.textformat,
                         size: 19,
                         color: fontName == null

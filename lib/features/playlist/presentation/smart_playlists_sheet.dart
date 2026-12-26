@@ -17,6 +17,7 @@ import '../../stats/presentation/play_history_provider.dart';
 import 'playlist_playback.dart';
 import 'playlist_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 Future<void> showSmartPlaylistsSheet(BuildContext context) async {
   final openRecent = await showKoyzeSheet<bool>(
     context: context,
@@ -74,7 +75,7 @@ class SmartPlaylistActions extends ConsumerWidget {
           onTap: onOpenRecent,
           trailing: FxIconButton(
             tooltip: s.playAll,
-            icon: const Icon(CupertinoIcons.play_circle_fill, size: 28),
+            icon: const KoyzeIcon(CupertinoIcons.play_circle_fill, size: 28),
             color: AppColors.accentOf(context),
             onPressed: recent == null || recent.songCount == 0
                 ? null
@@ -148,7 +149,7 @@ class _LibraryRules extends ConsumerWidget {
                 : s.smartEmpty,
             trailing: SizedBox.square(
               dimension: 48,
-              child: Icon(
+              child: KoyzeIcon(
                 CupertinoIcons.play_circle_fill,
                 size: 28,
                 color: enabled

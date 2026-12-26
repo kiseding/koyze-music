@@ -11,6 +11,7 @@ import '../../../core/widgets/koyze_menu.dart';
 import '../../../core/widgets/platform_icon.dart';
 import 'search_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 标题栏里的音源下拉。
 ///
 /// 搜索页原来的做法是把所有来源铺成一条可横滑的胶囊，占掉标题栏下面
@@ -164,7 +165,7 @@ class _SearchSourceSelectButtonState extends State<SearchSourceSelectButton> {
                 turns: _open ? 0.5 : 0,
                 duration: motionDuration(context, MotionDuration.micro),
                 curve: MotionCurve.easeOutQuart,
-                child: Icon(
+                child: KoyzeIcon(
                   CupertinoIcons.chevron_down,
                   size: 18,
                   color: AppColors.secondaryText(context),
@@ -209,7 +210,7 @@ class _SearchSourceIcon extends StatelessWidget {
     return SizedBox.square(
       dimension: size,
       child: Center(
-        child: Icon(icon, size: size * 0.94, color: color),
+        child: KoyzeIcon(icon, size: size * 0.94, color: color),
       ),
     );
   }
@@ -245,7 +246,7 @@ class SearchGoButton extends StatelessWidget {
           width: size,
           height: size,
           child: Center(
-            child: Icon(
+            child: KoyzeIcon(
               CupertinoIcons.search,
               size: 21,
               color: enabled

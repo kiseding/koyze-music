@@ -10,6 +10,7 @@ import '../theme/app_tokens.dart';
 import 'artwork_image.dart';
 import 'song_artwork.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 安全读取当前歌曲是否正在播放。
 ///
 /// 播放器的 `audioHandler` 是启动后才初始化的 `late` 全局量；在极早期或
@@ -531,7 +532,7 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
       width: 28,
       child: Center(
         child: effectivePlaying
-            ? Icon(CupertinoIcons.waveform, size: 18, color: accentText)
+            ? KoyzeIcon(CupertinoIcons.waveform, size: 18, color: accentText)
             : FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -592,7 +593,7 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
                     ColoredBox(
                       color: CupertinoColors.black.withValues(alpha: 0.44),
                       child: const Center(
-                        child: Icon(
+                        child: KoyzeIcon(
                           CupertinoIcons.waveform,
                           size: 19,
                           color: CupertinoColors.white,
@@ -630,7 +631,7 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: Icon(
+                child: KoyzeIcon(
                   CupertinoIcons.play_fill,
                   size: 16,
                   color: AppColors.onAccentOf(context),

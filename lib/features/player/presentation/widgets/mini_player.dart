@@ -229,6 +229,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
           key: ValueKey(currentMusic.identityKey),
           song: currentMusic,
           iconSize: 22,
+          inactiveColor: titleColor,
         );
       }
       final (icon, label, action) = switch (button) {
@@ -242,7 +243,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
           s.next,
           playerService.next,
         ),
-        MiniControl.queue => (CupertinoIcons.list_bullet, s.queue, openQueue),
+        MiniControl.queue => (kPlayQueueIcon, s.queue, openQueue),
         MiniControl.mode => (
           playModeIcon(ref.watch(playModeProvider)),
           s.playMode,

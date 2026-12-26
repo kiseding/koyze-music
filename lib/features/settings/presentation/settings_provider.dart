@@ -5,6 +5,7 @@ import '../../../core/storage/cache_maintenance_service.dart';
 import '../../../core/page_transition_style.dart';
 import '../../../core/theme/app_theme_mode.dart';
 import '../../../core/widgets/compact_high_resolution_scale.dart';
+import '../../download/domain/download_file_naming.dart';
 import '../../player/domain/player_spectrum_settings.dart';
 import '../../player/domain/mini_player_settings.dart';
 
@@ -13,6 +14,8 @@ import 'settings_notifiers.dart';
 export '../../../core/page_transition_style.dart' show PageTransitionStyle;
 export '../../../core/widgets/compact_high_resolution_scale.dart'
     show LandscapeUiScale, landscapeUiScaleFromStorage;
+export '../../download/domain/download_file_naming.dart'
+    show DownloadFileNamingRule;
 export 'settings_notifiers.dart';
 export '../../player/domain/mini_player_settings.dart';
 
@@ -73,6 +76,12 @@ final downloadQualityProvider =
 final wifiOnlyDownloadProvider =
     NotifierProvider<WifiOnlyDownloadNotifier, bool>(
       WifiOnlyDownloadNotifier.new,
+    );
+
+/// 下载歌曲的文件命名规则。
+final downloadFileNamingProvider =
+    NotifierProvider<DownloadFileNamingNotifier, DownloadFileNamingRule>(
+      DownloadFileNamingNotifier.new,
     );
 
 /// 下载目录。null 表示跟随平台默认目录。

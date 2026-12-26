@@ -20,6 +20,7 @@ import '../data/play_history_store.dart';
 import 'listening_report_poster.dart';
 import 'play_history_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
 
@@ -70,7 +71,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           if (store.entries.isNotEmpty)
             FxIconButton(
               tooltip: S.of(context).statsPosterGenerate,
-              icon: Icon(
+              icon: KoyzeIcon(
                 CupertinoIcons.photo,
                 color: AppColors.secondaryText(context),
               ),
@@ -221,7 +222,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   color: accent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: Icon(
+                child: KoyzeIcon(
                   CupertinoIcons.headphones,
                   color: accentText,
                   size: 21,

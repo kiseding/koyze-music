@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -309,15 +306,27 @@ abstract class AppLocalizations {
   String get pageTransitionSlidePushDesc;
 
   /// No description provided for @pageTransitionCardStack.
+  ///
+  /// In en, this message translates to:
+  /// **'Card stack'**
   String get pageTransitionCardStack;
 
   /// No description provided for @pageTransitionCardStackDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Deal the page in with a slight tilt while the card underneath sits back'**
   String get pageTransitionCardStackDesc;
 
   /// No description provided for @pageTransitionIsland.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic Island'**
   String get pageTransitionIsland;
 
   /// No description provided for @pageTransitionIslandDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Grow the page from the top pill and shrink back into it'**
   String get pageTransitionIslandDesc;
 
   /// No description provided for @miniPlayer.
@@ -5951,7 +5960,7 @@ abstract class AppLocalizations {
   /// No description provided for @smartPlaylistsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Built from rules, nothing to maintain'**
+  /// **'Built from rules'**
   String get smartPlaylistsSubtitle;
 
   /// No description provided for @smartRecentlyAdded.
@@ -7693,6 +7702,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit this endpoint'**
   String get platformApiEditOpenCall;
+
+  /// No description provided for @downloadFileNaming.
+  ///
+  /// In en, this message translates to:
+  /// **'File naming'**
+  String get downloadFileNaming;
+
+  /// No description provided for @downloadFileNamingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'File naming rule'**
+  String get downloadFileNamingTitle;
+
+  /// No description provided for @downloadFileNamingSingerSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist - Title'**
+  String get downloadFileNamingSingerSong;
+
+  /// No description provided for @downloadFileNamingSongSinger.
+  ///
+  /// In en, this message translates to:
+  /// **'Title - Artist'**
+  String get downloadFileNamingSongSinger;
+
+  /// No description provided for @downloadFileNamingSongOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Title only'**
+  String get downloadFileNamingSongOnly;
+
+  /// No description provided for @downloadFileNamingSingerAlbumSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist - Album - Title'**
+  String get downloadFileNamingSingerAlbumSong;
+
+  /// No description provided for @downloadFileNamingSampleSingerSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: Coldplay - Yellow.flac'**
+  String get downloadFileNamingSampleSingerSong;
+
+  /// No description provided for @downloadFileNamingSampleSongSinger.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: Yellow - Coldplay.flac'**
+  String get downloadFileNamingSampleSongSinger;
+
+  /// No description provided for @downloadFileNamingSampleSongOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: Yellow.flac'**
+  String get downloadFileNamingSampleSongOnly;
+
+  /// No description provided for @downloadFileNamingSampleSingerAlbumSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: Coldplay - Parachutes - Yellow.flac'**
+  String get downloadFileNamingSampleSingerAlbumSong;
 }
 
 class _AppLocalizationsDelegate

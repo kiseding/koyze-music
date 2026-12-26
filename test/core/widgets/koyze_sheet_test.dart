@@ -4,6 +4,7 @@ import 'package:koyze/core/theme/app_tokens.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
 import 'package:koyze/core/widgets/koyze_sheet.dart';
 
+import '../../test_helpers/icon_finder.dart';
 /// 弹层不应该贴边：贴边的面板看起来像一次页面跳转，而不是浮在当前页上。
 /// 这里直接量面板的屏幕矩形，避免以后有人调 constraints 时又把它铺满。
 Future<Rect> _openSheetAndMeasure(
@@ -295,7 +296,7 @@ void main() {
     final actionRect = tester.getRect(
       find.byKey(const ValueKey('title-action')),
     );
-    final closeRect = tester.getRect(find.byIcon(CupertinoIcons.xmark));
+    final closeRect = tester.getRect(findKoyzeIcon(CupertinoIcons.xmark));
 
     expect(actionRect.left - titleRect.right, lessThan(20));
     expect(closeRect.left, greaterThan(actionRect.right));

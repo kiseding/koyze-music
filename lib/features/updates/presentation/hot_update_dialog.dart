@@ -15,6 +15,7 @@ import '../domain/update_service.dart';
 import 'hot_update_provider.dart';
 import 'release_notes.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 enum PatchRestart { started, busy, failed }
 
 final patchHostProvider = Provider<PatchHost>((ref) => PatchHost.current);
@@ -160,7 +161,7 @@ class _HotUpdateDialogState extends ConsumerState<HotUpdateDialog> {
                           ),
                         ),
                       ),
-                      Icon(
+                      KoyzeIcon(
                         _notesExpanded
                             ? CupertinoIcons.chevron_up
                             : CupertinoIcons.chevron_down,

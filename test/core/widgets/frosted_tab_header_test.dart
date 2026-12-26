@@ -9,6 +9,7 @@ import 'package:koyze/core/widgets/gradient_bar_backgrounds.dart';
 import 'package:koyze/core/widgets/origo_chrome.dart';
 import 'package:koyze/core/widgets/root_tab_bar.dart';
 
+import '../../test_helpers/icon_finder.dart';
 /// 根壳层的 tab 标题栏必须真的采样背后。
 ///
 /// 它以前只铺一条纯色渐变：`surface` 乘上不透明度之后确实会变淡，但背后
@@ -314,7 +315,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('导入'), findsOneWidget);
-      expect(find.byIcon(CupertinoIcons.text_badge_plus), findsOneWidget);
+      expect(findKoyzeIcon(CupertinoIcons.text_badge_plus), findsOneWidget);
       expect(
         tester.getSize(find.byType(FrostedHeaderButton)).height,
         kRootTabBarHeight,

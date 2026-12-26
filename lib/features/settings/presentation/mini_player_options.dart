@@ -8,6 +8,7 @@ import '../../../l10n/app_strings.dart';
 import 'settings_entry.dart';
 import 'settings_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 String _subtitleLabel(S s, MiniSubtitle mode) => switch (mode) {
   MiniSubtitle.artist => s.songInfoArtist,
   MiniSubtitle.lyrics => s.miniLiveLyrics,
@@ -92,7 +93,7 @@ List<SettingsEntry> miniPlayerOptions(
               ),
             ),
           ),
-          Icon(
+          KoyzeIcon(
             CupertinoIcons.chevron_right,
             size: 20,
             color: AppColors.mutedText(context),
@@ -124,7 +125,7 @@ List<SettingsEntry> miniPlayerOptions(
                     ),
                   ),
                   trailing: settings.subtitle == mode
-                      ? Icon(
+                      ? KoyzeIcon(
                           CupertinoIcons.checkmark,
                           color: AppColors.accentOf(sheet),
                         )
@@ -257,7 +258,7 @@ class _ControlPickerState extends State<_ControlPicker> {
                   index: index,
                   child: const SizedBox.square(
                     dimension: 44,
-                    child: Icon(CupertinoIcons.line_horizontal_3),
+                    child: KoyzeIcon(CupertinoIcons.line_horizontal_3),
                   ),
                 ),
               );

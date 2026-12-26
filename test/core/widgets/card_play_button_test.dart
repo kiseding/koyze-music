@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/card_play_button.dart';
+import 'package:koyze/core/widgets/koyze_icon.dart';
 
 void main() {
   testWidgets('tap immediately triggers play and visible feedback', (
@@ -75,6 +77,29 @@ void main() {
           )
           .opacity,
       0,
+    );
+  });
+
+  testWidgets('SF Symbols play_fill 不再叠加额外右移，严格居中于圆按钮内', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const CupertinoApp(
+        home: Center(
+          child: CardPlayButton(
+            size: 42,
+            color: CupertinoColors.label,
+            backgroundColor: CupertinoColors.systemFill,
+            onPressed: null,
+            icon: KoyzeIcon(CupertinoIcons.play_fill, size: 24),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      tester.getCenter(find.byType(SFIcon)).dx,
+      closeTo(tester.getCenter(find.byType(CardPlayButton)).dx, 0.01),
     );
   });
 }

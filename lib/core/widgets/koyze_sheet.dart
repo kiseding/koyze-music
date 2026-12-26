@@ -9,6 +9,7 @@ import 'artwork_image.dart';
 import 'cupertino_kit.dart';
 import 'sheet_scroll_behavior.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 统一的底部弹窗：从底部进入 + 轻微淡入/上浮 + scrim 平滑出现。
 /// 所有 showModalBottomSheet 调用点统一替换，保证 Modal Motion 一致。
 ///
@@ -247,7 +248,7 @@ class KoyzeSheetAction extends StatelessWidget {
                     ),
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Icon(icon, size: 18, color: accent),
+                  child: KoyzeIcon(icon, size: 18, color: accent),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -425,7 +426,7 @@ class KoyzeSheetClose extends StatelessWidget {
             width: 0.8,
           ),
         ),
-        child: Icon(CupertinoIcons.xmark, size: 19, color: error),
+        child: KoyzeIcon(CupertinoIcons.xmark, size: 19, color: error),
       ),
     );
     if (tooltip == null) return button;
@@ -498,13 +499,13 @@ class KoyzeSheetHeader extends StatelessWidget {
                           cacheWidth: 120,
                           fit: BoxFit.cover,
                           deferDuringEntrance: false,
-                          errorBuilder: (_, _, _) => Icon(
+                          errorBuilder: (_, _, _) => KoyzeIcon(
                             icon ?? CupertinoIcons.music_note,
                             size: 19,
                             color: primary,
                           ),
                         )
-                      : Icon(
+                      : KoyzeIcon(
                           icon ?? CupertinoIcons.music_note,
                           size: 19,
                           color: primary,

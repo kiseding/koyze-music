@@ -34,6 +34,21 @@ void main() {
     }
   }
 
+  Future<void> waitForPreload(LxAudioHandler handler) async {
+    for (var i = 0; i < 40; i++) {
+      await pumpEventQueue();
+      final idx = handler.debugPreparedShuffleNextIndex;
+      if (idx != null &&
+          idx >= 0 &&
+          idx < handler.queueItems.length &&
+          (handler.queueItems[idx].extras?['url']?.toString().isNotEmpty ??
+              false)) {
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+  }
+
   test('shuffle preloads upcoming random tracks and skipToNext reuses them', () async {
     final player = _StubShuffleAudioPlayer();
     final handler = LxAudioHandler(player: player);
@@ -59,7 +74,7 @@ void main() {
     ];
     await handler.setPlaylist(tracks);
     await handler.setShuffleMode(AudioServiceShuffleMode.all);
-    await pumpEventQueue();
+    await waitForPreload(handler);
 
     final firstPrepared = handler.debugPreparedShuffleNextIndex;
     expect(firstPrepared, isNotNull);
@@ -75,7 +90,7 @@ void main() {
     // extra foreground URL resolution.
     foregroundResolvedIds.clear();
     await handler.skipToNext();
-    await pumpEventQueue();
+    await waitForPreload(handler);
 
     expect(handler.mediaItem.value?.id, firstId);
     expect(foregroundResolvedIds, isEmpty);
@@ -113,7 +128,7 @@ void main() {
     ];
     await handler.setPlaylist(tracks);
     await handler.setShuffleMode(AudioServiceShuffleMode.all);
-    await pumpEventQueue();
+    await waitForPreload(handler);
 
     final prepared = handler.debugPreparedShuffleNextIndex;
     expect(prepared, isNotNull);
@@ -152,10 +167,16 @@ void main() {
     ];
     await handler.setPlaylist(tracks);
     await handler.setShuffleMode(AudioServiceShuffleMode.all);
-    await pumpEventQueue();
+    await waitForPreload(handler);
 
     handler.prioritizeNext(handler.queueItems[1]);
-    await pumpEventQueue();
+    for (var i = 0; i < 40; i++) {
+      await pumpEventQueue();
+      if (handler.queueItems[1].extras?['url'] == 'file:///tmp/cache/1.mp3') {
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
 
     expect(preloadedIds, contains('1'));
     expect(handler.queueItems[1].extras?['url'], 'file:///tmp/cache/1.mp3');
@@ -182,7 +203,7 @@ void main() {
     ];
     await handler.setPlaylist(tracks);
     await handler.setShuffleMode(AudioServiceShuffleMode.all);
-    await pumpEventQueue();
+    await waitForPreload(handler);
 
     final preparedIndex = handler.debugPreparedShuffleNextIndex!;
     final preparedId = handler.queueItems[preparedIndex].id;

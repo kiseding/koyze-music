@@ -9,6 +9,7 @@ import '../../../settings/presentation/settings_provider.dart';
 import 'player_cover_frame.dart';
 import 'player_cover_image.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 String coverStyleLabel(S s, PlayerCoverStyle style) => switch (style) {
   PlayerCoverStyle.floating => s.playerCoverFloating,
   PlayerCoverStyle.cdCase => s.playerCoverCdCase,
@@ -39,7 +40,7 @@ class _CoverStyleSheet extends ConsumerWidget {
           colors: [Color(0xFFEDB18C), Color(0xFF98668F), Color(0xFF364D78)],
         ),
       ),
-      child: Icon(CupertinoIcons.music_note, color: CupertinoColors.white, size: 28),
+      child: KoyzeIcon(CupertinoIcons.music_note, color: CupertinoColors.white, size: 28),
     );
     final artwork = url == null || url.isEmpty
         ? fallback
@@ -161,7 +162,7 @@ class _CoverOption extends StatelessWidget {
                 PositionedDirectional(
                   top: 5,
                   end: 5,
-                  child: Icon(
+                  child: KoyzeIcon(
                     CupertinoIcons.checkmark_circle_fill,
                     color: accent,
                     size: 18,

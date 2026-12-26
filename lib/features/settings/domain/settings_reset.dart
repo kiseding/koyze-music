@@ -48,6 +48,7 @@ const List<String> kResettablePreferenceKeys = <String>[
   // 下载
   'download_quality',
   'wifi_only_download',
+  'download_file_naming_rule',
   'download_directory',
   // 歌词
   'lyric_offset_ms',

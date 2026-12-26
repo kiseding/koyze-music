@@ -7,6 +7,7 @@ import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../l10n/app_strings.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class AdminUsersSheet extends StatefulWidget {
   const AdminUsersSheet({
     super.key,
@@ -155,7 +156,7 @@ class _AdminUsersSheetState extends State<AdminUsersSheet> {
                         height: 36,
                       ),
                       tooltip: s.newUser,
-                      icon: Icon(CupertinoIcons.add, color: accent, size: 20),
+                      icon: KoyzeIcon(CupertinoIcons.add, color: accent, size: 20),
                       onPressed: _create,
                     ),
                   ),
@@ -199,7 +200,7 @@ class _AdminUsersSheetState extends State<AdminUsersSheet> {
                         ? null
                         : FxIconButton(
                             tooltip: s.deleteUser(name),
-                            icon: const Icon(
+                            icon: const KoyzeIcon(
                               CupertinoIcons.trash,
                               size: 20,
                             ),

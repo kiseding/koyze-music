@@ -3214,7 +3214,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartPlaylists => '智能歌单';
 
   @override
-  String get smartPlaylistsSubtitle => '按规则自动整理，无需维护';
+  String get smartPlaylistsSubtitle => '按规则自动整理';
 
   @override
   String get smartRecentlyAdded => '最近添加';
@@ -4177,4 +4177,35 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get platformApiEditOpenCall => '编辑这个接口';
+
+  @override
+  String get downloadFileNaming => '文件命名规则';
+
+  @override
+  String get downloadFileNamingTitle => '选择文件命名规则';
+
+  @override
+  String get downloadFileNamingSingerSong => '歌手 - 歌曲名';
+
+  @override
+  String get downloadFileNamingSongSinger => '歌曲名 - 歌手';
+
+  @override
+  String get downloadFileNamingSongOnly => '仅歌曲名';
+
+  @override
+  String get downloadFileNamingSingerAlbumSong => '歌手 - 专辑 - 歌曲名';
+
+  @override
+  String get downloadFileNamingSampleSingerSong => '示例：周杰伦 - 晴天.flac';
+
+  @override
+  String get downloadFileNamingSampleSongSinger => '示例：晴天 - 周杰伦.flac';
+
+  @override
+  String get downloadFileNamingSampleSongOnly => '示例：晴天.flac';
+
+  @override
+  String get downloadFileNamingSampleSingerAlbumSong =>
+      '示例：周杰伦 - 叶惠美 - 晴天.flac';
 }

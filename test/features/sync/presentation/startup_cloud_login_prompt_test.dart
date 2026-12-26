@@ -108,57 +108,59 @@ void main() {
     'startup login prompt switches protocol and logs in inside CupertinoApp.router builder on iOS',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      try {
+        final api = _FakeCloudApiClient();
+        var readyCalls = 0;
 
-      final api = _FakeCloudApiClient();
-      var readyCalls = 0;
+        await tester.pumpWidget(
+          _buildRouterApp(api: api, onReady: () => readyCalls++),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        _buildRouterApp(api: api, onReady: () => readyCalls++),
-      );
-      await tester.pumpAndSettle();
+        // Login screen should be visible on fresh launch.
+        expect(find.text('MAIN_HOME_SCREEN'), findsNothing);
+        expect(find.byType(KoyzePopupMenuButton<String>), findsOneWidget);
 
-      // Login screen should be visible on fresh launch.
-      expect(find.text('MAIN_HOME_SCREEN'), findsNothing);
-      expect(find.byType(KoyzePopupMenuButton<String>), findsOneWidget);
+        // Tap protocol switcher and switch from https:// to http://.
+        await tester.tap(find.byType(KoyzePopupMenuButton<String>));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('http://').last);
+        await tester.pumpAndSettle();
+        expect(find.text('http://'), findsOneWidget);
 
-      // Tap protocol switcher and switch from https:// to http://.
-      await tester.tap(find.byType(KoyzePopupMenuButton<String>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('http://').last);
-      await tester.pumpAndSettle();
-      expect(find.text('http://'), findsOneWidget);
+        // Tap and enter text into all three fields (server, username, password).
+        final fields = find.byType(CupertinoTextField);
+        expect(fields, findsNWidgets(3));
 
-      // Tap and enter text into all three fields (server, username, password).
-      final fields = find.byType(CupertinoTextField);
-      expect(fields, findsNWidgets(3));
+        await tester.tap(fields.at(0));
+        await tester.pump();
+        await tester.enterText(fields.at(0), '192.168.1.10:8787');
+        await tester.pump();
 
-      await tester.tap(fields.at(0));
-      await tester.pump();
-      await tester.enterText(fields.at(0), '192.168.1.10:8787');
-      await tester.pump();
+        await tester.tap(fields.at(1));
+        await tester.pump();
+        await tester.enterText(fields.at(1), 'alice');
+        await tester.pump();
 
-      await tester.tap(fields.at(1));
-      await tester.pump();
-      await tester.enterText(fields.at(1), 'alice');
-      await tester.pump();
+        await tester.tap(fields.at(2));
+        await tester.pump();
+        await tester.enterText(fields.at(2), 'secret123');
+        await tester.pump();
 
-      await tester.tap(fields.at(2));
-      await tester.pump();
-      await tester.enterText(fields.at(2), 'secret123');
-      await tester.pump();
+        // Tap "登录并开始同步".
+        await tester.tap(find.text('登录并开始同步'));
+        await tester.pumpAndSettle();
 
-      // Tap "登录并开始同步".
-      await tester.tap(find.text('登录并开始同步'));
-      await tester.pumpAndSettle();
+        expect(api.setBaseUrlCalls, ['http://192.168.1.10:8787']);
+        expect(api.loginCalls, [('alice', 'secret123')]);
+        expect(readyCalls, 1);
+        expect(find.text('MAIN_HOME_SCREEN'), findsOneWidget);
 
-      expect(api.setBaseUrlCalls, ['http://192.168.1.10:8787']);
-      expect(api.loginCalls, [('alice', 'secret123')]);
-      expect(readyCalls, 1);
-      expect(find.text('MAIN_HOME_SCREEN'), findsOneWidget);
-
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool(startupCloudLoginPromptSeenKey), isTrue);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool(startupCloudLoginPromptSeenKey), isTrue);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     },
   );
 
@@ -166,49 +168,7 @@ void main() {
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-
-    final api = _FakeCloudApiClient();
-    var readyCalls = 0;
-
-    await tester.pumpWidget(
-      _buildRouterApp(api: api, onReady: () => readyCalls++),
-    );
-    await tester.pumpAndSettle();
-
-    final fields = find.byType(CupertinoTextField);
-    expect(fields, findsNWidgets(3));
-
-    await tester.tap(fields.at(0));
-    await tester.pump();
-    await tester.enterText(fields.at(0), 'sync.example.com');
-    await tester.pump();
-
-    await tester.tap(fields.at(1));
-    await tester.pump();
-    await tester.enterText(fields.at(1), 'bob');
-    await tester.pump();
-
-    await tester.tap(fields.at(2));
-    await tester.pump();
-    await tester.enterText(fields.at(2), 'pass456');
-    await tester.pump();
-
-    await tester.tap(find.text('登录并开始同步'));
-    await tester.pumpAndSettle();
-
-    expect(api.setBaseUrlCalls, ['https://sync.example.com']);
-    expect(api.loginCalls, [('bob', 'pass456')]);
-    expect(readyCalls, 1);
-    expect(find.text('MAIN_HOME_SCREEN'), findsOneWidget);
-  });
-
-  testWidgets(
-    'switching protocol after typing host updates submitted URL on iOS',
-    (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-
+    try {
       final api = _FakeCloudApiClient();
       var readyCalls = 0;
 
@@ -218,35 +178,81 @@ void main() {
       await tester.pumpAndSettle();
 
       final fields = find.byType(CupertinoTextField);
+      expect(fields, findsNWidgets(3));
+
       await tester.tap(fields.at(0));
       await tester.pump();
-      await tester.enterText(fields.at(0), '192.168.1.20:8787');
+      await tester.enterText(fields.at(0), 'sync.example.com');
       await tester.pump();
-
-      // Switch from https:// to http:// while the server field already has focus.
-      await tester.tap(find.byType(KoyzePopupMenuButton<String>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('http://').last);
-      await tester.pumpAndSettle();
 
       await tester.tap(fields.at(1));
       await tester.pump();
-      await tester.enterText(fields.at(1), 'carol');
+      await tester.enterText(fields.at(1), 'bob');
       await tester.pump();
 
       await tester.tap(fields.at(2));
       await tester.pump();
-      await tester.enterText(fields.at(2), 'pw789');
+      await tester.enterText(fields.at(2), 'pass456');
       await tester.pump();
 
       await tester.tap(find.text('登录并开始同步'));
       await tester.pumpAndSettle();
 
-      expect(find.text('请填写服务器、用户名和密码'), findsNothing);
-      expect(api.setBaseUrlCalls, ['http://192.168.1.20:8787']);
-      expect(api.loginCalls, [('carol', 'pw789')]);
+      expect(api.setBaseUrlCalls, ['https://sync.example.com']);
+      expect(api.loginCalls, [('bob', 'pass456')]);
       expect(readyCalls, 1);
       expect(find.text('MAIN_HOME_SCREEN'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets(
+    'switching protocol after typing host updates submitted URL on iOS',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        final api = _FakeCloudApiClient();
+        var readyCalls = 0;
+
+        await tester.pumpWidget(
+          _buildRouterApp(api: api, onReady: () => readyCalls++),
+        );
+        await tester.pumpAndSettle();
+
+        final fields = find.byType(CupertinoTextField);
+        await tester.tap(fields.at(0));
+        await tester.pump();
+        await tester.enterText(fields.at(0), '192.168.1.20:8787');
+        await tester.pump();
+
+        // Switch from https:// to http:// while the server field already has focus.
+        await tester.tap(find.byType(KoyzePopupMenuButton<String>));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('http://').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(fields.at(1));
+        await tester.pump();
+        await tester.enterText(fields.at(1), 'carol');
+        await tester.pump();
+
+        await tester.tap(fields.at(2));
+        await tester.pump();
+        await tester.enterText(fields.at(2), 'pw789');
+        await tester.pump();
+
+        await tester.tap(find.text('登录并开始同步'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('请填写服务器、用户名和密码'), findsNothing);
+        expect(api.setBaseUrlCalls, ['http://192.168.1.20:8787']);
+        expect(api.loginCalls, [('carol', 'pw789')]);
+        expect(readyCalls, 1);
+        expect(find.text('MAIN_HOME_SCREEN'), findsOneWidget);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     },
   );
 

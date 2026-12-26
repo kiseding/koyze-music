@@ -3328,7 +3328,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartPlaylists => 'Smart playlists';
 
   @override
-  String get smartPlaylistsSubtitle => 'Built from rules, nothing to maintain';
+  String get smartPlaylistsSubtitle => 'Built from rules';
 
   @override
   String get smartRecentlyAdded => 'Recently added';
@@ -4336,4 +4336,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get platformApiEditOpenCall => 'Edit this endpoint';
+
+  @override
+  String get downloadFileNaming => 'File naming';
+
+  @override
+  String get downloadFileNamingTitle => 'File naming rule';
+
+  @override
+  String get downloadFileNamingSingerSong => 'Artist - Title';
+
+  @override
+  String get downloadFileNamingSongSinger => 'Title - Artist';
+
+  @override
+  String get downloadFileNamingSongOnly => 'Title only';
+
+  @override
+  String get downloadFileNamingSingerAlbumSong => 'Artist - Album - Title';
+
+  @override
+  String get downloadFileNamingSampleSingerSong =>
+      'Example: Coldplay - Yellow.flac';
+
+  @override
+  String get downloadFileNamingSampleSongSinger =>
+      'Example: Yellow - Coldplay.flac';
+
+  @override
+  String get downloadFileNamingSampleSongOnly => 'Example: Yellow.flac';
+
+  @override
+  String get downloadFileNamingSampleSingerAlbumSong =>
+      'Example: Coldplay - Parachutes - Yellow.flac';
 }

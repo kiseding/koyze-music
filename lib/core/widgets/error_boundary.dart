@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import '../theme/app_colors.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class ErrorBoundary extends StatefulWidget {
   final Widget child;
   final Widget Function(Object error, StackTrace? stack)? errorBuilder;
@@ -79,7 +80,7 @@ class _DefaultErrorWidget extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: AppColors.error.withAlpha(60)),
               ),
-              child: const Icon(CupertinoIcons.exclamationmark_circle, size: 34, color: AppColors.error),
+              child: const KoyzeIcon(CupertinoIcons.exclamationmark_circle, size: 34, color: AppColors.error),
             ),
             const SizedBox(height: 16),
             Text(

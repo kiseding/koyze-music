@@ -21,6 +21,7 @@ import '../domain/ai_schedule.dart';
 import 'ai_failure_text.dart';
 import 'ai_schedule_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// AI 定时任务列表。
 ///
 /// 一条任务就是「一句话 + 一个时间」：到点助手自己去执行那话，结果写回卡片
@@ -41,10 +42,9 @@ class AiSchedulesScreen extends ConsumerWidget {
         actions: [
           FxIconButton(
             tooltip: s.aiSchedulesNew,
-            icon: Icon(CupertinoIcons.add, color: onSurface),
+            icon: KoyzeIcon(CupertinoIcons.add, color: onSurface),
             onPressed: () => showAiScheduleEditor(context),
           ),
-          const SizedBox(width: 4),
         ],
       ),
       child: tasks.isEmpty
@@ -88,7 +88,7 @@ class AiSchedulesScreen extends ConsumerWidget {
                 color: accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: Icon(CupertinoIcons.alarm, size: 26, color: accent),
+              child: KoyzeIcon(CupertinoIcons.alarm, size: 26, color: accent),
             ),
             const SizedBox(height: 16),
             Text(
@@ -116,7 +116,7 @@ class AiSchedulesScreen extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(CupertinoIcons.add, size: 18),
+                  const KoyzeIcon(CupertinoIcons.add, size: 18),
                   const SizedBox(width: 6),
                   Text(s.aiSchedulesNew),
                 ],
@@ -244,7 +244,7 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
                           const SizedBox(height: 5),
                           Row(
                             children: [
-                              Icon(
+                              KoyzeIcon(
                                 task.lastOk == false
                                     ? CupertinoIcons.exclamationmark_circle
                                     : CupertinoIcons.clock,
@@ -289,7 +289,7 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  Icon(CupertinoIcons.clock_fill, size: 12, color: muted),
+                  KoyzeIcon(CupertinoIcons.clock_fill, size: 12, color: muted),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
@@ -328,13 +328,13 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
                       iconSize: 18,
                       color: accent,
                       onPressed: _runNow,
-                      icon: const Icon(CupertinoIcons.play_fill),
+                      icon: const KoyzeIcon(CupertinoIcons.play_fill),
                     ),
                   KoyzePopupMenuButton<String>(
                     tooltip: '',
                     iconSize: 18,
                     color: AppColors.dialogBg(context),
-                    icon: Icon(CupertinoIcons.ellipsis, color: muted),
+                    icon: KoyzeIcon(CupertinoIcons.ellipsis, color: muted),
                     onSelected: (value) async {
                       switch (value) {
                         case 'edit':
@@ -708,7 +708,7 @@ class _ScheduleEditorState extends ConsumerState<_ScheduleEditor> {
                         ),
                         child: Row(
                           children: [
-                            Icon(
+                            KoyzeIcon(
                               CupertinoIcons.clock_fill,
                               size: 18,
                               color: AppColors.accentOf(context),

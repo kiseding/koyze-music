@@ -23,6 +23,7 @@ import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/route_entrance_gate.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class DownloadScreen extends ConsumerStatefulWidget {
   const DownloadScreen({super.key});
 
@@ -77,7 +78,7 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
           actions: [
             KoyzePopupMenuButton<String>(
               tooltip: S.of(context).more,
-              icon: Icon(
+              icon: KoyzeIcon(
                 CupertinoIcons.ellipsis,
                 color: AppColors.secondaryText(context),
               ),
@@ -458,7 +459,7 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(
+                            KoyzeIcon(
                               CupertinoIcons.pause_fill,
                               size: 16,
                               color: AppColors.secondaryText(context),
@@ -674,7 +675,7 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
                       width: 0.6,
                     ),
                   ),
-                  child: Icon(
+                  child: KoyzeIcon(
                     CupertinoIcons.music_note,
                     color: CupertinoColors.white.withValues(alpha: 0.85),
                     size: 20,
@@ -785,7 +786,7 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
     final action = ref.read(downloadActionProvider);
     switch (task.status) {
       case DownloadStatus.completed:
-        return const Icon(CupertinoIcons.checkmark_circle_fill, color: AppColors.success, size: 18);
+        return const KoyzeIcon(CupertinoIcons.checkmark_circle_fill, color: AppColors.success, size: 18);
       case DownloadStatus.downloading:
         return SizedBox(
           width: 18,
@@ -799,7 +800,7 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
       case DownloadStatus.paused:
         return FxIconButton(
           tooltip: S.of(context).play,
-          icon: const Icon(
+          icon: const KoyzeIcon(
             CupertinoIcons.play_circle_fill,
             color: AppColors.success,
             size: 24,
@@ -809,7 +810,7 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         );
       case DownloadStatus.pending:
-        return Icon(
+        return KoyzeIcon(
           CupertinoIcons.circle,
           color: AppColors.mutedText(context),
           size: 18,

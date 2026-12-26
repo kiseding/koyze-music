@@ -34,7 +34,7 @@ Future<void> _openPicker(WidgetTester tester, {int pageCount = 20}) async {
       ),
     ),
   );
-  await tester.tap(find.byType(CupertinoButton).first);
+  await tester.tap(find.byType(CupertinoButton).at(1));
   await tester.pumpAndSettle();
 }
 
@@ -103,7 +103,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byType(CupertinoButton).first);
+    await tester.tap(find.byType(CupertinoButton).at(1));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('7'));

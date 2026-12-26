@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../cloud/presentation/cloud_provider.dart';
 import 'sync_server_field.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 const startupCloudLoginPromptSeenKey = 'startup_cloud_login_prompt_seen';
 
 /// 首次启动门控：未登录且从未跳过时，第一屏显示全屏登录页；
@@ -168,7 +169,7 @@ class _StartupCloudLoginPageState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
+                  KoyzeIcon(
                     CupertinoIcons.arrow_2_circlepath_circle,
                     color: accent,
                     size: 56,
@@ -283,7 +284,7 @@ class _StartupCloudLoginPageState
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
+                          KoyzeIcon(
                             _register
                                 ? CupertinoIcons.person_badge_plus
                                 : CupertinoIcons.square_arrow_right,
@@ -320,7 +321,7 @@ class _StartupCloudLoginPageState
                       mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
+                        KoyzeIcon(
                           CupertinoIcons.forward_end_fill,
                           size: 16,
                           color: AppColors.mutedText(context),

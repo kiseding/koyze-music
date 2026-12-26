@@ -23,6 +23,7 @@ import '../domain/ai_tools.dart';
 import 'ai_failure_text.dart';
 import 'ai_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 对话式助手：一句话说清楚要做什么，模型通过后台接口把操作做完。
 ///
 /// 页面只负责显示和输入，所有动作都发生在 [AiToolbox] 背后的服务层，
@@ -90,7 +91,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         actions: [
           FxIconButton(
             tooltip: s.aiAssistantNewChat,
-            icon: Icon(
+            icon: KoyzeIcon(
               CupertinoIcons.chat_bubble_text,
               color: onSurface.withValues(alpha: chat.isEmpty ? 0.32 : 1.0),
             ),
@@ -103,12 +104,12 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           ),
           FxIconButton(
             tooltip: s.aiSchedulesTitle,
-            icon: Icon(CupertinoIcons.clock_fill, color: onSurface),
+            icon: KoyzeIcon(CupertinoIcons.clock_fill, color: onSurface),
             onPressed: () => context.push('/ai-schedules'),
           ),
           FxIconButton(
             tooltip: s.aiSettingsTitle,
-            icon: Icon(CupertinoIcons.slider_horizontal_3, color: onSurface),
+            icon: KoyzeIcon(CupertinoIcons.slider_horizontal_3, color: onSurface),
             onPressed: () => context.push('/ai-settings'),
           ),
           const SizedBox(width: 4),
@@ -204,7 +205,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       ),
       child: Row(
         children: [
-          Icon(CupertinoIcons.info_circle, size: 17, color: accentText),
+          KoyzeIcon(CupertinoIcons.info_circle, size: 17, color: accentText),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -258,7 +259,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
           ),
           child: Row(
             children: [
-              Icon(
+              KoyzeIcon(
                 CupertinoIcons.arrow_up_right,
                 size: 14,
                 color: AppColors.mutedText(context),
@@ -286,7 +287,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: accent.withValues(alpha: 0.22)),
           ),
-          child: Icon(CupertinoIcons.sparkles, size: 28, color: accent),
+          child: KoyzeIcon(CupertinoIcons.sparkles, size: 28, color: accent),
         ),
       ),
       const SizedBox(height: 16),
@@ -452,7 +453,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
+                  KoyzeIcon(
                     CupertinoIcons.exclamationmark_circle,
                     size: 15,
                     color: errorColor,
@@ -513,7 +514,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(CupertinoIcons.alarm, size: 12, color: accentText),
+          KoyzeIcon(CupertinoIcons.alarm, size: 12, color: accentText),
           const SizedBox(width: 4),
           Text(
             s.aiSchedulePill(title),
@@ -546,7 +547,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(_categoryIcon(item.category), size: 12, color: color),
+          KoyzeIcon(_categoryIcon(item.category), size: 12, color: color),
           const SizedBox(width: 4),
           Text(
             '${_categoryLabel(s, item.category)} · '
@@ -673,7 +674,7 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                               : accent.withValues(alpha: 0.32),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(
+                        child: KoyzeIcon(
                           CupertinoIcons.arrow_up,
                           size: 20,
                           color: AppThemes.onAccentColor(accent),

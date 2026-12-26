@@ -15,6 +15,7 @@ import '../../../l10n/app_strings.dart';
 import '../../player/presentation/player_provider.dart';
 import 'lyric_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 生成一张歌词卡片并导出成 PNG。
 ///
 /// 没有引入 `share_plus`：多一个原生依赖就多一份打包风险，而「保存到相册 /
@@ -162,7 +163,7 @@ class _LyricCardDialogState extends State<_LyricCardDialog> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(CupertinoIcons.arrow_down_to_line, size: 18),
+                      const KoyzeIcon(CupertinoIcons.arrow_down_to_line, size: 18),
                       const SizedBox(width: 6),
                       Text(_saving ? s.savingNow : s.lyricShareSave),
                     ],
@@ -400,7 +401,7 @@ class _Artwork extends StatelessWidget {
           ],
         ),
       ),
-      child: Icon(
+      child: KoyzeIcon(
         CupertinoIcons.waveform,
         size: 20,
         color: CupertinoColors.white.withValues(alpha: 0.92),

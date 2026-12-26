@@ -9,6 +9,7 @@ import '../../../../core/widgets/pressable.dart';
 import '../../../../l10n/app_strings.dart';
 import '../../../settings/presentation/settings_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// Full-player volume control. Sits beside download and opens upward.
 class PlayerVolumeButton extends ConsumerStatefulWidget {
   const PlayerVolumeButton({super.key, this.horizontal = false});
@@ -164,24 +165,27 @@ class _PlayerVolumeButtonState extends ConsumerState<PlayerVolumeButton>
           scale: 0.9,
           onTap: () => _setOpen(!_open),
           child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: AnimatedSwitcher(
-              duration: motionDuration(context, MotionDuration.micro),
-              switchInCurve: MotionCurve.iosSpring,
-              switchOutCurve: MotionCurve.easeIn,
-              transitionBuilder: (child, animation) {
-                return ScaleTransition(
-                  scale: animation,
-                  child: FadeTransition(opacity: animation, child: child),
-                );
-              },
-              child: Icon(
-                icon,
-                key: ValueKey<IconData>(icon),
-                color: active
-                    ? AppColors.accentOf(context)
-                    : AppColors.secondaryText(context),
-                size: 24,
+            padding: const EdgeInsets.all(6),
+            child: SizedBox.square(
+              dimension: 32,
+              child: AnimatedSwitcher(
+                duration: motionDuration(context, MotionDuration.micro),
+                switchInCurve: MotionCurve.iosSpring,
+                switchOutCurve: MotionCurve.easeIn,
+                transitionBuilder: (child, animation) {
+                  return ScaleTransition(
+                    scale: animation,
+                    child: FadeTransition(opacity: animation, child: child),
+                  );
+                },
+                child: KoyzeIcon(
+                  icon,
+                  key: ValueKey<IconData>(icon),
+                  color: active
+                      ? AppColors.accentOf(context)
+                      : AppColors.secondaryText(context),
+                  size: 24,
+                ),
               ),
             ),
           ),
@@ -238,7 +242,7 @@ class _VolumePanel extends StatelessWidget {
       onTap: onMute,
       child: Padding(
         padding: EdgeInsets.all(horizontal ? 6 : 6),
-        child: Icon(
+        child: KoyzeIcon(
           volume <= 0.001
               ? CupertinoIcons.volume_off
               : CupertinoIcons.volume_mute,

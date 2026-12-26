@@ -32,6 +32,7 @@ import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/loading_widget.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class CustomSourceScreen extends ConsumerStatefulWidget {
   const CustomSourceScreen({super.key});
 
@@ -55,7 +56,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
         centerTitle: false,
         actions: [
           FxIconButton(
-            icon: Icon(
+            icon: KoyzeIcon(
               CupertinoIcons.cloud_download_fill,
               color: AppColors.onScaffold(context),
             ),
@@ -64,7 +65,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
           ),
           KoyzePopupMenuButton<String>(
             tooltip: S.of(context).addCustomSource,
-            icon: Icon(
+            icon: KoyzeIcon(
               CupertinoIcons.add,
               color: AppColors.onScaffold(context),
             ),
@@ -79,7 +80,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                 value: 'file',
                 child: Row(
                   children: [
-                    Icon(
+                    KoyzeIcon(
                       CupertinoIcons.doc_fill,
                       size: 18,
                       color: AppColors.secondaryText(context),
@@ -96,7 +97,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                 value: 'paste',
                 child: Row(
                   children: [
-                    Icon(
+                    KoyzeIcon(
                       CupertinoIcons.doc_on_clipboard,
                       size: 18,
                       color: AppColors.secondaryText(context),
@@ -113,7 +114,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                 value: 'manual',
                 child: Row(
                   children: [
-                    Icon(
+                    KoyzeIcon(
                       CupertinoIcons.pencil_ellipsis_rectangle,
                       size: 18,
                       color: AppColors.secondaryText(context),
@@ -200,7 +201,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
         final platformSummary = platforms.isEmpty
             ? ''
             : ' · ${platforms.map(platformLabel).join(' / ')}';
-        leading = const Icon(
+        leading = const KoyzeIcon(
           CupertinoIcons.checkmark_circle_fill,
           size: 13,
           color: CupertinoColors.systemGreen,
@@ -208,7 +209,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
         text = (s.en ? 'Initialized' : '初始化成功') + platformSummary;
         color = AppColors.secondaryText(context);
       case CustomSourceInitStatus.failed:
-        leading = const Icon(
+        leading = const KoyzeIcon(
           CupertinoIcons.exclamationmark_circle_fill,
           size: 13,
           color: AppColors.error,
@@ -216,7 +217,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
         text = s.en ? 'Initialization failed' : '初始化失败';
         color = AppColors.error;
       case CustomSourceInitStatus.idle:
-        leading = Icon(
+        leading = KoyzeIcon(
           CupertinoIcons.clock,
           size: 12,
           color: AppColors.mutedText(context),
@@ -316,7 +317,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                 ),
                 const SizedBox(width: 8),
                 if (source.needsDownload)
-                  const Icon(CupertinoIcons.cloud_download)
+                  const KoyzeIcon(CupertinoIcons.cloud_download)
                 else if (isInitializing)
                   const SizedBox(
                     width: 59,
@@ -415,7 +416,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                                   height: 15,
                                   child: AppLoadingIndicator(strokeWidth: 2),
                                 )
-                              : Icon(
+                              : KoyzeIcon(
                                   CupertinoIcons.arrow_down_circle,
                                   size: 16,
                                   color: accentText,
@@ -435,7 +436,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        KoyzeIcon(
                           CupertinoIcons.pencil,
                           size: 16,
                           color: AppColors.secondaryText(context),
@@ -458,7 +459,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        KoyzeIcon(
                           CupertinoIcons.share,
                           size: 16,
                           color: AppColors.secondaryText(context),
@@ -481,7 +482,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        const KoyzeIcon(
                           CupertinoIcons.trash,
                           size: 16,
                           color: AppColors.error,

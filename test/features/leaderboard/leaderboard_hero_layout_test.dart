@@ -32,6 +32,7 @@ import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../test_helpers/icon_finder.dart';
 class _StaticLeaderboardPlatform extends MusicPlatform {
   _StaticLeaderboardPlatform(this.id, this.displayName, this.categories);
 
@@ -309,11 +310,11 @@ void main() {
     expect(find.textContaining('歌手'), findsWidgets);
     await tester.drag(find.text('歌A'), const Offset(-120, 0));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(CupertinoIcons.text_badge_plus).hitTestable());
+    await tester.tap(findKoyzeIcon(CupertinoIcons.text_badge_plus).hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('旅行'), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.list_bullet), findsOneWidget);
-    expect(find.byIcon(CupertinoIcons.heart_fill), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.list_bullet), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.heart_fill), findsNothing);
   });
 
   testWidgets('主卡的计数与榜首行随歌曲落地，拼贴三格', (tester) async {

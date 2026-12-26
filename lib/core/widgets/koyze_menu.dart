@@ -82,8 +82,8 @@ class KoyzePopupMenuButton<T> extends StatefulWidget {
     this.constraints,
     this.buttonConstraints,
     this.color,
-    this.iconSize = 22,
-    this.padding = const EdgeInsets.all(8),
+    this.iconSize,
+    this.padding,
     this.anchorRadius,
   });
 
@@ -98,8 +98,8 @@ class KoyzePopupMenuButton<T> extends StatefulWidget {
   final BoxConstraints? constraints;
   final BoxConstraints? buttonConstraints;
   final Color? color;
-  final double iconSize;
-  final EdgeInsetsGeometry padding;
+  final double? iconSize;
+  final EdgeInsetsGeometry? padding;
   final double? anchorRadius;
 
   @override
@@ -481,7 +481,7 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
                     ),
                     if (selected) ...[
                       const SizedBox(width: 8),
-                      Icon(
+                      KoyzeIcon(
                         CupertinoIcons.checkmark,
                         color: accent,
                         size: 19,

@@ -7,6 +7,7 @@ import 'package:koyze/features/playlist/presentation/playlist_detail_screen.dart
 import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 /// 打开歌单时：行、标题、时长照常立刻显示，只有封面等到动效播完再加载。
 ///
 /// 全量押后（列表都不建）会让内容晚一拍整体弹出来，观感更差；这里只押后封面，
@@ -78,7 +79,7 @@ void main() {
     expect(find.byType(CupertinoListTile), findsWidgets, reason: '列表内容不等动效');
     expect(find.text('Song 0'), findsOneWidget);
     expect(find.byType(Image), findsNothing, reason: '封面押后到动效之后');
-    expect(find.byIcon(CupertinoIcons.music_note), findsWidgets);
+    expect(findKoyzeIcon(CupertinoIcons.music_note), findsWidgets);
 
     await tester.pumpAndSettle();
 

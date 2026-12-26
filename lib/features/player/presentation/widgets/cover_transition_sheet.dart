@@ -11,6 +11,7 @@ import 'cover_transition.dart';
 import 'player_cover_frame.dart';
 import 'player_cover_image.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 String coverTransitionLabel(S s, CoverTransition transition) =>
     switch (transition) {
       CoverTransition.zoom => s.coverTransitionZoom,
@@ -173,6 +174,6 @@ class _SampleArt extends StatelessWidget {
         colors: colors,
       ),
     ),
-    child: Icon(icon, size: 52, color: CupertinoColors.white),
+    child: KoyzeIcon(icon, size: 52, color: CupertinoColors.white),
   );
 }

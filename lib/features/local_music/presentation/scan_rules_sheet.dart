@@ -11,6 +11,7 @@ import '../domain/local_scan_rules.dart';
 import 'local_file_manager_provider.dart';
 import 'local_music_provider.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 打开「扫描规则」面板。
 ///
 /// 和睡眠定时 / 车机模式 / 音质选择等面板同一套语言：统一标题行 +
@@ -139,7 +140,7 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                 label: labelOf(value),
                 selected: value == current,
                 trailing: value == current
-                    ? Icon(
+                    ? KoyzeIcon(
                         CupertinoIcons.checkmark,
                         size: 20,
                         color: AppColors.accentOf(sheetCtx),
@@ -188,7 +189,7 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                           rules.minDuration.inSeconds,
                           s,
                         ),
-                        trailing: const Icon(
+                        trailing: const KoyzeIcon(
                           CupertinoIcons.chevron_right,
                           size: 20,
                         ),
@@ -207,7 +208,7 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                         icon: CupertinoIcons.tray_full_fill,
                         label: s.scanRuleMinSize,
                         subtitle: _sizeLabel(rules.minSizeBytes, s),
-                        trailing: const Icon(
+                        trailing: const KoyzeIcon(
                           CupertinoIcons.chevron_right,
                           size: 20,
                         ),
@@ -226,7 +227,7 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                         subtitle: s.scanRuleSkipDuplicatesHint,
                         selected: rules.skipDuplicates,
                         trailing: rules.skipDuplicates
-                            ? Icon(
+                            ? KoyzeIcon(
                                 CupertinoIcons.checkmark,
                                 size: 20,
                                 color: AppColors.accentOf(context),
@@ -250,7 +251,7 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                           label: folder,
                           onTap: () {},
                           trailing: FxIconButton(
-                            icon: const Icon(CupertinoIcons.xmark, size: 18),
+                            icon: const KoyzeIcon(CupertinoIcons.xmark, size: 18),
                             color: AppColors.mutedText(context),
                             tooltip: s.remove,
                             onPressed: () => _update(
@@ -268,7 +269,7 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(
+                            KoyzeIcon(
                               CupertinoIcons.info_circle,
                               size: 14,
                               color: AppColors.mutedText(context),

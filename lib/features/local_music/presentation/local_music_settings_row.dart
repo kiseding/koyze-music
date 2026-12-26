@@ -5,6 +5,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/cupertino_kit.dart';
 import '../../settings/presentation/settings_section_card.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 本地音乐的导航和操作共用同一条文字基线。只有路径可以省略，长按可读完整路径。
 class LocalMusicSettingsRow extends StatelessWidget {
   const LocalMusicSettingsRow({
@@ -75,7 +76,7 @@ class LocalMusicSettingsRow extends StatelessWidget {
           if (trailing != null || onTap != null) ...[
             const SizedBox(width: 8),
             trailing ??
-                Icon(CupertinoIcons.chevron_right, size: 20, color: muted),
+                KoyzeIcon(CupertinoIcons.chevron_right, size: 20, color: muted),
           ],
         ],
       ),

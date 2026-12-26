@@ -12,6 +12,7 @@ import '../motion/motion_tokens.dart';
 import 'app_notification.dart';
 import 'fx_icon_button.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 歌曲收藏按钮：空心 → 红心，点击带 q 弹动效。
 /// 用于歌单详情、榜单详情、播放队列等歌曲列表行的最右侧。
 ///
@@ -24,12 +25,14 @@ class FavoriteButton extends ConsumerStatefulWidget {
     required this.song,
     this.iconSize = 24,
     this.activeColor = const Color(0xFFFF4D6D),
+    this.inactiveColor,
     this.isFavorite,
   });
 
   final MusicItem song;
   final double iconSize;
   final Color activeColor;
+  final Color? inactiveColor;
   final bool? isFavorite;
 
   @override
@@ -179,7 +182,7 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton>
     final isFavorite = _currentFavorite;
     final heartColor = isFavorite
         ? widget.activeColor
-        : AppColors.mutedText(context);
+        : (widget.inactiveColor ?? AppColors.mutedText(context));
     return FxIconButton(
       tooltip: isFavorite ? S.of(context).unfavorite : S.of(context).favorite,
       padding: const EdgeInsets.all(8),
@@ -187,7 +190,7 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton>
       onPressed: _pending ? null : _toggle,
       icon: ScaleTransition(
         scale: _scale,
-        child: Icon(
+        child: KoyzeIcon(
           isFavorite ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
           color: heartColor,
           size: widget.iconSize,

@@ -7,6 +7,7 @@ import 'package:koyze/core/widgets/artwork_image.dart';
 import 'package:koyze/core/widgets/song_artwork.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 
+import '../../test_helpers/icon_finder.dart';
 MusicItem _song(String id, {String? artwork}) => MusicItem(
   id: id,
   name: '歌 $id',
@@ -130,7 +131,7 @@ void main() {
       );
 
       expect(find.byType(ArtworkPlaceholder), findsNothing);
-      expect(find.byIcon(CupertinoIcons.music_note), findsOneWidget);
+      expect(findKoyzeIcon(CupertinoIcons.music_note), findsOneWidget);
       expect(find.byType(ArtworkImage), findsNothing);
 
       gate.complete('https://img.example.com/1.jpg');

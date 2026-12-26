@@ -9,6 +9,7 @@ import 'package:koyze/features/settings/presentation/settings_provider.dart';
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 
+import '../../../test_helpers/icon_finder.dart';
 /// 这一页的所有文案都走 [S]；测试必须把语言固定成中文，否则会回落到英文，
 /// 按中文断言就会全是假阴性。
 Widget _host({
@@ -71,7 +72,7 @@ void main() {
 
     expect(find.byType(CupertinoNavigationBar), findsOneWidget);
     // 弹窗才有的关闭图标。
-    expect(find.byIcon(CupertinoIcons.xmark), findsNothing);
+    expect(findKoyzeIcon(CupertinoIcons.xmark), findsNothing);
   });
 
   testWidgets('拖动模糊滑杆时预览立即跟着变', (tester) async {

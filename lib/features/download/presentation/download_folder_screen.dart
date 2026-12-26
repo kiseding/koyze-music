@@ -13,6 +13,7 @@ import '../domain/download_service.dart';
 import 'download_provider.dart';
 import 'export_downloads_card.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 下载目录：一个整页，不是弹窗。
 ///
 /// 页面上要做的事不止「选一下」：看清当前落在哪、看清默认位置、能不能换、
@@ -315,7 +316,7 @@ class _DownloadDirectoryHint extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 1),
-          child: Icon(icon, size: 14, color: color),
+          child: KoyzeIcon(icon, size: 14, color: color),
         ),
         const SizedBox(width: 6),
         Expanded(

@@ -27,6 +27,7 @@ import '../domain/subsonic_url.dart';
 import 'subsonic_provider.dart';
 import '../../../core/widgets/loading_widget.dart';
 
+import 'package:koyze/core/widgets/koyze_icon.dart';
 class SubsonicSettingsScreen extends ConsumerStatefulWidget {
   const SubsonicSettingsScreen({super.key, this.initialKind});
 
@@ -400,7 +401,7 @@ class _SubsonicSettingsScreenState
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
         child: Row(
           children: [
-            Icon(
+            KoyzeIcon(
               selected
                   ? CupertinoIcons.checkmark_circle_fill
                   : CupertinoIcons.circle,
@@ -434,7 +435,7 @@ class _SubsonicSettingsScreenState
             ),
             FxIconButton(
               tooltip: S.of(context).deleteServer,
-              icon: Icon(CupertinoIcons.trash, size: 16, color: muted),
+              icon: KoyzeIcon(CupertinoIcons.trash, size: 16, color: muted),
               onPressed: _busy ? null : () => _deleteServer(server),
             ),
           ],
@@ -636,7 +637,7 @@ class _SubsonicSettingsScreenState
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(CupertinoIcons.add, size: 16),
+                              const KoyzeIcon(CupertinoIcons.add, size: 16),
                               const SizedBox(width: 4),
                               Text(
                                 S.of(context).addServer,
@@ -707,7 +708,7 @@ class _SubsonicSettingsScreenState
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
+                                KoyzeIcon(
                                   CupertinoIcons.folder_open,
                                   size: 16,
                                   color: AppColors.accentOf(context),
@@ -823,7 +824,7 @@ class _SubsonicSettingsScreenState
                           tooltip: _obscurePassword
                               ? S.of(context).showPassword
                               : S.of(context).hidePassword,
-                          icon: Icon(
+                          icon: KoyzeIcon(
                             _obscurePassword
                                 ? CupertinoIcons.eye
                                 : CupertinoIcons.eye_slash,
@@ -849,7 +850,7 @@ class _SubsonicSettingsScreenState
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              const KoyzeIcon(
                                 CupertinoIcons.square_arrow_right,
                                 size: 16,
                               ),
