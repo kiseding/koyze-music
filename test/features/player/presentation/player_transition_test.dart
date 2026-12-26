@@ -565,7 +565,9 @@ void main() {
   });
 
   testWidgets('竖屏切换歌曲时封面尺寸不受歌曲信息影响', (tester) async {
-    tester.view.physicalSize = const Size(375, 900);
+    // 选高度受限的矮竖屏，确保封面边长由剩余高度决定；若选 900 高屏会被宽度预算
+    // 锁死，详情区高度变化测不到。
+    tester.view.physicalSize = const Size(375, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -573,7 +575,7 @@ void main() {
     final track = StateProvider<MusicItem>(
       (ref) => MusicItem(
         id: 'short',
-        name: '短歌名',
+        name: 'Short Title',
         singer: '',
         duration: const Duration(seconds: 180),
         source: 'local',
@@ -589,12 +591,29 @@ void main() {
       matching: find.byType(ClipRRect),
     ).first;
     final initialSize = tester.getSize(clip);
+    // 确认本用例确实落在高度受限区间（宽预算为 375 - 2*32 = 311）。
+    expect(initialSize.width, lessThan(311));
 
-    track.notifier.state = MusicItem(
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(PlayerScreen)),
+    );
+    container.read(track.notifier).state = MusicItem(
       id: 'long',
       name: '较长的歌曲名称用来占据更多横向空间',
       singer: '歌手甲、歌手乙、歌手丙',
       duration: const Duration(minutes: 4),
+      source: 'local',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(tester.getSize(clip), initialSize);
+
+    container.read(track.notifier).state = MusicItem(
+      id: 'empty-again',
+      name: 'Back to Empty Artist',
+      singer: '   ',
+      duration: const Duration(seconds: 190),
       source: 'local',
     );
     await tester.pump();

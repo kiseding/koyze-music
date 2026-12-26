@@ -385,7 +385,7 @@ class _PlayerProgress extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 38),
+                  constraints: const BoxConstraints(minWidth: 42),
                   child: Text(
                     _formatPlayerDuration(effectivePos),
                     textAlign: TextAlign.right,
@@ -492,7 +492,7 @@ class _PlayerProgress extends ConsumerWidget {
                 ),
                 const SizedBox(width: 10),
                 ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 38),
+                  constraints: const BoxConstraints(minWidth: 42),
                   child: Text(
                     _formatPlayerDuration(duration),
                     textAlign: TextAlign.left,
@@ -2925,6 +2925,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     bool horizontalVolume = false,
     double? topPadding,
   }) {
+    final hasSinger = music.singer.trim().isNotEmpty;
+    const titleStrut = StrutStyle(
+      fontSize: 22,
+      height: 1.25,
+      forceStrutHeight: true,
+    );
+    const singerStrut = StrutStyle(
+      fontSize: 15,
+      height: 1.25,
+      forceStrutHeight: true,
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(
         compact ? 16 : _portraitPlayerContentInset,
@@ -2980,57 +2991,69 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       style: TextStyle(
                         color: AppColors.onScaffold(context),
                         fontSize: 22,
+                        height: 1.25,
                         fontWeight: FontWeight.bold,
                       ),
+                      strutStyle: titleStrut,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 6),
-                    // 有歌手时可点进歌手页；无歌手时仍用同样的行高占位，
-                    // 否则详情区会因少一行而变矮，把封面撑大一截，切歌就抖。
-                    Builder(
-                      builder: (context) {
-                        final hasSinger = music.singer.trim().isNotEmpty;
-                        return GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: hasSinger ? () => _openArtist(music) : null,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
+                    // 有歌手时可点进歌手页；无歌手时用锁定 strut 行高与最小高度占位，
+                    // 避免中英文/有无歌手/右箭头行高差异把封面撑大或压小导致切歌抖动。
+                    if (hasSinger)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _openArtist(music),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 19),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Flexible(
                                   child: Text(
-                                    hasSinger ? music.singer : ' ',
+                                    music.singer,
                                     style: TextStyle(
-                                      color: hasSinger
-                                          ? AppColors.accentOf(context)
-                                          : AppColors.secondaryText(context),
+                                      color: AppColors.accentOf(context),
                                       fontSize: 15,
-                                      fontWeight: hasSinger
-                                          ? FontWeight.w500
-                                          : FontWeight.w400,
+                                      height: 1.25,
+                                      fontWeight: FontWeight.w500,
                                     ),
+                                    strutStyle: singerStrut,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                if (hasSinger) ...[
-                                  const SizedBox(width: 2),
-                                  KoyzeIcon(
-                                    CupertinoIcons.chevron_right,
-                                    size: 15,
-                                    color: AppColors.accentOf(
-                                      context,
-                                    ).withValues(alpha: 0.78),
-                                  ),
-                                ],
+                                const SizedBox(width: 2),
+                                KoyzeIcon(
+                                  CupertinoIcons.chevron_right,
+                                  size: 15,
+                                  color: AppColors.accentOf(
+                                    context,
+                                  ).withValues(alpha: 0.78),
+                                ),
                               ],
                             ),
                           ),
-                        );
-                      },
-                    ),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 19),
+                          child: const ExcludeSemantics(
+                            child: Text(
+                              ' ',
+                              style: TextStyle(fontSize: 15, height: 1.25),
+                              strutStyle: singerStrut,
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
