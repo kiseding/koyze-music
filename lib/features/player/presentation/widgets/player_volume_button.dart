@@ -164,28 +164,25 @@ class _PlayerVolumeButtonState extends ConsumerState<PlayerVolumeButton>
           selected: _open,
           scale: 0.9,
           onTap: () => _setOpen(!_open),
-          child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: SizedBox.square(
-              dimension: 32,
-              child: AnimatedSwitcher(
-                duration: motionDuration(context, MotionDuration.micro),
-                switchInCurve: MotionCurve.iosSpring,
-                switchOutCurve: MotionCurve.easeIn,
-                transitionBuilder: (child, animation) {
-                  return ScaleTransition(
-                    scale: animation,
-                    child: FadeTransition(opacity: animation, child: child),
-                  );
-                },
-                child: KoyzeIcon(
-                  icon,
-                  key: ValueKey<IconData>(icon),
-                  color: active
-                      ? AppColors.accentOf(context)
-                      : AppColors.secondaryText(context),
-                  size: 24,
-                ),
+          child: SizedBox.square(
+            dimension: 40,
+            child: AnimatedSwitcher(
+              duration: motionDuration(context, MotionDuration.micro),
+              switchInCurve: MotionCurve.iosSpring,
+              switchOutCurve: MotionCurve.easeIn,
+              transitionBuilder: (child, animation) {
+                return ScaleTransition(
+                  scale: animation,
+                  child: FadeTransition(opacity: animation, child: child),
+                );
+              },
+              child: KoyzeIcon(
+                icon,
+                key: ValueKey<IconData>(icon),
+                color: active
+                    ? AppColors.accentOf(context)
+                    : AppColors.secondaryText(context),
+                size: 19,
               ),
             ),
           ),

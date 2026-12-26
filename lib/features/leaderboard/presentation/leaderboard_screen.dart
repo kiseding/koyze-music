@@ -1765,13 +1765,13 @@ class _TilePlayButton extends ConsumerWidget {
               child: KoyzeIcon(
                 CupertinoIcons.music_note,
                 color: CupertinoColors.white,
-                size: diameter * 0.62,
+                size: diameter * 0.46,
               ),
             )
           : KoyzeIcon(
               CupertinoIcons.play_fill,
               color: iconColor,
-              size: diameter * 0.78,
+              size: diameter * 0.48,
             ),
     );
   }

@@ -21,9 +21,8 @@ import 'package:koyze/core/widgets/koyze_icon.dart';
 Future<void> showSmartPlaylistsSheet(BuildContext context) async {
   final openRecent = await showKoyzeSheet<bool>(
     context: context,
-    builder: (sheet) => SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: 8),
+    builder: (sheet) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

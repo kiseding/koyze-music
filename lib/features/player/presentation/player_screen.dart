@@ -2301,7 +2301,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 child: KoyzeIcon(
                   CupertinoIcons.chevron_down,
                   color: iconColor,
-                  size: 22,
+                  size: 17,
                 ),
               ),
             ),
@@ -2381,7 +2381,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 child: KoyzeIcon(
                   CupertinoIcons.chevron_down,
                   color: iconColor,
-                  size: 22,
+                  size: 17,
                 ),
               ),
             ),
@@ -3035,7 +3035,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ),
           ),
           PlayerVolumeButton(horizontal: horizontalVolume),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           Pressable(
             tooltip: S.of(context).download,
             semanticLabel: S.of(context).download,
@@ -3056,12 +3056,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 );
               }
             },
-            child: Padding(
-              padding: const EdgeInsets.all(10),
+            child: SizedBox.square(
+              dimension: 40,
               child: KoyzeIcon(
                 CupertinoIcons.arrow_down_to_line,
                 color: AppColors.secondaryText(context),
-                size: 24,
+                size: 20,
               ),
             ),
           ),
@@ -3069,7 +3069,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           FavoriteButton(
             key: ValueKey<String>('player-fav-${music.identityKey}'),
             song: music,
-            iconSize: 28,
+            iconSize: 21,
+            buttonExtent: 40,
             activeColor: AppColors.error,
             inactiveColor: AppColors.secondaryText(context),
           ),
@@ -3322,9 +3323,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     double density = 1,
   }) {
     final modeColor = AppColors.mutedText(context);
-    final sideIconSize = spacious ? 24.0 : 22.0;
-    final sideSlotSize = spacious ? 34.0 : 30.0;
-    final sidePadding = EdgeInsets.all(spacious ? 8 : 7);
+    final sideIconSize = spacious ? 21.0 : 19.0;
+    final sideSlotSize = spacious ? 36.0 : 32.0;
+    final sidePadding = EdgeInsets.all(spacious ? 7 : 6);
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 8 : 28,
@@ -3448,11 +3449,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final pageContext = context;
     showKoyzeSheet(
       context: context,
-      builder: (context) => SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+      builder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
             KoyzeSheetHeader(
               title: music.name,
               subtitle: music.singer,
@@ -3571,9 +3570,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 _showPitchSheet(context);
               },
             ),
-            const SizedBox(height: 10),
-          ],
-        ),
+            const SizedBox(height: 12),
+        ],
       ),
     );
   }
@@ -3583,11 +3581,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _showSpeedSheet(BuildContext context) {
     showKoyzeSheet(
       context: context,
-      builder: (context) => SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+      builder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
               child: Row(
@@ -3620,9 +3616,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   Navigator.pop(context);
                 },
               ),
-            const SizedBox(height: 8),
-          ],
-        ),
+            const SizedBox(height: 12),
+        ],
       ),
     );
   }
@@ -3639,11 +3634,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           final semitones = ref.watch(pitchSemitonesProvider);
           void set(double value) =>
               ref.read(pitchSemitonesProvider.notifier).setSemitones(value);
-          return SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
                   child: Row(
@@ -3732,8 +3725,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     ),
                   ),
                 ),
-              ],
-            ),
+            ],
           );
         },
       ),

@@ -538,12 +538,10 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
       _BodyGap(:final height) => SizedBox(height: height),
       _BodyHeader(:final title, :final trailing) => Row(
         children: [
-          // 与首页「快捷方式」同一档：二级分区名是标签，不是第二个页面标题。
-          // 原来 16pt 常白加粗，比卡片里的歌单名还重，层级是反的。
           Text(
             title,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 14.5,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.2,
               color: AppColors.secondaryText(context),
@@ -554,25 +552,25 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
             FxIconButton(
               tooltip: S.of(context).newPlaylist,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               icon: KoyzeIcon(
                 CupertinoIcons.add,
                 color: AppColors.secondaryText(context),
-                size: 21,
+                size: 18,
               ),
               onPressed: () => _showCreateDialog(context, ref),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             FxIconButton(
               tooltip: S.of(context).sortPlaylists,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               icon: KoyzeIcon(
                 CupertinoIcons.arrow_up_arrow_down,
                 color: sortActive
                     ? AppColors.accentTextOf(context)
                     : AppColors.secondaryText(context),
-                size: 19,
+                size: 16.5,
               ),
               onPressed: () => _showSortMenu(context),
             ),
@@ -2439,7 +2437,7 @@ class _PresetCard extends StatelessWidget {
                           : AppColors.onScaffold(
                               context,
                             ).withValues(alpha: 0.78),
-                      size: 24,
+                      size: 20,
                     ),
                   ),
               ],

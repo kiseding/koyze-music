@@ -124,8 +124,8 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
   }) async {
     await showKoyzeSheet<void>(
       context: context,
-      builder: (sheetCtx) => SafeArea(
-        top: false,
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -161,8 +161,8 @@ class _ScanRulesSheetState extends ConsumerState<_ScanRulesSheet> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final rules = _rules;
-    return SafeArea(
-      top: false,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
       child: rules == null
           ? const Padding(
               padding: EdgeInsets.all(40),

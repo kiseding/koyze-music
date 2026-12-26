@@ -24,6 +24,7 @@ class FavoriteButton extends ConsumerStatefulWidget {
     super.key,
     required this.song,
     this.iconSize = 24,
+    this.buttonExtent,
     this.activeColor = const Color(0xFFFF4D6D),
     this.inactiveColor,
     this.isFavorite,
@@ -31,6 +32,7 @@ class FavoriteButton extends ConsumerStatefulWidget {
 
   final MusicItem song;
   final double iconSize;
+  final double? buttonExtent;
   final Color activeColor;
   final Color? inactiveColor;
   final bool? isFavorite;
@@ -183,9 +185,13 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton>
     final heartColor = isFavorite
         ? widget.activeColor
         : (widget.inactiveColor ?? AppColors.mutedText(context));
+    final extent = widget.buttonExtent;
     return FxIconButton(
       tooltip: isFavorite ? S.of(context).unfavorite : S.of(context).favorite,
-      padding: const EdgeInsets.all(8),
+      padding: extent != null ? EdgeInsets.zero : const EdgeInsets.all(8),
+      constraints: extent != null
+          ? BoxConstraints.tightFor(width: extent, height: extent)
+          : null,
       iconSize: widget.iconSize,
       onPressed: _pending ? null : _toggle,
       icon: ScaleTransition(

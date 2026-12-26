@@ -40,6 +40,7 @@ class KoyzePageAppBar extends StatelessWidget
   static const double horizontalPadding = 16;
   static const double chromeButtonExtent = 36;
   static const double chromeIconSize = 17;
+  static const double backIconSize = 15;
   static const FontWeight chromeIconWeight = FontWeight.w600;
 
   @override
@@ -127,14 +128,14 @@ class KoyzePageAppBar extends StatelessWidget
         ? GlassButton(
             icon: SFIcon(
               SFIcons.sf_chevron_left,
-              fontSize: chromeIconSize,
+              fontSize: backIconSize,
               fontWeight: chromeIconWeight,
               color: color,
             ),
             label: CupertinoLocalizations.of(context).backButtonLabel,
             width: chromeButtonExtent,
             height: chromeButtonExtent,
-            iconSize: chromeIconSize,
+            iconSize: backIconSize,
             iconColor: color,
             useOwnLayer: true,
             stretch: 0.15,

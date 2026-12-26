@@ -27,8 +27,8 @@ void showSleepTimerSheet(BuildContext context, WidgetRef ref) {
         final untilTrackEnd = state is SleepTimerUntilTrackEnd;
         final fadeOut = ref.watch(sleepTimerFadeProvider);
         const options = [10, 15, 30, 60, 90];
-        return SafeArea(
-          top: false,
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,7 +114,6 @@ void showSleepTimerSheet(BuildContext context, WidgetRef ref) {
                     ref.read(sleepTimerProvider.notifier).cancelTimer();
                   },
                 ),
-              const SizedBox(height: 4),
             ],
           ),
         );

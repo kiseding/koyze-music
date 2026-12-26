@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.koyze.app",
     "vendor": "koyze",
-    "versionCode": 1008,
-    "versionName": "0.1.8",
+    "versionCode": 1009,
+    "versionName": "0.1.9",
     "icon": "$media:app_icon",
     "label": "$string:app_name"
   }
