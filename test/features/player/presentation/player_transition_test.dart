@@ -564,6 +564,46 @@ void main() {
     }
   });
 
+  testWidgets('竖屏切换歌曲时封面尺寸不受歌曲信息影响', (tester) async {
+    tester.view.physicalSize = const Size(375, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final track = StateProvider<MusicItem>(
+      (ref) => MusicItem(
+        id: 'short',
+        name: '短歌名',
+        singer: '',
+        duration: const Duration(seconds: 180),
+        source: 'local',
+      ),
+    );
+    playerRouteProgress.value = 1.0;
+    await tester.pumpWidget(harness(track: track));
+    await settleSnapshot(tester);
+
+    final reveal = find.byKey(const ValueKey('full-player-artwork-reveal'));
+    final clip = find.descendant(
+      of: reveal,
+      matching: find.byType(ClipRRect),
+    ).first;
+    final initialSize = tester.getSize(clip);
+
+    track.notifier.state = MusicItem(
+      id: 'long',
+      name: '较长的歌曲名称用来占据更多横向空间',
+      singer: '歌手甲、歌手乙、歌手丙',
+      duration: const Duration(minutes: 4),
+      source: 'local',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(tester.getSize(clip), initialSize);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('切到歌词页后标题与返回箭头同步更新', (tester) async {
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1.0;

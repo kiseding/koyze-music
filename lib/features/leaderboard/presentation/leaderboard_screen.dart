@@ -1013,7 +1013,7 @@ class _HeroChartCard extends ConsumerWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   height: 1.3,
                                   color: AppColors.secondaryText(context),
                                   fontFeatures: AppText.tabular,
@@ -1241,7 +1241,7 @@ class _HalfChartCard extends ConsumerWidget {
             ),
             // 右侧留 52 = 播放键（8 + 36）+ 8 空隙，两首歌不钻到键下面。
             //
-            // 字号、字重、数字等宽与「其他榜单」的紧凑行一致（10.5 / 常规 /
+            // 字号、字重、数字等宽与「其他榜单」的紧凑行一致（11.5 / 常规 /
             // tabular）。压在封面上只能取浅色，但序号与歌名同一档透明度，
             // 不再是一个灰序号配一个亮白歌名。
             Positioned(
@@ -1260,7 +1260,7 @@ class _HalfChartCard extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 11.5,
                           height: 1.2,
                           fontWeight: FontWeight.w400,
                           color: CupertinoColors.white.withValues(alpha: 0.78),
@@ -1412,7 +1412,7 @@ class _PlaceholderChartCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 11.5,
                   height: 1.2,
                   fontWeight: FontWeight.w400,
                   color: CupertinoColors.white.withValues(alpha: 0.78),
@@ -1573,7 +1573,7 @@ class _LeaderboardChartTile extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 11.5,
                           height: 1.2,
                           color: AppColors.mutedText(context),
                         ),

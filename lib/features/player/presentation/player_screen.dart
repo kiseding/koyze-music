@@ -360,7 +360,7 @@ class _PlayerProgress extends ConsumerWidget {
     // 时间保持在粗进度条两侧对齐，中间 16→20px 粗胶囊条 + 44px 触控热区兼顾紧凑布局与手机拇指手感。
     final baseTimeStyle = TextStyle(
       color: AppColors.mutedText(context),
-      fontSize: 12,
+      fontSize: 13,
       height: 1.0,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
@@ -2193,7 +2193,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.mutedText(context),
-              fontSize: 12,
+              fontSize: 13,
               letterSpacing: 0.5,
               height: 1.4,
               fontFeatures: AppText.tabular,
@@ -2986,49 +2986,51 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 6),
-                    if (music.singer.trim().isNotEmpty)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _openArtist(music),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  music.singer,
-                                  style: TextStyle(
-                                    color: AppColors.accentOf(context),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w500,
+                    // 有歌手时可点进歌手页；无歌手时仍用同样的行高占位，
+                    // 否则详情区会因少一行而变矮，把封面撑大一截，切歌就抖。
+                    Builder(
+                      builder: (context) {
+                        final hasSinger = music.singer.trim().isNotEmpty;
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: hasSinger ? () => _openArtist(music) : null,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    hasSinger ? music.singer : ' ',
+                                    style: TextStyle(
+                                      color: hasSinger
+                                          ? AppColors.accentOf(context)
+                                          : AppColors.secondaryText(context),
+                                      fontSize: 15,
+                                      fontWeight: hasSinger
+                                          ? FontWeight.w500
+                                          : FontWeight.w400,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                              const SizedBox(width: 2),
-                              KoyzeIcon(
-                                CupertinoIcons.chevron_right,
-                                size: 15,
-                                color: AppColors.accentOf(
-                                  context,
-                                ).withValues(alpha: 0.78),
-                              ),
-                            ],
+                                if (hasSinger) ...[
+                                  const SizedBox(width: 2),
+                                  KoyzeIcon(
+                                    CupertinoIcons.chevron_right,
+                                    size: 15,
+                                    color: AppColors.accentOf(
+                                      context,
+                                    ).withValues(alpha: 0.78),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
-                        ),
-                      )
-                    else
-                      Text(
-                        music.singer,
-                        style: TextStyle(
-                          color: AppColors.secondaryText(context),
-                          fontSize: 15,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
