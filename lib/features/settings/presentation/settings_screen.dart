@@ -3001,6 +3001,9 @@ class _ThemeModePickerDialog extends ConsumerWidget {
               accent: accent,
               onTap: () {
                 final next = option.$1;
+                // 必须在 Navigator.pop 前取出 notifier：transition 异步等待帧/抓图
+                // 期间弹窗可能已被销毁，届时再读 ref 会抛 disposed 异常导致切换失败。
+                final notifier = ref.read(themeModeProvider.notifier);
                 final platformBrightness =
                     View.of(context).platformDispatcher.platformBrightness;
                 final changesBrightness =
@@ -3014,13 +3017,12 @@ class _ThemeModePickerDialog extends ConsumerWidget {
                     );
                 Navigator.pop(context);
                 if (!changesBrightness) {
-                  ref.read(themeModeProvider.notifier).setThemeMode(next);
+                  unawaited(notifier.setThemeMode(next));
                   return;
                 }
                 unawaited(
                   ThemeRevealController.instance.transition(
-                    apply: () =>
-                        ref.read(themeModeProvider.notifier).setThemeMode(next),
+                    apply: () => unawaited(notifier.setThemeMode(next)),
                   ),
                 );
               },
@@ -3242,15 +3244,18 @@ class _ThemeColorPickerDialog extends ConsumerWidget {
                       final colorChanged =
                           current.toARGB32() != color.toARGB32() ||
                           followsCover;
+                      // 提前取出 notifier，避免弹窗 pop 销毁后异步 apply 读 ref 报错。
+                      final coverNotifier = ref.read(
+                        coverThemedAccentProvider.notifier,
+                      );
+                      final accentNotifier = ref.read(
+                        accentColorProvider.notifier,
+                      );
                       // 手动挑色就是「不再跟封面走」：否则点了色块界面
                       // 纹丝不动，用户只会以为这个色选坏了。
                       void applyAccent() {
-                        ref
-                            .read(coverThemedAccentProvider.notifier)
-                            .setEnabled(false);
-                        ref
-                            .read(accentColorProvider.notifier)
-                            .setAccentColor(color);
+                        coverNotifier.setEnabled(false);
+                        unawaited(accentNotifier.setAccentColor(color));
                       }
 
                       Navigator.pop(context);

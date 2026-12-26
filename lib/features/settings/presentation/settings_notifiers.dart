@@ -109,9 +109,18 @@ abstract class _PersistedSettingNotifier<T> extends Notifier<T> {
     T next,
     Future<bool> Function(StorageService storage) write,
   ) async {
-    final owns = await _setting.set(next, write);
+    final pending = _setting.set(next, write);
+    // 立即把乐观更新同步到 Riverpod state，确保主题扩散等首帧 UI 切换不等待磁盘 I/O；
+    // 写入完成或失败回滚后再镜像一次最终状态。
     _mirrorState();
-    return owns;
+    try {
+      final owns = await pending;
+      _mirrorState();
+      return owns;
+    } catch (_) {
+      _mirrorState();
+      rethrow;
+    }
   }
 
   /// Applies an already-persisted value (cloud restore / external commit).

@@ -24,6 +24,7 @@ class StartupCloudLoginPrompt extends ConsumerStatefulWidget {
 
 class _StartupCloudLoginPromptState
     extends ConsumerState<StartupCloudLoginPrompt> {
+  final _loginNavigatorKey = GlobalKey<NavigatorState>();
   bool? _showLogin;
 
   @override
@@ -67,7 +68,21 @@ class _StartupCloudLoginPromptState
   @override
   Widget build(BuildContext context) {
     if (_showLogin == true) {
-      return _StartupCloudLoginPage(onDone: () => _finish(completed: true));
+      // StartupCloudLoginPrompt sits in CupertinoApp.router's builder (above
+      // Router/Navigator/Overlay). Provide a local Navigator+Overlay so
+      // CupertinoTextField selection/editing and KoyzePopupMenuButton work.
+      return HeroControllerScope.none(
+        child: Navigator(
+          key: _loginNavigatorKey,
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            pageBuilder: (_, _, _) => _StartupCloudLoginPage(
+              onDone: () => _finish(completed: true),
+            ),
+          ),
+        ),
+      );
     }
     return widget.child;
   }

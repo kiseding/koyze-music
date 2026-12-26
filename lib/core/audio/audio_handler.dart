@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -381,6 +382,8 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   int? _nativeTransitionSourceToken;
   int _lastHandledCompletionGeneration = -1;
   int? _preparedShuffleNextIndex;
+  final List<int> _preparedShuffleOccurrences = <int>[];
+  final math.Random _shuffleRandom = math.Random();
   Timer? _completionRecoveryTimer;
   int _completionRecoveryGeneration = -1;
   int _completionRecoveryAttempts = 0;
@@ -1166,12 +1169,102 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _playbackStartBlockGeneration,
   );
 
-  int _bumpGeneration() {
+  void _clearPreparedShuffle() {
+    _preparedShuffleOccurrences.clear();
+    _preparedShuffleNextIndex = null;
+  }
+
+  void _syncPreparedShuffleNextIndex() {
+    if (!_shuffleActive || _queue.length <= 1) {
+      _clearPreparedShuffle();
+      return;
+    }
+    final seen = <int>{};
+    _preparedShuffleOccurrences.removeWhere((occurrenceId) {
+      if (!seen.add(occurrenceId)) return true;
+      if (occurrenceId == _activeOccurrenceId) return true;
+      if (_failedOccurrencesInStreak.contains(occurrenceId)) return true;
+      return _indexOfOccurrence(occurrenceId) < 0;
+    });
+    _preparedShuffleNextIndex = _preparedShuffleOccurrences.isEmpty
+        ? null
+        : _indexOfOccurrence(_preparedShuffleOccurrences.first);
+  }
+
+  int _peekPreparedShuffleIndex() {
+    _syncPreparedShuffleNextIndex();
+    return _preparedShuffleNextIndex ?? -1;
+  }
+
+  void _consumePreparedShuffleOccurrence(int occurrenceId) {
+    _preparedShuffleOccurrences.remove(occurrenceId);
+    _syncPreparedShuffleNextIndex();
+  }
+
+  List<int> _selectPreloadOccurrences(int count) {
+    if (count <= 0 || _queue.isEmpty || _currentIndex < 0) return const [];
+    final targets = <int>[];
+    final seen = <int>{};
+
+    final pending = _playNextOverride;
+    if (pending != null &&
+        pending.from == _activeOccurrenceId &&
+        _currentIndex + 1 < _queue.length &&
+        _occurrenceIdAt(_currentIndex + 1) == pending.to &&
+        !_failedOccurrencesInStreak.contains(pending.to) &&
+        seen.add(pending.to)) {
+      targets.add(pending.to);
+    }
+
+    if (!_shuffleActive) {
+      final start = _currentIndex + 1;
+      for (
+        var idx = start;
+        idx < _queue.length && targets.length < count;
+        idx++
+      ) {
+        final occ = _occurrenceIdAt(idx);
+        if (occ == _activeOccurrenceId) continue;
+        if (_failedOccurrencesInStreak.contains(occ)) continue;
+        if (seen.add(occ)) targets.add(occ);
+      }
+      return targets;
+    }
+
+    _syncPreparedShuffleNextIndex();
+    final neededShuffle = count - targets.length;
+    if (neededShuffle > 0) {
+      final candidates = <int>[];
+      for (var idx = 0; idx < _queue.length; idx++) {
+        final occ = _occurrenceIdAt(idx);
+        if (occ == _activeOccurrenceId) continue;
+        if (_failedOccurrencesInStreak.contains(occ)) continue;
+        if (seen.contains(occ)) continue;
+        if (_preparedShuffleOccurrences.contains(occ)) continue;
+        candidates.add(occ);
+      }
+      while (_preparedShuffleOccurrences.length < neededShuffle &&
+          candidates.isNotEmpty) {
+        final pick = _shuffleRandom.nextInt(candidates.length);
+        _preparedShuffleOccurrences.add(candidates.removeAt(pick));
+      }
+      _syncPreparedShuffleNextIndex();
+      for (final occ in _preparedShuffleOccurrences) {
+        if (targets.length >= count) break;
+        if (seen.add(occ)) targets.add(occ);
+      }
+    }
+    return targets;
+  }
+
+  int _bumpGeneration({bool preservePreparedShuffle = false}) {
     _completionRecoveryTimer?.cancel();
     _completionRecoveryTimer = null;
     _completionRecoveryGeneration = -1;
     _completionRecoveryAttempts = 0;
-    _preparedShuffleNextIndex = null;
+    if (!preservePreparedShuffle) {
+      _clearPreparedShuffle();
+    }
     _discardAllPendingResolutions();
     _preloadRequests.clear();
     _foregroundResolutionRequest = null;
@@ -1960,19 +2053,19 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           !_usesLazyQueue &&
           (_player.shuffleModeEnabled ||
               playbackState.value.shuffleMode == AudioServiceShuffleMode.all);
-      final preparedShuffle = _preparedShuffleNextIndex;
-      final target =
+      final preparedShuffle =
           shuffle &&
-              preparedShuffle != null &&
-              preparedShuffle >= 0 &&
-              preparedShuffle < _queue.length &&
-              preparedShuffle != _currentIndex
+              playbackState.value.repeatMode != AudioServiceRepeatMode.one
+          ? _peekPreparedShuffleIndex()
+          : -1;
+      final target = preparedShuffle >= 0
           ? preparedShuffle
           : completionQueueIndex(
               currentIndex: _currentIndex,
               queueLength: _queue.length,
               repeatMode: _completionRepeatMode(playbackState.value.repeatMode),
               shuffle: shuffle,
+              randomNext: _shuffleRandom.nextInt,
             );
       if (target < 0) {
         if (playbackState.value.shuffleMode == AudioServiceShuffleMode.all) {
@@ -2837,6 +2930,10 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           _occurrenceIdAt(_currentIndex + 1) == pending.to) {
         return _currentIndex + 1;
       }
+      if (shuffle) {
+        final prepared = _peekPreparedShuffleIndex();
+        if (prepared >= 0) return prepared;
+      }
       return nextQueueIndex(
         currentIndex: _currentIndex,
         queueLength: _queue.length,
@@ -2846,6 +2943,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           shuffle: shuffle,
           loopAtEnd: loopAtEnd,
         ),
+        randomNext: _shuffleRandom.nextInt,
       );
     }
     return previousQueueIndex(
@@ -2895,7 +2993,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         resolvedTarget != null ||
         _computeSkipTarget(forward: true, loopAtEnd: loopAtEnd) >= 0;
     final halt = (!seamless && canSkipWithoutRefill)
-        ? await _haltCurrentPlayback()
+        ? await _haltCurrentPlayback(preservePreparedShuffle: true)
         : null;
     if (_disposed) {
       if (halt != null) await _commands.releasePreservingIntent(halt.owner);
@@ -2929,11 +3027,12 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final nextOccurrence = _occurrenceIdAt(nextIndex);
     _playNextOverride = null;
     final nextItem = _queue[nextIndex];
-    _bumpGeneration();
+    _bumpGeneration(preservePreparedShuffle: true);
     _cancelForegroundCacheWork();
     _currentIndex = nextIndex;
     _activeOccurrenceId = nextOccurrence;
     _activeItemId = nextItem.id;
+    _consumePreparedShuffleOccurrence(nextOccurrence);
     mediaItem.add(nextItem);
     _publishPlaybackState(
       override: AudioProcessingState.buffering,
@@ -2943,7 +3042,10 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     // 补齐窗口时可能已经把目标算出来了，静音也可能已经发生；这里补一次
     // 兜底，保证「有目标就一定已静音」（例如 lazy refill 之后才出现目标）。
     final activeHalt =
-        halt ?? (!seamless ? await _haltCurrentPlayback() : null);
+        halt ??
+        (!seamless
+            ? await _haltCurrentPlayback(preservePreparedShuffle: true)
+            : null);
     if (_disposed) {
       if (activeHalt != null) {
         await _commands.releasePreservingIntent(activeHalt.owner);
@@ -3005,6 +3107,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       sourceCommandToken: sourceCommandToken,
       preservingPauseOwner: activeHalt?.owner,
       keepNativePlayingDuringTransition: true,
+      preservePreparedShuffle: true,
     );
   }
 
@@ -3139,8 +3242,12 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// 锁屏/控制中心切歌时必须保持 playing=true，否则 iOS 会结束后台音频会话。
   /// 装源成功后必须尽快 [releasePreservingIntent]，否则 effectivePlaying 一直为 false，
   /// 新曲装完也不会自动 play，表现为锁屏下一首直接停住。
-  Future<_PlaybackHalt> _haltCurrentPlayback() async {
-    final generation = _bumpGeneration();
+  Future<_PlaybackHalt> _haltCurrentPlayback({
+    bool preservePreparedShuffle = false,
+  }) async {
+    final generation = _bumpGeneration(
+      preservePreparedShuffle: preservePreparedShuffle,
+    );
     _cancelForegroundCacheWork();
     // Pause immediately instead of waiting behind an in-flight (potentially
     // slow) source install so the previous track goes silent right away.
@@ -3284,7 +3391,6 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (_disposed) return;
     final gen = _playGeneration;
     final provenance = _captureStartProvenance();
-    final anchorIndex = _currentIndex;
     _trackOperation(() async {
       if (_disposed) return;
       final resolver = urlResolver;
@@ -3293,13 +3399,13 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       await _ensureLazyQueueAhead(_lazyQueueAhead);
       if (_isStale(gen) || _queue.isEmpty) return;
       final count = await _preloadCount();
-      final start = anchorIndex + 1;
-      for (var i = 0; i < count; i++) {
+      if (_isStale(gen) || _queue.isEmpty) return;
+      final targetOccurrences = _selectPreloadOccurrences(count);
+      for (final occurrenceId in targetOccurrences) {
         if (_isStale(gen)) return;
-        final idx = start + i;
-        if (idx >= _queue.length) break;
+        final idx = _indexOfOccurrence(occurrenceId);
+        if (idx < 0 || idx >= _queue.length) continue;
         final item = _queue[idx];
-        final occurrenceId = _occurrenceIdAt(idx);
         final itemId = item.id;
         final existing = item.extras?['url']?.toString() ?? '';
         final existingQ = item.extras?['requestedQuality']?.toString();
@@ -3393,6 +3499,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _completionRecoveryTimer?.cancel();
     _completionRecoveryTimer = null;
     _playGeneration++;
+    _clearPreparedShuffle();
     _preloadRequests.clear();
     _foregroundResolutionRequest = null;
     final foregroundCacheKey = _leases.takeForegroundCacheKey();
@@ -3526,6 +3633,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     int? sourceCommandToken,
     PreservingPauseOwner? preservingPauseOwner,
     bool keepNativePlayingDuringTransition = false,
+    bool preservePreparedShuffle = false,
   }) {
     if (_disposed) return Future<void>.value();
     return _trackOperation(
@@ -3540,6 +3648,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         sourceCommandToken: sourceCommandToken,
         preservingPauseOwner: preservingPauseOwner,
         keepNativePlayingDuringTransition: keepNativePlayingDuringTransition,
+        preservePreparedShuffle: preservePreparedShuffle,
       ),
     );
   }
@@ -3624,6 +3733,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     int? sourceCommandToken,
     PreservingPauseOwner? preservingPauseOwner,
     bool keepNativePlayingDuringTransition = false,
+    bool preservePreparedShuffle = false,
   }) async {
     try {
       if (index < 0 || index >= _queue.length) return;
@@ -3645,7 +3755,9 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           !identical(_queue[index], item)) {
         return;
       }
-      final gen = _bumpGeneration();
+      final gen = _bumpGeneration(
+        preservePreparedShuffle: preservePreparedShuffle,
+      );
       _cancelForegroundCacheWork();
       if (!preserveUserIntent) _userWantsPlay = true;
       final foregroundRequest = _ForegroundResolutionRequest(
@@ -4232,6 +4344,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       return;
     }
     _playNextOverride = (from: current, to: _occurrenceIdAt(next));
+    _schedulePreload();
   }
 
   Future<void> _updateQueue(List<MediaItem> queue) async {
@@ -4244,6 +4357,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       _activeItemId = null;
       _activeOccurrenceId = null;
       _occurrences.clear();
+      _clearPreparedShuffle();
       this.queue.add(const <MediaItem>[]);
       mediaItem.add(null);
       await _stopInternal();
@@ -4255,6 +4369,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _currentIndex = retained >= 0 ? retained : 0;
     _activeItemId = _queue[_currentIndex].id;
     _activeOccurrenceId = _occurrenceIdAt(_currentIndex);
+    _syncPreparedShuffleNextIndex();
     if (activeOccurrence != null && retained < 0) {
       this.queue.add(List.unmodifiable(_queue));
       unawaited(
@@ -4384,6 +4499,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       final currentItem = _queue[_currentIndex];
       _activeItemId = currentItem.id;
       _activeOccurrenceId = _occurrenceIdAt(_currentIndex);
+      _syncPreparedShuffleNextIndex();
       queue.add(List.unmodifiable(_queue));
       this.mediaItem.add(currentItem);
       _publishPlaybackState();
@@ -4420,7 +4536,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         ? _rebuildLazyQueueForShuffle(enabled)
         : Future<void>.value();
     await rebuildFuture;
-    _preparedShuffleNextIndex = null;
+    _clearPreparedShuffle();
     _publishPlaybackState();
     await _commands.setShuffleModeEnabled(enabled);
     _schedulePreload();

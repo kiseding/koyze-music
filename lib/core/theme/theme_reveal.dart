@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -128,11 +129,18 @@ class _ThemeRevealHostState extends State<ThemeRevealHost>
 
     final generation = ++_generation;
 
-    // 按钮点击 / 弹窗关闭会立刻把根图层标脏；等当前帧完成绘制后再抓图，
-    // 否则 debug 模式下 RenderRepaintBoundary.toImage 会触发 !debugNeedsPaint 断言。
-    if (boundary.debugNeedsPaint) {
+    // 按钮点击 / 弹窗关闭会立刻把根图层标脏；等当前帧完成绘制后再抓图。
+    // 注意：release 构建下 RenderObject.debugNeedsPaint 恒为 false，因此
+    // 非 debug 模式下也要先等一帧（带超时兜底），避免在手势回调同步抓脏图层。
+    if (!kDebugMode || boundary.debugNeedsPaint) {
       SchedulerBinding.instance.scheduleFrame();
-      await SchedulerBinding.instance.endOfFrame;
+      try {
+        await SchedulerBinding.instance.endOfFrame.timeout(
+          const Duration(milliseconds: 200),
+        );
+      } catch (_) {
+        // 帧等待超时或被中断时继续走安全降级，不阻塞主题切换。
+      }
       if (!mounted || generation != _generation) {
         if (generation == _generation) apply();
         return;
@@ -153,10 +161,19 @@ class _ThemeRevealHostState extends State<ThemeRevealHost>
 
     ui.Image? captured;
     try {
-      captured = await liveBoundary.toImage(pixelRatio: dpr);
-    } catch (error) {
-      debugPrint('[ThemeReveal] snapshot failed: $error');
-      captured = null;
+      // 优先使用同步 GPU 纹理快照，避免实机 Impeller + 液态玻璃下 async toImage
+      // 挂起或长耗时阻塞 apply()；不支持时再回退到带超时的异步 toImage。
+      captured = liveBoundary.toImageSync(pixelRatio: dpr);
+    } catch (syncError) {
+      debugPrint('[ThemeReveal] toImageSync failed: $syncError');
+      try {
+        captured = await liveBoundary
+            .toImage(pixelRatio: dpr)
+            .timeout(const Duration(milliseconds: 250));
+      } catch (error) {
+        debugPrint('[ThemeReveal] snapshot failed: $error');
+        captured = null;
+      }
     }
 
     if (!mounted || generation != _generation) {
@@ -180,8 +197,14 @@ class _ThemeRevealHostState extends State<ThemeRevealHost>
     previous?.dispose();
 
     // 旧主题快照先在 progress = 0 完整盖住屏幕，立即切换底层新主题；
+    // 若 apply 抛出异常立即清掉快照，绝不让旧快照卡死在屏幕上。
+    try {
+      apply();
+    } catch (_) {
+      _clearSnapshot();
+      rethrow;
+    }
     // 等新主题整棵树完成首帧重建后再启动计时，避免重建耗时吃掉扩散动画帧。
-    apply();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || generation != _generation || _snapshot == null) return;
       unawaited(_controller.forward(from: 0));

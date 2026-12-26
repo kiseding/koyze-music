@@ -220,9 +220,21 @@ Future<void> captureCardExpandOrigin(BuildContext context) async {
   }
   try {
     // 按设备像素密度截图（封顶 2x），否则收拢成卡片后快照被插值放大、
-    // 文字发虚。
-    final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1.0;
-    final snapshot = await boundary.toImage(pixelRatio: dpr.clamp(1.0, 2.0));
+    // 文字发虚。优先同步 GPU 纹理快照，避免异步回读与目标页首帧构建抢占 GPU。
+    final dpr = (MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1.0).clamp(
+      1.0,
+      2.0,
+    );
+    ui.Image snapshot;
+    if (boundary.runtimeType == RenderRepaintBoundary) {
+      try {
+        snapshot = boundary.toImageSync(pixelRatio: dpr);
+      } catch (_) {
+        snapshot = await boundary.toImage(pixelRatio: dpr);
+      }
+    } else {
+      snapshot = await boundary.toImage(pixelRatio: dpr);
+    }
     if (captureGeneration != _cardExpandCaptureGeneration) {
       snapshot.dispose();
       return;
@@ -502,15 +514,30 @@ mixin _PageMotion on PageRoute<Object?> {
     Widget? child,
   ) {
     if (child == null) return null;
+    // 底页含毛玻璃顶栏/底栏与迷你播放器，打开阶段位图化可避免每帧在
+    // Clip.antiAliasWithSaveLayer 下重复采样模糊；锚点模式关闭时保持实时
+    // 绘制，以便 CardExpandSourceVisibility 准确隐藏源行。
+    final frozenChild = TransitionSnapshot(
+      animations: [animation!],
+      gestureProgress: session.progress,
+      forwardOnly: this is _AnchorRoute,
+      child: child,
+    );
     return AnimatedBuilder(
       animation: Listenable.merge([animation!, session.progress]),
-      child: child,
+      child: frozenChild,
       builder: (context, child) => _PageDepth(
         // Hero 预布局临时将上层动画设为 1，底页须保持原尺寸。
         progress: offstage ? 0 : openFraction,
         child: child!,
       ),
     );
+  }
+
+  @override
+  TickerFuture didPush() {
+    TransitionStart.hold();
+    return super.didPush();
   }
 
   Widget withGesture(Widget transition) => _CardDismissScope(
@@ -562,12 +589,6 @@ class _SlideRoute extends PageRoute<Object?> with _PageMotion {
       curve: MotionCurve.iosSpring,
       reverseCurve: MotionCurve.easeOut,
     );
-  }
-
-  @override
-  TickerFuture didPush() {
-    TransitionStart.hold();
-    return super.didPush();
   }
 
   @override
@@ -625,6 +646,9 @@ class _AnchorRoute extends ContainerTransformRoute<Object?> with _PageMotion {
 
   @override
   ValueListenable<double> get dismissProgress => session.progress;
+
+  @override
+  Animation<double> get transitionAnimation => TransitionStart.of(animation!);
 
   @override
   Color surfaceColor(BuildContext context) => AppColors.scaffold(context);
@@ -784,12 +808,29 @@ class _CardStackAppRoute extends CardStackRoute<Object?> with _PageMotion {
   ValueListenable<double> get dismissProgress => session.progress;
 
   @override
-  DelegatedTransitionBuilder get delegatedTransition => buildUnderlayTransition;
+  Animation<double> get transitionAnimation => TransitionStart.of(animation!);
+
+  @override
+  DelegatedTransitionBuilder get delegatedTransition =>
+      (context, primary, secondary, allowSnapshotting, child) =>
+          super.buildUnderlayTransition(
+            context,
+            primary,
+            TransitionStart.of(secondary),
+            allowSnapshotting,
+            child == null
+                ? null
+                : TransitionSnapshot(
+                    animations: [secondary],
+                    gestureProgress: session.progress,
+                    child: child,
+                  ),
+          );
 
   @override
   double get openFraction => session.progress.value > 0
       ? 1 - session.progress.value
-      : (animation?.value ?? 0).clamp(0.0, 1.0);
+      : transitionAnimation.value.clamp(0.0, 1.0);
 
   @override
   Widget buildTransitions(
@@ -798,7 +839,12 @@ class _CardStackAppRoute extends CardStackRoute<Object?> with _PageMotion {
     Animation<double> secondaryAnimation,
     Widget child,
   ) => withGesture(
-    super.buildTransitions(context, animation, secondaryAnimation, child),
+    super.buildTransitions(
+      context,
+      animation,
+      secondaryAnimation,
+      snapshot(ColoredBox(color: AppColors.scaffold(context), child: child)),
+    ),
   );
 }
 
@@ -817,12 +863,29 @@ class _IslandAppRoute extends IslandPageRoute<Object?> with _PageMotion {
   ValueListenable<double> get dismissProgress => session.progress;
 
   @override
-  DelegatedTransitionBuilder get delegatedTransition => buildUnderlayTransition;
+  Animation<double> get transitionAnimation => TransitionStart.of(animation!);
+
+  @override
+  DelegatedTransitionBuilder get delegatedTransition =>
+      (context, primary, secondary, allowSnapshotting, child) =>
+          super.buildUnderlayTransition(
+            context,
+            primary,
+            TransitionStart.of(secondary),
+            allowSnapshotting,
+            child == null
+                ? null
+                : TransitionSnapshot(
+                    animations: [secondary],
+                    gestureProgress: session.progress,
+                    child: child,
+                  ),
+          );
 
   @override
   double get openFraction => session.progress.value > 0
       ? 1 - session.progress.value
-      : (animation?.value ?? 0).clamp(0.0, 1.0);
+      : transitionAnimation.value.clamp(0.0, 1.0);
 
   @override
   Widget buildTransitions(
@@ -831,7 +894,12 @@ class _IslandAppRoute extends IslandPageRoute<Object?> with _PageMotion {
     Animation<double> secondaryAnimation,
     Widget child,
   ) => withGesture(
-    super.buildTransitions(context, animation, secondaryAnimation, child),
+    super.buildTransitions(
+      context,
+      animation,
+      secondaryAnimation,
+      snapshot(ColoredBox(color: AppColors.scaffold(context), child: child)),
+    ),
   );
 }
 

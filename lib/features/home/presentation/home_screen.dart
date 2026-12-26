@@ -600,25 +600,21 @@ class _QuickEntryCard extends ConsumerWidget {
 
   void _toggleTheme(BuildContext context, WidgetRef ref) {
     final current = ref.read(themeModeProvider);
-    final next = current == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    final notifier = ref.read(themeModeProvider.notifier);
     final platformBrightness =
         View.of(context).platformDispatcher.platformBrightness;
-    final changesBrightness =
+    // 按当前实际生效的明暗取反：避免默认「跟随系统」且系统为深色时，
+    // 点一次只把 system 改成 dark 导致画面毫无变化。
+    final resolvedDark =
         AppTheme.resolveBrightness(
           mode: current,
           platformBrightness: platformBrightness,
-        ) !=
-        AppTheme.resolveBrightness(
-          mode: next,
-          platformBrightness: platformBrightness,
-        );
-    if (!changesBrightness) {
-      ref.read(themeModeProvider.notifier).setThemeMode(next);
-      return;
-    }
+        ) ==
+        Brightness.dark;
+    final next = resolvedDark ? ThemeMode.light : ThemeMode.dark;
     unawaited(
       ThemeRevealController.instance.transition(
-        apply: () => ref.read(themeModeProvider.notifier).setThemeMode(next),
+        apply: () => unawaited(notifier.setThemeMode(next)),
       ),
     );
   }

@@ -14,7 +14,9 @@ void main() {
     for (final (brightness, accent, expected) in [
       (Brightness.light, blue, darkInk),
       (Brightness.dark, blue, lightInk),
-      (Brightness.dark, const Color(0xFF999999), darkInk),
+      (Brightness.dark, const Color(0xFF1DB954), lightInk),
+      (Brightness.dark, const Color(0xFFFF9500), lightInk),
+      (Brightness.dark, const Color(0xFF999999), lightInk),
       (Brightness.dark, white, darkInk),
       (Brightness.light, black, lightInk),
     ]) {

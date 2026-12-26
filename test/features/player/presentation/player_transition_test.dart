@@ -826,6 +826,12 @@ void main() {
     expect(block, contains('blurBehind: true'));
     expect(block, contains('shareBackdrop: false'));
     expect(block, isNot(contains('style: AppGlassStyle.regular')));
+
+    final scrollStart = source.indexOf('void _scrollToCurrentIfNeeded(');
+    final scrollEnd = source.indexOf('Future<void> _playAt(', scrollStart);
+    final scrollBlock = source.substring(scrollStart, scrollEnd);
+    expect(scrollBlock, contains('_queueScrollController.jumpTo(target)'));
+    expect(scrollBlock, isNot(contains('_queueScrollController.animateTo(')));
   });
 
   testWidgets('竖屏歌词页锚点缩回关闭时保留迷你栏封面可见，封面页关闭时隐藏', (

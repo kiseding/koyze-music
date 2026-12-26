@@ -4040,44 +4040,26 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
     if (currentIndex < pageStart || _focusedPageForScroll == pageIndex) return;
     final offsetInPage = currentIndex - pageStart;
     _focusedPageForScroll = pageIndex;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (!_queueScrollController.hasClients) {
-        _focusedPageForScroll = null;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          if (!_queueScrollController.hasClients) return;
-          final position = _queueScrollController.position;
-          final target =
-              (offsetInPage * _queueTileHeight -
-                      (position.viewportDimension - _queueTileHeight) / 2)
-                  .clamp(0.0, position.maxScrollExtent);
-          if (reduceMotion(context)) {
-            _queueScrollController.jumpTo(target);
-          } else {
-            _queueScrollController.animateTo(
-              target,
-              duration: kFullPlayerTrackSwitchReverseDuration,
-              curve: MotionCurve.iosSpring,
-            );
-          }
-        });
-        return;
-      }
+    // 打开播放列表或翻页后直接无动画定位到当前歌曲，避免展开时看到列表
+    // 从顶部猛滚一下影响观感。
+    void jumpToCurrent() {
+      if (!mounted || !_queueScrollController.hasClients) return;
       final position = _queueScrollController.position;
       final target =
           (offsetInPage * _queueTileHeight -
                   (position.viewportDimension - _queueTileHeight) / 2)
               .clamp(0.0, position.maxScrollExtent);
-      if (reduceMotion(context)) {
-        _queueScrollController.jumpTo(target);
-      } else {
-        _queueScrollController.animateTo(
-          target,
-          duration: kFullPlayerTrackSwitchReverseDuration,
-          curve: MotionCurve.iosSpring,
-        );
+      _queueScrollController.jumpTo(target);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!_queueScrollController.hasClients) {
+        _focusedPageForScroll = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) => jumpToCurrent());
+        return;
       }
+      jumpToCurrent();
     });
   }
 

@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/motion/transition_snapshot.dart';
 import 'package:koyze/core/page_transition_style.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/features/settings/domain/settings_reset.dart';
@@ -435,6 +436,45 @@ void main() {
       expect(tester.getRect(find.byKey(base)).width, greaterThan(backWidth));
       await tester.pumpAndSettle();
       expect(tester.getRect(find.byKey(base)), full);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final style in PageTransitionStyle.values) {
+    testWidgets('$style 首次打开单独页面时前背景均启用位图快照且首帧延迟起步', (
+      tester,
+    ) async {
+      activePageTransitionStyle = style;
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        CupertinoApp(
+          navigatorKey: nav,
+          home: const ColoredBox(color: CupertinoColors.white),
+        ),
+      );
+      final page = expandablePage(
+        ValueKey('first-open-${style.name}'),
+        const ColoredBox(color: Color(0xFF1A2B3C)),
+      );
+      unawaited(nav.currentState!.push(page.createRoute(nav.currentContext!)));
+      // 刚推入时 TransitionStart 应处于 hold 状态，避免首次构建耗时吃掉转场前半段。
+      expect(TransitionStart.holding, isTrue);
+      await tester.pump();
+      expect(TransitionStart.holding, isFalse);
+
+      // 打开过程中前景与底页都应挂着 TransitionSnapshot 且处于激活态。
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 60));
+      final snapshots = tester.stateList(find.byType(TransitionSnapshot));
+      expect(snapshots.length, greaterThanOrEqualTo(2));
+      for (final state in snapshots) {
+        expect((state as dynamic).debugSnapshotting, isTrue);
+      }
+
+      await tester.pumpAndSettle();
+      for (final state in tester.stateList(find.byType(TransitionSnapshot))) {
+        expect((state as dynamic).debugSnapshotting, isFalse);
+      }
       expect(tester.takeException(), isNull);
     });
   }

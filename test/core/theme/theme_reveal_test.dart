@@ -202,4 +202,33 @@ void main() {
     expect(find.byKey(const ValueKey('theme-reveal-overlay')), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('apply 抛异常时立即清理旧主题快照，不会把旧画面卡死在屏幕上', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      const CupertinoApp(
+        home: ThemeRevealHost(child: ColoredBox(color: CupertinoColors.white)),
+      ),
+    );
+    await tester.pump();
+
+    Object? caught;
+    await tester.runAsync(() async {
+      try {
+        await ThemeRevealController.instance.transition(
+          apply: () => throw StateError('boom'),
+        );
+      } catch (error) {
+        caught = error;
+      }
+    });
+    await tester.pump();
+
+    expect(caught, isA<StateError>());
+    expect(find.byKey(const ValueKey('theme-reveal-overlay')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

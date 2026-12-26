@@ -35,6 +35,10 @@ class CardStackRoute<T> extends PageRoute<T> {
   /// 0 means fully open and 1 means fully dismissed.
   ValueListenable<double>? get dismissProgress => null;
 
+  /// Allows hosts to wrap [animation] (e.g. deferring frame-0 start past
+  /// heavy first-open page construction).
+  Animation<double> get transitionAnimation => animation!;
+
   @override
   Duration get transitionDuration => duration;
   @override
@@ -130,54 +134,56 @@ class CardStackRoute<T> extends PageRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) =>
-      AnimatedBuilder(
-        animation: Listenable.merge(<Listenable>[
-          animation,
-          if (dismissProgress != null) dismissProgress!,
-        ]),
-        child: child,
-        builder: (context, child) {
-          final p = _progress(animation);
-          final away = 1 - p;
-          final direction =
-              Directionality.maybeOf(context) == TextDirection.rtl ? -1.0 : 1.0;
-          final size = MediaQuery.sizeOf(context);
-          final radius = away == 0 ? 0.0 : 45.0;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              Transform.translate(
-                offset: Offset(direction * size.width * 1.15 * away, 20 * away),
-                child: Transform.rotate(
-                  angle: direction * tilt * away,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(radius),
-                      boxShadow: [
-                        if (away > 0)
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.22 * away),
-                            blurRadius: 24 * away,
-                            offset: Offset(-5 * away, 4 * away),
-                          ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      key: const ValueKey('card-stack-page-window'),
-                      borderRadius: BorderRadius.circular(radius),
-                      clipBehavior: away == 0
-                          ? Clip.none
-                          : Clip.antiAliasWithSaveLayer,
-                      child: child,
-                    ),
+  ) {
+    final effectiveAnimation = transitionAnimation;
+    return AnimatedBuilder(
+      animation: Listenable.merge(<Listenable>[
+        effectiveAnimation,
+        if (dismissProgress != null) dismissProgress!,
+      ]),
+      child: child,
+      builder: (context, child) {
+        final p = _progress(effectiveAnimation);
+        final away = 1 - p;
+        final direction =
+            Directionality.maybeOf(context) == TextDirection.rtl ? -1.0 : 1.0;
+        final size = MediaQuery.sizeOf(context);
+        final radius = away == 0 ? 0.0 : 45.0;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Transform.translate(
+              offset: Offset(direction * size.width * 1.15 * away, 20 * away),
+              child: Transform.rotate(
+                angle: direction * tilt * away,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(radius),
+                    boxShadow: [
+                      if (away > 0)
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.22 * away),
+                          blurRadius: 24 * away,
+                          offset: Offset(-5 * away, 4 * away),
+                        ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    key: const ValueKey('card-stack-page-window'),
+                    borderRadius: BorderRadius.circular(radius),
+                    clipBehavior: away == 0
+                        ? Clip.none
+                        : Clip.antiAliasWithSaveLayer,
+                    child: child,
                   ),
                 ),
               ),
-            ],
-          );
-        },
-      );
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 /// A page that grows out of the Dynamic Island position at the top center.
@@ -210,6 +216,10 @@ class IslandPageRoute<T> extends PageRoute<T> {
   bool _closing = false;
 
   ValueListenable<double>? get dismissProgress => null;
+
+  /// Allows hosts to wrap [animation] (e.g. deferring frame-0 start past
+  /// heavy first-open page construction).
+  Animation<double> get transitionAnimation => animation!;
 
   @override
   Duration get transitionDuration => duration;
@@ -311,64 +321,66 @@ class IslandPageRoute<T> extends PageRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) =>
-      LayoutBuilder(
-        builder: (context, constraints) => AnimatedBuilder(
-          animation: Listenable.merge(<Listenable>[
-            animation,
-            if (dismissProgress != null) dismissProgress!,
-          ]),
-          child: child,
-          builder: (context, child) {
-            final drag = dismissProgress?.value ?? 0;
-            final p = drag > 0
-                ? 1 - drag.clamp(0.0, 1.0)
-                : Curves.easeOutCubic.transform(animation.value);
-            final size = constraints.biggest;
-            final pill = Rect.fromLTWH(
-              (size.width - pillSize.width) / 2,
-              pillTop,
-              pillSize.width,
-              pillSize.height,
-            );
-            final full = Offset.zero & size;
-            final window = Rect.lerp(pill, full, p)!;
-            final opacity = (p / 0.28).clamp(0.0, 1.0);
-            final closing = _closing ||
-                animation.status == AnimationStatus.reverse ||
-                drag > 0;
-            final radius = closing || p < 1 ? cornerRadius : 0.0;
-            final fixedPage = OverflowBox(
-              alignment: Alignment.topLeft,
-              minWidth: size.width,
-              maxWidth: size.width,
-              minHeight: size.height,
-              maxHeight: size.height,
-              child: SizedBox(
-                width: size.width,
-                height: size.height,
-                child: child,
+  ) {
+    final effectiveAnimation = transitionAnimation;
+    return LayoutBuilder(
+      builder: (context, constraints) => AnimatedBuilder(
+        animation: Listenable.merge(<Listenable>[
+          effectiveAnimation,
+          if (dismissProgress != null) dismissProgress!,
+        ]),
+        child: child,
+        builder: (context, child) {
+          final drag = dismissProgress?.value ?? 0;
+          final p = drag > 0
+              ? 1 - drag.clamp(0.0, 1.0)
+              : Curves.easeOutCubic.transform(effectiveAnimation.value);
+          final size = constraints.biggest;
+          final pill = Rect.fromLTWH(
+            (size.width - pillSize.width) / 2,
+            pillTop,
+            pillSize.width,
+            pillSize.height,
+          );
+          final full = Offset.zero & size;
+          final window = Rect.lerp(pill, full, p)!;
+          final opacity = (p / 0.28).clamp(0.0, 1.0);
+          final closing = _closing ||
+              animation.status == AnimationStatus.reverse ||
+              drag > 0;
+          final radius = closing || p < 1 ? cornerRadius : 0.0;
+          final fixedPage = OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: size.width,
+            maxWidth: size.width,
+            minHeight: size.height,
+            maxHeight: size.height,
+            child: SizedBox(
+              width: size.width,
+              height: size.height,
+              child: child,
+            ),
+          );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(
+                color: const Color(0x8C000000).withValues(alpha: 0.28 * p),
               ),
-            );
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(
-                  color: const Color(0x8C000000).withValues(alpha: 0.28 * p),
-                ),
-                ClipPath(
-                  key: const ValueKey('island-page-window'),
-                  clipper: _RoundedWindowClipper(window, radius),
-                  clipBehavior: radius == 0
-                      ? Clip.none
-                      : Clip.antiAliasWithSaveLayer,
-                  child: Opacity(opacity: opacity, child: fixedPage),
-                ),
-              ],
-            );
-          },
-        ),
-      );
+              ClipPath(
+                key: const ValueKey('island-page-window'),
+                clipper: _RoundedWindowClipper(window, radius),
+                clipBehavior: radius == 0
+                    ? Clip.none
+                    : Clip.antiAliasWithSaveLayer,
+                child: Opacity(opacity: opacity, child: fixedPage),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _RoundedWindowClipper extends CustomClipper<Path> {
@@ -437,6 +449,11 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
 
   /// A gesture supplies a fraction of the same path used by a normal pop.
   ValueListenable<double>? get dismissProgress => null;
+
+  /// Allows hosts to wrap [animation] (e.g. deferring frame-0 start past
+  /// heavy first-open page construction).
+  Animation<double> get transitionAnimation => animation!;
+
   ContainerSource? sourceFor(BuildContext context, Size size, bool closing) =>
       null;
   Color surfaceColor(BuildContext context) => const Color(0xffffffff);
@@ -451,7 +468,7 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
   void install() {
     super.install();
     _progress = CurvedAnimation(
-      parent: animation!,
+      parent: transitionAnimation,
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeOutCubic.flipped,
     );

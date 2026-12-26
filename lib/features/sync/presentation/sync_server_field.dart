@@ -103,68 +103,85 @@ class _SyncServerFieldState extends State<SyncServerField> {
           ),
           const SizedBox(height: 6),
         ],
-        CupertinoTextField(
-          controller: _controller,
-          keyboardType: desktopSafeKeyboardType(TextInputType.url),
-          textInputAction: widget.textInputAction,
-          autocorrect: false,
-          onChanged: (_) => _changed(null),
-          onSubmitted: (_) => widget.onSubmitted(),
-          style: TextStyle(
-            color: AppColors.onScaffold(context),
-            fontSize: 14,
-          ),
-          placeholder: _scheme.isEmpty
-              ? 'https://sync.example.com'
-              : http
-              ? '192.168.1.10:8787'
-              : 'sync.example.com',
-          placeholderStyle: TextStyle(
-            color: AppColors.mutedText(context),
-            fontSize: 13,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        DecoratedBox(
           decoration: BoxDecoration(
             color: AppColors.fill(context),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.cardBorder(context)),
           ),
-          prefix: Padding(
-            padding: const EdgeInsets.only(left: 10, right: 4),
-            child: KoyzePopupMenuButton<String>(
-              initialValue: _scheme,
-              onSelected: _changed,
-              itemBuilder: (_) => [
-                for (final scheme in _schemes)
-                  PopupMenuItem(
-                    value: scheme,
-                    child: Text(
-                      scheme.isEmpty ? copy.syncManualScheme : '$scheme://',
-                    ),
-                  ),
-              ],
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _scheme.isEmpty ? copy.syncManualScheme : '$_scheme://',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: AppColors.onScaffold(context),
+          child: Row(
+            children: [
+              // Keep the protocol menu outside CupertinoTextField's internal
+              // TextSelectionGestureDetector so taps never fight field focus.
+              KoyzePopupMenuButton<String>(
+                initialValue: _scheme,
+                onSelected: _changed,
+                anchorRadius: 10,
+                itemBuilder: (_) => [
+                  for (final scheme in _schemes)
+                    PopupMenuItem(
+                      value: scheme,
+                      child: Text(
+                        scheme.isEmpty ? copy.syncManualScheme : '$scheme://',
                       ),
                     ),
-                    const SizedBox(width: 2),
-                    Icon(
-                      CupertinoIcons.chevron_down,
-                      size: 13,
-                      color: AppColors.mutedText(context),
-                    ),
-                  ],
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _scheme.isEmpty ? copy.syncManualScheme : '$_scheme://',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.onScaffold(context),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        CupertinoIcons.chevron_down,
+                        size: 13,
+                        color: AppColors.mutedText(context),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+              Container(
+                width: 0.7,
+                height: 20,
+                color: AppColors.cardBorder(context),
+              ),
+              Expanded(
+                child: CupertinoTextField(
+                  controller: _controller,
+                  keyboardType: desktopSafeKeyboardType(TextInputType.url),
+                  textInputAction: widget.textInputAction,
+                  autocorrect: false,
+                  onChanged: (_) => _changed(null),
+                  onSubmitted: (_) => widget.onSubmitted(),
+                  style: TextStyle(
+                    color: AppColors.onScaffold(context),
+                    fontSize: 14,
+                  ),
+                  placeholder: _scheme.isEmpty
+                      ? 'https://sync.example.com'
+                      : http
+                      ? '192.168.1.10:8787'
+                      : 'sync.example.com',
+                  placeholderStyle: TextStyle(
+                    color: AppColors.mutedText(context),
+                    fontSize: 13,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 12,
+                  ),
+                  decoration: null,
+                ),
+              ),
+            ],
           ),
         ),
         if (http) ...[

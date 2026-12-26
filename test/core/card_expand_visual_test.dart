@@ -87,6 +87,8 @@ void main() {
       body: const ColoredBox(color: pageColor),
       captureKey: captureKey,
     );
+    // 首帧由 TransitionStart 停在起点等待目标页首次构建，随后正常展开。
+    await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 120));
     final opening = tester.widget<ClipRRect>(transitionWindow);
     final openingCorner =
@@ -154,6 +156,7 @@ void main() {
     );
     double width() => tester.getRect(find.byKey(base)).width;
     final full = width();
+    await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 80));
     final middle = width();
     expect(middle, lessThan(full));

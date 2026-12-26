@@ -141,6 +141,8 @@ void main() {
     );
     unawaited(nav.currentState!.push(page.createRoute(nav.currentContext!)));
     await tester.pump();
+    // 首帧由 TransitionStart 停在起点等待首次构建，下一帧开始展开。
+    await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 180));
     expect(find.byKey(const ValueKey('card-reveal-window')), findsOneWidget);
     final content = tester.getRect(

@@ -13,18 +13,16 @@ import 'package:flutter/widgets.dart';
 /// 每帧只剩一次贴图，页面里有多少内容都一样快。
 ///
 /// 位图只在动画进行时存在，动画结束立刻丢掉并换回实时绘制，所以页面不会
-/// 一直占着一张全屏纹理。
-///
-/// 动画进行到 [refreshDelay] 时重拍一次：动画开始后才加载出来的内容
-/// （异步返回的列表、后到的封面）也能在动画里出现，而不是等落地才补上。
-/// 重拍一次相当于把整页画一遍，所以只拍一次。
+/// 一直占着一张全屏纹理。默认不在动画中途重拍，避免在首次打开单独页面的
+/// 转场高峰期触发第二次整页离屏光栅化导致掉帧。
 class TransitionSnapshot extends StatefulWidget {
   const TransitionSnapshot({
     super.key,
     required this.animations,
     this.gestureProgress,
     required this.child,
-    this.refreshDelay = const Duration(milliseconds: 160),
+    this.refreshDelay,
+    this.forwardOnly = false,
   });
 
   /// 其中任意一个在播放（forward / reverse）时使用快照。
@@ -33,7 +31,11 @@ class TransitionSnapshot extends StatefulWidget {
   /// 自绘侧滑时路由动画仍停在 completed，单独观察拖动和回弹。
   final ValueListenable<double>? gestureProgress;
   final Widget child;
-  final Duration refreshDelay;
+  final Duration? refreshDelay;
+
+  /// 仅在前进（打开）阶段启用快照；用于锚点缩回的底页，打开时复用位图保持
+  /// 流畅，关闭时保持实时绘制以配合源行显隐交接。
+  final bool forwardOnly;
 
   @override
   State<TransitionSnapshot> createState() => _TransitionSnapshotState();
@@ -48,13 +50,20 @@ class _TransitionSnapshotState extends State<TransitionSnapshot> {
   Timer? _refresh;
   bool _releaseScheduled = false;
 
-  bool get _animating =>
-      (widget.gestureProgress?.value ?? 0) > 0 ||
-      widget.animations.any(
-        (animation) =>
-            animation.status == AnimationStatus.forward ||
-            animation.status == AnimationStatus.reverse,
-      );
+  bool get _animating {
+    if (widget.forwardOnly) {
+      return (widget.gestureProgress?.value ?? 0) == 0 &&
+          widget.animations.any(
+            (animation) => animation.status == AnimationStatus.forward,
+          );
+    }
+    return (widget.gestureProgress?.value ?? 0) > 0 ||
+        widget.animations.any(
+          (animation) =>
+              animation.status == AnimationStatus.forward ||
+              animation.status == AnimationStatus.reverse,
+        );
+  }
 
   void _syncGesture() {
     if (_animating != _controller.allowSnapshotting || _releaseScheduled) {
@@ -68,7 +77,10 @@ class _TransitionSnapshotState extends State<TransitionSnapshot> {
       // 每次重新起动画都重拍一张：上一次动画期间页面内容可能已经变了。
       if (!_controller.allowSnapshotting) _controller.clear();
       _controller.allowSnapshotting = true;
-      _refresh ??= Timer(widget.refreshDelay, _controller.clear);
+      final refreshDelay = widget.refreshDelay;
+      if (refreshDelay != null) {
+        _refresh ??= Timer(refreshDelay, _controller.clear);
+      }
       return;
     }
 

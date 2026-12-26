@@ -75,11 +75,34 @@ class _PlayerMessageListenerState extends ConsumerState<PlayerMessageListener> {
   Widget build(BuildContext context) => widget.child;
 }
 
-class LxMusicApp extends ConsumerWidget {
+class LxMusicApp extends ConsumerStatefulWidget {
   const LxMusicApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LxMusicApp> createState() => _LxMusicAppState();
+}
+
+class _LxMusicAppState extends ConsumerState<LxMusicApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     final manualAccent = ref.watch(accentColorProvider);
     // 跟随封面时用取色结果替换强调色；取不到（封面缺失/纯黑白/加载中）就

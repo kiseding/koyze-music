@@ -153,13 +153,19 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
     final accent = AppColors.accentOf(context);
     final disabled = !widget.enabled || widget.onPressed == null;
     final bg = disabled ? AppColors.fill2(context) : accent;
-    // 柔和深炭灰/柔雾白在亮度 0.10 至 0.30 的圆底上均满足 ≥ 3:1 对比度，优先跟随主题。
+    // 深色主题下播放/暂停图标统一用柔雾白与左右切歌键保持一致，仅在极浅/纯白圆底上反转为深炭灰防隐身；
+    // 浅色主题下默认深炭灰，仅在极暗/纯黑圆底上反转为柔雾白。
+    final isDark = AppColors.isDark(context);
     final luminance = accent.computeLuminance();
-    final fg = disabled || (luminance >= 0.10 && luminance <= 0.30)
+    final fg = disabled
         ? AppColors.playbackIcon(context)
-        : luminance > 0.30
-        ? AppColors.playbackDarkInk
-        : AppColors.playbackLightInk;
+        : isDark
+        ? (luminance > 0.80
+              ? AppColors.playbackDarkInk
+              : AppColors.playbackLightInk)
+        : (luminance < 0.10
+              ? AppColors.playbackLightInk
+              : AppColors.playbackDarkInk);
 
     final pressT = _pressCtrl.value;
     final displayScale = (1.0 - 0.18 * pressT) * _scale;
