@@ -126,9 +126,9 @@ class KoyzePageAppBar extends StatelessWidget
         showGlassBackground;
     final GlassButton? floatingLeading = useGlassBackButton
         ? GlassButton(
-            icon: SFIcon(
+            icon: KoyzeIcon(
               SFIcons.sf_chevron_left,
-              fontSize: backIconSize,
+              size: backIconSize,
               fontWeight: chromeIconWeight,
               color: color,
             ),

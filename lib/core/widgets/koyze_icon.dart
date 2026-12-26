@@ -91,17 +91,19 @@ class KoyzeIcon extends StatelessWidget {
     }
     final resolvedColor =
         color ?? theme.color ?? CupertinoTheme.of(context).primaryColor;
-    return Center(
-      widthFactor: 1.0,
-      heightFactor: 1.0,
-      child: SFIcon(
-        resolveSfIcon(data),
-        fontSize: resolvedSize,
-        fontWeight: resolvedWeight,
-        color: resolvedColor,
-        shadows: shadows,
-        textDirection: textDirection,
-        semanticsLabel: semanticsLabel ?? semanticLabel,
+    return MediaQuery.withNoTextScaling(
+      child: Center(
+        widthFactor: 1.0,
+        heightFactor: 1.0,
+        child: SFIcon(
+          resolveSfIcon(data),
+          fontSize: resolvedSize,
+          fontWeight: resolvedWeight,
+          color: resolvedColor,
+          shadows: shadows,
+          textDirection: textDirection,
+          semanticsLabel: semanticsLabel ?? semanticLabel,
+        ),
       ),
     );
   }

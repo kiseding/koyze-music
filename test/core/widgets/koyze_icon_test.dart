@@ -128,4 +128,21 @@ void main() {
     expect(moon.icon, SFIcons.sf_moon_fill);
     expect(moon.isFilled, isTrue);
   });
+
+  testWidgets('KoyzeIcon 不受系统字体缩放影响，与原生 Icon 行为一致', (tester) async {
+    Widget buildWithScale(double scale) => MediaQuery(
+      data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+      child: const CupertinoApp(
+        home: Center(child: KoyzeIcon(CupertinoIcons.heart, size: 20)),
+      ),
+    );
+
+    await tester.pumpWidget(buildWithScale(1.0));
+    final baseSize = tester.getSize(find.byType(SFIcon));
+
+    await tester.pumpWidget(buildWithScale(1.8));
+    final scaledSize = tester.getSize(find.byType(SFIcon));
+
+    expect(scaledSize, baseSize);
+  });
 }

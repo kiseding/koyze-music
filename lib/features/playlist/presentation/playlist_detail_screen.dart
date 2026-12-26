@@ -380,9 +380,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
             // 圆形液态玻璃返回键 + SF Symbols 图标；多选/编辑态使用同款玻璃 × 键。
             leading: isSelectionMode || _isEditing
                 ? GlassButton(
-                    icon: SFIcon(
+                    icon: KoyzeIcon(
                       SFIcons.sf_xmark,
-                      fontSize: 16,
+                      size: 16,
                       fontWeight: FontWeight.w600,
                       color: AppColors.onScaffold(context),
                     ),
