@@ -150,4 +150,18 @@ function isBuffer(obj) {
       throwsA(isA<SourceZlibLimitException>()),
     );
   });
+
+  test('更新或释放音源引擎不再调用底层 _runtime.dispose 避免原生闪退', () {
+    final source = File(
+      'lib/features/custom_source/domain/custom_source_engine.dart',
+    ).readAsStringSync();
+    expect(source, isNot(contains('_runtime!.dispose()')));
+    expect(source, isNot(contains('_runtime?.dispose()')));
+    expect(source, contains('_retireRuntime()'));
+
+    final engine = CustomSourceEngine();
+    engine.dispose();
+    // 重复 dispose 保持幂等不抛异常。
+    engine.dispose();
+  });
 }

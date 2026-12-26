@@ -1097,13 +1097,9 @@ class CustomSourceEngine {
       return true;
     }
 
-    // 切换/重载前作废在途请求
+    // 切换/重载前作废在途请求并安全退役旧运行时（不调 native dispose 避免闪退）
     _invalidateSession('Source reloading');
-    if (_runtime != null) {
-      _runtime!.dispose();
-      _runtime = null;
-      _initialized = false;
-    }
+    _retireRuntime();
 
     // 3. 重新初始化基础环境
     await _ensureInitialized();
@@ -1843,11 +1839,34 @@ class CustomSourceEngine {
     _invalidateSession(reason);
   }
 
-  void dispose() {
-    _invalidateSession('Source disposed');
-    _eventController.close();
-    _runtime?.dispose();
+  /// 安全退役当前 JS 运行时：解除 Dart 侧消息桥并清空全局回调引用，但不调用
+  /// 底层 `_runtime.dispose()`，避免更新/重载/删除音源时在 QuickJS
+  /// (`JS_FreeRuntime`) 或 JSC (`JSGlobalContextRelease`) 中触发原生闪退。
+  void _retireRuntime() {
+    final runtime = _runtime;
     _runtime = null;
     _initialized = false;
+    _currentSource = null;
+    if (runtime == null) return;
+    try {
+      runtime.evaluate(
+        'if (globalThis._callbacks) globalThis._callbacks = {};'
+        'if (globalThis._lxHandlers) globalThis._lxHandlers = {};'
+        'if (globalThis._lxRequestHandlers) globalThis._lxRequestHandlers = {};',
+      );
+    } catch (_) {}
+    try {
+      JavascriptRuntime.channelFunctionsRegistered.remove(
+        runtime.getEngineInstanceId(),
+      );
+    } catch (_) {}
+  }
+
+  void dispose() {
+    _invalidateSession('Source disposed');
+    if (!_eventController.isClosed) {
+      _eventController.close();
+    }
+    _retireRuntime();
   }
 }
