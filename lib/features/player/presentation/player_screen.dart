@@ -1104,6 +1104,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   final GlobalKey _lyricPlayKey = GlobalKey();
   final GlobalKey _morphStackKey = GlobalKey();
   Rect? _artworkRect;
+  Rect? _miniArtworkRestRect;
+  Size? _miniArtworkRestScreenSize;
   Rect? _controlsPlayRect;
   Rect? _lyricPlayRect;
 
@@ -1353,6 +1355,77 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     return stackBox.globalToLocal(globalOrigin) & box.size;
   }
 
+  static Rect _scaleRectAround(
+    Rect rect, {
+    required Offset center,
+    required double scale,
+  }) {
+    if ((scale - 1.0).abs() < 0.0001) return rect;
+    return Rect.fromLTRB(
+      center.dx + (rect.left - center.dx) * scale,
+      center.dy + (rect.top - center.dy) * scale,
+      center.dx + (rect.right - center.dx) * scale,
+      center.dy + (rect.bottom - center.dy) * scale,
+    );
+  }
+
+  /// 读取真实迷你栏小封面在未缩放静息态（scale = 1.0）下的精确坐标，
+  /// 并换算到底层当前缩放倍率下的实时槽位，确保大封面收尾落点与迷你栏小封面
+  /// 逐像素严丝合缝，不因公式误差或底层 0.94→1.00 缩放产生末段错位顿挫。
+  Rect _resolveMiniArtworkRect(
+    Rect fallback, {
+    required double screenW,
+    required double screenH,
+  }) {
+    final currentScreenSize = Size(screenW, screenH);
+    if (_miniArtworkRestScreenSize != currentScreenSize) {
+      _miniArtworkRestRect = null;
+      _miniArtworkRestScreenSize = currentScreenSize;
+    }
+    final center = Offset(screenW / 2, screenH / 2);
+    final keyContext = miniPlayerCoverKey.currentContext;
+    final stackContext = _morphStackKey.currentContext;
+    if (keyContext != null &&
+        keyContext.mounted &&
+        stackContext != null &&
+        stackContext.mounted) {
+      final box = keyContext.findRenderObject() as RenderBox?;
+      final stackBox = stackContext.findRenderObject() as RenderBox?;
+      if (box != null &&
+          box.hasSize &&
+          box.attached &&
+          box.size.width > 0 &&
+          stackBox != null &&
+          stackBox.hasSize &&
+          stackBox.attached) {
+        final topLeft = stackBox.globalToLocal(box.localToGlobal(Offset.zero));
+        final bottomRight = stackBox.globalToLocal(
+          box.localToGlobal(box.size.bottomRight(Offset.zero)),
+        );
+        final measured = Rect.fromPoints(topLeft, bottomRight);
+        final appliedScale = measured.width / box.size.width;
+        if (appliedScale >= 0.85 && appliedScale <= 1.15) {
+          final unscaled = (appliedScale - 1.0).abs() > 0.0005
+              ? _scaleRectAround(
+                  measured,
+                  center: center,
+                  scale: 1.0 / appliedScale,
+                )
+              : measured;
+          if (_isSaneArtworkRect(unscaled) &&
+              unscaled.width >= 32 &&
+              unscaled.width <= 120) {
+            _miniArtworkRestRect = unscaled;
+          }
+        }
+      }
+    }
+    return _miniArtworkRestRect != null &&
+            _isSaneArtworkRect(_miniArtworkRestRect)
+        ? _miniArtworkRestRect!
+        : fallback;
+  }
+
   void _completeDragDismiss() {
     // onVerticalDragCancel 会先清掉 _draggingDown，再启动关闭 settle；
     // 完成回调仍然必须弹出透明播放器路由，否则 barrier 会继续挡住主壳。
@@ -1600,8 +1673,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             measuredArtwork != null && _isSaneArtworkRect(measuredArtwork)
             ? measuredArtwork
             : _fullArtworkRect(context, screenW: screenW, screenH: screenH);
-        final artworkMorphRect = Rect.lerp(
+        final resolvedMiniArtworkRect = _resolveMiniArtworkRect(
           miniArtworkRect,
+          screenW: screenW,
+          screenH: screenH,
+        );
+        final artworkMorphRect = Rect.lerp(
+          resolvedMiniArtworkRect,
           fullArtworkRect,
           progress,
         )!;

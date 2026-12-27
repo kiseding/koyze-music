@@ -1334,4 +1334,113 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('全屏播放器与主壳在 874×402 与 960×440 横屏下计算的迷你封面落点完全一致', (
+    tester,
+  ) async {
+    for (final (windowSize, leading, trailing) in const [
+      (Size(874, 402), 62.0, 62.0),
+      (Size(960, 440), 0.0, 0.0),
+    ]) {
+      tester.view.physicalSize = windowSize;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fullRail = leading + sideRailContentWidth(windowSize.width);
+      final contentW = windowSize.width - fullRail - trailing;
+      final railBottom = landscapeChromeBottomGap(
+        viewportHeight: windowSize.height,
+        systemTopInset: 0,
+        systemBottomInset: leading > 0 ? 21 : 0,
+      );
+
+      Rect? mainArtworkInWindow;
+      Rect? playerArtworkInWindow;
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(
+            size: windowSize,
+            padding: EdgeInsets.only(
+              left: leading,
+              right: trailing,
+              bottom: leading > 0 ? 21 : 0,
+            ),
+            viewPadding: EdgeInsets.only(
+              left: leading,
+              right: trailing,
+              bottom: leading > 0 ? 21 : 0,
+            ),
+          ),
+          child: SideRailTransitionScope(
+            fullRailWidth: fullRail,
+            trailingSafeInset: trailing,
+            chromeBottomGap: railBottom,
+            active: true,
+            child: CupertinoApp(
+              home: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(left: fullRail, right: trailing),
+                    child: MediaQuery(
+                      data: MediaQueryData(
+                        size: Size(contentW, windowSize.height),
+                        padding: EdgeInsets.only(bottom: leading > 0 ? 21 : 0),
+                        viewPadding: EdgeInsets.only(
+                          bottom: leading > 0 ? 21 : 0,
+                        ),
+                      ),
+                      child: Builder(
+                        builder: (context) {
+                          final m = KoyzeMiniBarMetrics.of(
+                            context,
+                            floating: true,
+                          );
+                          mainArtworkInWindow = m.artworkRect.shift(
+                            Offset(fullRail, 0),
+                          );
+                          return const SizedBox.shrink();
+                        },
+                      ),
+                    ),
+                  ),
+                  Builder(
+                    builder: (context) {
+                      final m = KoyzeMiniBarMetrics.of(
+                        context,
+                        floating: true,
+                        paneLeftOffset: fullRail,
+                        paneRightOffset: trailing,
+                      );
+                      playerArtworkInWindow = m.artworkRect;
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        playerArtworkInWindow!.left,
+        closeTo(mainArtworkInWindow!.left, 0.01),
+      );
+      expect(
+        playerArtworkInWindow!.top,
+        closeTo(mainArtworkInWindow!.top, 0.01),
+      );
+      expect(
+        playerArtworkInWindow!.width,
+        closeTo(mainArtworkInWindow!.width, 0.01),
+      );
+      expect(
+        playerArtworkInWindow!.height,
+        closeTo(mainArtworkInWindow!.height, 0.01),
+      );
+    }
+  });
 }

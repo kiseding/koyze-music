@@ -1,6 +1,12 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+/// 迷你播放条内真实小封面的 GlobalKey，供全屏播放器直接测量落地坐标，
+/// 消除公式推算与实际渲染位置（安全区、侧栏、底层缩放等）间的偏差。
+final GlobalKey miniPlayerCoverKey = GlobalKey(
+  debugLabel: 'mini-player-cover',
+);
+
 /// 全屏播放器路由过渡进度（0 = 未打开，1 = 完全打开）。
 /// 播放器页与迷你播放条据此做展开/收拢的 morph；主壳不跟随它移动顶栏，
 /// 打开时 Tab 栏留在原位，避免末段上滑淡出时闪一下。

@@ -203,7 +203,11 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
             left: miniBar.sideMargin,
             right: contentRightInset + miniBar.sideMargin,
             bottom: miniBar.bottom,
-            child: MiniPlayer(floating: usesSideNavigation, alwaysShow: true),
+            child: MiniPlayer(
+              floating: usesSideNavigation,
+              alwaysShow: true,
+              registerFlightAnchor: true,
+            ),
           ),
       ],
     );

@@ -116,7 +116,12 @@ class KoyzeMiniBarMetrics {
           ? miniPlayerSideInset(
               pageWidth: paneSize.width - right,
               usesSideNavigation: true,
-              ultraWide: isUltraWideCockpitOf(context),
+              // 按右侧主壳实际面板尺寸判断超宽，避免全屏播放器在整窗 MediaQuery
+              // （如 874×402，比例 >= 2.0）下误命中 ultraWide 导致 sideMargin 与
+              // 主壳真实迷你栏产生水平偏差。
+              ultraWide:
+                  UltraWideCockpitScope.of(context) ||
+                  isUltraWideViewport(paneSize),
             )
           : kMiniBarSideMargin,
       paneLeftOffset: paneLeftOffset,

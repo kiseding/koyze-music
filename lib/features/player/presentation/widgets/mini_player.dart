@@ -162,12 +162,14 @@ class MiniPlayer extends ConsumerStatefulWidget {
   final bool floating;
   final bool alwaysShow;
   final GlassQuality glassQuality;
+  final bool registerFlightAnchor;
 
   const MiniPlayer({
     super.key,
     this.floating = false,
     this.alwaysShow = false,
     this.glassQuality = GlassQuality.premium,
+    this.registerFlightAnchor = false,
   });
 
   @override
@@ -395,6 +397,8 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                                     _MiniCover(
                                       floating: widget.floating,
                                       compactFloating: compactFloating,
+                                      registerFlightAnchor:
+                                          widget.registerFlightAnchor,
                                     ),
                                     const SizedBox(width: 11),
                                     Expanded(
@@ -480,10 +484,15 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
 }
 
 class _MiniCover extends ConsumerWidget {
-  const _MiniCover({required this.floating, this.compactFloating = false});
+  const _MiniCover({
+    required this.floating,
+    this.compactFloating = false,
+    this.registerFlightAnchor = false,
+  });
 
   final bool floating;
   final bool compactFloating;
+  final bool registerFlightAnchor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -494,6 +503,7 @@ class _MiniCover extends ConsumerWidget {
               ? kMiniBarCompactFloatingArtworkSize
               : kMiniBarFloatingArtworkSize);
     return SizedBox.square(
+      key: registerFlightAnchor ? miniPlayerCoverKey : null,
       dimension: size,
       child: AnimatedBuilder(
         animation: Listenable.merge([
