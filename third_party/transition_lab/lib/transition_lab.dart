@@ -52,6 +52,22 @@ class CardStackRoute<T> extends PageRoute<T> {
   @override
   String? get barrierLabel => null;
 
+  Color underlayBackdropColor(BuildContext context) => Colors.black;
+
+  Color resolvedCoveredOverlayColor(BuildContext context) =>
+      coveredOverlayColor;
+
+  /// Underlay corner radius in screen pixels at [depth] (`0` = flat/rest,
+  /// `1` = fully covered). Interpolating smoothly to `0` avoids an abrupt
+  /// rounded-to-square snap on the final frame, especially in split-view.
+  double underlayCornerRadius(BuildContext context, double depth) =>
+      depth <= 0 ? 0.0 : 45.0 * depth.clamp(0.0, 1.0);
+
+  /// Moving card corner radius in screen pixels at [away] (`0` = settled,
+  /// `1` = off-screen).
+  double cardCornerRadius(BuildContext context, double away) =>
+      away <= 0 ? 0.0 : 45.0;
+
   @override
   DelegatedTransitionBuilder? get delegatedTransition =>
       buildUnderlayTransition;
@@ -64,6 +80,8 @@ class CardStackRoute<T> extends PageRoute<T> {
     Widget? child,
   ) {
     if (child == null) return null;
+    final backdrop = underlayBackdropColor(context);
+    final overlayColor = resolvedCoveredOverlayColor(context);
     return AnimatedBuilder(
       animation: Listenable.merge(<Listenable>[
         secondaryAnimation,
@@ -77,31 +95,28 @@ class CardStackRoute<T> extends PageRoute<T> {
             ? secondary * (1 - drag.clamp(0.0, 1.0))
             : secondary;
         final scale = 1 - (1 - coveredScale) * q;
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(q == 0 ? 0 : 45),
-          clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: q == 0 ? null : Colors.black),
-            child: Transform.scale(
-              scale: scale,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(q == 0 ? 0 : 45 / scale),
-                clipBehavior: q == 0
-                    ? Clip.none
-                    : Clip.antiAliasWithSaveLayer,
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    color: q == 0
-                        ? null
-                        : Color.lerp(
-                            coveredOverlayColor.withAlpha(0),
-                            coveredOverlayColor,
-                            q,
-                          ),
-                  ),
-                  child: child,
+        final screenRadius = underlayCornerRadius(context, q);
+        return DecoratedBox(
+          decoration: BoxDecoration(color: q <= 0 ? null : backdrop),
+          child: Transform.scale(
+            scale: scale,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(
+                screenRadius <= 0 ? 0 : screenRadius / scale,
+              ),
+              clipBehavior: screenRadius <= 0 ? Clip.none : Clip.antiAlias,
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  color: q <= 0
+                      ? null
+                      : Color.lerp(
+                          overlayColor.withAlpha(0),
+                          overlayColor,
+                          q,
+                        ),
                 ),
+                child: child,
               ),
             ),
           ),
@@ -148,7 +163,7 @@ class CardStackRoute<T> extends PageRoute<T> {
         final direction =
             Directionality.maybeOf(context) == TextDirection.rtl ? -1.0 : 1.0;
         final size = MediaQuery.sizeOf(context);
-        final radius = away == 0 ? 0.0 : 45.0;
+        final radius = cardCornerRadius(context, away);
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -242,6 +257,23 @@ class IslandPageRoute<T> extends PageRoute<T> {
 
   void markClosing() => _closing = true;
 
+  Color underlayBackdropColor(BuildContext context) => Colors.black;
+
+  Color resolvedCoveredOverlayColor(BuildContext context) =>
+      coveredOverlayColor;
+
+  Color islandBackdropColor(BuildContext context) =>
+      const Color(0x8C000000).withValues(alpha: 0.28);
+
+  double underlayCornerRadius(BuildContext context, double depth) =>
+      depth <= 0 ? 0.0 : cornerRadius * depth.clamp(0.0, 1.0);
+
+  double islandWindowCornerRadius(
+    BuildContext context,
+    double progress,
+    bool closing,
+  ) => closing || progress < 1 ? cornerRadius : 0.0;
+
   @override
   DelegatedTransitionBuilder get delegatedTransition => buildUnderlayTransition;
 
@@ -253,6 +285,8 @@ class IslandPageRoute<T> extends PageRoute<T> {
     Widget? child,
   ) {
     if (child == null) return null;
+    final backdrop = underlayBackdropColor(context);
+    final overlayColor = resolvedCoveredOverlayColor(context);
     return AnimatedBuilder(
       animation: Listenable.merge(<Listenable>[
         secondaryAnimation,
@@ -268,33 +302,28 @@ class IslandPageRoute<T> extends PageRoute<T> {
             ? secondary * (1 - drag.clamp(0.0, 1.0))
             : secondary;
         final scale = 1 - (1 - coveredScale) * q;
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(q == 0 ? 0 : cornerRadius),
-          clipBehavior: q == 0 ? Clip.none : Clip.antiAlias,
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: q == 0 ? null : Colors.black),
-            child: Transform.scale(
-              scale: scale,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(
-                  q == 0 ? 0 : cornerRadius / scale,
+        final screenRadius = underlayCornerRadius(context, q);
+        return DecoratedBox(
+          decoration: BoxDecoration(color: q <= 0 ? null : backdrop),
+          child: Transform.scale(
+            scale: scale,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(
+                screenRadius <= 0 ? 0 : screenRadius / scale,
+              ),
+              clipBehavior: screenRadius <= 0 ? Clip.none : Clip.antiAlias,
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  color: q <= 0
+                      ? null
+                      : Color.lerp(
+                          overlayColor.withAlpha(0),
+                          overlayColor,
+                          q,
+                        ),
                 ),
-                clipBehavior: q == 0
-                    ? Clip.none
-                    : Clip.antiAliasWithSaveLayer,
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    color: q == 0
-                        ? null
-                        : Color.lerp(
-                            coveredOverlayColor.withAlpha(0),
-                            coveredOverlayColor,
-                            q,
-                          ),
-                  ),
-                  child: child,
-                ),
+                child: child,
               ),
             ),
           ),
@@ -348,7 +377,8 @@ class IslandPageRoute<T> extends PageRoute<T> {
           final closing = _closing ||
               animation.status == AnimationStatus.reverse ||
               drag > 0;
-          final radius = closing || p < 1 ? cornerRadius : 0.0;
+          final radius = islandWindowCornerRadius(context, p, closing);
+          final backdropColor = islandBackdropColor(context);
           final fixedPage = OverflowBox(
             alignment: Alignment.topLeft,
             minWidth: size.width,
@@ -365,7 +395,7 @@ class IslandPageRoute<T> extends PageRoute<T> {
             fit: StackFit.expand,
             children: [
               ColoredBox(
-                color: const Color(0x8C000000).withValues(alpha: 0.28 * p),
+                color: backdropColor.withValues(alpha: backdropColor.a * p),
               ),
               ClipPath(
                 key: const ValueKey('island-page-window'),
@@ -456,7 +486,33 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
 
   ContainerSource? sourceFor(BuildContext context, Size size, bool closing) =>
       null;
+  Color backdropColor(BuildContext context) => const Color(0x33000000);
   Color surfaceColor(BuildContext context) => const Color(0xffffffff);
+
+  BorderRadius frameCornerRadius(
+    BuildContext context,
+    double progress,
+    bool closing,
+  ) => _frameRadius(progress, closing);
+
+  BorderRadius windowCornerRadius(
+    BuildContext context,
+    BorderRadius sourceRadius,
+    double progress,
+    bool closing,
+  ) {
+    final closingCornerT = ((progress - 0.25) / 0.75).clamp(0.0, 1.0);
+    if (!closing && progress >= 1) {
+      return BorderRadius.zero;
+    } else if (closingRadius != null) {
+      return BorderRadius.lerp(
+        sourceRadius,
+        BorderRadius.circular(closingRadius!),
+        closing ? closingCornerT : progress,
+      )!;
+    }
+    return sourceRadius * (1 - progress);
+  }
 
   /// Opacity of the captured source during the final handoff to the live
   /// source widget. Hosts can reveal the live source underneath gradually.
@@ -543,21 +599,7 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
         );
     final sourceRadius = origin?.radius ?? BorderRadius.circular(16);
     final window = Rect.lerp(source, Offset.zero & size, p)!;
-    // 打开时从源卡片/选项圆角平滑过渡到 45px 屏幕圆角；关闭时从屏幕圆角平滑回落，
-    // 在 p <= 0.25 的收尾交接阶段严格贴合源圆角，避免大圆角裁剪选项/卡片边角。
-    final closingCornerT = ((p - 0.25) / 0.75).clamp(0.0, 1.0);
-    final BorderRadius radius;
-    if (!closing && p >= 1) {
-      radius = BorderRadius.zero;
-    } else if (closingRadius != null) {
-      radius = BorderRadius.lerp(
-        sourceRadius,
-        BorderRadius.circular(closingRadius!),
-        closing ? closingCornerT : p,
-      )!;
-    } else {
-      radius = sourceRadius * (1 - p);
-    }
+    final radius = windowCornerRadius(context, sourceRadius, p, closing);
     final sourceChild = origin?.child;
     final sourceOpacity = sourceChildOpacity(p, closing);
     // A bitmap gives the source its own cross-fade, as in the upstream route.
@@ -567,10 +609,13 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
     final pageOpacity = origin?.keepVisible == true && sourceChild == null
         ? 1.0
         : (p / 0.3).clamp(0.0, 1.0);
-    const backdrop = Color(0x33000000);
+    final backdrop = backdropColor(context);
     Rect centered(Size item) =>
         Alignment.center.inscribe(item, Offset.zero & window.size);
-    final frameRadius = _frameRadius(p, closing);
+    final frameRadius = frameCornerRadius(context, p, closing);
+    final backdropClipRadius = frameRadius == BorderRadius.zero
+        ? BorderRadius.zero
+        : (closing && p > 0 ? radius : BorderRadius.zero);
     return ClipRRect(
       borderRadius: frameRadius,
       clipBehavior:
@@ -580,8 +625,10 @@ class ContainerTransformRoute<T> extends PageRoute<T> {
           Positioned.fill(
             child: IgnorePointer(
               child: ClipRRect(
-                borderRadius: closing && p > 0 ? radius : BorderRadius.zero,
-                clipBehavior: p == 1 && !closing ? Clip.none : Clip.antiAlias,
+                borderRadius: backdropClipRadius,
+                clipBehavior: backdropClipRadius == BorderRadius.zero
+                    ? Clip.none
+                    : Clip.antiAlias,
                 child: ColoredBox(
                   color: backdrop.withValues(alpha: backdrop.a * p),
                 ),

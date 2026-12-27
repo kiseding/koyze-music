@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../motion/motion_tokens.dart';
 import '../performance/low_memory.dart';
+import '../player_route_progress.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 
@@ -22,9 +23,7 @@ Future<T?> showKoyzeDialog<T>({
   final reduce =
       (MediaQuery.maybeOf(context)?.disableAnimations ?? false) ||
       LowMemory.active;
-  final scrim = (isDark ? CupertinoColors.black : const Color(0xFF11131A)).withValues(
-    alpha: isDark ? 0.26 : 0.12,
-  );
+  final scrim = koyzeModalScrimColor(isDark: isDark);
   final navigator = Navigator.of(context, rootNavigator: true);
   final capturedThemes = InheritedTheme.capture(
     from: context,
@@ -91,8 +90,27 @@ class _KoyzeDialogRoute<T> extends RawDialogRoute<T> {
     );
   }
 
+  void _syncSideRailScrim() {
+    final value = reduce
+        ? ((animation?.value ?? 0.0) > 0 ? 1.0 : 0.0)
+        : (_veil?.value ?? animation?.value ?? 0.0);
+    RootModalScrimController.instance.update(this, value);
+  }
+
+  @override
+  void install() {
+    super.install();
+    if (!reduce && animation != null) {
+      _ensureCurves(animation!);
+    }
+    animation?.addListener(_syncSideRailScrim);
+    _syncSideRailScrim();
+  }
+
   @override
   void dispose() {
+    animation?.removeListener(_syncSideRailScrim);
+    RootModalScrimController.instance.remove(this);
     _pop?.dispose();
     _veil?.dispose();
     _pop = null;
@@ -211,8 +229,13 @@ class KoyzeDialog extends StatelessWidget {
     final media = MediaQuery.sizeOf(context);
     // 键盘弹起时要把面板整体顶上去，否则带输入框的弹窗会被输入法盖住。
     final insets = insetPadding.resolve(Directionality.of(context));
+    final mediaPadding = MediaQuery.paddingOf(context);
     final padding = insets.add(
-      EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      EdgeInsets.only(
+        left: mediaPadding.left,
+        right: mediaPadding.right,
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
     );
     final maxHeight = (media.height - padding.vertical).clamp(
       160.0,

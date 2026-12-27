@@ -5,11 +5,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
+import '../../../core/widgets/root_shell_layout.dart';
 import '../../../l10n/app_strings.dart';
 import '../domain/ai_config.dart';
 import 'ai_failure_text.dart';
@@ -209,6 +211,22 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
     );
   }
 
+  Widget _groupedCard(
+    BuildContext context, {
+    required EdgeInsets padding,
+    required Widget child,
+  }) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: AppColors.cardSurface(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.fromBorderSide(AppGlass.hairline(context)),
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
@@ -219,164 +237,241 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
     final muted = AppColors.mutedText(context);
     final fieldDecoration = BoxDecoration(
       color: AppColors.fill(context),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       border: Border.all(color: AppColors.hairline(context), width: 0.8),
     );
-    return CupertinoPageScaffold(
-      backgroundColor: AppColors.scaffold(context),
-      navigationBar: KoyzePageAppBar(title: s.aiSettingsTitle),
-      child: ListView(
-        padding: koyzeAppBarContentPadding(context),
-        children: [
-          Text(
-            s.aiSettingsIntro,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.5,
-              color: onSurface.withValues(alpha: 0.65),
+
+    Widget buildConnectionCard({required bool compact}) {
+      final fieldPad = EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: compact ? 9 : 11,
+      );
+      final fieldGap = compact ? 10.0 : 14.0;
+      return _groupedCard(
+        context,
+        padding: EdgeInsets.all(compact ? 14 : 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(s.aiBaseUrl, style: TextStyle(fontSize: 12, color: muted)),
+            const SizedBox(height: 5),
+            CupertinoTextField(
+              controller: _baseUrl,
+              enabled: !_busy,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              placeholder: s.aiBaseUrlHint,
+              placeholderStyle: TextStyle(color: muted, fontSize: 13.5),
+              style: TextStyle(color: onSurface, fontSize: 13.5),
+              padding: fieldPad,
+              decoration: fieldDecoration,
             ),
-          ),
-          const SizedBox(height: 20),
-          Text(s.aiBaseUrl, style: TextStyle(fontSize: 12, color: muted)),
-          const SizedBox(height: 6),
-          CupertinoTextField(
-            controller: _baseUrl,
-            enabled: !_busy,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            placeholder: s.aiBaseUrlHint,
-            placeholderStyle: TextStyle(color: muted, fontSize: 14),
-            style: TextStyle(color: onSurface, fontSize: 14),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            decoration: fieldDecoration,
-          ),
-          const SizedBox(height: 16),
-          Text(s.aiModel, style: TextStyle(fontSize: 12, color: muted)),
-          const SizedBox(height: 6),
-          CupertinoTextField(
-            controller: _model,
-            enabled: !_busy,
-            autocorrect: false,
-            placeholder: s.aiModelHint,
-            placeholderStyle: TextStyle(color: muted, fontSize: 14),
-            style: TextStyle(color: onSurface, fontSize: 14),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            decoration: fieldDecoration,
-          ),
-          const SizedBox(height: 16),
-          Text(s.aiApiKey, style: TextStyle(fontSize: 12, color: muted)),
-          const SizedBox(height: 6),
-          CupertinoTextField(
-            controller: _apiKey,
-            enabled: !_busy,
-            obscureText: _obscure,
-            autocorrect: false,
-            enableSuggestions: false,
-            placeholder: _hasStoredKey ? s.aiApiKeyStoredHint : s.aiApiKeyHint,
-            placeholderStyle: TextStyle(color: muted, fontSize: 14),
-            style: TextStyle(color: onSurface, fontSize: 14),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            decoration: fieldDecoration,
-            suffix: FxIconButton(
-              icon: KoyzeIcon(
-                _obscure ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
-                size: 20,
+            SizedBox(height: fieldGap),
+            Text(s.aiModel, style: TextStyle(fontSize: 12, color: muted)),
+            const SizedBox(height: 5),
+            CupertinoTextField(
+              controller: _model,
+              enabled: !_busy,
+              autocorrect: false,
+              placeholder: s.aiModelHint,
+              placeholderStyle: TextStyle(color: muted, fontSize: 13.5),
+              style: TextStyle(color: onSurface, fontSize: 13.5),
+              padding: fieldPad,
+              decoration: fieldDecoration,
+            ),
+            SizedBox(height: fieldGap),
+            Text(s.aiApiKey, style: TextStyle(fontSize: 12, color: muted)),
+            const SizedBox(height: 5),
+            CupertinoTextField(
+              controller: _apiKey,
+              enabled: !_busy,
+              obscureText: _obscure,
+              autocorrect: false,
+              enableSuggestions: false,
+              placeholder: _hasStoredKey ? s.aiApiKeyStoredHint : s.aiApiKeyHint,
+              placeholderStyle: TextStyle(color: muted, fontSize: 13.5),
+              style: TextStyle(color: onSurface, fontSize: 13.5),
+              padding: fieldPad,
+              decoration: fieldDecoration,
+              suffix: FxIconButton(
+                icon: KoyzeIcon(
+                  _obscure ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                  size: 19,
+                ),
+                onPressed: () => setState(() => _obscure = !_obscure),
               ),
-              onPressed: () => setState(() => _obscure = !_obscure),
+              onChanged: (value) {
+                final has = value.trim().isNotEmpty;
+                if (has != _hasStoredKey) {
+                  // 输入框里有内容时提示语不再强调「已保存」，避免误以为要重填。
+                  setState(() => _hasStoredKey = _hasStoredKey && !has);
+                }
+              },
             ),
-            onChanged: (value) {
-              final has = value.trim().isNotEmpty;
-              if (has != _hasStoredKey) {
-                // 输入框里有内容时提示语不再强调「已保存」，避免误以为要重填。
-                setState(() => _hasStoredKey = _hasStoredKey && !has);
-              }
-            },
-          ),
-          const SizedBox(height: 18),
-          _buildToggle(
-            context,
-            title: s.aiToolsTitle,
-            subtitle: s.aiToolsSubtitle,
-            value: config.toolsEnabled,
-            onChanged: _busy
-                ? null
-                : (value) => _applyFlags(config, toolsEnabled: value),
-          ),
-          const SizedBox(height: 10),
-          _buildToggle(
-            context,
-            title: s.aiActionsTitle,
-            subtitle: s.aiActionsSubtitle,
-            value: config.allowActions,
-            enabled: config.toolsEnabled,
-            onChanged: _busy
-                ? null
-                : (value) => _applyFlags(config, allowActions: value),
-          ),
-          const SizedBox(height: 10),
-          _buildToggle(
-            context,
-            title: s.aiDestructiveTitle,
-            subtitle: s.aiDestructiveSubtitle,
-            value: config.allowDestructiveActions,
-            enabled: config.toolsEnabled && config.allowActions,
-            onChanged: _busy
-                ? null
-                : (value) =>
-                      _applyFlags(config, allowDestructiveActions: value),
-          ),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: _busy ? null : _test,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.cardBorder(context)),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        KoyzeIcon(
-                          CupertinoIcons.antenna_radiowaves_left_right,
-                          size: 18,
-                          color: AppColors.accentOf(context),
+            SizedBox(height: compact ? 14 : 18),
+            Row(
+              children: [
+                Expanded(
+                  child: CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    onPressed: _busy ? null : _test,
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: compact ? 10 : 12,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.cardBorder(context),
                         ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            _busy ? s.aiTesting : s.aiTestConnection,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: AppColors.accentOf(context),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          KoyzeIcon(
+                            CupertinoIcons.antenna_radiowaves_left_right,
+                            size: 17,
+                            color: AppColors.accentOf(context),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              _busy ? s.aiTesting : s.aiTestConnection,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.accentOf(context),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CupertinoButton.filled(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  onPressed: _busy ? null : _save,
-                  child: Text(s.save),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: CupertinoButton.filled(
+                    padding: EdgeInsets.symmetric(
+                      vertical: compact ? 10 : 12,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    onPressed: _busy ? null : _save,
+                    child: Text(
+                      s.save,
+                      style: const TextStyle(fontSize: 13.5),
+                    ),
+                  ),
                 ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget buildPermissionsCard({required bool compact}) {
+      final divider = Padding(
+        padding: EdgeInsets.symmetric(vertical: compact ? 9 : 12),
+        child: Container(height: 0.6, color: AppColors.hairline(context)),
+      );
+      return _groupedCard(
+        context,
+        padding: EdgeInsets.all(compact ? 14 : 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              s.aiSettingsIntro,
+              style: TextStyle(
+                fontSize: compact ? 12 : 12.5,
+                height: 1.45,
+                color: muted,
               ),
-            ],
-          ),
-        ],
+            ),
+            divider,
+            _buildToggle(
+              context,
+              title: s.aiToolsTitle,
+              subtitle: s.aiToolsSubtitle,
+              value: config.toolsEnabled,
+              onChanged: _busy
+                  ? null
+                  : (value) => _applyFlags(config, toolsEnabled: value),
+            ),
+            divider,
+            _buildToggle(
+              context,
+              title: s.aiActionsTitle,
+              subtitle: s.aiActionsSubtitle,
+              value: config.allowActions,
+              enabled: config.toolsEnabled,
+              onChanged: _busy
+                  ? null
+                  : (value) => _applyFlags(config, allowActions: value),
+            ),
+            divider,
+            _buildToggle(
+              context,
+              title: s.aiDestructiveTitle,
+              subtitle: s.aiDestructiveSubtitle,
+              value: config.allowDestructiveActions,
+              enabled: config.toolsEnabled && config.allowActions,
+              onChanged: _busy
+                  ? null
+                  : (value) => _applyFlags(
+                      config,
+                      allowDestructiveActions: value,
+                    ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.scaffold(context),
+      navigationBar: KoyzePageAppBar(title: s.aiSettingsTitle),
+      child: ShellContentFrame(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final twoColumns = constraints.maxWidth >= 560;
+            final compact = twoColumns && MediaQuery.sizeOf(context).height < 520;
+            return ListView(
+              padding: koyzeAppBarContentPadding(
+                context,
+                extra: compact ? 8 : 12,
+                bottom: compact ? 18 : 28,
+              ),
+              children: twoColumns
+                  ? [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 11,
+                            child: buildConnectionCard(compact: compact),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 10,
+                            child: buildPermissionsCard(compact: compact),
+                          ),
+                        ],
+                      ),
+                    ]
+                  : [
+                      buildConnectionCard(compact: false),
+                      const SizedBox(height: 12),
+                      buildPermissionsCard(compact: false),
+                    ],
+            );
+          },
+        ),
       ),
     );
   }

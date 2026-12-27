@@ -17,6 +17,7 @@ class HomeQuickFeature {
     this.route = '',
     this.action,
     this.enabledByDefault = false,
+    this.enabledByDefaultInLandscape = false,
   });
 
   final String id;
@@ -27,6 +28,7 @@ class HomeQuickFeature {
   final String route;
   final HomeQuickAction? action;
   final bool enabledByDefault;
+  final bool enabledByDefaultInLandscape;
 }
 
 const homeQuickFeatures = <HomeQuickFeature>[
@@ -109,6 +111,7 @@ const homeQuickFeatures = <HomeQuickFeature>[
     icon: CupertinoIcons.waveform,
     route: '/equalizer',
     color: Color(0xFF00838F),
+    enabledByDefaultInLandscape: true,
   ),
   HomeQuickFeature(
     id: 'lyric_display',
@@ -290,10 +293,33 @@ const homeQuickFeatures = <HomeQuickFeature>[
 ];
 
 class HomeQuickSettings {
-  const HomeQuickSettings({required this.order, required this.enabled});
+  const HomeQuickSettings({
+    required this.order,
+    required this.enabled,
+    this.landscapeDisabled = const {},
+  });
 
   final List<String> order;
   final Set<String> enabled;
+
+  /// 用户在横屏下主动关闭的「仅横屏默认显示」项（例如均衡器），避免下次再自动打开。
+  final Set<String> landscapeDisabled;
+
+  static final Set<String> _landscapeDefaultIds = {
+    for (final feature in homeQuickFeatures)
+      if (feature.enabledByDefaultInLandscape) feature.id,
+  };
+
+  bool isEnabled(String id, {required bool landscape}) {
+    if (enabled.contains(id)) return true;
+    if (!landscape) return false;
+    return _landscapeDefaultIds.contains(id) && !landscapeDisabled.contains(id);
+  }
+
+  List<String> visibleIds({required bool landscape}) => [
+    for (final id in order)
+      if (isEnabled(id, landscape: landscape)) id,
+  ];
 }
 
 final homeQuickSettingsProvider =
@@ -349,7 +375,17 @@ class HomeQuickSettingsNotifier extends BuildlessNotifier<HomeQuickSettings> {
               for (final feature in homeQuickFeatures)
                 if (feature.enabledByDefault) feature.id,
             };
-      publish(HomeQuickSettings(order: loaded, enabled: enabledIds));
+      final rawLandscapeDisabled = raw?['landscapeDisabled'];
+      final landscapeDisabledIds = rawLandscapeDisabled is List
+          ? rawLandscapeDisabled.map((value) => value.toString()).toSet()
+          : const <String>{};
+      publish(
+        HomeQuickSettings(
+          order: loaded,
+          enabled: enabledIds,
+          landscapeDisabled: landscapeDisabledIds,
+        ),
+      );
     } catch (error) {
       AppLog.instance.record(
         'home.quick',
@@ -359,15 +395,26 @@ class HomeQuickSettingsNotifier extends BuildlessNotifier<HomeQuickSettings> {
     }
   }
 
-  void setEnabled(String id, bool enabled) {
+  void setEnabled(String id, bool enabled, {bool landscape = false}) {
     final next = {...value.enabled};
+    final nextLandscapeDisabled = {...value.landscapeDisabled};
     if (enabled) {
       next.add(id);
+      nextLandscapeDisabled.remove(id);
     } else {
       next.remove(id);
+      if (landscape && HomeQuickSettings._landscapeDefaultIds.contains(id)) {
+        nextLandscapeDisabled.add(id);
+      }
     }
     // 开关只改变显隐，不改变完整顺序；重新启用时回到用户之前排好的位置。
-    publish(HomeQuickSettings(order: value.order, enabled: next));
+    publish(
+      HomeQuickSettings(
+        order: value.order,
+        enabled: next,
+        landscapeDisabled: nextLandscapeDisabled,
+      ),
+    );
     _persist();
   }
 
@@ -379,7 +426,13 @@ class HomeQuickSettingsNotifier extends BuildlessNotifier<HomeQuickSettings> {
     if (newIndex < 0 || newIndex > next.length) return;
     if (oldIndex < 0 || oldIndex >= next.length) return;
     next.insert(newIndex, next.removeAt(oldIndex));
-    publish(HomeQuickSettings(order: next, enabled: value.enabled));
+    publish(
+      HomeQuickSettings(
+        order: next,
+        enabled: value.enabled,
+        landscapeDisabled: value.landscapeDisabled,
+      ),
+    );
     _persist();
   }
 
@@ -453,6 +506,8 @@ class HomeQuickSettingsNotifier extends BuildlessNotifier<HomeQuickSettings> {
       await storage.setJson(_key, {
         'order': _completeOrder,
         'enabled': value.enabled.toList(growable: false),
+        if (value.landscapeDisabled.isNotEmpty)
+          'landscapeDisabled': value.landscapeDisabled.toList(growable: false),
       });
     } catch (error) {
       AppLog.instance.record(

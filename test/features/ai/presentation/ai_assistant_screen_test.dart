@@ -8,6 +8,7 @@ import 'package:koyze/features/ai/domain/ai_config.dart';
 import 'package:koyze/features/ai/presentation/ai_assistant_screen.dart';
 import 'package:koyze/features/ai/presentation/ai_provider.dart';
 import 'package:koyze/features/ai/presentation/ai_schedules_screen.dart';
+import 'package:koyze/l10n/app_strings.dart';
 
 import '../../../test_helpers/icon_finder.dart';
 void main() {
@@ -119,6 +120,39 @@ void main() {
 
     expect(find.text('The endpoint rejected this request'), findsOneWidget);
     expect(find.textContaining('maximum context length'), findsOneWidget);
+  });
+
+  testWidgets('横屏紧凑尺寸下空态抬头与双列示例卡、悬浮输入胶囊一屏无溢出', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(642, 402);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CupertinoTextField), findsOneWidget);
+    // 悬浮输入框底部留白与侧栏协调，高度紧凑不挤占示例区。
+    final composerRect = tester.getRect(find.byType(CupertinoTextField));
+    expect(composerRect.bottom, lessThan(402));
+    expect(composerRect.height, lessThan(56));
+  });
+
+  testWidgets('宽横屏空态采用左介绍卡与右双列示例网格分栏布局', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(960, 440);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final ctx = tester.element(find.byType(AiAssistantScreen));
+    final s = S.of(ctx);
+    final titleRect = tester.getRect(find.text(s.aiAssistantEmptyTitle));
+    final exampleRect = tester.getRect(find.text(s.aiAssistantExample1));
+    // 左侧介绍卡片在左半区，右侧示例卡位于其右方。
+    expect(titleRect.right, lessThan(exampleRect.left));
   });
 }
 

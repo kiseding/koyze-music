@@ -908,8 +908,11 @@ class _HeroStage extends ConsumerWidget {
           // 一个按钮，中间会空出一整块纯色。数量单独拎到中间那一行，
           // 高度用掉了，读起来也成了「标题 / 数量 / 操作」三段。
           final spread = constraints.maxHeight > 200;
-          final pad = compact ? 16.0 : 20.0;
-          final badge = compact ? 36.0 : (tall || spread ? 46.0 : 42.0);
+          final narrowCard = constraints.maxWidth < 250;
+          final pad = compact ? 14.0 : (narrowCard ? 16.0 : 20.0);
+          final badge = compact
+              ? 36.0
+              : (narrowCard ? 40.0 : (tall || spread ? 46.0 : 42.0));
           // 播放键从圆钮换成胶囊：原来那枚圆钮画的是播放模式图标
           // （顺序 / 随机 / 单曲），点下去却是「开始播放」，图标和动作对
           // 不上，只能靠猜。现在三角 + 模式名摆在一起，一句话说完。
@@ -1042,7 +1045,9 @@ class _HeroStage extends ConsumerWidget {
                           // 提到 22；竖屏 168 保持 20。
                           fontSize: compact
                               ? 17
-                              : (tall ? 25 : (spread ? 22 : 20)),
+                              : (tall
+                                    ? 25
+                                    : (narrowCard ? 19 : (spread ? 22 : 20))),
                           fontWeight: FontWeight.w800,
                           height: 1.05,
                           letterSpacing: -0.3,

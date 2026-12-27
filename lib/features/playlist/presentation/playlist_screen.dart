@@ -1476,7 +1476,11 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     return path.substring(0, separator);
   }
 
+  bool _importDialogOpen = false;
+
   Future<void> _showImportDialog(BuildContext context, WidgetRef ref) async {
+    if (_importDialogOpen) return;
+    _importDialogOpen = true;
     final inputCtrl = TextEditingController();
     final inputFocus = FocusNode();
     var keyboardRequested = false;
@@ -2261,6 +2265,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         );
       },
     ).whenComplete(() {
+      _importDialogOpen = false;
       inputCtrl.dispose();
       inputFocus.dispose();
     });

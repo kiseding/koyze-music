@@ -3,24 +3,24 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/animations/micro_animations.dart';
 import '../../../core/motion/motion_tokens.dart';
-import '../../../core/player_route_progress.dart' show PlayerCoverageGate;
+import '../../../core/player_route_progress.dart'
+    show PlayerCoverageGate, rootPopupRouteCount;
 import '../../../l10n/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/effect_policy.dart';
 import '../../car_mode/presentation/car_mode_provider.dart';
-import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/frosted_tab_header.dart';
 import '../../../core/widgets/koyze_icon.dart';
 import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/root_tab_bar.dart';
-import '../../cloud/presentation/cloud_provider.dart';
 import '../../player/presentation/widgets/mini_player.dart';
 import '../../player/presentation/player_provider.dart'
     show currentMusicProvider;
@@ -808,7 +808,6 @@ const _sideNavRuleExtent = 1.0;
 const _sideNavTabExtent = 54.0;
 const _sideNavTabGap = 8.0;
 const _sideNavShortcutExtent = 36.0;
-const _sideNavFooterPadding = 16.0;
 
 /// 手机横屏（393pt 高）放不下常规档：标题整段会被判掉，栏顶直接从第一个
 /// tab 开始，看上去像少了一块。矮屏换成紧凑档——标题留着但压扁，行高和
@@ -859,13 +858,10 @@ class RootSideNav extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = S.of(context);
-    final session = ref.watch(cloudSessionProvider);
     return ListenableBuilder(
       listenable: headers,
       builder: (context, _) {
         final path = currentPath;
-        final loggedIn = session.loggedIn;
-        final username = session.username?.trim() ?? '';
         return LayoutBuilder(
           builder: (context, constraints) {
             final ultraCompact =
@@ -880,25 +876,20 @@ class RootSideNav extends ConsumerWidget {
             final titleExtent = ultraCompact
                 ? _sideNavTitleUltraCompactExtent
                 : (compact ? _sideNavTitleCompactExtent : _sideNavTitleExtent);
-            final footerPad = ultraCompact ? 8.0 : _sideNavFooterPadding;
+            final footerPad = ultraCompact ? 12.0 : 20.0;
             final headerActions =
                 headers.headerFor(selectedIndex)?.actions ?? const <Widget>[];
             final hasHeaderActions = headerActions.isNotEmpty;
             final actionExtent = ultraCompact
                 ? 32.0
                 : (compact ? 38.0 : 42.0);
-            final actionGap = ultraCompact ? 3.0 : (compact ? 4.0 : 6.0);
-            final accountExtent = ultraCompact
-                ? 30.0
-                : (compact ? 32.0 : _sideNavShortcutExtent);
             final bodyExtent =
                 tabGap +
                 tabExtent * 4 +
                 tabGap * 3 +
-                _sideNavRuleExtent +
-                footerPad +
-                (hasHeaderActions ? actionExtent + actionGap : 0.0) +
-                accountExtent;
+                (hasHeaderActions
+                    ? _sideNavRuleExtent + footerPad + actionExtent
+                    : 10.0);
             final showTitle =
                 constraints.maxHeight >=
                 titleExtent + _sideNavRuleExtent + bodyExtent;
@@ -975,13 +966,16 @@ class RootSideNav extends ConsumerWidget {
             final showQuickLabel =
                 useQuickGrid || extraHeight >= quickExtent * 2 + 46;
             final quickChrome = showQuickLabel ? 38.0 : 20.0;
-            final visibleQuickCount = useQuickGrid
-                ? quickEntries.length
-                : (extraHeight >= quickExtent + 24
-                      ? ((extraHeight - quickChrome) / (quickExtent + quickGap))
-                            .floor()
-                            .clamp(0, quickEntries.length)
-                      : 0);
+            final visibleQuickCount = constraints.maxHeight < 420
+                ? 0
+                : (useQuickGrid
+                      ? quickEntries.length
+                      : (extraHeight >= quickExtent + 24
+                            ? ((extraHeight - quickChrome) /
+                                      (quickExtent + quickGap))
+                                  .floor()
+                                  .clamp(0, quickEntries.length)
+                            : 0));
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1142,86 +1136,68 @@ class RootSideNav extends ConsumerWidget {
                     ],
                 ],
                 const Spacer(),
-                _rule(context),
-                Padding(
-                  padding: EdgeInsets.only(
-                    top: ultraCompact ? 4 : 8,
-                    bottom: ultraCompact ? 4 : 8,
-                  ),
-                  child: Column(
-                    children: [
-                      if (hasHeaderActions) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: _sideNavItemOuterPadding,
-                          ),
-                          child: SizedBox(
-                            height: actionExtent,
-                            width: double.infinity,
-                            child: AnimatedSwitcher(
-                              duration: motionDuration(
-                                context,
-                                MotionDuration.micro,
+                if (hasHeaderActions) ...[
+                  _rule(context),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: _sideNavItemOuterPadding,
+                      vertical: ultraCompact ? 6 : 10,
+                    ),
+                    child: SizedBox(
+                      height: actionExtent,
+                      width: double.infinity,
+                      child: AnimatedSwitcher(
+                        duration: motionDuration(context, MotionDuration.micro),
+                        switchInCurve: MotionCurve.easeOut,
+                        switchOutCurve: Curves.easeIn,
+                        child: LayoutBuilder(
+                          key: ValueKey<int>(selectedIndex),
+                          builder: (context, actionBox) {
+                            if (headerActions.length == 1) {
+                              final action = headerActions.first;
+                              if (action is FrostedHeaderButton) {
+                                return _buildFooterActionButton(
+                                  context,
+                                  action,
+                                  height: actionExtent,
+                                );
+                              }
+                              return Align(
+                                alignment: Alignment.centerLeft,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: action,
+                                ),
+                              );
+                            }
+                            return Align(
+                              alignment: Alignment.centerLeft,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (
+                                      var i = 0;
+                                      i < headerActions.length;
+                                      i++
+                                    ) ...[
+                                      if (i > 0) const SizedBox(width: 6),
+                                      headerActions[i],
+                                    ],
+                                  ],
+                                ),
                               ),
-                              switchInCurve: MotionCurve.easeOut,
-                              switchOutCurve: Curves.easeIn,
-                              child: LayoutBuilder(
-                                key: ValueKey<int>(selectedIndex),
-                                builder: (context, actionBox) {
-                                  if (headerActions.length == 1) {
-                                    return FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: SizedBox(
-                                        width: actionBox.maxWidth,
-                                        child: headerActions.first,
-                                      ),
-                                    );
-                                  }
-                                  return FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        for (
-                                          var i = 0;
-                                          i < headerActions.length;
-                                          i++
-                                        ) ...[
-                                          if (i > 0) const SizedBox(width: 6),
-                                          headerActions[i],
-                                        ],
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
-                        SizedBox(height: actionGap),
-                      ],
-                      _shortcut(
-                        context,
-                        icon: loggedIn && username.isNotEmpty
-                            ? CupertinoIcons.person_fill
-                            : CupertinoIcons.square_arrow_right,
-                        color: AppColors.accentOf(context),
-                        label: loggedIn && username.isNotEmpty
-                            ? username
-                            : s.login,
-                        semanticLabel: loggedIn && username.isNotEmpty
-                            ? s.loggedInAs(username)
-                            : s.login,
-                        selected: _isPath(path, '/sync'),
-                        onTap: onOpenSync,
-                        compact: compact,
-                        trailing: loggedIn
-                            ? _logoutButton(context, ref, s, compact: compact)
-                            : null,
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ] else
+                  const SizedBox(height: 10),
               ],
             );
           },
@@ -1239,7 +1215,7 @@ class RootSideNav extends ConsumerWidget {
     final accent = AppColors.accentOf(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        _sideNavItemOuterPadding + _sideNavItemInnerPadding,
+        showHiResBadge ? _sideNavItemOuterPadding + _sideNavItemInnerPadding : 14,
         ultraCompact ? 8 : (compact ? 12 : 18),
         14,
         ultraCompact ? 4 : (compact ? 6 : 10),
@@ -1252,6 +1228,7 @@ class RootSideNav extends ConsumerWidget {
               child: Text(
                 'Koyze',
                 key: headers.headerFor(0)?.titleKey,
+                textAlign: showHiResBadge ? TextAlign.start : TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -1413,12 +1390,12 @@ class RootSideNav extends ConsumerWidget {
                     child: Row(
                       children: [
                         SizedBox(
-                          width: 28,
+                          width: 24,
                           child: Center(
                             child: large
                                 ? Container(
-                                    width: 26,
-                                    height: 26,
+                                    width: 24,
+                                    height: 24,
                                     decoration: BoxDecoration(
                                       color: color.withValues(alpha: 0.14),
                                       borderRadius: BorderRadius.circular(8),
@@ -1426,7 +1403,7 @@ class RootSideNav extends ConsumerWidget {
                                     alignment: Alignment.center,
                                     child: KoyzeIcon(
                                       icon,
-                                      size: 14.5,
+                                      size: 14,
                                       color: color,
                                     ),
                                   )
@@ -1463,39 +1440,95 @@ class RootSideNav extends ConsumerWidget {
     );
   }
 
-  Widget _logoutButton(
+  /// 侧栏底部动作胶囊：与上方四个主 Tab 共用同一左对齐基线（`10dp` 内边距 +
+  /// `24dp` 图标槽 + `10dp` 间距）与 `12dp` 圆角，整条侧栏形成单一纵轴。
+  Widget _buildFooterActionButton(
     BuildContext context,
-    WidgetRef ref,
-    S s, {
-    bool compact = false,
+    FrostedHeaderButton action, {
+    required double height,
   }) {
-    return Pressable(
-      semanticLabel: s.logOut,
-      tooltip: s.logOut,
-      onTap: () async {
-        await ref.read(cloudSessionProvider.notifier).logout();
-        if (!context.mounted) return;
-        final next = ref.read(cloudSessionProvider);
-        showAppNotification(
-          next.loggedIn ? (next.error ?? s.logOut) : s.loggedOut,
-          type: next.loggedIn
-              ? AppNotificationType.error
-              : AppNotificationType.success,
-        );
-      },
-      borderRadius: BorderRadius.circular(8),
+    final isDark = AppColors.isDark(context);
+    final accent = AppColors.accentOf(context);
+    final accentText = AppColors.accentTextOf(context);
+    final trimmedLabel = action.label?.trim();
+    final hasLabel = trimmedLabel != null && trimmedLabel.isNotEmpty;
+    final fill = action.emphasized
+        ? accent.withValues(alpha: isDark ? 0.20 : 0.12)
+        : const Color(0x00000000);
+    final borderColor = action.emphasized
+        ? accent.withValues(alpha: isDark ? 0.28 : 0.18)
+        : const Color(0x00000000);
+    final muted = AppColors.secondaryText(context);
+    final fgColor = action.emphasized
+        ? accentText
+        : muted.withValues(alpha: isDark ? 0.86 : 0.88);
+    final iconColor = action.emphasized
+        ? accentText
+        : muted.withValues(alpha: isDark ? 0.78 : 0.76);
+    return SizedBox(
+      height: height,
+      width: double.infinity,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: AppColors.error.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(8),
+          color: fill,
+          borderRadius: BorderRadius.circular(12),
+          border: action.emphasized
+              ? Border.all(color: borderColor, width: 0.8)
+              : null,
         ),
-        child: SizedBox(
-          width: compact ? 24 : 28,
-          height: compact ? 24 : 28,
-          child: KoyzeIcon(
-            CupertinoIcons.square_arrow_left,
-            size: compact ? 14 : 16,
-            color: AppColors.error,
+        child: Pressable(
+          semanticLabel: action.semanticLabel ?? trimmedLabel,
+          scale: 0.97,
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            if (rootPopupRouteCount.value > 0 && !action.emphasized) return;
+            HapticFeedback.selectionClick();
+            action.onTap();
+          },
+          child: Padding(
+            padding: const EdgeInsets.only(
+              left: _sideNavItemInnerPadding + 6,
+              right: _sideNavItemInnerPadding,
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: 24,
+                    child: Center(
+                      child: KoyzeIcon(
+                        action.icon,
+                        size: 16.5,
+                        color: action.dimmed
+                            ? iconColor.withValues(alpha: 0.38)
+                            : iconColor,
+                      ),
+                    ),
+                  ),
+                ),
+                if (hasLabel)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 34, right: 22),
+                    child: Text(
+                      trimmedLabel,
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: action.dimmed
+                            ? fgColor.withValues(alpha: 0.38)
+                            : fgColor,
+                        fontSize: 13.0,
+                        fontWeight: action.emphasized
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1517,7 +1550,10 @@ class RootSideNav extends ConsumerWidget {
     final isSelected = index == selectedIndex;
     final accent = AppColors.accentOf(context);
     final isDark = AppColors.isDark(context);
-    final foreground = AppColors.onScaffold(context);
+    final idleIconColor = AppColors.secondaryText(context);
+    final idleLabelColor = AppColors.onScaffold(
+      context,
+    ).withValues(alpha: isDark ? 0.84 : 0.78);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: _sideNavItemOuterPadding),
       child: SizedBox(
@@ -1527,96 +1563,66 @@ class RootSideNav extends ConsumerWidget {
             color: isSelected
                 ? _sideNavSelectedFill(context)
                 : const Color(0x00000000),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             border: isSelected
                 ? Border.all(
-                    color: accent.withValues(alpha: isDark ? 0.30 : 0.20),
+                    color: accent.withValues(alpha: isDark ? 0.26 : 0.16),
                     width: 0.8,
                   )
                 : null,
           ),
-          // 热区要整块，不能只落在图标和文字那条线上。
-          //
-          // 原来 Pressable 直接包 Row，它的盒子只有内容高（约 23），而行高
-          // 是 46（紧凑档）或 54——上下各有一半是"看着在这一行里、点下去
-          // 没反应"。横屏侧栏本来就窄，这一个来回就是"tab 很难点"。
-          // 现在给 Pressable 一个等于行高的 SizedBox，并把内边距收进热区，
-          // 视觉位置一点没动，可点的却是整个高亮块。
-          child: Stack(
-            children: [
-              if (isSelected)
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  child: IgnorePointer(
-                    child: Center(
-                      child: Container(
-                        width: 3,
-                        height: extent >= _sideNavTabExtent ? 22 : 18,
-                        decoration: BoxDecoration(
-                          color: accent,
-                          borderRadius: const BorderRadius.horizontal(
-                            right: Radius.circular(3),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+          // 热区覆盖整块胶囊；图标 19pt 装在 24dp 槽内，与顶部 Koyze 和底部账号行
+          // 共用同一条左对齐基线，去掉多余的左侧竖条让选中胶囊更利落。
+          child: SizedBox(
+            height: extent,
+            child: Pressable(
+              semanticLabel: label,
+              selected: isSelected,
+              onTap: () => onTap(index),
+              scale: 0.97,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  left: _sideNavItemInnerPadding + 6,
+                  right: _sideNavItemInnerPadding,
                 ),
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: extent,
-                      child: Pressable(
-                        semanticLabel: label,
-                        selected: isSelected,
-                        onTap: () => onTap(index),
-                        scale: 0.97,
-                        borderRadius: BorderRadius.circular(14),
-                        child: Padding(
-                          // 左右同宽：侧栏只负责纯导航，行内只有图标 + 文字。
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: _sideNavItemInnerPadding,
-                          ),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 28,
-                                child: Center(
-                                  child: AnimatedIconSwitch(
-                                    icon: isSelected ? activeIcon : icon,
-                                    keyValue: isSelected ? activeIcon : icon,
-                                    size: 23,
-                                    color: isSelected ? accent : foreground,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: isSelected ? accent : foreground,
-                                    fontSize: 14.5,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        width: 24,
+                        child: Center(
+                          child: AnimatedIconSwitch(
+                            icon: isSelected ? activeIcon : icon,
+                            keyValue: isSelected ? activeIcon : icon,
+                            size: 19,
+                            color: isSelected ? accent : idleIconColor,
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                    Padding(
+                      padding: const EdgeInsets.only(left: 34, right: 22),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isSelected ? accent : idleLabelColor,
+                          fontSize: 14.5,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
         ),
       ),

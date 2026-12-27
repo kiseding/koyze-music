@@ -15,6 +15,7 @@ import '../../../core/widgets/koyze_menu.dart';
 import '../../../core/widgets/koyze_modal.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/koyze_sheet.dart';
+import '../../../core/widgets/root_shell_layout.dart';
 import '../../../l10n/app_strings.dart';
 import '../domain/ai_config.dart';
 import '../domain/ai_schedule.dart';
@@ -47,34 +48,159 @@ class AiSchedulesScreen extends ConsumerWidget {
           ),
         ],
       ),
-      child: tasks.isEmpty
-          ? _emptyState(context, s)
-          : ListView(
-              padding: koyzeAppBarContentPadding(context),
+      child: ShellContentFrame(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final twoColumns = constraints.maxWidth >= 560;
+            final compactLandscape =
+                constraints.maxWidth >= 500 &&
+                MediaQuery.sizeOf(context).height < 520;
+            if (tasks.isEmpty) {
+              return _emptyState(
+                context,
+                s,
+                compactLandscape: compactLandscape,
+              );
+            }
+            return ListView(
+              padding: koyzeAppBarContentPadding(
+                context,
+                extra: compactLandscape ? 8 : 12,
+                bottom: compactLandscape ? 18 : 28,
+              ),
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
+                  padding: const EdgeInsets.fromLTRB(4, 2, 4, 12),
                   child: Text(
                     s.aiSchedulesIntro,
                     style: TextStyle(
                       fontSize: 12.5,
-                      height: 1.55,
+                      height: 1.5,
                       color: AppColors.mutedText(context),
                     ),
                   ),
                 ),
-                for (final task in tasks)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _ScheduleCard(task: task),
-                  ),
+                if (twoColumns)
+                  for (var i = 0; i < tasks.length; i += 2)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _ScheduleCard(task: tasks[i])),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: i + 1 < tasks.length
+                                ? _ScheduleCard(task: tasks[i + 1])
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    )
+                else
+                  for (final task in tasks)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _ScheduleCard(task: task),
+                    ),
               ],
-            ),
+            );
+          },
+        ),
+      ),
     );
   }
 
-  Widget _emptyState(BuildContext context, S s) {
+  Widget _emptyState(
+    BuildContext context,
+    S s, {
+    bool compactLandscape = false,
+  }) {
     final accent = AppColors.accentOf(context);
+    if (compactLandscape) {
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            koyzeAppBarExtent(context),
+            24,
+            20,
+          ),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 460),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.cardSurface(context),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.fromBorderSide(AppGlass.hairline(context)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: KoyzeIcon(
+                    CupertinoIcons.alarm,
+                    size: 24,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.aiSchedulesEmpty,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.onScaffold(context),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        s.aiSchedulesEmptyHint,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.45,
+                          color: AppColors.mutedText(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                CupertinoButton.filled(
+                  onPressed: () => showAiScheduleEditor(context),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const KoyzeIcon(CupertinoIcons.add, size: 16),
+                      const SizedBox(width: 4),
+                      Text(
+                        s.aiSchedulesNew,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 36),

@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import '../motion/motion_tokens.dart';
+import '../player_route_progress.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import 'artwork_image.dart';
@@ -50,9 +51,7 @@ Future<T?> showKoyzeSheet<T>({
         to: navigator.context,
       ),
       barrierLabel: localizations.modalBarrierDismissLabel,
-      modalBarrierColor: CupertinoColors.black.withValues(
-        alpha: isDark ? 0.26 : 0.12,
-      ),
+      modalBarrierColor: koyzeModalScrimColor(isDark: isDark),
       constraints: BoxConstraints(maxWidth: 640, maxHeight: maxHeight),
       transitionDuration: reduce ? Duration.zero : MotionDuration.sheet,
       reverseTransitionDuration:
@@ -132,12 +131,30 @@ class _KoyzeSheetRoute<T> extends PopupRoute<T> {
   @override
   Color get barrierColor => modalBarrierColor;
 
+  void _syncSideRailScrim() {
+    RootModalScrimController.instance.update(this, animation?.value ?? 0.0);
+  }
+
+  @override
+  void install() {
+    super.install();
+    animation?.addListener(_syncSideRailScrim);
+    _syncSideRailScrim();
+  }
+
   @override
   bool didPop(T? result) {
     if (dismissLocked) {
       controller?.reverseDuration = Duration.zero;
     }
     return super.didPop(result);
+  }
+
+  @override
+  void dispose() {
+    animation?.removeListener(_syncSideRailScrim);
+    RootModalScrimController.instance.remove(this);
+    super.dispose();
   }
 
   @override

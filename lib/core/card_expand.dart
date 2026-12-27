@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:koyze/core/theme/app_colors.dart';
+import 'package:koyze/core/widgets/root_shell_layout.dart';
 import 'package:transition_lab/transition_lab.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -388,14 +389,27 @@ class ExpandablePage extends Page<Object?> {
 }
 
 const double kClosingCornerRadius = kTransitionClosingRadius;
+const double _kSideRailUnderlayCornerRadius = 24.0;
+
+bool _hasSideRailPane(BuildContext context) {
+  final scope = SideRailTransitionScope.chromeOf(context);
+  return scope != null && scope.fullRailWidth > 0;
+}
 
 /// 位移以左边缘为准，保证手指移动距离和页面位移相同。
 Widget _slideSurface(BuildContext context, double t, Widget child) {
   final scale = 1 - 0.045 * t;
-  // 在缩放前补偿圆角，绘制出来的半径始终是 45 个逻辑像素。
-  final radius = t == 0
+  final splitPane = _hasSideRailPane(context);
+  // 竖屏下维持 45px 物理屏幕圆角；横屏分栏紧挨侧栏无物理黑框，圆角随位移
+  // 从 24px 连续收敛到 0px，避免收尾瞬间由大圆角突变为直角。
+  final double rawRadius = t <= 0
+      ? 0.0
+      : (splitPane
+            ? (_kSideRailUnderlayCornerRadius * t.clamp(0.0, 1.0)) / scale
+            : kClosingCornerRadius / scale);
+  final radius = rawRadius <= 0
       ? BorderRadius.zero
-      : BorderRadius.circular(kClosingCornerRadius / scale);
+      : BorderRadius.circular(rawRadius);
   final shadow = (t * 8).clamp(0.0, 1.0) * (1 - t);
   return FractionalTranslation(
     translation: Offset(t, 0),
@@ -419,7 +433,7 @@ Widget _slideSurface(BuildContext context, double t, Widget child) {
         child: ClipRRect(
           key: const ValueKey('slide-page-window'),
           borderRadius: radius,
-          clipBehavior: t == 0 ? Clip.none : Clip.antiAliasWithSaveLayer,
+          clipBehavior: rawRadius <= 0 ? Clip.none : Clip.antiAliasWithSaveLayer,
           child: child,
         ),
       ),
@@ -451,26 +465,37 @@ class _PageDepthState extends State<_PageDepth> {
 
   @override
   Widget build(BuildContext context) {
-    final depth = widget.progress;
+    final depth = widget.progress.clamp(0.0, 1.0);
     final scale = 1 - 0.06 * depth;
+    final splitPane = _hasSideRailPane(context);
+    final targetRadius = splitPane
+        ? _kSideRailUnderlayCornerRadius
+        : kClosingCornerRadius;
+    // 背景层圆角与景深缩放严格同步插值（0 ↔ targetRadius），
+    // 回正到全屏最后一帧时平滑归零，消除大圆角突跳成直角的割裂感。
+    final screenRadius = depth <= 0 ? 0.0 : targetRadius * depth;
     return Transform.scale(
       scale: scale,
       child: ClipRRect(
         key: const ValueKey('card-depth-window'),
         // 使用 saveLayer 隔离底页：顶栏 BackdropFilter / 液态玻璃才会被
         // 统一裁进圆角蒙版，不会在顶部两角漏出模糊灰色直角；静止态不裁剪。
-        clipBehavior: depth > 0 ? Clip.antiAliasWithSaveLayer : Clip.none,
-        // 裁剪层随后会一起缩放，补偿半径后景深进度为 1 时屏幕上的
-        // 实际圆角始终为 45px；进度为 0 时保持全屏底页的方角。
+        clipBehavior: screenRadius > 0 ? Clip.antiAliasWithSaveLayer : Clip.none,
         borderRadius: BorderRadius.circular(
-          depth > 0 ? kClosingCornerRadius / scale : 0,
+          screenRadius > 0 ? screenRadius / scale : 0,
         ),
         child: ColoredBox(
           color: AppColors.scaffold(context),
           child: DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
-              color: CupertinoColors.black.withValues(alpha: 0.38 * depth),
+              color:
+                  (AppColors.isDark(context)
+                          ? CupertinoColors.black
+                          : const Color(0xFF11131A))
+                      .withValues(
+                        alpha: (AppColors.isDark(context) ? 0.34 : 0.10) * depth,
+                      ),
             ),
             child: RepaintBoundary(key: _surface, child: widget.child),
           ),
@@ -583,6 +608,37 @@ mixin _PageMotion on PageRoute<Object?> {
   }
 }
 
+/// 推送子页的右侧安全区包装：外层 `IndependentSideRail` 让 `Navigator` 铺满到屏幕右缘
+/// 以消除模态遮罩和转场底幕的右缘白带，这里为推送子页本身消化右侧灵动岛安全区，
+/// 使卡片和悬浮标题栏不被灵动岛裁切，而背景色无缝延展到屏边。
+Widget _wrapSideRailTrailingSafeArea(BuildContext context, Widget child) {
+  final trailing = SideRailTransitionScope.chromeOf(context)?.trailingSafeInset ?? 0;
+  if (trailing <= 0) return child;
+  final media = MediaQuery.of(context);
+  final safeRight = media.padding.right > media.viewPadding.right
+      ? media.padding.right
+      : media.viewPadding.right;
+  if (safeRight <= 0) return child;
+  final inset = trailing < safeRight ? trailing : safeRight;
+  return ColoredBox(
+    color: AppColors.scaffold(context),
+    child: Padding(
+      padding: EdgeInsets.only(right: inset),
+      child: MediaQuery(
+        data: media.copyWith(
+          size: Size(
+            (media.size.width - inset).clamp(0.0, media.size.width),
+            media.size.height,
+          ),
+          padding: media.padding.copyWith(right: 0),
+          viewPadding: media.viewPadding.copyWith(right: 0),
+        ),
+        child: child,
+      ),
+    ),
+  );
+}
+
 class _SlideRoute extends PageRoute<Object?> with _PageMotion {
   _SlideRoute(ExpandablePage page) : super(settings: page);
   late final CurvedAnimation _slide;
@@ -610,7 +666,7 @@ class _SlideRoute extends PageRoute<Object?> with _PageMotion {
   ) => Semantics(
     scopesRoute: true,
     explicitChildNodes: true,
-    child: _page.child,
+    child: _wrapSideRailTrailingSafeArea(context, _page.child),
   );
 
   @override
@@ -639,8 +695,10 @@ class _AnchorRoute extends ContainerTransformRoute<Object?> with _PageMotion {
   _AnchorRoute(ExpandablePage page)
     : super(
         settings: page,
-        builder: (context) =>
-            (ModalRoute.settingsOf(context)! as ExpandablePage).child,
+        builder: (context) => _wrapSideRailTrailingSafeArea(
+          context,
+          (ModalRoute.settingsOf(context)! as ExpandablePage).child,
+        ),
         closingRadius: kClosingCornerRadius,
         windowKey: const ValueKey('card-reveal-window'),
         contentKey: const ValueKey('card-reveal-page'),
@@ -657,7 +715,40 @@ class _AnchorRoute extends ContainerTransformRoute<Object?> with _PageMotion {
   Animation<double> get transitionAnimation => TransitionStart.of(animation!);
 
   @override
+  Color backdropColor(BuildContext context) => AppColors.isDark(context)
+      ? const Color(0x33000000)
+      : const Color(0x1411131A);
+
+  @override
   Color surfaceColor(BuildContext context) => AppColors.scaffold(context);
+
+  @override
+  BorderRadius frameCornerRadius(
+    BuildContext context,
+    double progress,
+    bool closing,
+  ) {
+    if (_hasSideRailPane(context)) return BorderRadius.zero;
+    return super.frameCornerRadius(context, progress, closing);
+  }
+
+  @override
+  BorderRadius windowCornerRadius(
+    BuildContext context,
+    BorderRadius sourceRadius,
+    double progress,
+    bool closing,
+  ) {
+    if (!_hasSideRailPane(context)) {
+      return super.windowCornerRadius(context, sourceRadius, progress, closing);
+    }
+    if (!closing) {
+      return BorderRadius.lerp(sourceRadius, BorderRadius.zero, progress)!;
+    }
+    // 横屏分栏收拢：起手由 0px 平滑过渡到源卡片圆角，避免大圆角与直角间跳变。
+    final cornerT = ((progress - 0.70) / 0.30).clamp(0.0, 1.0);
+    return BorderRadius.lerp(sourceRadius, BorderRadius.zero, cornerT)!;
+  }
 
   @override
   double sourceChildOpacity(double progress, bool closing) {
@@ -803,12 +894,42 @@ class _CardStackAppRoute extends CardStackRoute<Object?> with _PageMotion {
   _CardStackAppRoute(ExpandablePage page)
     : super(
         settings: page,
-        builder: (context) =>
-            (ModalRoute.settingsOf(context)! as ExpandablePage).child,
+        builder: (context) => _wrapSideRailTrailingSafeArea(
+          context,
+          (ModalRoute.settingsOf(context)! as ExpandablePage).child,
+        ),
         radius: kClosingCornerRadius,
         coveredScale: 0.94,
-        coveredOverlayColor: const Color(0x73000000),
+        coveredOverlayColor: const Color(0x66000000),
       );
+
+  @override
+  Color underlayBackdropColor(BuildContext context) =>
+      AppColors.scaffold(context);
+
+  @override
+  Color resolvedCoveredOverlayColor(BuildContext context) =>
+      AppColors.isDark(context)
+      ? const Color(0x66000000)
+      : const Color(0x1A11131A);
+
+  @override
+  double underlayCornerRadius(BuildContext context, double depth) {
+    if (depth <= 0) return 0.0;
+    final target = _hasSideRailPane(context)
+        ? _kSideRailUnderlayCornerRadius
+        : kClosingCornerRadius;
+    return target * depth.clamp(0.0, 1.0);
+  }
+
+  @override
+  double cardCornerRadius(BuildContext context, double away) {
+    if (away <= 0) return 0.0;
+    if (_hasSideRailPane(context)) {
+      return _kSideRailUnderlayCornerRadius * away.clamp(0.0, 1.0);
+    }
+    return super.cardCornerRadius(context, away);
+  }
 
   @override
   ValueListenable<double> get dismissProgress => session.progress;
@@ -858,12 +979,51 @@ class _IslandAppRoute extends IslandPageRoute<Object?> with _PageMotion {
   _IslandAppRoute(ExpandablePage page)
     : super(
         settings: page,
-        builder: (context) =>
-            (ModalRoute.settingsOf(context)! as ExpandablePage).child,
+        builder: (context) => _wrapSideRailTrailingSafeArea(
+          context,
+          (ModalRoute.settingsOf(context)! as ExpandablePage).child,
+        ),
         cornerRadius: kClosingCornerRadius,
         coveredScale: 0.94,
-        coveredOverlayColor: const Color(0x73000000),
+        coveredOverlayColor: const Color(0x66000000),
       );
+
+  @override
+  Color underlayBackdropColor(BuildContext context) =>
+      AppColors.scaffold(context);
+
+  @override
+  Color resolvedCoveredOverlayColor(BuildContext context) =>
+      AppColors.isDark(context)
+      ? const Color(0x66000000)
+      : const Color(0x1A11131A);
+
+  @override
+  Color islandBackdropColor(BuildContext context) => AppColors.isDark(context)
+      ? const Color(0x47000000)
+      : const Color(0x1411131A);
+
+  @override
+  double underlayCornerRadius(BuildContext context, double depth) {
+    if (depth <= 0) return 0.0;
+    final target = _hasSideRailPane(context)
+        ? _kSideRailUnderlayCornerRadius
+        : kClosingCornerRadius;
+    return target * depth.clamp(0.0, 1.0);
+  }
+
+  @override
+  double islandWindowCornerRadius(
+    BuildContext context,
+    double progress,
+    bool closing,
+  ) {
+    if (!_hasSideRailPane(context)) {
+      return super.islandWindowCornerRadius(context, progress, closing);
+    }
+    final remaining = (1.0 - progress).clamp(0.0, 1.0);
+    return _kSideRailUnderlayCornerRadius * remaining;
+  }
 
   @override
   ValueListenable<double> get dismissProgress => session.progress;

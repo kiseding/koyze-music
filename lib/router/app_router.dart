@@ -151,6 +151,9 @@ Future<T?> safePush<T extends Object?>(
 /// first, so the rail never has to draw that page itself.
 void selectRootBranch(int index) {
   if (index < 0 || index >= _rootBranchLocations.length) return;
+  if (rootPopupRouteCount.value > 0) {
+    rootNavigatorKey.currentState?.popUntil((route) => route is! PopupRoute);
+  }
   final location = _rootBranchLocations[index];
   final topPath = currentRouterUri().path;
   if (routerHasImperativeOverlay() || !_rootBranchLocations.contains(topPath)) {
@@ -206,7 +209,7 @@ String? _mapDeepLinkHost(String host) => switch (host) {
 final appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: AppRoutes.home,
-  observers: [appLogNavigationObserver],
+  observers: [appLogNavigationObserver, _RootPopupObserver()],
   redirect: (context, state) {
     final uri = state.uri;
     if (uri.scheme.toLowerCase() == 'koyze') {
@@ -623,6 +626,46 @@ final appRouter = GoRouter(
   ],
 );
 
+class _RootPopupObserver extends NavigatorObserver {
+  int _count = 0;
+
+  void _delta(int delta) {
+    final next = (_count + delta).clamp(0, 999);
+    if (next == _count) return;
+    _count = next;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        rootPopupRouteCount.value = _count;
+      });
+    } else {
+      rootPopupRouteCount.value = _count;
+    }
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) _delta(1);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) _delta(-1);
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) _delta(-1);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    final removed = oldRoute is PopupRoute ? 1 : 0;
+    final added = newRoute is PopupRoute ? 1 : 0;
+    if (added != removed) _delta(added - removed);
+  }
+}
+
 class _RouteNotFoundScreen extends StatelessWidget {
   const _RouteNotFoundScreen({required this.uri});
 
@@ -750,70 +793,59 @@ class _PlayerTransitionRoute extends PageRoute<void> {
         ? ColoredBox(
             color: AppColors.scaffold(context),
             child: Padding(
-              padding: EdgeInsets.only(
-                left: railScope.fullRailWidth,
-                right: railScope.trailingSafeInset,
-              ),
+              padding: EdgeInsets.only(left: railScope.fullRailWidth),
               child: MediaQuery(
                 data: media.copyWith(
                   size: Size(
-                    (media.size.width -
-                            railScope.fullRailWidth -
-                            railScope.trailingSafeInset)
-                        .clamp(0.0, media.size.width),
+                    (media.size.width - railScope.fullRailWidth).clamp(
+                      0.0,
+                      media.size.width,
+                    ),
                     media.size.height,
                   ),
-                  padding: media.padding.copyWith(
-                    left: 0,
-                    right: railScope.trailingSafeInset > 0
-                        ? 0
-                        : media.padding.right,
-                  ),
-                  viewPadding: media.viewPadding.copyWith(
-                    left: 0,
-                    right: railScope.trailingSafeInset > 0
-                        ? 0
-                        : media.viewPadding.right,
-                  ),
+                  padding: media.padding.copyWith(left: 0),
+                  viewPadding: media.viewPadding.copyWith(left: 0),
                 ),
                 child: child,
               ),
             ),
           )
         : child;
+    final isDark = AppColors.isDark(context);
+    final scaffoldBg = AppColors.scaffold(context);
+    final hasSideRail = railScope != null && railScope.fullRailWidth > 0;
+    final targetRadius = hasSideRail ? 24.0 : kClosingCornerRadius;
+    final scrimColor = isDark
+        ? const Color(0xff000000)
+        : const Color(0xFF11131A);
+    final scrimAlpha = isDark ? 0.42 : 0.14;
     return AnimatedBuilder(
       animation: Listenable.merge([secondaryAnimation, playerRouteProgress]),
       child: pinnedChild,
       builder: (context, child) {
         // Player route progress is already the amount of depth applied to
         // the shell: 0 before opening, 1 while fully covered, then back to 0
-        // while closing or dragging. Keep the corner clip on that same value.
+        // while closing or dragging. Interpolate the underlay corner radius
+        // continuously with depth so it never snaps from rounded to square.
         final p = playerUnderlayDepth(playerRouteProgress.value);
         final scale = 1 - 0.06 * p;
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(
-            p == 0 ? 0 : kClosingCornerRadius,
-          ),
-          clipBehavior: p == 0 ? Clip.none : Clip.antiAlias,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: p == 0 ? null : const Color(0xff000000),
-            ),
-            child: Transform.scale(
-              scale: scale,
-              child: ClipRRect(
-                key: const ValueKey('player-underlay-window'),
-                borderRadius: BorderRadius.circular(
-                  p == 0 ? 0 : kClosingCornerRadius / scale,
+        final screenRadius = p <= 0 ? 0.0 : targetRadius * p;
+        return DecoratedBox(
+          decoration: BoxDecoration(color: p <= 0 ? null : scaffoldBg),
+          child: Transform.scale(
+            scale: scale,
+            child: ClipRRect(
+              key: const ValueKey('player-underlay-window'),
+              borderRadius: BorderRadius.circular(
+                screenRadius <= 0 ? 0 : screenRadius / scale,
+              ),
+              clipBehavior: screenRadius <= 0 ? Clip.none : Clip.antiAlias,
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  color: scrimColor.withValues(alpha: scrimAlpha * p),
                 ),
-                clipBehavior: p == 0 ? Clip.none : Clip.antiAlias,
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                    color: const Color(0xff000000).withValues(alpha: 0.45 * p),
-                  ),
-                  child: child,
-                ),
+                child: child,
               ),
             ),
           ),

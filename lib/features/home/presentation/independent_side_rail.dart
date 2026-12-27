@@ -211,26 +211,29 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
         followsPlayer && (_playerOpen || _routeMounted || _progressActive);
 
     final fullRail = side
-        ? leadingInset + sideRailContentWidth(media.size.width)
+        ? leadingInset +
+              sideRailContentWidth(
+                media.size.width,
+                screenHeight: media.size.height,
+              )
         : 0.0;
     final contentLeft = (!side || playerEngaged) ? 0.0 : fullRail;
-    // 横屏右侧有刘海/灵动岛时由外层统一消费，避免各子页（如 LX 音源、歌单详情、
-    // 均衡器等）列表卡片钻到灵动岛下面被裁切，同时让子页标题栏与卡片右缘齐平。
-    // 全屏播放器展开期间交还给播放器整窗铺满。
-    final contentRight = (!side || playerEngaged) ? 0.0 : trailingInset;
-    final contentWidth = (media.size.width - contentLeft - contentRight).clamp(
+    // 右侧窗格延伸到屏幕物理右缘（contentRight = 0）：让弹窗遮罩和页面转场底幕
+    // 完整铺满右侧灵动岛区域，消除浅色模式下右缘 62dp 永不被压暗的白带割裂感；
+    // 根壳层由 MainScaffold 通过 MediaQuery.padding.right 避让，推送子页由
+    // ExpandablePage 内层消费 trailingSafeInset，保证卡片仍不被灵动岛裁切。
+    const contentRight = 0.0;
+    final contentWidth = (media.size.width - contentLeft).clamp(
       0.0,
       media.size.width,
     );
-    // 栏在时左右安全区由外层承接；播放器接管整窗后完整交还安全区。
+    // 栏在时左侧安全区由外层承接，右侧安全区交由右侧窗格与子页消费。
     final paddingLeft = (side && !playerEngaged) ? 0.0 : media.padding.left;
     final viewPaddingLeft = (side && !playerEngaged)
         ? 0.0
         : media.viewPadding.left;
-    final paddingRight = (side && !playerEngaged) ? 0.0 : media.padding.right;
-    final viewPaddingRight = (side && !playerEngaged)
-        ? 0.0
-        : media.viewPadding.right;
+    final paddingRight = media.padding.right;
+    final viewPaddingRight = media.viewPadding.right;
 
     // 栏这一列在页面导航器之外，底下没有任何东西——不铺色就是窗口默认的
     // 黑，浅色主题下白卡片会被套一圈黑框，连状态栏那一段也是黑的。
@@ -238,14 +241,17 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
     final backdrop = CupertinoTheme.of(context).scaffoldBackgroundColor;
 
     final narrowRail = media.size.width < 780;
+    final phoneLandscapeRail = media.size.height < 500;
     final railLeading =
         leadingInset +
         (media.size.width >= 1500
             ? 22.0
-            : (narrowRail ? 10.0 : _railLeadingInset));
+            : ((narrowRail || phoneLandscapeRail) ? 10.0 : _railLeadingInset));
     final railTrailing = media.size.width >= 1500
         ? 22.0
-        : (narrowRail ? 12.0 : _railTrailingInset);
+        : (narrowRail
+              ? 12.0
+              : (phoneLandscapeRail ? 16.0 : _railTrailingInset));
     final railTop = landscapeTopBreathingGap(
       viewportHeight: media.size.height,
       systemTopInset: topInset,
@@ -402,6 +408,31 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
                   )
                 : railCard,
           ),
+          // 模态弹窗（底部弹层 / 对话框）打开时，以与右侧遮罩完全相同的颜色和动画进度
+          // 同步压暗左侧独立侧栏，消除横屏浅色/深色模式下左右割裂感；轻点左侧遮罩即关闭弹窗。
+          if (side && fullRail > 0)
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: fullRail,
+              child: ValueListenableBuilder<double>(
+                valueListenable: RootModalScrimController.instance.progress,
+                builder: (context, scrimProgress, _) {
+                  if (scrimProgress <= 0.001) return const SizedBox.shrink();
+                  final scrim = koyzeModalScrimColor(
+                    isDark: brightness == Brightness.dark,
+                  );
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => rootNavigatorKey.currentState?.maybePop(),
+                    child: ColoredBox(
+                      color: scrim.withValues(alpha: scrim.a * scrimProgress),
+                    ),
+                  );
+                },
+              ),
+            ),
         ],
       ),
     );

@@ -20,7 +20,11 @@ import 'package:koyze/core/widgets/koyze_icon.dart';
 ///
 /// 设置项按平台分页，一次只铺一个平台，四十多个榜不会挤成一条长列表。
 /// 高度给到屏高的 0.76：一屏能看到六七个榜，又不会把榜单页整个盖住。
+bool _leaderboardSettingsSheetOpen = false;
+
 Future<void> showLeaderboardSettingsSheet(BuildContext context) {
+  if (_leaderboardSettingsSheetOpen) return Future<void>.value();
+  _leaderboardSettingsSheetOpen = true;
   final media = MediaQuery.sizeOf(context);
   final maxHeight = koyzeSheetMaxHeight(context);
   // 上下都夹一次：矮屏不至于只剩两行，平板不至于变成一张空桌面。
@@ -32,7 +36,7 @@ Future<void> showLeaderboardSettingsSheet(BuildContext context) {
       height: math.min(desired, maxHeight - 12),
       child: const LeaderboardSettingsSheet(),
     ),
-  );
+  ).whenComplete(() => _leaderboardSettingsSheetOpen = false);
 }
 
 /// 榜单设置弹窗：标题 + 平台分页 + 该平台的榜单开关。

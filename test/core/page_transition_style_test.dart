@@ -284,38 +284,45 @@ void main() {
 
       final coveredWidth = tester.getRect(find.byKey(base)).width;
       final coveredAlpha = underlayDimAlpha();
+      final coveredRadius = underlayScreenRadius();
       expect(coveredWidth, closeTo(full.width * 0.94, 0.5));
-      expect(coveredAlpha, closeTo(0x73 / 255, 0.01));
-      expect(underlayScreenRadius(), closeTo(kClosingCornerRadius, 0.05));
+      expect(coveredAlpha, closeTo(0x1A / 255, 0.01));
+      expect(coveredRadius, closeTo(kClosingCornerRadius, 0.05));
 
-      // 起手小幅右滑：背景层从 0.94/全暗 连续起步恢复，不能瞬间跳回满屏全亮。
+      // 起手小幅右滑：背景层从 0.94/全暗/满圆角 连续起步恢复，不能瞬间跳回满屏直角。
       final gesture = await tester.startGesture(const Offset(2, 300));
       await gesture.moveBy(Offset(full.width * 0.08, 0));
       await tester.pump();
       final widthAtStart = tester.getRect(find.byKey(base)).width;
       final alphaAtStart = underlayDimAlpha();
+      final radiusAtStart = underlayScreenRadius();
       expect(widthAtStart, greaterThan(coveredWidth));
       expect(widthAtStart, lessThan(full.width * 0.96));
       expect(alphaAtStart, lessThan(coveredAlpha));
       expect(alphaAtStart, greaterThan(coveredAlpha * 0.75));
-      expect(underlayScreenRadius(), closeTo(kClosingCornerRadius, 0.05));
+      expect(radiusAtStart, lessThan(coveredRadius));
+      expect(radiusAtStart, greaterThan(coveredRadius * 0.75));
 
-      // 继续右滑关闭：背景层单调放大、单调变亮，视觉圆角保持恒定不往直角收缩。
+      // 继续右滑关闭：背景层单调放大、单调变亮，视觉圆角同步平滑归零避免末帧突跳直角。
       await gesture.moveBy(Offset(full.width * 0.30, 0));
       await tester.pump();
       final widthAtMid = tester.getRect(find.byKey(base)).width;
       final alphaAtMid = underlayDimAlpha();
+      final radiusAtMid = underlayScreenRadius();
       expect(widthAtMid, greaterThan(widthAtStart));
       expect(alphaAtMid, lessThan(alphaAtStart));
-      expect(underlayScreenRadius(), closeTo(kClosingCornerRadius, 0.05));
+      expect(radiusAtMid, lessThan(radiusAtStart));
+      expect(radiusAtMid, greaterThan(0));
 
       await gesture.moveBy(Offset(full.width * 0.30, 0));
       await tester.pump();
       final widthAtLate = tester.getRect(find.byKey(base)).width;
       final alphaAtLate = underlayDimAlpha();
+      final radiusAtLate = underlayScreenRadius();
       expect(widthAtLate, greaterThan(widthAtMid));
       expect(alphaAtLate, lessThan(alphaAtMid));
-      expect(underlayScreenRadius(), closeTo(kClosingCornerRadius, 0.05));
+      expect(radiusAtLate, lessThan(radiusAtMid));
+      expect(radiusAtLate, greaterThan(0));
       if (style == PageTransitionStyle.cardStack) {
         // 卡片叠层只能给移动中的卡片本身加阴影，不能给整屏外框叠一层反向压暗的 BoxShadow。
         final shadowBoxes = tester.widgetList<DecoratedBox>(

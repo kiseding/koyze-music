@@ -24,6 +24,9 @@ import '../../../core/motion/list_entrance.dart';
 import '../../../core/widgets/origo_chrome.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
+bool _heroCardSettingsOpen = false;
+bool _quickSettingsOpen = false;
+
 /// 首页：搜索入口 + 可切换的歌单大卡片 + 快捷功能。
 /// 竖屏单列、大屏居中并自适应列数，底部导航由 MainScaffold 提供。
 class HomeScreen extends ConsumerWidget {
@@ -32,10 +35,6 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final quickSettings = ref.watch(homeQuickSettingsProvider);
-    final quickIds = [
-      for (final id in quickSettings.order)
-        if (quickSettings.enabled.contains(id)) id,
-    ];
 
     return Container(
       color: AppColors.scaffold(context),
@@ -61,6 +60,7 @@ class HomeScreen extends ConsumerWidget {
             final isLandscape =
                 (isLandscapeShell && width >= 440) ||
                 (width > height * 1.12 && width >= 520);
+            final quickIds = quickSettings.visibleIds(landscape: isLandscape);
             final headerExtent = isLandscapeShell
                 ? 0.0
                 : FrostedTabHeader.extent(context);
@@ -154,6 +154,7 @@ class HomeScreen extends ConsumerWidget {
                 child: _buildQuickSectionTitle(
                   context,
                   S.of(context).shortcuts,
+                  landscape: false,
                 ),
               ),
               const SizedBox(height: 12),
@@ -223,16 +224,16 @@ class HomeScreen extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    flex: isUltraWide ? 4 : 5,
-                    child: const ListEntrance(
+                  const Expanded(
+                    flex: 4,
+                    child: ListEntrance(
                       index: 0,
                       child: HomeHeroCard(height: null),
                     ),
                   ),
-                  SizedBox(width: spacious ? 22 : (narrowDual ? 12 : 16)),
+                  SizedBox(width: spacious ? 20 : (narrowDual ? 12 : 14)),
                   Expanded(
-                    flex: isUltraWide ? 7 : 6,
+                    flex: 7,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -248,6 +249,7 @@ class HomeScreen extends ConsumerWidget {
                           child: _buildQuickSectionTitle(
                             context,
                             S.of(context).shortcuts,
+                            landscape: true,
                           ),
                         ),
                         SizedBox(height: spacious ? 10 : 8),
@@ -255,14 +257,18 @@ class HomeScreen extends ConsumerWidget {
                           child: LayoutBuilder(
                             builder: (context, box) {
                               final dense = !spacious;
-                              final spacing = dense ? 10.0 : 12.0;
                               final columns = isUltraWide
-                                  ? (box.maxWidth >= 760 && quickIds.length >= 7
+                                  ? (box.maxWidth >= 760 &&
+                                            (quickIds.length == 8 ||
+                                                quickIds.length >= 10)
                                         ? 4
-                                        : (box.maxWidth >= 420 ? 3 : 2))
-                                  : (box.maxWidth >= 500 ? 3 : 2);
+                                        : (box.maxWidth >= 310 ? 3 : 2))
+                                  : (box.maxWidth >= 310 ? 3 : 2);
+                              final spacing = dense
+                                  ? (columns >= 3 ? 8.0 : 10.0)
+                                  : 12.0;
                               final rows = (quickIds.length / columns).ceil();
-                              final minTileHeight = dense ? 48.0 : 60.0;
+                              final minTileHeight = dense ? 46.0 : 60.0;
                               final minGridHeight =
                                   rows * minTileHeight + (rows - 1) * spacing;
                               final needsScroll = minGridHeight > box.maxHeight;
@@ -272,7 +278,7 @@ class HomeScreen extends ConsumerWidget {
                                       .clamp(
                                         minTileHeight,
                                         dense
-                                            ? (isUltraWide ? 96.0 : 74.0)
+                                            ? (isUltraWide ? 96.0 : 72.0)
                                             : (largeCockpit ? 244.0 : 120.0),
                                       );
                               final grid = _buildQuickGrid(
@@ -281,6 +287,7 @@ class HomeScreen extends ConsumerWidget {
                                 columns,
                                 quickIds,
                                 dense: dense,
+                                spacingOverride: spacing,
                                 tileHeight: tileHeight,
                               );
                               if (!needsScroll) {
@@ -346,7 +353,11 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildQuickSectionTitle(BuildContext context, String title) {
+  Widget _buildQuickSectionTitle(
+    BuildContext context,
+    String title, {
+    required bool landscape,
+  }) {
     // Section label, not a second page title: smaller, tracked out, muted.
     final titleStyle = TextStyle(
       fontSize: 13,
@@ -360,7 +371,7 @@ class HomeScreen extends ConsumerWidget {
         const Spacer(),
         Pressable(
           semanticLabel: S.of(context).shortcutSettings,
-          onTap: () => _showQuickSettings(context),
+          onTap: () => _showQuickSettings(context, landscape: landscape),
           borderRadius: BorderRadius.circular(6),
           child: Padding(
             padding: const EdgeInsets.only(left: 10),
@@ -385,6 +396,7 @@ class HomeScreen extends ConsumerWidget {
     int columns,
     List<String> quickIds, {
     bool dense = false,
+    double? spacingOverride,
     double? tileHeight,
   }) {
     final entries = [
@@ -396,9 +408,10 @@ class HomeScreen extends ConsumerWidget {
       builder: (context, constraints) {
         // 卡间留白比卡内更松：卡小了之后如果间隔还贴着 10，四行会读成
         // 一张被切开的表，而不是八张独立的卡。
-        final spacing = dense ? 10.0 : 12.0;
+        final spacing = spacingOverride ?? (dense ? 10.0 : 12.0);
         final tileWidth =
             (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        final compactTile = dense && tileWidth < 138;
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
@@ -412,6 +425,7 @@ class HomeScreen extends ConsumerWidget {
                   child: _QuickEntryCard(
                     entry: entries[index],
                     dense: dense,
+                    compactTile: compactTile,
                     tileHeight: tileHeight,
                   ),
                 ),
@@ -441,8 +455,10 @@ class HomeScreen extends ConsumerWidget {
   }
 
   void _showHeroCardSettings(BuildContext context) {
+    if (_heroCardSettingsOpen) return;
+    _heroCardSettingsOpen = true;
     final maxHeight = koyzeSheetMaxHeight(context);
-    showKoyzeSheet(
+    showKoyzeSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (context) => ConstrainedBox(
@@ -462,18 +478,19 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
       ),
-    );
+    ).whenComplete(() => _heroCardSettingsOpen = false);
   }
 
-  void _showQuickSettings(BuildContext context) {
+  void _showQuickSettings(BuildContext context, {required bool landscape}) {
+    if (_quickSettingsOpen) return;
+    _quickSettingsOpen = true;
     final maxHeight = koyzeSheetMaxHeight(context);
-    showKoyzeSheet(
+    showKoyzeSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (context) => Consumer(
         builder: (context, ref, _) {
           final settings = ref.watch(homeQuickSettingsProvider);
-          final enabled = settings.enabled;
           final notifier = ref.read(homeQuickSettingsProvider.notifier);
           final order = settings.order;
           return ConstrainedBox(
@@ -495,7 +512,10 @@ class HomeScreen extends ConsumerWidget {
                       final feature = homeQuickFeatures.firstWhere(
                         (item) => item.id == order[index],
                       );
-                      final active = enabled.contains(feature.id);
+                      final active = settings.isEnabled(
+                        feature.id,
+                        landscape: landscape,
+                      );
                       return CupertinoListTile(
                         key: ValueKey(feature.id),
                         padding: const EdgeInsets.symmetric(
@@ -526,8 +546,11 @@ class HomeScreen extends ConsumerWidget {
                           children: [
                             FxSwitch(
                               value: active,
-                              onChanged: (value) =>
-                                  notifier.setEnabled(feature.id, value),
+                              onChanged: (value) => notifier.setEnabled(
+                                feature.id,
+                                value,
+                                landscape: landscape,
+                              ),
                             ),
                             const SizedBox(width: 8),
                             ReorderableDragStartListener(
@@ -548,7 +571,7 @@ class HomeScreen extends ConsumerWidget {
           );
         },
       ),
-    );
+    ).whenComplete(() => _quickSettingsOpen = false);
   }
 }
 
@@ -560,12 +583,16 @@ class _QuickEntryCard extends ConsumerWidget {
   /// caption fits four tiles instead of two and a half.
   final bool dense;
 
+  /// 横屏三列窄卡（< 138dp）：收紧内边距、图标和字号，保证四字中文不裁切。
+  final bool compactTile;
+
   /// 覆盖默认行高。平板横屏的右栏放得下更高的卡，撑满后与左侧 hero 齐底。
   final double? tileHeight;
 
   const _QuickEntryCard({
     required this.entry,
     this.dense = false,
+    this.compactTile = false,
     this.tileHeight,
   });
 
@@ -720,13 +747,17 @@ class _QuickEntryCard extends ConsumerWidget {
     // 图标固定占卡高 2/3，剩下三分之一平分给上下留白。写死数值的话，
     // 横屏那列是按可用高度撑开的（52~78 都可能），同一个 36 在矮卡里顶边、
     // 在高卡里又会浮在中间。
-    final iconExtent = (height * 0.66).clamp(30.0, 46.0).toDouble();
+    final iconExtent = compactTile
+        ? (height * 0.54).clamp(26.0, 30.0).toDouble()
+        : (height * 0.66).clamp(30.0, 46.0).toDouble();
     final inset = (height - iconExtent) / 2;
     return SizedBox(
       height: height,
       child: OrigoChromeSurface(
-        borderRadius: BorderRadius.circular(18),
-        padding: EdgeInsets.all(inset),
+        borderRadius: BorderRadius.circular(compactTile ? 15 : 18),
+        padding: compactTile
+            ? EdgeInsets.symmetric(horizontal: 7, vertical: inset)
+            : EdgeInsets.all(inset),
         // 一屏十张快捷卡，每张都在同一块纯色底上抓一次背景，却看不出差别。
         // 改成实色混合同一个底色，八次全屏采样直接省掉。
         backdrop: false,
@@ -745,7 +776,11 @@ class _QuickEntryCard extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(iconExtent * 0.29),
                     border: Border.all(color: color.withValues(alpha: 0.20)),
                   ),
-                  child: KoyzeIcon(entry.icon, color: color, size: iconExtent * 0.5),
+                  child: KoyzeIcon(
+                    entry.icon,
+                    color: color,
+                    size: iconExtent * 0.52,
+                  ),
                 ),
                 if (_activeDownloadCount(ref) case final count when count > 0)
                   Positioned(
@@ -755,7 +790,7 @@ class _QuickEntryCard extends ConsumerWidget {
                   ),
               ],
             ),
-            SizedBox(width: dense ? 9 : 10),
+            SizedBox(width: compactTile ? 6 : (dense ? 9 : 10)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -767,10 +802,12 @@ class _QuickEntryCard extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: dense ? 13.5 : 14.5,
-                      fontWeight: FontWeight.w700,
+                      fontSize: compactTile ? 12.0 : (dense ? 13.5 : 14.5),
+                      fontWeight: compactTile
+                          ? FontWeight.w600
+                          : FontWeight.w700,
                       height: 1.15,
-                      letterSpacing: -0.2,
+                      letterSpacing: compactTile ? -0.3 : -0.2,
                       color: AppColors.onScaffold(context),
                     ),
                   ),

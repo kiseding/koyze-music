@@ -925,7 +925,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     final heroRect = tester.getRect(find.byType(HomeHeroCard));
     final firstQuick = tester.getRect(find.byKey(const ValueKey('quick-ai')));
-    final lastQuick = tester.getRect(find.byKey(const ValueKey('quick-theme')));
+    final lastQuick = tester.getRect(
+      find.byKey(const ValueKey('quick-equalizer')),
+    );
     expect(firstQuick.height, greaterThanOrEqualTo(150));
     expect(heroRect.height, greaterThanOrEqualTo(540));
     expect(heroRect.top, closeTo(34.0, 1.0));
@@ -1325,12 +1327,11 @@ void main() {
     final playlistsRect = tester.getRect(find.text('歌单'));
     final settingsRect = tester.getRect(find.text('设置'));
     final searchPillRect = tester.getRect(find.text('搜索'));
-    final loginRect = tester.getRect(find.text('登录'));
 
-    // 顺序验证：歌单 → 设置（上方主 Tab 组）→ 搜索胶囊 → 登录（底部）
+    // 顺序验证：歌单 → 设置（上方主 Tab 组）→ 搜索胶囊（底部），不再显示多余登录行
     expect(settingsRect.top, greaterThan(playlistsRect.bottom));
     expect(searchPillRect.top, greaterThan(settingsRect.bottom));
-    expect(loginRect.top, greaterThan(searchPillRect.bottom));
+    expect(find.text('登录'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -1347,8 +1348,13 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final fullRail = leading + sideRailContentWidth(windowSize.width);
-      final contentW = windowSize.width - fullRail - trailing;
+      final fullRail =
+          leading +
+          sideRailContentWidth(
+            windowSize.width,
+            screenHeight: windowSize.height,
+          );
+      final contentW = windowSize.width - fullRail;
       final railBottom = landscapeChromeBottomGap(
         viewportHeight: windowSize.height,
         systemTopInset: 0,
@@ -1383,12 +1389,16 @@ void main() {
                 fit: StackFit.expand,
                 children: [
                   Padding(
-                    padding: EdgeInsets.only(left: fullRail, right: trailing),
+                    padding: EdgeInsets.only(left: fullRail),
                     child: MediaQuery(
                       data: MediaQueryData(
                         size: Size(contentW, windowSize.height),
-                        padding: EdgeInsets.only(bottom: leading > 0 ? 21 : 0),
+                        padding: EdgeInsets.only(
+                          right: trailing,
+                          bottom: leading > 0 ? 21 : 0,
+                        ),
                         viewPadding: EdgeInsets.only(
+                          right: trailing,
                           bottom: leading > 0 ? 21 : 0,
                         ),
                       ),
@@ -1412,7 +1422,6 @@ void main() {
                         context,
                         floating: true,
                         paneLeftOffset: fullRail,
-                        paneRightOffset: trailing,
                       );
                       playerArtworkInWindow = m.artworkRect;
                       return const SizedBox.shrink();

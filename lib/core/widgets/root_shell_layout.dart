@@ -26,7 +26,12 @@ bool shouldUseSideNavigation({
 /// enough room for the label and the trailing action button to stay apart.
 /// Under high landscape scaling (logical width < 800dp), it trims down smoothly
 /// to 148dp so the right content pane keeps room for dual-column layouts.
-double sideRailContentWidth(double screenWidth) {
+double sideRailContentWidth(double screenWidth, {double? screenHeight}) {
+  // 手机矮横屏（高度 < 500dp）：适当收紧侧栏宽度，消除两字中文导航右侧的
+  // 大片留白，同时把多出的 20+dp 宽度还给右侧双列内容区。
+  if (screenHeight != null && screenHeight < 500) {
+    return (screenWidth * 0.195).clamp(148.0, 174.0);
+  }
   if (screenWidth < 800) {
     return (screenWidth * 0.225).clamp(148.0, 180.0);
   }

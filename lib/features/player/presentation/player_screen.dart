@@ -762,15 +762,15 @@ _cockpitLayoutMetrics(double maxWidth, double maxHeight) {
   final bottomPad = largeCockpit ? 18.0 : 12.0;
   final innerW = (maxWidth - hPad * 2).clamp(0.0, maxWidth);
   final innerH = (maxHeight - topPad - bottomPad).clamp(0.0, maxHeight);
-  final metaGap = largeCockpit ? 18.0 : (innerH < 270 ? 8.0 : 12.0);
-  final metaHeight = largeCockpit ? 66.0 : (innerH < 270 ? 48.0 : 56.0);
+  final metaGap = largeCockpit ? 14.0 : (innerH < 270 ? 6.0 : 10.0);
+  final metaHeight = largeCockpit ? 62.0 : (innerH < 270 ? 44.0 : 50.0);
   final coverHeightBudget = (innerH - metaGap - metaHeight).clamp(0.0, innerH);
-  final widthCap = innerW * (largeCockpit ? 0.30 : 0.27);
+  final widthCap = innerW * (largeCockpit ? 0.33 : 0.31);
   final heightCap =
-      coverHeightBudget * (narrowCockpit ? 0.90 : (largeCockpit ? 0.88 : 0.92));
+      coverHeightBudget * (narrowCockpit ? 0.96 : (largeCockpit ? 0.92 : 0.96));
   final artMin = narrowCockpit
-      ? (coverHeightBudget < 190 ? 112.0 : 136.0)
-      : (largeCockpit ? 260.0 : 156.0);
+      ? (coverHeightBudget < 190 ? 112.0 : 144.0)
+      : (largeCockpit ? 260.0 : 164.0);
   final artSide = (heightCap < widthCap ? heightCap : widthCap).clamp(
     artMin,
     largeCockpit ? 440.0 : 340.0,
@@ -1614,15 +1614,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         (railScope != null && railScope.active && railScope.fullRailWidth > 0)
         ? railScope.fullRailWidth
         : 0.0;
-    final miniPaneRightOffset =
-        (railScope != null && railScope.active && railScope.trailingSafeInset > 0)
-        ? railScope.trailingSafeInset
-        : 0.0;
     final miniBar = KoyzeMiniBarMetrics.of(
       context,
       floating: usesSideNavigation,
       paneLeftOffset: miniPaneOffset,
-      paneRightOffset: miniPaneRightOffset,
     );
     final miniRect = miniBar.barRect;
     final miniArtworkRect = miniBar.artworkRect;
@@ -2425,7 +2420,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
 
     if (studioLandscape) {
-      Widget segmentPill(int index, IconData icon, String label) {
+      var queueCount = 0;
+      try {
+        queueCount = ref.read(playerServiceProvider).queue.length;
+      } catch (_) {
+        queueCount = 0;
+      }
+      Widget segmentPill(
+        int index,
+        IconData icon,
+        String label, {
+        String? badge,
+      }) {
         final active = _studioRightTab == index;
         return Pressable(
           semanticLabel: label,
@@ -2461,6 +2467,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     fontWeight: active ? FontWeight.w700 : FontWeight.w600,
                   ),
                 ),
+                if (badge != null) ...[
+                  const SizedBox(width: 5),
+                  Text(
+                    badge,
+                    style: TextStyle(
+                      color: (active ? accentText : iconColor).withValues(
+                        alpha: 0.72,
+                      ),
+                      fontSize: 11.5,
+                      height: 1,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: AppText.tabular,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -2506,6 +2527,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       1,
                       kPlayQueueIcon,
                       S.of(context).queueShort,
+                      badge: queueCount > 0 ? '$queueCount' : null,
                     ),
                   ],
                 ),
@@ -2820,44 +2842,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 SizedBox(width: gap),
                 Expanded(
                   flex: narrowCockpit ? 5 : 6,
-                  child: DecoratedBox(
-                    key: const ValueKey('studio-player-right-stage'),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? CupertinoColors.white.withValues(alpha: 0.05)
-                          : CupertinoColors.white.withValues(alpha: 0.36),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: isDark
-                            ? CupertinoColors.white.withValues(alpha: 0.10)
-                            : CupertinoColors.black.withValues(alpha: 0.06),
-                        width: 0.8,
-                      ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: AnimatedSwitcher(
-                        duration: motionDuration(
-                          context,
-                          MotionDuration.normal,
-                        ),
-                        switchInCurve: MotionCurve.easeOut,
-                        switchOutCurve: Curves.easeIn,
-                        child: _studioRightTab == 0
-                            ? Padding(
-                                key: const ValueKey('studio-stage-lyrics'),
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: largeCockpit ? 26 : 14,
-                                  vertical: largeCockpit ? 12 : 6,
-                                ),
-                                child: const LyricView(isFullScreen: true),
-                              )
-                            : _StudioInlineQueue(
-                                key: const ValueKey('studio-stage-queue'),
-                                playerService: playerService,
-                                currentMusic: currentMusic,
-                              ),
-                      ),
+                  child: _buildLandscapeRightStage(
+                    context,
+                    isDark: isDark,
+                    playerService: playerService,
+                    currentMusic: currentMusic,
+                    lyricsPadding: EdgeInsets.symmetric(
+                      horizontal: largeCockpit ? 22 : 10,
+                      vertical: largeCockpit ? 8 : 4,
                     ),
                   ),
                 ),
@@ -2865,6 +2857,36 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ),
           );
         },
+      ),
+    );
+  }
+
+  /// 横屏右侧舞台：歌词与队列统一采用无框通透承载，直接浮于流动封面虚化
+  /// 背景之上，切换时无外框闪现，始终保持「左大封面 + 中播控 + 右通透内容」的平衡重心。
+  Widget _buildLandscapeRightStage(
+    BuildContext context, {
+    required bool isDark,
+    required PlayerService playerService,
+    required MusicItem currentMusic,
+    required EdgeInsets lyricsPadding,
+  }) {
+    return ClipRect(
+      key: const ValueKey('studio-player-right-stage'),
+      child: AnimatedSwitcher(
+        duration: motionDuration(context, MotionDuration.normal),
+        switchInCurve: MotionCurve.easeOut,
+        switchOutCurve: MotionCurve.easeIn,
+        child: _studioRightTab == 0
+            ? Padding(
+                key: const ValueKey('studio-stage-lyrics'),
+                padding: lyricsPadding,
+                child: const LyricView(isFullScreen: true),
+              )
+            : _StudioInlineQueue(
+                key: const ValueKey('studio-stage-queue'),
+                playerService: playerService,
+                currentMusic: currentMusic,
+              ),
       ),
     );
   }
@@ -2973,41 +2995,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             SizedBox(width: studioPad),
             Expanded(
               flex: 6,
-              child: DecoratedBox(
-                key: const ValueKey('studio-player-right-stage'),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? CupertinoColors.white.withValues(alpha: 0.05)
-                      : CupertinoColors.white.withValues(alpha: 0.36),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: isDark
-                        ? CupertinoColors.white.withValues(alpha: 0.10)
-                        : CupertinoColors.black.withValues(alpha: 0.06),
-                    width: 0.8,
-                  ),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: AnimatedSwitcher(
-                    duration: motionDuration(context, MotionDuration.normal),
-                    switchInCurve: MotionCurve.easeOut,
-                    switchOutCurve: Curves.easeIn,
-                    child: _studioRightTab == 0
-                        ? const Padding(
-                            key: ValueKey('studio-stage-lyrics'),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            child: LyricView(isFullScreen: true),
-                          )
-                        : _StudioInlineQueue(
-                            key: const ValueKey('studio-stage-queue'),
-                            playerService: playerService,
-                            currentMusic: currentMusic,
-                          ),
-                  ),
+              child: _buildLandscapeRightStage(
+                context,
+                isDark: isDark,
+                playerService: playerService,
+                currentMusic: currentMusic,
+                lyricsPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
                 ),
               ),
             ),
@@ -5267,8 +5262,6 @@ class _StudioInlineQueue extends ConsumerWidget {
     final accentText = AppColors.accentTextOf(context);
     final on = AppColors.onScaffold(context);
     final muted = AppColors.mutedText(context);
-    final favoriteSongs =
-        ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
 
     if (queue.isEmpty) {
       return Center(
@@ -5279,154 +5272,100 @@ class _StudioInlineQueue extends ConsumerWidget {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 16, 10),
-          child: Row(
-            children: [
-              Text(
-                S.of(context).queue,
-                style: TextStyle(
-                  color: on,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? CupertinoColors.white.withValues(alpha: 0.10)
-                      : CupertinoColors.black.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '${queue.length}',
-                  style: TextStyle(
-                    color: muted,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: AppText.tabular,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        CupertinoDivider(
-          height: 1,
-          thickness: 0.6,
-          indent: 16,
-          endIndent: 16,
-          color: AppColors.hairline(context),
-        ),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            itemExtent: 56,
-            itemCount: queue.length,
-            itemBuilder: (context, index) {
-              final mediaItem = queue[index];
-              final isCurrent = index == currentIndex;
-              final song = MusicItem(
-                id: mediaItem.id,
-                name: mediaItem.title,
-                singer: mediaItem.artist ?? '',
-                album: mediaItem.album ?? '',
-                artwork: mediaItem.artUri?.toString(),
-                duration: mediaItem.duration ?? Duration.zero,
-                source: mediaItem.extras?['source']?.toString() ?? '',
-                platform: mediaItem.extras?['platform']?.toString() ?? '',
-              );
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  playerService.setQueue(
-                    queue
-                        .map((e) => MusicItem.fromJson(e.extras ?? {}))
-                        .toList(),
-                    startIndex: index,
-                    manualPlayName: mediaItem.title,
-                  );
-                },
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 2),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: isCurrent
-                      ? BoxDecoration(
-                          color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
-                          borderRadius: BorderRadius.circular(12),
-                        )
-                      : null,
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 28,
-                        child: Center(
-                          child: isCurrent
-                              ? KoyzeIcon(
-                                  CupertinoIcons.waveform,
-                                  size: 18,
-                                  color: accentText,
-                                )
-                              : FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    '${index + 1}',
-                                    style: TextStyle(
-                                      color: muted,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      fontFeatures: AppText.tabular,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              song.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      itemExtent: 52,
+      itemCount: queue.length,
+      itemBuilder: (context, index) {
+        final mediaItem = queue[index];
+        final isCurrent = index == currentIndex;
+        final song = MusicItem(
+          id: mediaItem.id,
+          name: mediaItem.title,
+          singer: mediaItem.artist ?? '',
+          album: mediaItem.album ?? '',
+          artwork: mediaItem.artUri?.toString(),
+          duration: mediaItem.duration ?? Duration.zero,
+          source: mediaItem.extras?['source']?.toString() ?? '',
+          platform: mediaItem.extras?['platform']?.toString() ?? '',
+        );
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            playerService.setQueue(
+              queue.map((e) => MusicItem.fromJson(e.extras ?? {})).toList(),
+              startIndex: index,
+              manualPlayName: mediaItem.title,
+            );
+          },
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: isCurrent
+                ? BoxDecoration(
+                    color: accent.withValues(alpha: isDark ? 0.16 : 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  )
+                : null,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: Center(
+                    child: isCurrent
+                        ? KoyzeIcon(
+                            CupertinoIcons.waveform,
+                            size: 16,
+                            color: accentText,
+                          )
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${index + 1}',
                               style: TextStyle(
-                                color: isCurrent ? accentText : on,
-                                fontSize: 13.5,
-                                fontWeight: isCurrent
-                                    ? FontWeight.w700
-                                    : FontWeight.w600,
+                                color: muted,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: AppText.tabular,
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              song.singer,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: muted, fontSize: 11.5),
-                            ),
-                          ],
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        song.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isCurrent ? accentText : on,
+                          fontSize: 13.5,
+                          fontWeight: isCurrent
+                              ? FontWeight.w700
+                              : FontWeight.w600,
                         ),
                       ),
-                      FavoriteButton(
-                        song: song,
-                        isFavorite: isFavoriteMusic(song, favoriteSongs),
+                      const SizedBox(height: 2),
+                      Text(
+                        song.singer,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: muted, fontSize: 11.5),
                       ),
                     ],
                   ),
                 ),
-              );
-            },
+              ],
+            ),
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 }

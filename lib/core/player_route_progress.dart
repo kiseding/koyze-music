@@ -1,6 +1,63 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+/// 根导航器当前处于打开状态的模态弹窗数量（`PopupRoute`）。
+/// 独立侧栏位于 Navigator 之外、不会被模态遮罩覆盖，据此拦截重复点击底部动作
+/// 并在切 Tab 时自动收起未关闭的弹窗。
+final ValueNotifier<int> rootPopupRouteCount = ValueNotifier<int>(0);
+
+/// 统一模态弹窗（底部弹层 / 对话框）压暗遮罩色。
+/// 浅色模式下用极轻的中性墨色（10%）避免把白底压脏，深色模式下为 26% 纯黑；
+/// 右侧弹窗路由与左侧独立侧栏压暗层共用同一颜色，消除横屏左右切割缝。
+Color koyzeModalScrimColor({required bool isDark}) =>
+    (isDark ? const Color(0xFF000000) : const Color(0xFF11131A)).withValues(
+      alpha: isDark ? 0.26 : 0.10,
+    );
+
+/// 同步右侧 `Navigator` 内模态弹窗的遮罩动画进度给外层 `IndependentSideRail`，
+/// 让左侧独立侧栏与右侧内容区以完全一致的透明度和节奏同步压暗。
+class RootModalScrimController {
+  RootModalScrimController._();
+
+  static final RootModalScrimController instance = RootModalScrimController._();
+
+  final ValueNotifier<double> progress = ValueNotifier<double>(0.0);
+  final Map<Object, double> _entries = <Object, double>{};
+
+  void update(Object token, double value) {
+    final clamped = value.clamp(0.0, 1.0).toDouble();
+    if (_entries[token] == clamped) return;
+    _entries[token] = clamped;
+    _publish();
+  }
+
+  void remove(Object token) {
+    if (_entries.remove(token) == null) return;
+    _publish();
+  }
+
+  double _peak() {
+    var maxValue = 0.0;
+    for (final v in _entries.values) {
+      if (v > maxValue) maxValue = v;
+    }
+    return maxValue;
+  }
+
+  void _publish() {
+    final next = _peak();
+    if (progress.value == next) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        progress.value = _peak();
+      });
+    } else {
+      progress.value = next;
+    }
+  }
+}
+
 /// 迷你播放条内真实小封面的 GlobalKey，供全屏播放器直接测量落地坐标，
 /// 消除公式推算与实际渲染位置（安全区、侧栏、底层缩放等）间的偏差。
 final GlobalKey miniPlayerCoverKey = GlobalKey(
