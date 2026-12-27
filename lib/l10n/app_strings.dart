@@ -542,6 +542,7 @@ class S {
   String get previous => _l10n.previous;
   String get next => _l10n.next;
   String get queue => _l10n.queue;
+  String get queueShort => _l10n.localeName.startsWith('zh') ? '队列' : _l10n.queue;
   String get dislikeAndSkip => _l10n.dislikeAndSkip;
   String get dislikedNote => _l10n.dislikedNote;
   String get dislikeFailed => _l10n.dislikeFailed;

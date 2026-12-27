@@ -34,6 +34,7 @@ class PlayerSpectrumStrip extends ConsumerStatefulWidget {
     this.accentOverride,
     this.sourceOverride,
     this.handlerOverride,
+    this.keepIdleVisible = false,
   });
 
   /// 绘制样式。
@@ -67,6 +68,9 @@ class PlayerSpectrumStrip extends ConsumerStatefulWidget {
 
   /// 注入播放状态，便于用合成频谱验证切歌交接。
   final LxAudioHandler? handlerOverride;
+
+  /// 暂停/未起播时是否常显静息底线，避免等播放出帧再撑开导致界面跳动。
+  final bool keepIdleVisible;
 
   @override
   ConsumerState<PlayerSpectrumStrip> createState() =>
@@ -166,11 +170,43 @@ class _PlayerSpectrumStripState extends ConsumerState<PlayerSpectrumStrip>
   }
 
   @override
+  void reassemble() {
+    super.reassemble();
+    if (widget.keepIdleVisible && !_supported) {
+      _firstFrameTimer?.cancel();
+      _firstFrameTimer = null;
+      if (_source?.available == true) {
+        _markSupported(true);
+      } else {
+        _attach();
+      }
+    }
+  }
+
+  @override
   void didUpdateWidget(covariant PlayerSpectrumStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.sourceOverride, widget.sourceOverride) ||
         !identical(oldWidget.handlerOverride, widget.handlerOverride)) {
       _attach();
+      return;
+    }
+    if (widget.keepIdleVisible && !_supported) {
+      _firstFrameTimer?.cancel();
+      _firstFrameTimer = null;
+      if (_source?.available == true) {
+        _markSupported(true);
+      } else {
+        _attach();
+      }
+      return;
+    }
+    if (oldWidget.keepIdleVisible != widget.keepIdleVisible) {
+      if (!widget.keepIdleVisible &&
+          _lastFrameAt == null &&
+          _source?.available == true) {
+        _armFirstFrameProbe();
+      }
     }
   }
 
@@ -202,6 +238,11 @@ class _PlayerSpectrumStripState extends ConsumerState<PlayerSpectrumStrip>
         identical(source, _source) &&
         source?.available == true &&
         (_subscription != null || !_canRunSpectrum)) {
+      if (widget.keepIdleVisible && !_supported) {
+        _firstFrameTimer?.cancel();
+        _firstFrameTimer = null;
+        _markSupported(true);
+      }
       return;
     }
     unawaited(_subscription?.cancel());
@@ -271,6 +312,10 @@ class _PlayerSpectrumStripState extends ConsumerState<PlayerSpectrumStrip>
   /// 等待首个有效帧，已经显示过频谱的暂停状态不受影响。
   void _armFirstFrameProbe() {
     _firstFrameTimer?.cancel();
+    if (widget.keepIdleVisible) {
+      _firstFrameTimer = null;
+      return;
+    }
     _firstFrameTimer = Timer(const Duration(seconds: 3), () {
       if (!mounted || _lastFrameAt != null) return;
       // A native backend can advertise the tap before it supplies samples.

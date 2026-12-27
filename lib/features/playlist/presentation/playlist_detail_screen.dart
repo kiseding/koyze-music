@@ -738,7 +738,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                 bottom:
                     bottomInset +
                     (range.pageCount > 1
-                        ? PageNavigationBar.listBottomPadding
+                        ? PageNavigationBar.listBottomPaddingOf(context)
                         : 0),
               ),
               onReorderItem: (oldIndex, newIndex) {
@@ -892,12 +892,15 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final listBottomPad =
         bottomInset +
-        (range.pageCount > 1 ? PageNavigationBar.listBottomPadding : 16);
+        (range.pageCount > 1
+            ? PageNavigationBar.listBottomPaddingOf(context)
+            : 16);
 
     Widget buildSongList(BuildContext context, BoxConstraints constraints) {
       final columns = AdaptiveSongList.columnCountFor(constraints.maxWidth);
       _lastListColumns = columns;
       final multiCol = columns > 1;
+      final compactMultiCol = multiCol && constraints.maxWidth < 680;
       return NotificationListener<ScrollStartNotification>(
         onNotification: (_) {
           _swipeController.close();
@@ -908,7 +911,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           controller: _scrollController,
           itemExtent: AppSong.rowExtent,
           landscapeItemExtent: AppSong.rowExtent + 4,
-          crossAxisSpacing: 12,
+          crossAxisSpacing: compactMultiCol ? 10 : 12,
           mainAxisSpacing: 8,
           itemCount: songs.length,
           padding: EdgeInsets.only(
@@ -935,7 +938,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               focused: focused,
               selected: selected,
               showAlbum: true,
-              showDuration: !isSelectionMode,
+              showDuration: !isSelectionMode && !compactMultiCol,
               playFeedbackOnTap: !isSelectionMode,
               onLongPress: isFavorites
                   ? () => _toggleFavoriteSelection(song)

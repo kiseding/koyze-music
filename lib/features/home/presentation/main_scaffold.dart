@@ -813,6 +813,13 @@ const _sideNavTitleCompactExtent = 58.0;
 const _sideNavTabCompactExtent = 46.0;
 const _sideNavTabCompactGap = 6.0;
 
+/// 高缩放矮横屏（300–350dp 高度，如 2.0× 带车机栏或小屏横屏）使用超紧凑档，
+/// 仍完整保留 Koyze 品牌标题、四个主入口、当前页动作胶囊与登录项，避免 300dp 高度下标题被隐藏。
+const _sideNavTitleUltraCompactExtent = 44.0;
+const _sideNavTabUltraCompactExtent = 34.0;
+const _sideNavTabUltraCompactGap = 3.0;
+const double _sideNavUltraCompactBelow = 350;
+
 /// 低于这个高度就换紧凑档（手机横屏 393、1.5x 车机 444–460 均走紧凑主 tab，
 /// 为下方快捷曲库腾出空间；桌面 / 1.0x 车机 720 回到常规档）。
 const double _sideNavCompactBelow = 470;
@@ -857,22 +864,37 @@ class RootSideNav extends ConsumerWidget {
         final username = session.username?.trim() ?? '';
         return LayoutBuilder(
           builder: (context, constraints) {
+            final ultraCompact =
+                constraints.maxHeight < _sideNavUltraCompactBelow;
             final compact = constraints.maxHeight < _sideNavCompactBelow;
-            final tabExtent = compact
-                ? _sideNavTabCompactExtent
-                : _sideNavTabExtent;
-            final tabGap = compact ? _sideNavTabCompactGap : _sideNavTabGap;
-            final titleExtent = compact
-                ? _sideNavTitleCompactExtent
-                : _sideNavTitleExtent;
+            final tabExtent = ultraCompact
+                ? _sideNavTabUltraCompactExtent
+                : (compact ? _sideNavTabCompactExtent : _sideNavTabExtent);
+            final tabGap = ultraCompact
+                ? _sideNavTabUltraCompactGap
+                : (compact ? _sideNavTabCompactGap : _sideNavTabGap);
+            final titleExtent = ultraCompact
+                ? _sideNavTitleUltraCompactExtent
+                : (compact ? _sideNavTitleCompactExtent : _sideNavTitleExtent);
+            final footerPad = ultraCompact ? 8.0 : _sideNavFooterPadding;
+            final headerActions =
+                headers.headerFor(selectedIndex)?.actions ?? const <Widget>[];
+            final hasHeaderActions = headerActions.isNotEmpty;
+            final actionExtent = ultraCompact
+                ? 32.0
+                : (compact ? 38.0 : 42.0);
+            final actionGap = ultraCompact ? 3.0 : (compact ? 4.0 : 6.0);
+            final accountExtent = ultraCompact
+                ? 30.0
+                : (compact ? 32.0 : _sideNavShortcutExtent);
             final bodyExtent =
                 tabGap +
-                tabExtent * 3 +
-                tabGap * 2 +
+                tabExtent * 4 +
+                tabGap * 3 +
                 _sideNavRuleExtent +
-                _sideNavFooterPadding +
-                tabExtent +
-                (compact ? 32.0 : _sideNavShortcutExtent);
+                footerPad +
+                (hasHeaderActions ? actionExtent + actionGap : 0.0) +
+                accountExtent;
             final showTitle =
                 constraints.maxHeight >=
                 titleExtent + _sideNavRuleExtent + bodyExtent;
@@ -963,6 +985,7 @@ class RootSideNav extends ConsumerWidget {
                   _title(
                     context,
                     compact: compact,
+                    ultraCompact: ultraCompact,
                     showHiResBadge: useQuickGrid,
                   ),
                   _rule(context),
@@ -995,6 +1018,15 @@ class RootSideNav extends ConsumerWidget {
                   CupertinoIcons.music_albums,
                   CupertinoIcons.music_albums_fill,
                   s.playlists,
+                  extent: tabExtent,
+                ),
+                SizedBox(height: tabGap),
+                _item(
+                  context,
+                  3,
+                  CupertinoIcons.gear,
+                  CupertinoIcons.gear,
+                  s.settings,
                   extent: tabExtent,
                 ),
                 if (visibleQuickCount > 0) ...[
@@ -1108,17 +1140,62 @@ class RootSideNav extends ConsumerWidget {
                 const Spacer(),
                 _rule(context),
                 Padding(
-                  padding: const EdgeInsets.only(top: 8, bottom: 8),
+                  padding: EdgeInsets.only(
+                    top: ultraCompact ? 4 : 8,
+                    bottom: ultraCompact ? 4 : 8,
+                  ),
                   child: Column(
                     children: [
-                      _item(
-                        context,
-                        3,
-                        CupertinoIcons.gear,
-                        CupertinoIcons.gear,
-                        s.settings,
-                        extent: tabExtent,
-                      ),
+                      if (hasHeaderActions) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: _sideNavItemOuterPadding,
+                          ),
+                          child: SizedBox(
+                            height: actionExtent,
+                            width: double.infinity,
+                            child: AnimatedSwitcher(
+                              duration: motionDuration(
+                                context,
+                                MotionDuration.micro,
+                              ),
+                              switchInCurve: MotionCurve.easeOut,
+                              switchOutCurve: Curves.easeIn,
+                              child: LayoutBuilder(
+                                key: ValueKey<int>(selectedIndex),
+                                builder: (context, actionBox) {
+                                  if (headerActions.length == 1) {
+                                    return FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: SizedBox(
+                                        width: actionBox.maxWidth,
+                                        child: headerActions.first,
+                                      ),
+                                    );
+                                  }
+                                  return FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        for (
+                                          var i = 0;
+                                          i < headerActions.length;
+                                          i++
+                                        ) ...[
+                                          if (i > 0) const SizedBox(width: 6),
+                                          headerActions[i],
+                                        ],
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: actionGap),
+                      ],
                       _shortcut(
                         context,
                         icon: loggedIn && username.isNotEmpty
@@ -1152,18 +1229,19 @@ class RootSideNav extends ConsumerWidget {
   Widget _title(
     BuildContext context, {
     required bool compact,
+    bool ultraCompact = false,
     bool showHiResBadge = false,
   }) {
     final accent = AppColors.accentOf(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         _sideNavItemOuterPadding + _sideNavItemInnerPadding,
-        compact ? 12 : 18,
+        ultraCompact ? 8 : (compact ? 12 : 18),
         14,
-        compact ? 6 : 10,
+        ultraCompact ? 4 : (compact ? 6 : 10),
       ),
       child: SizedBox(
-        height: compact ? 40 : 52,
+        height: ultraCompact ? 32 : (compact ? 40 : 52),
         child: Row(
           children: [
             Expanded(
@@ -1173,7 +1251,7 @@ class RootSideNav extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: compact ? 21 : 26,
+                  fontSize: ultraCompact ? 19 : (compact ? 21 : 26),
                   height: 1,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
@@ -1303,7 +1381,7 @@ class RootSideNav extends ConsumerWidget {
     final isDark = AppColors.isDark(context);
     final muted = isDark ? const Color(0xC7FFFFFF) : const Color(0xC7000000);
     return Padding(
-      padding: EdgeInsets.fromLTRB(compact ? 0 : 2, 0, 8, 0),
+      padding: const EdgeInsets.symmetric(horizontal: _sideNavItemOuterPadding),
       child: SizedBox(
         height: compact
             ? 32
@@ -1316,7 +1394,10 @@ class RootSideNav extends ConsumerWidget {
             borderRadius: BorderRadius.circular(10),
           ),
           child: Padding(
-            padding: EdgeInsets.only(left: compact ? 18 : 8, right: 2),
+            padding: const EdgeInsets.only(
+              left: _sideNavItemInnerPadding,
+              right: 2,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -1327,24 +1408,32 @@ class RootSideNav extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(10),
                     child: Row(
                       children: [
-                        if (large)
-                          Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: color.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            alignment: Alignment.center,
-                            child: KoyzeIcon(icon, size: 14.5, color: color),
-                          )
-                        else
-                          KoyzeIcon(
-                            icon,
-                            size: compact ? 14 : 15.5,
-                            color: color,
+                        SizedBox(
+                          width: 28,
+                          child: Center(
+                            child: large
+                                ? Container(
+                                    width: 26,
+                                    height: 26,
+                                    decoration: BoxDecoration(
+                                      color: color.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: KoyzeIcon(
+                                      icon,
+                                      size: 14.5,
+                                      color: color,
+                                    ),
+                                  )
+                                : KoyzeIcon(
+                                    icon,
+                                    size: compact ? 15 : 16,
+                                    color: color,
+                                  ),
                           ),
-                        SizedBox(width: compact ? 6 : (large ? 10 : 8)),
+                        ),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             label,
@@ -1489,13 +1578,18 @@ class RootSideNav extends ConsumerWidget {
                           ),
                           child: Row(
                             children: [
-                              AnimatedIconSwitch(
-                                icon: isSelected ? activeIcon : icon,
-                                keyValue: isSelected ? activeIcon : icon,
-                                size: 23,
-                                color: isSelected ? accent : foreground,
+                              SizedBox(
+                                width: 28,
+                                child: Center(
+                                  child: AnimatedIconSwitch(
+                                    icon: isSelected ? activeIcon : icon,
+                                    keyValue: isSelected ? activeIcon : icon,
+                                    size: 23,
+                                    color: isSelected ? accent : foreground,
+                                  ),
+                                ),
                               ),
-                              const SizedBox(width: 9),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
                                   label,

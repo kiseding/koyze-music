@@ -149,35 +149,99 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
     AlbumTrackList list,
     List<MusicItem> favoriteSongs,
   ) {
-    return GlassSurface(
-      style: AppGlassStyle.regular,
-      backdrop: false,
-      solidBehind: true,
-      borderRadius: BorderRadius.circular(AppSpace.cardRadius),
-      border: Border.fromBorderSide(
-        AppGlass.hairline(context, emphasized: false),
-      ),
-      child: Column(
-        children: [
-          for (var index = 0; index < list.songs.length; index++) ...[
-            if (index > 0)
-              CupertinoDivider(
-                height: 1,
-                thickness: 0.5,
-                indent: 46,
-                endIndent: 14,
-                color: AppColors.hairline(context),
-              ),
-            _AlbumTrackRow(
-              song: list.songs[index],
-              index: index,
-              busy: _matching == index,
-              isFavorite: isFavoriteMusic(list.songs[index], favoriteSongs),
-              onTap: () => _onTrackTap(list, index),
-            ),
-          ],
-        ],
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final twoCol = constraints.maxWidth >= 480 && list.songs.length >= 2;
+        return GlassSurface(
+          style: AppGlassStyle.regular,
+          backdrop: false,
+          solidBehind: true,
+          borderRadius: BorderRadius.circular(AppSpace.cardRadius),
+          border: Border.fromBorderSide(
+            AppGlass.hairline(context, emphasized: false),
+          ),
+          child: twoCol
+              ? Column(
+                  children: [
+                    for (
+                      var row = 0;
+                      row < list.songs.length;
+                      row += 2
+                    ) ...[
+                      if (row > 0)
+                        CupertinoDivider(
+                          height: 1,
+                          thickness: 0.5,
+                          indent: 14,
+                          endIndent: 14,
+                          color: AppColors.hairline(context),
+                        ),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _AlbumTrackRow(
+                                song: list.songs[row],
+                                index: row,
+                                busy: _matching == row,
+                                isFavorite: isFavoriteMusic(
+                                  list.songs[row],
+                                  favoriteSongs,
+                                ),
+                                onTap: () => _onTrackTap(list, row),
+                              ),
+                            ),
+                            Container(
+                              width: 0.5,
+                              color: AppColors.hairline(context),
+                            ),
+                            Expanded(
+                              child: row + 1 < list.songs.length
+                                  ? _AlbumTrackRow(
+                                      song: list.songs[row + 1],
+                                      index: row + 1,
+                                      busy: _matching == row + 1,
+                                      isFavorite: isFavoriteMusic(
+                                        list.songs[row + 1],
+                                        favoriteSongs,
+                                      ),
+                                      onTap: () => _onTrackTap(list, row + 1),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                )
+              : Column(
+                  children: [
+                    for (var index = 0; index < list.songs.length; index++) ...[
+                      if (index > 0)
+                        CupertinoDivider(
+                          height: 1,
+                          thickness: 0.5,
+                          indent: 46,
+                          endIndent: 14,
+                          color: AppColors.hairline(context),
+                        ),
+                      _AlbumTrackRow(
+                        song: list.songs[index],
+                        index: index,
+                        busy: _matching == index,
+                        isFavorite: isFavoriteMusic(
+                          list.songs[index],
+                          favoriteSongs,
+                        ),
+                        onTap: () => _onTrackTap(list, index),
+                      ),
+                    ],
+                  ],
+                ),
+        );
+      },
     );
   }
 

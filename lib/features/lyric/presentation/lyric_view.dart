@@ -78,7 +78,11 @@ class _LyricViewState extends ConsumerState<LyricView>
     final hasTranslation = lyrics.lines.any(
       (line) => line.translation != null && line.translation!.isNotEmpty,
     );
-    return _baseItemExtent * scale + (hasTranslation ? 18.0 * scale : 0.0);
+    final textScale = mounted
+        ? MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0)
+        : 1.0;
+    return (_baseItemExtent * scale + (hasTranslation ? 18.0 * scale : 0.0)) *
+        textScale;
   }
 
   @override
@@ -423,8 +427,15 @@ class _LyricViewState extends ConsumerState<LyricView>
 
                   // 原文与译文合并进单个 RepaintBoundary + 单次 lyricBlurred，
                   // 将每行离屏模糊层减半，并让非当前行免受逐字 KTV 刷新牵连。
+                  final lineHorizontalPadding =
+                      constraints.maxWidth.isFinite &&
+                          constraints.maxWidth < 280
+                      ? 10.0
+                      : 24.0;
                   final lineContent = Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: lineHorizontalPadding,
+                    ),
                     child: RepaintBoundary(
                       child: lyricBlurred(
                         Column(

@@ -1271,10 +1271,14 @@ class _HeroSampleGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = (samples.length / columns).ceil();
+    final totalRows = (samples.length / columns).ceil();
     return LayoutBuilder(
       builder: (context, box) {
         final available = box.hasBoundedHeight ? box.maxHeight : 120.0;
+        final minRowHeight = compact ? 26.0 : 30.0;
+        final rows = box.hasBoundedHeight
+            ? (available / minRowHeight).floor().clamp(1, totalRows)
+            : totalRows;
         final cap = rows == 1 ? 56.0 : 64.0;
         final dividers = 0.5 * (rows - 1);
         final rowHeight = ((available - dividers) / rows).clamp(0.0, cap);

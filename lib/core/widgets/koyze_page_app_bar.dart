@@ -3,9 +3,12 @@ import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 import 'cupertino_kit.dart';
 import 'gradient_bar_backgrounds.dart';
 import 'koyze_icon.dart';
+import 'origo_chrome.dart';
+import 'root_shell_layout.dart';
 
 /// 独立子页面的原生 iOS Cupertino 导航栏，带与根 Tab 栏一致的液态玻璃/磨砂背板。
 ///
@@ -145,6 +148,18 @@ class KoyzePageAppBar extends StatelessWidget
         ? leading as GlassButton
         : null;
 
+    final railScope = SideRailTransitionScope.maybeOf(context);
+    final inSideRailPane =
+        showGlassBackground &&
+        (railScope?.fullRailWidth ?? 0) > 0 &&
+        !(railScope?.active ?? false);
+    const floatingBarOuterH = horizontalPadding;
+    const floatingBarInnerH = 6.0;
+    const floatingBarTopGap = 6.0;
+    const floatingBarBottomGap = 6.0;
+    const floatingRowHeight =
+        koyzeToolbarHeight - floatingBarTopGap - floatingBarBottomGap;
+
     final navBar = CupertinoNavigationBar(
       // 玻璃左键浮在 CupertinoNavigationBar 外层的无裁剪 Stack 中，避免其内部
       // 44pt ClipRect 在按压放大时裁掉按钮边缘；这里保留同尺寸占位以维持标题布局。
@@ -173,14 +188,88 @@ class KoyzePageAppBar extends StatelessWidget
                 width: 0.5,
               ),
             ),
-      padding: const EdgeInsetsDirectional.symmetric(
-        horizontal: horizontalPadding,
+      padding: EdgeInsetsDirectional.symmetric(
+        horizontal: inSideRailPane ? floatingBarInnerH : horizontalPadding,
       ),
     );
 
     final topPadding = MediaQuery.paddingOf(context).top;
     final bottomHeight = bottom?.preferredSize.height ?? 0;
     final totalHeight = topPadding + koyzeToolbarHeight + bottomHeight;
+
+    if (inSideRailPane) {
+      final radius = bottom == null ? floatingRowHeight / 2 : 20.0;
+      final scaffoldBg = AppColors.scaffold(context);
+      final Widget floatingNavRow = SizedBox(
+        height: floatingRowHeight,
+        child: Center(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: navBar,
+          ),
+        ),
+      );
+      final Widget floatingPill = OrigoChromeSurface(
+        borderRadius: BorderRadius.circular(radius),
+        style: AppGlassStyle.bar,
+        emphasized: true,
+        child: bottom == null
+            ? floatingNavRow
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [floatingNavRow, bottom!],
+              ),
+      );
+      final Widget floatingBar = SizedBox(
+        height: totalHeight,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: topPadding + floatingBarTopGap + 28,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        scaffoldBg.withValues(alpha: 0.94),
+                        scaffoldBg.withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                floatingBarOuterH,
+                topPadding + floatingBarTopGap,
+                floatingBarOuterH,
+                floatingBarBottomGap,
+              ),
+              child: floatingPill,
+            ),
+            if (floatingLeading != null)
+              PositionedDirectional(
+                start: floatingBarOuterH + floatingBarInnerH,
+                top:
+                    topPadding +
+                    floatingBarTopGap +
+                    (floatingRowHeight - (floatingLeading.height ?? 36)) / 2,
+                child: floatingLeading,
+              ),
+          ],
+        ),
+      );
+      return floatingBar;
+    }
+
     // 与根 Tab 栏（FrostedTabHeader: barHeight=60, top=6, bottom=8）保持一致的
     // 顶部高度与垂直对齐：移除 CupertinoNavigationBar 内部对状态栏的重复占位，
     // 由外层统一承接状态栏 + 60pt 工具栏高度。
@@ -220,7 +309,7 @@ class KoyzePageAppBar extends StatelessWidget
       children: [
         surface,
         PositionedDirectional(
-          start: horizontalPadding,
+          start: horizontalPadding + MediaQuery.paddingOf(context).left,
           top:
               topPadding +
               6 +

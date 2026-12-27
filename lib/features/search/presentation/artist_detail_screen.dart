@@ -135,11 +135,11 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
           return ShellContentFrame(
             maxWidth: 1180,
             child: LandscapeSplitPane(
-              breakpoint: 640,
+              breakpoint: 520,
               leadingFraction: 0.36,
-              minLeadingWidth: 236,
+              minLeadingWidth: 196,
               maxLeadingWidth: 336,
-              gap: 18,
+              gap: 14,
               scrollableLeading: false,
               leading: ListView.separated(
                 padding: EdgeInsets.fromLTRB(

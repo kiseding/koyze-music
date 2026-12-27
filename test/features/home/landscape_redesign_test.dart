@@ -26,6 +26,7 @@ import 'package:koyze/features/home/presentation/home_hero_card.dart';
 import 'package:koyze/features/home/presentation/home_screen.dart';
 import 'package:koyze/features/home/presentation/independent_side_rail.dart';
 import 'package:koyze/features/home/presentation/main_scaffold.dart';
+import 'package:koyze/features/home/presentation/widgets/mini_bar.dart';
 import 'package:koyze/features/lyric/domain/lyric.dart';
 import 'package:koyze/features/lyric/presentation/lyric_provider.dart';
 import 'package:koyze/features/lyric/presentation/lyric_view.dart';
@@ -194,21 +195,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('横屏首页在桌面视口启用双栏布局并保留卡片管理按钮', (tester) async {
+  testWidgets('横屏首页在桌面视口启用双栏布局并发布卡片管理胶囊到侧栏', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
+    final headers = RootHeaderController();
+    addTearDown(headers.dispose);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [playlistsProvider.overrideWithValue(const [])],
-        child: const CupertinoApp(
-          locale: Locale('zh'),
+        child: CupertinoApp(
+          locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: RootShellLayout(
-            usesSideNavigation: true,
-            child: CupertinoPageScaffold(child: HomeScreen()),
+          home: RootHeaderScope(
+            controller: headers,
+            child: const RootShellLayout(
+              usesSideNavigation: true,
+              child: CupertinoPageScaffold(child: HomeScreen()),
+            ),
           ),
         ),
       ),
@@ -216,8 +222,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(HomeHeroCard), findsOneWidget);
-    expect(find.byType(FrostedHeaderButton), findsOneWidget);
-    expect(find.text('卡片'), findsOneWidget);
+    expect(headers.headerFor(0)?.actions, hasLength(1));
     expect(tester.takeException(), isNull);
   });
 
@@ -239,16 +244,21 @@ void main() {
     );
     await container.read(playlistServiceProvider).init();
 
+    final headers = RootHeaderController();
+    addTearDown(headers.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const CupertinoApp(
-          locale: Locale('zh'),
+        child: CupertinoApp(
+          locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: RootShellLayout(
-            usesSideNavigation: true,
-            child: CupertinoPageScaffold(child: PlaylistScreen()),
+          home: RootHeaderScope(
+            controller: headers,
+            child: const RootShellLayout(
+              usesSideNavigation: true,
+              child: CupertinoPageScaffold(child: PlaylistScreen()),
+            ),
           ),
         ),
       ),
@@ -292,10 +302,10 @@ void main() {
       greaterThan(tester.getTopRight(subsonic).dx),
     );
 
-    // 无自建歌单时不显示空自定义栏，顶栏直接提供新建与导入入口
+    // 无自建歌单时不显示空自定义栏，搜索栏旁提供新建入口，导入入口发布到侧栏动作槽
     expect(find.text(s.customPlaylists), findsNothing);
     expect(find.text(s.create), findsOneWidget);
-    expect(find.text(s.importAction), findsOneWidget);
+    expect(headers.headerFor(2)?.actions, hasLength(1));
     await tester.tap(smart);
     await tester.pumpAndSettle();
     expect(
@@ -340,16 +350,21 @@ void main() {
     );
     await container.read(playlistServiceProvider).init();
 
+    final headers = RootHeaderController();
+    addTearDown(headers.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const CupertinoApp(
-          locale: Locale('zh'),
+        child: CupertinoApp(
+          locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: RootShellLayout(
-            usesSideNavigation: true,
-            child: CupertinoPageScaffold(child: PlaylistScreen()),
+          home: RootHeaderScope(
+            controller: headers,
+            child: const RootShellLayout(
+              usesSideNavigation: true,
+              child: CupertinoPageScaffold(child: PlaylistScreen()),
+            ),
           ),
         ),
       ),
@@ -365,7 +380,7 @@ void main() {
       tester.getTopLeft(custom).dy,
       greaterThan(tester.getBottomLeft(favorites).dy),
     );
-    expect(find.text('导入'), findsOneWidget);
+    expect(headers.headerFor(2)?.actions, hasLength(1));
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -442,23 +457,29 @@ void main() {
     );
     addTearDown(container.dispose);
 
+    final headers = RootHeaderController();
+    addTearDown(headers.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const CupertinoApp(
-          locale: Locale('zh'),
+        child: CupertinoApp(
+          locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: RootShellLayout(
-            usesSideNavigation: true,
-            child: CupertinoPageScaffold(child: SettingsScreen()),
+          home: RootHeaderScope(
+            controller: headers,
+            child: const RootShellLayout(
+              usesSideNavigation: true,
+              child: CupertinoPageScaffold(child: SettingsScreen()),
+            ),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('搜索'), findsOneWidget);
+    // 横屏设置页去掉冗余标题栏，搜索入口通过 RootHeaderController 呈现在左侧栏动作胶囊位
+    expect(headers.headerFor(3)?.actions, hasLength(1));
     // 账号卡在分栏上方，曲库和播放分别落在左右两列。
     final playback = find.text('播放与音效');
     final source = find.text('曲库与音源');
@@ -655,13 +676,15 @@ void main() {
     expect(rightStage, findsOneWidget);
     expect(find.byType(LyricView), findsOneWidget);
 
-    // 左大封面 -> 中播控 -> 右歌词三分区严格从左到右排列，且封面尺寸充裕
+    // 左大封面 + 下方歌名歌手 -> 中播控 -> 右歌词三分区严格从左到右排列，且封面尺寸充裕
     final coverRect = tester.getRect(cover);
     final titleRect = tester.getRect(title);
+    final playRect = tester.getRect(find.byType(PlayPulseButton));
     final stageRect = tester.getRect(rightStage);
     expect(coverRect.width, greaterThanOrEqualTo(220));
-    expect(titleRect.left, greaterThan(coverRect.right));
-    expect(stageRect.left, greaterThan(titleRect.left));
+    expect(titleRect.top, greaterThanOrEqualTo(coverRect.bottom));
+    expect(playRect.left, greaterThan(coverRect.right));
+    expect(stageRect.left, greaterThan(playRect.right));
 
     // 可一键切换队列且无溢出
     await tester.tap(findKoyzeIcon(kPlayQueueIcon).first);
@@ -707,20 +730,25 @@ void main() {
     addTearDown(tester.view.reset);
 
     // 1. 首页 8:3 看板
+    final headers = RootHeaderController();
+    addTearDown(headers.dispose);
     await tester.pumpWidget(
       ProviderScope(
         key: const ValueKey('verano-home'),
         overrides: [playlistsProvider.overrideWithValue(const [])],
-        child: const CupertinoApp(
-          locale: Locale('zh'),
+        child: CupertinoApp(
+          locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: UltraWideCockpitScope(
-            isUltraWide: true,
-            child: RootShellLayout(
-              usesSideNavigation: true,
-              obscuredBottom: 88,
-              child: CupertinoPageScaffold(child: HomeScreen()),
+          home: RootHeaderScope(
+            controller: headers,
+            child: const UltraWideCockpitScope(
+              isUltraWide: true,
+              child: RootShellLayout(
+                usesSideNavigation: true,
+                obscuredBottom: 88,
+                child: CupertinoPageScaffold(child: HomeScreen()),
+              ),
             ),
           ),
         ),
@@ -728,7 +756,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(HomeHeroCard), findsOneWidget);
-    expect(find.text('卡片'), findsOneWidget);
+    expect(headers.headerFor(0)?.actions, hasLength(1));
     expect(tester.takeException(), isNull);
 
     // 专辑详情在矮屏下也只保留歌曲播放入口。
@@ -1106,6 +1134,204 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'height=$h overflowed');
     }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('横屏高缩放下侧栏宽度与悬浮迷你条高度平滑收缩，不影响常规尺寸', () {
+    // 常规 >= 800dp 宽度保持原契约
+    expect(sideRailContentWidth(800), 180);
+    expect(sideRailContentWidth(1200), closeTo(264, 0.01));
+    expect(sideRailContentWidth(1600), 320);
+    // 2.0× 高缩放窄横屏（512–720dp）平滑收窄侧栏把宽度还给内容区
+    expect(sideRailContentWidth(720), closeTo(162, 0.01));
+    expect(sideRailContentWidth(640), 148);
+    expect(sideRailContentWidth(512), 148);
+
+    // 高度 < 380dp（如 2.0× 车机 960×360 / 300dp 最小短边）启用紧凑悬浮迷你条
+    final compactMini = KoyzeMiniBarMetrics(
+      screen: const Size(749, 360),
+      bottomInset: 0,
+      floating: true,
+    );
+    expect(compactMini.compactFloating, isTrue);
+    expect(compactMini.height, kMiniBarCompactFloatingHeight);
+    expect(compactMini.artworkSize, kMiniBarCompactFloatingArtworkSize);
+
+    // 常规横屏（>= 380dp）保持标准 78dp 悬浮迷你条
+    final normalMini = KoyzeMiniBarMetrics(
+      screen: const Size(998, 480),
+      bottomInset: 0,
+      floating: true,
+    );
+    expect(normalMini.compactFloating, isFalse);
+    expect(normalMini.height, kMiniBarFloatingHeight);
+    expect(normalMini.artworkSize, kMiniBarFloatingArtworkSize);
+  });
+
+  testWidgets('高缩放超矮侧栏 (278dp) 仍完整保留标题与四个主入口且不溢出', (tester) async {
+    tester.view.physicalSize = const Size(650, 300);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          cloudSessionProvider.overrideWith(
+            () => CloudSessionNotifier(autoRefresh: false),
+          ),
+        ],
+        child: CupertinoApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: CupertinoPageScaffold(
+            child: SizedBox(
+              width: 148,
+              height: 278,
+              child: RootSideNav(
+                selectedIndex: 0,
+                headers: RootHeaderController(),
+                onTap: (_) {},
+                currentPath: '/',
+                onOpenSync: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Koyze'), findsOneWidget);
+    expect(find.text('首页'), findsOneWidget);
+    expect(find.text('设置'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('2.0× 窄横屏全屏播放器 (512×384 与 749×312) 大字体下零溢出', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final music = MusicItem(
+      id: 'scaled-2x',
+      name: '超长测试歌曲标题用于检验 2.0 倍缩放下的横向排布',
+      singer: '测试歌手组合',
+      duration: const Duration(minutes: 4, seconds: 12),
+      source: 'local',
+    );
+
+    // 1024×768 @ 2.0× → 512×384（紧凑横屏 5:6 分栏）
+    tester.view.physicalSize = const Size(512, 384);
+    await tester.pumpWidget(playerHarness(music: music, textScale: 1.2));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull);
+
+    // 1920×720 @ 2.0× 带车机栏 → 749×312（三分区座舱）
+    tester.view.physicalSize = const Size(749, 312);
+    await tester.pumpWidget(
+      UltraWideCockpitScope(
+        isUltraWide: true,
+        child: playerHarness(music: music, textScale: 1.15),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('cockpit-player-body')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('2.0× 窄横屏首页 (460×400) 仍保持双栏布局且搜索条不被挤扁', (tester) async {
+    tester.view.physicalSize = const Size(460, 400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [playlistsProvider.overrideWithValue(const [])],
+        child: const CupertinoApp(
+          locale: Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RootShellLayout(
+            usesSideNavigation: true,
+            obscuredBottom: 76,
+            topInsetConsumed: true,
+            child: CupertinoPageScaffold(child: HomeScreen()),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final heroRect = tester.getRect(find.byType(HomeHeroCard));
+    final shortcutsRect = tester.getRect(find.text('快捷功能'));
+    // 双栏验证：右侧快捷功能位于主卡右侧而非下方
+    expect(shortcutsRect.left, greaterThan(heroRect.right - 2));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('横屏侧栏将设置放回歌单下方并在底部呈现当前页动作胶囊', (tester) async {
+    tester.view.physicalSize = const Size(874, 402);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final headers = RootHeaderController();
+    addTearDown(headers.dispose);
+    headers.publish(
+      3,
+      RootHeader(
+        title: '设置',
+        actions: [
+          FrostedHeaderButton(
+            icon: CupertinoIcons.search,
+            label: '搜索',
+            onTap: () {},
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          cloudSessionProvider.overrideWith(
+            () => CloudSessionNotifier(autoRefresh: false),
+          ),
+        ],
+        child: CupertinoApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: CupertinoPageScaffold(
+            child: SizedBox(
+              width: 192,
+              height: 374,
+              child: RootSideNav(
+                selectedIndex: 3,
+                headers: headers,
+                currentPath: '/settings',
+                onTap: (_) {},
+                onOpenSync: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final playlistsRect = tester.getRect(find.text('歌单'));
+    final settingsRect = tester.getRect(find.text('设置'));
+    final searchPillRect = tester.getRect(find.text('搜索'));
+    final loginRect = tester.getRect(find.text('登录'));
+
+    // 顺序验证：歌单 → 设置（上方主 Tab 组）→ 搜索胶囊 → 登录（底部）
+    expect(settingsRect.top, greaterThan(playlistsRect.bottom));
+    expect(searchPillRect.top, greaterThan(settingsRect.bottom));
+    expect(loginRect.top, greaterThan(searchPillRect.bottom));
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

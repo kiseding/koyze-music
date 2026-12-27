@@ -4,9 +4,11 @@ import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import 'fx_icon_button.dart';
 import 'liquid_glass.dart';
+import 'root_shell_layout.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
+
 class PageNavigationBar extends StatelessWidget {
   const PageNavigationBar({
     super.key,
@@ -21,18 +23,56 @@ class PageNavigationBar extends StatelessWidget {
   final ValueChanged<int> onPageChanged;
   final bool enabled;
 
-  /// 胶囊实际距离屏幕底部 32px：相当于典型 iOS 安全区 34px + 原间距
-  /// 8px 后整体下移 10px；Android / Windows 也使用同一实际距离。
+  /// 胶囊自身高度（内容 50 + 上下内边距各 4）。
+  static const double pillHeight = 58;
+
+  /// 竖屏胶囊距离屏幕底部 32px：相当于典型 iOS 安全区 34px + 原间距
+  /// 8px 后整体下移 10px；Android / Windows 竖屏也使用同一实际距离。
   static const double bottomClearance = 32;
 
-  /// 胶囊高度 58 + 跨平台统一底距 32。
-  static const double floatingExtent = 90;
+  /// 竖屏胶囊高度 58 + 跨平台统一底距 32。
+  static const double floatingExtent = pillHeight + bottomClearance;
 
   /// 最后一行歌曲与胶囊之间的可见间距。
   static const double contentClearance = 24;
 
   /// 列表需要预留的底部空间，保证最后一行可以滚到分页栏上方。
   static const double listBottomPadding = floatingExtent + contentClearance;
+
+  /// 当前视口下页码胶囊的实际底边距。
+  ///
+  /// 横屏/桌面存在左侧独立 Tab 栏时，直接复用侧栏注入的 `chromeBottomGap`
+  ///（与侧栏卡片、悬浮迷你播放条共用 [landscapeChromeBottomGap]），确保三者
+  /// 底缘严格齐平；竖屏保持 [bottomClearance]。
+  static double bottomClearanceOf(BuildContext context) {
+    final railScope = SideRailTransitionScope.chromeOf(context);
+    if ((railScope?.fullRailWidth ?? 0) > 0) {
+      if (railScope?.chromeBottomGap != null) {
+        return railScope!.chromeBottomGap!;
+      }
+      final media = MediaQuery.of(context);
+      // 子页在 CupertinoPageScaffold 内时，media.padding.top 会包含导航栏高度；
+      // 回退计算只取真实系统安全区 viewPadding.top，避免被误判为存在系统顶栏。
+      final topInset = media.viewPadding.top;
+      final bottomInset = media.padding.bottom > media.viewPadding.bottom
+          ? media.padding.bottom
+          : media.viewPadding.bottom;
+      return landscapeChromeBottomGap(
+        viewportHeight: media.size.height,
+        systemTopInset: topInset,
+        systemBottomInset: bottomInset,
+      );
+    }
+    return bottomClearance;
+  }
+
+  /// 当前视口下页码胶囊占用的总悬浮高度（胶囊高度 + 底边距）。
+  static double floatingExtentOf(BuildContext context) =>
+      pillHeight + bottomClearanceOf(context);
+
+  /// 当前视口下列表需要预留的底部空间。
+  static double listBottomPaddingOf(BuildContext context) =>
+      floatingExtentOf(context) + contentClearance;
 
   @override
   Widget build(BuildContext context) {
@@ -41,10 +81,11 @@ class PageNavigationBar extends StatelessWidget {
         ? media.padding.bottom
         : media.viewPadding.bottom;
     if (pageCount <= 1) return SizedBox(height: bottomInset);
+    final clearance = bottomClearanceOf(context);
     return SizedBox(
-      height: floatingExtent,
+      height: pillHeight + clearance,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: bottomClearance),
+        padding: EdgeInsets.only(bottom: clearance),
         child: Align(
           alignment: Alignment.bottomCenter,
           child: LiquidGlassSurface.controlBar(

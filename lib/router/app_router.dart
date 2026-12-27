@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/scheduler.dart';
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';
@@ -7,7 +8,9 @@ import '../core/logging/app_log.dart';
 import '../core/card_expand.dart';
 import '../core/player_route_progress.dart';
 import '../core/motion/motion_tokens.dart';
+import '../core/motion/transition_snapshot.dart';
 import '../core/theme/app_colors.dart';
+import '../core/widgets/root_shell_layout.dart';
 import '../l10n/app_strings.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/home/presentation/main_scaffold.dart';
@@ -737,9 +740,50 @@ class _PlayerTransitionRoute extends PageRoute<void> {
     Widget? child,
   ) {
     if (child == null) return null;
+    final railScope = SideRailTransitionScope.maybeOf(context);
+    final pinRightPane =
+        railScope != null && railScope.active && railScope.fullRailWidth > 0;
+    final media = MediaQuery.of(context);
+    // 窄横屏全屏播放器覆盖侧栏时，底层主壳仍锁定在右侧原宽度与安全区，
+    // 打开/关闭全程尺寸零变化，避免主壳页面与迷你栏被重排卡顿。
+    final Widget pinnedChild = pinRightPane
+        ? ColoredBox(
+            color: AppColors.scaffold(context),
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: railScope.fullRailWidth,
+                right: railScope.trailingSafeInset,
+              ),
+              child: MediaQuery(
+                data: media.copyWith(
+                  size: Size(
+                    (media.size.width -
+                            railScope.fullRailWidth -
+                            railScope.trailingSafeInset)
+                        .clamp(0.0, media.size.width),
+                    media.size.height,
+                  ),
+                  padding: media.padding.copyWith(
+                    left: 0,
+                    right: railScope.trailingSafeInset > 0
+                        ? 0
+                        : media.padding.right,
+                  ),
+                  viewPadding: media.viewPadding.copyWith(
+                    left: 0,
+                    right: railScope.trailingSafeInset > 0
+                        ? 0
+                        : media.viewPadding.right,
+                  ),
+                ),
+                child: child,
+              ),
+            ),
+          )
+        : child;
     return AnimatedBuilder(
       animation: Listenable.merge([secondaryAnimation, playerRouteProgress]),
-      child: child,
+      child: pinnedChild,
       builder: (context, child) {
         // Player route progress is already the amount of depth applied to
         // the shell: 0 before opening, 1 while fully covered, then back to 0
@@ -762,9 +806,7 @@ class _PlayerTransitionRoute extends PageRoute<void> {
                 borderRadius: BorderRadius.circular(
                   p == 0 ? 0 : kClosingCornerRadius / scale,
                 ),
-                clipBehavior: p == 0
-                    ? Clip.none
-                    : Clip.antiAliasWithSaveLayer,
+                clipBehavior: p == 0 ? Clip.none : Clip.antiAlias,
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
@@ -781,6 +823,19 @@ class _PlayerTransitionRoute extends PageRoute<void> {
   }
 
   @override
+  Simulation? createSimulation({required bool forward}) {
+    if (!forward || transitionDuration <= Duration.zero) return null;
+    return TransitionStart.deferredSimulation(transitionDuration);
+  }
+
+  @override
+  TickerFuture didPush() {
+    setPlayerRouteMounted(true);
+    TransitionStart.hold();
+    return super.didPush();
+  }
+
+  @override
   Duration get transitionDuration =>
       effectsDuration(const Duration(milliseconds: 360));
 
@@ -794,12 +849,19 @@ class _PlayerTransitionRoute extends PageRoute<void> {
   bool didPop(void result) {
     if (playerRouteDismissLocked) {
       controller?.reverseDuration = Duration.zero;
+      setPlayerRouteMounted(false);
     }
     return super.didPop(result);
   }
 
   @override
   void dispose() {
+    setPlayerRouteMounted(false);
+    if (!playerRouteDismissLocked &&
+        SchedulerBinding.instance.schedulerPhase !=
+            SchedulerPhase.persistentCallbacks) {
+      playerRouteProgress.value = 0;
+    }
     _cachedCurved?.dispose();
     _cachedCurved = null;
     _cachedParent = null;
@@ -815,7 +877,9 @@ class _PlayerTransitionRoute extends PageRoute<void> {
     return _cachedCurved = CurvedAnimation(
       parent: parent,
       curve: MotionCurve.iosSpring,
-      reverseCurve: Curves.easeOutCubic,
+      // Flutter 的 CurvedAnimation 在反向（1→0）时直接计算 reverseCurve.transform(t)，
+      // 必须使用 `.flipped` 才能在收尾接近 0 时平滑减速落入小封面，避免末段高速撞停。
+      reverseCurve: Curves.easeOutCubic.flipped,
     );
   }
 
@@ -840,7 +904,7 @@ class _PlayerTransitionRoute extends PageRoute<void> {
     Widget child,
   ) {
     return PlayerRouteProgressBridge(
-      animation: _curvedFor(animation),
+      animation: _curvedFor(TransitionStart.of(animation)),
       child: child,
     );
   }

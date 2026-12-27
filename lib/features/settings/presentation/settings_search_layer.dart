@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -50,9 +52,20 @@ class SettingsSearchLayer extends StatefulWidget {
 class _SettingsSearchLayerState extends State<SettingsSearchLayer> {
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
+  Timer? _focusTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    // 等搜索层先柔和浮现后再拉起键盘，避免首帧同步弹出键盘打断入场过渡。
+    _focusTimer = Timer(const Duration(milliseconds: 180), () {
+      if (mounted) _focusNode.requestFocus();
+    });
+  }
 
   @override
   void dispose() {
+    _focusTimer?.cancel();
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -107,7 +120,7 @@ class _SettingsSearchLayerState extends State<SettingsSearchLayer> {
                 controller: _controller,
                 focusNode: _focusNode,
                 hintText: s.settingsSearchHint,
-                autofocus: true,
+                autofocus: false,
                 clearTooltip: s.clearSearch,
                 submitTooltip: s.searchAction,
                 cancelLabel: s.cancel,
@@ -157,19 +170,7 @@ class _SettingsSearchLayerState extends State<SettingsSearchLayer> {
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: (_) {},
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          builder: (context, t, child) => Opacity(
-            opacity: t,
-            child: Transform.translate(
-              offset: Offset(0, 8 * (1 - t)),
-              child: child,
-            ),
-          ),
-          child: content,
-        ),
+        child: content,
       ),
     );
   }

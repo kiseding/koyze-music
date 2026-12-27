@@ -263,16 +263,14 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
       final topPad = widget.standalone
           ? koyzeAppBarExtent(context) + 8
           : landscapeFramelessTopInset(context);
-      return Padding(
-        padding: EdgeInsets.only(top: topPad),
-        child: _buildBrowseColumns(
-          context,
-          sections,
-          contentWidth,
-          names,
-          icons,
-          fullNames,
-        ),
+      return _buildBrowseColumns(
+        context,
+        sections,
+        contentWidth,
+        topPad,
+        names,
+        icons,
+        fullNames,
       );
     }
     // 竖屏：**不要**在这一层套 top padding。
@@ -461,14 +459,13 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
     return counts;
   }
 
-  /// 横屏：方案 A 的三列并排，一列一个平台。
-  ///
-  /// 横屏没有磨砂顶栏，所以这里补完整的 CHARTS / 榜单头部；竖屏那个
-  /// 大标题由根壳层负责，两处不重复。
+  /// 横屏：单平台网格/列视图，平台胶囊行与竖屏一致支持下滑收起、上滑浮现，
+  /// 避免在 360–430dp 矮横屏上长期占据顶部视野。
   Widget _buildBrowseColumns(
     BuildContext context,
     List<_LeaderboardSection> sections,
     double contentWidth,
+    double topPad,
     Map<String, String> names,
     Map<String, String> icons,
     Map<String, String> fullNames,
@@ -483,161 +480,157 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
         ),
       );
     }
-    // 三列是方案 A 的目标形态；窗口窄到装不下时降两列、再降单列，
-    // 宁可少一列也不要把榜名挤成省略号。
-    final maxColumns = contentWidth >= 700 ? 3 : (contentWidth >= 460 ? 2 : 1);
-    final visible = shown.length > maxColumns
-        ? shown.sublist(0, maxColumns)
-        : shown;
-    final divider = AppColors.onScaffold(context).withValues(alpha: 0.07);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final screenH = MediaQuery.sizeOf(context).height;
+    final compactHeight = screenH < 430;
+    final hPad = compactHeight ? 14.0 : 18.0;
+    final platforms = _platformsOf(sections);
+    final hasPlatformBar = platforms.length >= 2;
+    final singleRow = compactHeight || contentWidth >= 600;
+    final stripPadding = EdgeInsets.fromLTRB(hPad, 6, hPad, 6);
+    final stripHeight = hasPlatformBar
+        ? _PlatformTabsBar.heightFor(
+            platforms.length,
+            dense: true,
+            singleRow: singleRow,
+            padding: stripPadding,
+          )
+        : 0.0;
+    final charts = [for (final section in shown) ...section.allCards];
+    final bottomInset = widget.standalone
+        ? MediaQuery.paddingOf(context).bottom
+        : RootShellLayout.obscuredBottomOf(context);
+
+    final Widget scrollView = NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (!hasPlatformBar || notification.metrics.axis != Axis.vertical) {
+          return false;
+        }
+        final pixels = notification.metrics.pixels;
+        final scrolled = pixels > 0.5;
+        if (_platformStripScrolled.value != scrolled) {
+          _platformStripScrolled.value = scrolled;
+        }
+        if (pixels <= 0) {
+          if (_platformStripOffset.value != 0) _platformStripOffset.value = 0;
+          return false;
+        }
+        if (notification is ScrollUpdateNotification) {
+          final delta = notification.scrollDelta ?? 0;
+          if (delta != 0) {
+            final next = (_platformStripOffset.value + delta).clamp(
+              0.0,
+              stripHeight,
+            );
+            if (next != _platformStripOffset.value) {
+              _platformStripOffset.value = next;
+            }
+          }
+        }
+        return false;
+      },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final availableW = constraints.maxWidth;
+          final columns = availableW >= 1080
+              ? 4
+              : (availableW >= 760 ? 3 : (availableW >= 460 ? 2 : 1));
+          final spacious = availableW >= 1080;
+          final compactCards = !spacious && screenH < 420;
+          return CustomScrollView(
+            // ignore: deprecated_member_use
+            cacheExtent: 400,
+            slivers: [
+              SliverToBoxAdapter(child: SizedBox(height: topPad + stripHeight)),
+              if (charts.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Text(
+                      S.of(context).noChartData,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.mutedText(context),
+                      ),
+                    ),
+                  ),
+                )
+              else if (columns == 1)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 0),
+                  sliver: SliverList.builder(
+                    itemCount: charts.length,
+                    itemBuilder: (context, index) {
+                      final chart = charts[index];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _LeaderboardChartCell(
+                          category: chart,
+                          onOpen: () => _openCategory(context, chart),
+                          onPlay: () => _playLeaderboard(ref, chart),
+                        ),
+                      );
+                    },
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 0),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      mainAxisExtent: spacious ? 92 : (compactCards ? 66 : 74),
+                      crossAxisSpacing: spacious ? 14 : 10,
+                      mainAxisSpacing: spacious ? 14 : (compactCards ? 8 : 10),
+                    ),
+                    itemCount: charts.length,
+                    itemBuilder: (context, index) {
+                      final chart = charts[index];
+                      return _LeaderboardChartCell(
+                        category: chart,
+                        spacious: spacious,
+                        compact: compactCards,
+                        onOpen: () => _openCategory(context, chart),
+                        onPlay: () => _playLeaderboard(ref, chart),
+                      );
+                    },
+                  ),
+                ),
+              SliverToBoxAdapter(child: SizedBox(height: 12 + bottomInset)),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (!hasPlatformBar) return scrollView;
+    return Stack(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!widget.standalone) ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'CHARTS',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.8,
-                            color: AppColors.accentOf(context),
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          S.of(context).charts,
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.6,
-                            height: 1,
-                            color: AppColors.onScaffold(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Spacer(),
-                    FrostedHeaderButton(
-                      icon: CupertinoIcons.square_grid_2x2,
-                      label: S.of(context).chartSettingsShort,
-                      semanticLabel: S.of(context).chartSettings,
-                      onTap: () => showLeaderboardSettingsSheet(context),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-              ],
-              if (_platformsOf(sections).length >= 2)
-                _platformTabsGrid(
-                  context,
-                  platforms: _platformsOf(sections),
-                  counts: _chartCountByPlatform(sections),
-                  names: names,
-                  icons: icons,
-                  fullNames: fullNames,
-                  selected: _resolvePlatformFilter(_platformsOf(sections)),
-                  dense: true,
-                  onSelect: (platform) =>
-                      setState(() => _platformFilter = platform),
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var index = 0; index < visible.length; index++) ...[
-                if (index > 0) Container(width: 0.5, color: divider),
-                Expanded(child: _buildPlatformColumn(context, visible[index])),
-              ],
-            ],
+        Positioned.fill(child: scrollView),
+        Positioned(
+          top: topPad,
+          left: 0,
+          right: 0,
+          child: _PlatformTabsBar(
+            offsetListenable: _platformStripOffset,
+            scrolledListenable: _platformStripScrolled,
+            stripHeight: stripHeight,
+            platforms: _platformsOf(sections),
+            counts: _chartCountByPlatform(sections),
+            names: names,
+            icons: icons,
+            fullNames: fullNames,
+            selected: _resolvePlatformFilter(platforms),
+            dense: true,
+            singleRow: singleRow,
+            padding: stripPadding,
+            onSelect: (platform) {
+              _platformStripOffset.value = 0;
+              setState(() => _platformFilter = platform);
+            },
           ),
         ),
       ],
     );
-  }
-
-  /// 横屏的榜单列：顶部平台胶囊已经标明当前平台与数量，下方不再重复画列头。
-  Widget _buildPlatformColumn(
-    BuildContext context,
-    _LeaderboardSection section,
-  ) {
-    final charts = section.allCards;
-    return charts.isEmpty
-        ? Center(
-            child: Text(
-              S.of(context).noChartData,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AppColors.mutedText(context),
-              ),
-            ),
-          )
-        : LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = constraints.maxWidth >= 1080
-                  ? 4
-                  : (constraints.maxWidth >= 760
-                        ? 3
-                        : (constraints.maxWidth >= 460 ? 2 : 1));
-              final listPadding = EdgeInsets.only(
-                left: 14,
-                right: 14,
-                top: 4,
-                bottom: 12 + RootShellLayout.obscuredBottomOf(context),
-              );
-              if (columns == 1) {
-                return ListView.builder(
-                  padding: listPadding,
-                  itemCount: charts.length,
-                  itemBuilder: (context, index) {
-                    final chart = charts[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _LeaderboardChartCell(
-                        category: chart,
-                        onOpen: () => _openCategory(context, chart),
-                        onPlay: () => _playLeaderboard(ref, chart),
-                      ),
-                    );
-                  },
-                );
-              }
-              final spacious = constraints.maxWidth >= 1080;
-              return GridView.builder(
-                padding: listPadding,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisExtent: spacious ? 92 : 74,
-                  crossAxisSpacing: spacious ? 14 : 10,
-                  mainAxisSpacing: spacious ? 14 : 10,
-                ),
-                itemCount: charts.length,
-                itemBuilder: (context, index) {
-                  final chart = charts[index];
-                  return _LeaderboardChartCell(
-                    category: chart,
-                    spacious: spacious,
-                    onOpen: () => _openCategory(context, chart),
-                    onPlay: () => _playLeaderboard(ref, chart),
-                  );
-                },
-              );
-            },
-          );
   }
 
   /// 分段里出现过的平台，按首次出现顺序（即用户排好的顺序）。
@@ -1604,12 +1597,14 @@ class _LeaderboardChartCell extends ConsumerWidget {
     required this.onOpen,
     required this.onPlay,
     this.spacious = false,
+    this.compact = false,
   });
 
   final LeaderboardCategory category;
   final VoidCallback onOpen;
   final VoidCallback onPlay;
   final bool spacious;
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1635,7 +1630,7 @@ class _LeaderboardChartCell extends ConsumerWidget {
       child: Container(
         padding: EdgeInsets.symmetric(
           horizontal: spacious ? 12 : 8,
-          vertical: spacious ? 10 : 7,
+          vertical: spacious ? 10 : (compact ? 5 : 7),
         ),
         decoration: BoxDecoration(
           color: _leaderboardCardFill(context),
@@ -1647,8 +1642,8 @@ class _LeaderboardChartCell extends ConsumerWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(spacious ? 13 : 10),
               child: SizedBox(
-                width: spacious ? 54 : 44,
-                height: spacious ? 54 : 44,
+                width: spacious ? 54 : (compact ? 40 : 44),
+                height: spacious ? 54 : (compact ? 40 : 44),
                 child: _leaderboardCover(
                   context,
                   song: songs == null || songs.isEmpty ? null : songs.first,
@@ -1663,7 +1658,7 @@ class _LeaderboardChartCell extends ConsumerWidget {
             const SizedBox(width: 11),
             Expanded(
               child: SizedBox(
-                height: spacious ? 54 : 44,
+                height: spacious ? 54 : (compact ? 40 : 44),
                 child: Column(
                   mainAxisAlignment: songLine == null
                       ? MainAxisAlignment.center
@@ -1799,6 +1794,7 @@ Widget _platformTabsGrid(
   required String? selected,
   required ValueChanged<String> onSelect,
   bool dense = false,
+  bool singleRow = false,
 }) {
   const maxPerRow = 4;
   const spacing = 6.0;
@@ -1808,8 +1804,47 @@ Widget _platformTabsGrid(
   final base = platforms.length ~/ rowCount;
   final extra = platforms.length % rowCount;
 
+  Widget tabFor(String platform) => _PlatformTab(
+    key: ValueKey('platform-tab-$platform'),
+    platform: platform,
+    label: names[platform] ?? platform,
+    showIcon: showIcons,
+    iconUrl: icons[platform] ?? '',
+    fullName: fullNames[platform] ?? '',
+    count: counts[platform] ?? 0,
+    selected: selected == platform,
+    dense: dense,
+    onTap: () => onSelect(platform),
+  );
+
   return LayoutBuilder(
     builder: (context, constraints) {
+      if (singleRow && platforms.isNotEmpty) {
+        final fitWidth =
+            (constraints.maxWidth - spacing * (platforms.length - 1)) /
+            platforms.length;
+        if (fitWidth >= 96) {
+          return Row(
+            children: [
+              for (var i = 0; i < platforms.length; i++) ...[
+                if (i > 0) const SizedBox(width: spacing),
+                SizedBox(width: fitWidth, child: tabFor(platforms[i])),
+              ],
+            ],
+          );
+        }
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var i = 0; i < platforms.length; i++) ...[
+                if (i > 0) const SizedBox(width: spacing),
+                SizedBox(width: 112, child: tabFor(platforms[i])),
+              ],
+            ],
+          ),
+        );
+      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1827,21 +1862,7 @@ Widget _platformTabsGrid(
                     if (column > 0) const SizedBox(width: spacing),
                     SizedBox(
                       width: cellWidth,
-                      child: () {
-                        final platform = platforms[rowStart + column];
-                        return _PlatformTab(
-                          key: ValueKey('platform-tab-$platform'),
-                          platform: platform,
-                          label: names[platform] ?? platform,
-                          showIcon: showIcons,
-                          iconUrl: icons[platform] ?? '',
-                          fullName: fullNames[platform] ?? '',
-                          count: counts[platform] ?? 0,
-                          selected: selected == platform,
-                          dense: dense,
-                          onTap: () => onSelect(platform),
-                        );
-                      }(),
+                      child: tabFor(platforms[rowStart + column]),
                     ),
                   ],
                 ],
@@ -2071,6 +2092,9 @@ class _PlatformTabsBar extends StatelessWidget {
     required this.fullNames,
     required this.selected,
     required this.onSelect,
+    this.dense = false,
+    this.singleRow = false,
+    this.padding = _stripPadding,
   });
 
   final ValueNotifier<double> offsetListenable;
@@ -2083,16 +2107,24 @@ class _PlatformTabsBar extends StatelessWidget {
   final Map<String, String> fullNames;
   final String? selected;
   final ValueChanged<String> onSelect;
+  final bool dense;
+  final bool singleRow;
+  final EdgeInsets padding;
 
   static const double _rowSpacing = 6;
   // 与顶栏底缘齐平，上下留白同为 8，药丸在露出的整行里居中。
   static const EdgeInsets _stripPadding = EdgeInsets.fromLTRB(20, 8, 20, 8);
 
-  static double heightFor(int platformCount) {
-    final rowCount = (platformCount + 3) ~/ 4;
-    final tabsHeight =
-        rowCount * _PlatformTab.height + (rowCount - 1) * _rowSpacing;
-    return tabsHeight + _stripPadding.vertical;
+  static double heightFor(
+    int platformCount, {
+    bool dense = false,
+    bool singleRow = false,
+    EdgeInsets padding = _stripPadding,
+  }) {
+    final rowCount = singleRow ? 1 : (platformCount + 3) ~/ 4;
+    final tabHeight = dense ? 30.0 : _PlatformTab.height;
+    final tabsHeight = rowCount * tabHeight + (rowCount - 1) * _rowSpacing;
+    return tabsHeight + padding.vertical;
   }
 
   @override
@@ -2142,7 +2174,7 @@ class _PlatformTabsBar extends StatelessWidget {
                           },
                         ),
                       Padding(
-                        padding: _stripPadding,
+                        padding: padding,
                         child: _platformTabsGrid(
                           context,
                           platforms: platforms,
@@ -2151,6 +2183,8 @@ class _PlatformTabsBar extends StatelessWidget {
                           icons: icons,
                           fullNames: fullNames,
                           selected: selected,
+                          dense: dense,
+                          singleRow: singleRow,
                           onSelect: onSelect,
                         ),
                       ),
@@ -2394,39 +2428,48 @@ class LeaderboardDetailScreenById extends ConsumerWidget {
             }
             return ShellContentFrame(
               maxWidth: 1180,
-              child: PlaylistSwipeList(
-                builder: (controller) => AdaptiveSongList.builder(
-                  cacheExtent: 420,
-                  landscapeItemExtent: AppSong.rowExtent + 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 8,
-                  padding: koyzeAppBarContentPadding(
-                    context,
-                    extra: 8,
-                    bottom: 24 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  itemCount: songs.length,
-                  itemBuilder: (context, index) => swipeToAddSong(
-                    context: context,
-                    controller: controller,
-                    song: songs[index],
-                    index: index,
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: _LeaderboardSongRow(
-                      song: songs[index],
-                      index: index,
-                      onTap: () {
-                        ref
-                            .read(playerServiceProvider)
-                            .setQueue(
-                              songs,
-                              startIndex: index,
-                              manualPlayName: songs[index].name,
-                            );
-                      },
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final multiCol =
+                      AdaptiveSongList.columnCountFor(constraints.maxWidth) > 1;
+                  return PlaylistSwipeList(
+                    builder: (controller) => AdaptiveSongList.builder(
+                      cacheExtent: 420,
+                      landscapeItemExtent: AppSong.rowExtent + 4,
+                      crossAxisSpacing:
+                          multiCol && constraints.maxWidth < 680 ? 10 : 12,
+                      mainAxisSpacing: 8,
+                      padding: koyzeAppBarContentPadding(
+                        context,
+                        extra: 8,
+                        bottom: 24 + MediaQuery.paddingOf(context).bottom,
+                      ),
+                      itemCount: songs.length,
+                      itemBuilder: (context, index) => swipeToAddSong(
+                        context: context,
+                        controller: controller,
+                        song: songs[index],
+                        index: index,
+                        margin: multiCol
+                            ? EdgeInsets.zero
+                            : const EdgeInsets.only(bottom: 8),
+                        child: _LeaderboardSongRow(
+                          song: songs[index],
+                          index: index,
+                          onTap: () {
+                            ref
+                                .read(playerServiceProvider)
+                                .setQueue(
+                                  songs,
+                                  startIndex: index,
+                                  manualPlayName: songs[index].name,
+                                );
+                          },
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             );
           },

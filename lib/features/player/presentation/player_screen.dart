@@ -327,6 +327,8 @@ class _PlayerProgress extends ConsumerWidget {
 
   /// 横屏把左右时间贴到行两端，和下面五个控件的外缘对齐。
   final bool pinTimesToEnds;
+  /// 把起止时间放到进度条正下方左右两端，让横屏窄中栏的进度条铺满整宽。
+  final bool timesBelow;
   final double horizontalInset;
 
   const _PlayerProgress({
@@ -338,6 +340,7 @@ class _PlayerProgress extends ConsumerWidget {
     required this.onSeekEnd,
     required this.onSeekCancel,
     this.pinTimesToEnds = false,
+    this.timesBelow = false,
     this.horizontalInset = 16,
   });
 
@@ -371,7 +374,12 @@ class _PlayerProgress extends ConsumerWidget {
 
     return RepaintBoundary(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(horizontalInset, 0, horizontalInset, 6),
+        padding: EdgeInsets.fromLTRB(
+          horizontalInset,
+          0,
+          horizontalInset,
+          timesBelow ? 0 : 6,
+        ),
         child: ValueListenableBuilder<double>(
           valueListenable: seekPreview,
           builder: (context, preview, _) {
@@ -381,125 +389,165 @@ class _PlayerProgress extends ConsumerWidget {
             final ratio = hasDuration
                 ? (effectivePos.inMilliseconds / totalMs).clamp(0.0, 1.0)
                 : 0.0;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 42),
-                  child: Text(
-                    _formatPlayerDuration(effectivePos),
-                    textAlign: TextAlign.right,
-                    style: seeking ? activeTimeStyle : baseTimeStyle,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final width = constraints.maxWidth;
-                      // 轻点与拖动共用一条路径：按下即开始 scrub、抬起即提交。
-                      //
-                      // 这里必须用「按下就抢赢竞技场」的识别器。进度条嵌在
-                      // 播放器的横向 PageView 里，两边都是
-                      // HorizontalDragGestureRecognizer；用普通 GestureDetector
-                      // 时谁先判定胜利不确定，PageView 常在中途把后续事件抢
-                      // 走，拇指就变成走两下停一下、只能「一段一段」地拖。
-                      double ratioAt(Offset local) =>
-                          width <= 0 ? 0.0 : (local.dx / width).clamp(0.0, 1.0);
-                      final interactiveTrack = RawGestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        gestures: <Type, GestureRecognizerFactory>{
-                          _ScrubDragRecognizer:
-                              GestureRecognizerFactoryWithHandlers<
-                                _ScrubDragRecognizer
-                              >(
-                                () => _ScrubDragRecognizer(debugOwner: this),
-                                (recognizer) => recognizer
-                                  // 起点取按下那一帧：拇指一落下就落到指尖
-                                  // 下面，而不是等滑过 slop 才跳过去。
-                                  ..dragStartBehavior = DragStartBehavior.down
-                                  ..onStart = ((d) {
-                                    if (!hasDuration) return;
-                                    HapticFeedback.selectionClick();
-                                    onDragStart(ratioAt(d.localPosition));
-                                  })
-                                  ..onUpdate = ((d) {
-                                    if (!hasDuration) return;
-                                    onDragUpdate(ratioAt(d.localPosition));
-                                  })
-                                  ..onEnd = ((_) {
-                                    // 时长未知时没有可跳的目标，直接取消这次
-                                    // scrub（如果已经冻结了进度），别让 0ms
-                                    // 的 seek 把播放器打到开头。
-                                    if (!hasDuration) {
-                                      if (seeking) onSeekCancel();
-                                      return;
-                                    }
-                                    onSeekEnd(
-                                      Duration(milliseconds: totalMs.round()),
-                                    );
-                                  })
-                                  ..onCancel = onSeekCancel,
-                              ),
-                        },
-                        child: SizedBox(
-                          height: 44,
-                          child: Center(
-                            child: PlayerProgressBar(
-                              ratio: ratio,
-                              accentColor: AppColors.accentOf(context),
-                              trackColor: AppColors.onScaffold(context)
-                                  .withValues(
-                                    alpha: AppColors.isDark(context)
-                                        ? 0.18
-                                        : 0.14,
-                                  ),
-                              seeking: seeking,
-                              animationDuration: motionDuration(
-                                context,
-                                MotionDuration.micro,
-                              ),
-                            ),
-                          ),
+            Widget buildTrack({required double height}) => LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                // 轻点与拖动共用一条路径：按下即开始 scrub、抬起即提交。
+                //
+                // 这里必须用「按下就抢赢竞技场」的识别器。进度条嵌在
+                // 播放器的横向 PageView 里，两边都是
+                // HorizontalDragGestureRecognizer；用普通 GestureDetector
+                // 时谁先判定胜利不确定，PageView 常在中途把后续事件抢
+                // 走，拇指就变成走两下停一下、只能「一段一段」地拖。
+                double ratioAt(Offset local) =>
+                    width <= 0 ? 0.0 : (local.dx / width).clamp(0.0, 1.0);
+                final interactiveTrack = RawGestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  gestures: <Type, GestureRecognizerFactory>{
+                    _ScrubDragRecognizer:
+                        GestureRecognizerFactoryWithHandlers<
+                          _ScrubDragRecognizer
+                        >(
+                          () => _ScrubDragRecognizer(debugOwner: this),
+                          (recognizer) => recognizer
+                            // 起点取按下那一帧：拇指一落下就落到指尖
+                            // 下面，而不是等滑过 slop 才跳过去。
+                            ..dragStartBehavior = DragStartBehavior.down
+                            ..onStart = ((d) {
+                              if (!hasDuration) return;
+                              HapticFeedback.selectionClick();
+                              onDragStart(ratioAt(d.localPosition));
+                            })
+                            ..onUpdate = ((d) {
+                              if (!hasDuration) return;
+                              onDragUpdate(ratioAt(d.localPosition));
+                            })
+                            ..onEnd = ((_) {
+                              // 时长未知时没有可跳的目标，直接取消这次
+                              // scrub（如果已经冻结了进度），别让 0ms
+                              // 的 seek 把播放器打到开头。
+                              if (!hasDuration) {
+                                if (seeking) onSeekCancel();
+                                return;
+                              }
+                              onSeekEnd(
+                                Duration(milliseconds: totalMs.round()),
+                              );
+                            })
+                            ..onCancel = onSeekCancel,
                         ),
-                      );
-                      return Semantics(
-                        label: S.of(context).playbackProgress,
-                        slider: true,
-                        enabled: duration > Duration.zero,
-                        value:
-                            '${_formatPlayerDuration(effectivePos)} / ${_formatPlayerDuration(duration)}',
-                        increasedValue: _formatPlayerDuration(
+                  },
+                  child: SizedBox(
+                    height: height,
+                    child: Center(
+                      child: PlayerProgressBar(
+                        ratio: ratio,
+                        accentColor: AppColors.accentOf(context),
+                        trackColor: AppColors.onScaffold(context).withValues(
+                          alpha: AppColors.isDark(context) ? 0.18 : 0.14,
+                        ),
+                        seeking: seeking,
+                        animationDuration: motionDuration(
+                          context,
+                          MotionDuration.micro,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+                return Semantics(
+                  label: S.of(context).playbackProgress,
+                  slider: true,
+                  enabled: duration > Duration.zero,
+                  value:
+                      '${_formatPlayerDuration(effectivePos)} / ${_formatPlayerDuration(duration)}',
+                  increasedValue: _formatPlayerDuration(
+                    adjusted(effectivePos, 10),
+                  ),
+                  decreasedValue: _formatPlayerDuration(
+                    adjusted(effectivePos, -10),
+                  ),
+                  onIncrease: duration > Duration.zero
+                      ? () => ref.read(seekProvider)(
                           adjusted(effectivePos, 10),
-                        ),
-                        decreasedValue: _formatPlayerDuration(
+                        )
+                      : null,
+                  onDecrease: duration > Duration.zero
+                      ? () => ref.read(seekProvider)(
                           adjusted(effectivePos, -10),
+                        )
+                      : null,
+                  child: ExcludeSemantics(child: interactiveTrack),
+                );
+              },
+            );
+
+            if (timesBelow) {
+              final belowTimeStyle = baseTimeStyle.copyWith(fontSize: 12.5);
+              final belowActiveTimeStyle = activeTimeStyle.copyWith(
+                fontSize: 12.5,
+              );
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  buildTrack(height: 28),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _formatPlayerDuration(effectivePos),
+                          textAlign: TextAlign.left,
+                          style: seeking
+                              ? belowActiveTimeStyle
+                              : belowTimeStyle,
                         ),
-                        onIncrease: duration > Duration.zero
-                            ? () => ref.read(seekProvider)(
-                                adjusted(effectivePos, 10),
-                              )
-                            : null,
-                        onDecrease: duration > Duration.zero
-                            ? () => ref.read(seekProvider)(
-                                adjusted(effectivePos, -10),
-                              )
-                            : null,
-                        child: ExcludeSemantics(child: interactiveTrack),
-                      );
-                    },
+                        Text(
+                          _formatPlayerDuration(duration),
+                          textAlign: TextAlign.right,
+                          style: belowTimeStyle,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 42),
-                  child: Text(
-                    _formatPlayerDuration(duration),
-                    textAlign: TextAlign.left,
-                    style: baseTimeStyle,
-                  ),
-                ),
-              ],
+                ],
+              );
+            }
+
+            return LayoutBuilder(
+              builder: (context, rowBox) {
+                final narrowRow =
+                    rowBox.maxWidth.isFinite && rowBox.maxWidth < 260;
+                final timeMinWidth = narrowRow ? 34.0 : 42.0;
+                final timeGap = narrowRow ? 6.0 : 10.0;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(minWidth: timeMinWidth),
+                      child: Text(
+                        _formatPlayerDuration(effectivePos),
+                        textAlign: TextAlign.right,
+                        style: seeking ? activeTimeStyle : baseTimeStyle,
+                      ),
+                    ),
+                    SizedBox(width: timeGap),
+                    Expanded(child: buildTrack(height: 44)),
+                    SizedBox(width: timeGap),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(minWidth: timeMinWidth),
+                      child: Text(
+                        _formatPlayerDuration(duration),
+                        textAlign: TextAlign.left,
+                        style: baseTimeStyle,
+                      ),
+                    ),
+                  ],
+                );
+              },
             );
           },
         ),
@@ -703,21 +751,28 @@ const double _kCockpitAppBarHeight = 46.0;
   double innerW,
   double innerH,
   double artSide,
+  double metaGap,
+  double metaHeight,
 })
 _cockpitLayoutMetrics(double maxWidth, double maxHeight) {
   final narrowCockpit = maxWidth < 840;
   final largeCockpit = maxWidth >= 1200 && maxHeight >= 540;
-  final hPad = narrowCockpit ? 16.0 : (largeCockpit ? 28.0 : 20.0);
-  final topPad = largeCockpit ? 8.0 : 2.0;
+  final hPad = largeCockpit ? 28.0 : 20.0;
+  final topPad = largeCockpit ? 10.0 : 8.0;
   final bottomPad = largeCockpit ? 18.0 : 12.0;
   final innerW = (maxWidth - hPad * 2).clamp(0.0, maxWidth);
   final innerH = (maxHeight - topPad - bottomPad).clamp(0.0, maxHeight);
-  final widthCap =
-      innerW * (narrowCockpit ? 0.22 : (largeCockpit ? 0.30 : 0.27));
+  final metaGap = largeCockpit ? 18.0 : (innerH < 270 ? 8.0 : 12.0);
+  final metaHeight = largeCockpit ? 66.0 : (innerH < 270 ? 48.0 : 56.0);
+  final coverHeightBudget = (innerH - metaGap - metaHeight).clamp(0.0, innerH);
+  final widthCap = innerW * (largeCockpit ? 0.30 : 0.27);
   final heightCap =
-      innerH * (narrowCockpit ? 0.68 : (largeCockpit ? 0.78 : 0.84));
+      coverHeightBudget * (narrowCockpit ? 0.90 : (largeCockpit ? 0.88 : 0.92));
+  final artMin = narrowCockpit
+      ? (coverHeightBudget < 190 ? 112.0 : 136.0)
+      : (largeCockpit ? 260.0 : 156.0);
   final artSide = (heightCap < widthCap ? heightCap : widthCap).clamp(
-    narrowCockpit ? 132.0 : (largeCockpit ? 260.0 : 156.0),
+    artMin,
     largeCockpit ? 440.0 : 340.0,
   );
   return (
@@ -729,6 +784,8 @@ _cockpitLayoutMetrics(double maxWidth, double maxHeight) {
     innerW: innerW,
     innerH: innerH,
     artSide: artSide,
+    metaGap: metaGap,
+    metaHeight: metaHeight,
   );
 }
 
@@ -771,26 +828,32 @@ Rect _fullArtworkRect(
       final outerH = (screenH - safeTop - safeBottom - _kCockpitAppBarHeight)
           .clamp(0.0, screenH);
       final m = _cockpitLayoutMetrics(usableW, outerH);
+      final totalLeftH = m.artSide + m.metaGap + m.metaHeight;
       return Rect.fromLTWH(
         safeLeft + m.hPad,
-        safeTop + _kCockpitAppBarHeight + m.topPad + (m.innerH - m.artSide) / 2,
+        safeTop +
+            _kCockpitAppBarHeight +
+            m.topPad +
+            (m.innerH - totalLeftH) / 2,
         m.artSide,
         m.artSide,
       );
     }
     final bodyH = (screenH - safeTop - safeBottom - 54.0).clamp(0.0, screenH);
     if (screenW >= 780 && screenH >= 460) {
-      final innerW = (usableW - 56.0 - 28.0).clamp(0.0, usableW);
+      final studioPad = screenW < 960 ? 18.0 : 28.0;
+      final innerW = (usableW - studioPad * 3).clamp(0.0, usableW);
       final leftColW = innerW * 5 / 11;
       final deckW = leftColW > 450.0 ? 450.0 : leftColW;
       final side = (deckW * 0.72 < bodyH * 0.44 ? deckW * 0.72 : bodyH * 0.44)
           .clamp(176.0, 320.0);
-      final colOriginX = safeLeft + 28.0 + (leftColW - side) / 2;
+      final colOriginX = safeLeft + studioPad + (leftColW - side) / 2;
       final approxDeckH = side + 216.0;
       final topOffset = ((bodyH - approxDeckH) / 2).clamp(8.0, bodyH);
       return Rect.fromLTWH(colOriginX, safeTop + 54.0 + topOffset, side, side);
     }
-    final columnW = usableW * 6 / 11;
+    final narrowCompact = screenW < 640;
+    final columnW = usableW * (narrowCompact ? 5 / 11 : 6 / 11);
     final widthBudget = columnW - 20;
     final heightBudget = bodyH - 20;
     final budget = widthBudget < heightBudget ? widthBudget : heightBudget;
@@ -824,10 +887,18 @@ Rect _fullArtworkRect(
   );
 }
 
-Rect _miniPlayButtonRect(Rect miniRect, List<MiniControl> buttons) {
-  final floating = miniRect.height > 70;
-  final extent = miniControlExtent(miniRect.width, floating, buttons.length);
-  final size = math.min(extent, floating ? kMiniBarFloatingPlaySize : 38.0);
+Rect _miniPlayButtonRect(
+  KoyzeMiniBarMetrics miniBar,
+  List<MiniControl> buttons,
+) {
+  final miniRect = miniBar.barRect;
+  final extent = miniControlExtent(
+    miniRect.width,
+    miniBar.floating,
+    buttons.length,
+    compactFloating: miniBar.compactFloating,
+  );
+  final size = math.min(extent, miniBar.playSize);
   final fromRight =
       buttons.length - buttons.indexOf(MiniControl.playPause) - 0.5;
   return Rect.fromCenter(
@@ -842,15 +913,19 @@ Rect _miniPlayButtonRect(Rect miniRect, List<MiniControl> buttons) {
 
 /// 迷你栏"歌词行"区域：歌词页退出动效整页对称收成这个长条落位。
 /// 起点在封面右侧，到右侧控件区之前，纵向落在标题/歌词那一行的下半部。
-Rect _miniLyricRowRect(Rect miniRect, int count) {
-  final floating = miniRect.height > 70;
-  final cover = floating ? kMiniBarFloatingArtworkSize : kMiniBarArtworkSize;
+Rect _miniLyricRowRect(KoyzeMiniBarMetrics miniBar, int count) {
+  final miniRect = miniBar.barRect;
+  final cover = miniBar.artworkSize;
   const gap = 12.0;
-  final left =
-      (floating ? kMiniBarFloatingPaddingLeft : kMiniBarPaddingLeft) +
-      cover +
-      gap;
-  final controls = miniControlExtent(miniRect.width, floating, count) * count;
+  final left = miniBar.paddingLeft + cover + gap;
+  final controls =
+      miniControlExtent(
+        miniRect.width,
+        miniBar.floating,
+        count,
+        compactFloating: miniBar.compactFloating,
+      ) *
+      count;
   final width = miniRect.width - left - kMiniBarPaddingRight - controls - 8;
   return Rect.fromLTWH(
     miniRect.left + left,
@@ -1082,6 +1157,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) => _requestSnapshot());
   }
 
+  @override
+  void reassemble() {
+    super.reassemble();
+    _cachedBody = null;
+    _cachedBodySignature = null;
+  }
+
   /// 交错淡入的进度：打开阶段固定终态，只有关闭时跟着收拢进度走。
   ///
   /// 以前抓到快照后无条件跟随路由进度。抓图总要晚一两帧，那时正文已经
@@ -1297,7 +1379,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     });
     _settleRouteProgress(
       target: 0,
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 260),
       curve: Curves.easeOutCubic,
       onComplete: _finishDismiss,
     );
@@ -1329,6 +1411,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   @override
   Widget build(BuildContext context) {
+    // 收尾已锁定且进度归零（飞行封面已交棒给迷你栏、路由正等下一帧摘除）：
+    // 立即短路返回空节点，避免侧栏恢复宽度时触发整页正文重建与 GPU 抓图回读造成末帧顿挫。
+    if (playerRouteDismissLocked && playerRouteProgress.value <= 0.0001) {
+      return const SizedBox.shrink();
+    }
     final playerService = ref.watch(playerServiceProvider);
 
     // 切歌时强制退出 seek 状态。一次 seek 事务属于某一首歌，跨曲目没有
@@ -1422,8 +1509,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     final screenH = MediaQuery.of(context).size.height;
     final screenW = MediaQuery.of(context).size.width;
-    // 旋屏/分屏后旧快照尺寸对不上，先退回实时正文再重抓。
-    if (_snapshotReady &&
+    // 旋屏/分屏后旧快照尺寸对不上，先退回实时正文再重抓；关闭收拢期间不再重建或回读快照。
+    final closingNow =
+        playerRouteDismissLocked ||
+        _collapsing ||
+        _draggingDown ||
+        _settleController.isAnimating;
+    if (!closingNow &&
+        _snapshotReady &&
         _routeSnapshotSize != Size(screenW, screenH) &&
         !_capturingSnapshot) {
       _routeSnapshot?.dispose();
@@ -1443,9 +1536,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       isWeb: kIsWeb,
       forceLandscape: forceLandscape,
     );
+    final railScope = SideRailTransitionScope.maybeOf(context);
+    final miniPaneOffset =
+        (railScope != null && railScope.active && railScope.fullRailWidth > 0)
+        ? railScope.fullRailWidth
+        : 0.0;
+    final miniPaneRightOffset =
+        (railScope != null && railScope.active && railScope.trailingSafeInset > 0)
+        ? railScope.trailingSafeInset
+        : 0.0;
     final miniBar = KoyzeMiniBarMetrics.of(
       context,
       floating: usesSideNavigation,
+      paneLeftOffset: miniPaneOffset,
+      paneRightOffset: miniPaneRightOffset,
     );
     final miniRect = miniBar.barRect;
     final miniArtworkRect = miniBar.artworkRect;
@@ -1474,7 +1578,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // 歌词页退出转场：锚定到底部迷你播放条（miniRect），整页歌词卡片从全屏
         // 明显缩放并收进迷你栏胶囊中；横屏侧栏模式收向迷你栏歌词行。
         final lyricCollapseRect = usesSideNavigation
-            ? _miniLyricRowRect(miniRect, miniButtons.length)
+            ? _miniLyricRowRect(miniBar, miniButtons.length)
             : miniRect;
         final collapseTarget = lyricCollapsing ? lyricCollapseRect : miniRect;
         // 歌词关闭专用锚点缩回：始终沿全屏矩形收进 mini player，独立于
@@ -1501,7 +1605,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           fullArtworkRect,
           progress,
         )!;
-        final miniPlayButtonRect = _miniPlayButtonRect(miniRect, miniButtons);
+        final miniPlayButtonRect = _miniPlayButtonRect(miniBar, miniButtons);
         final lyricTargetRect =
             _lyricPlayRect ??
             _fullLyricPlayButtonRect(
@@ -1807,7 +1911,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 key: const ValueKey('full-player-flight-artwork'),
                 rect: artworkMorphRect,
                 progress: progress,
-                floatingMini: usesSideNavigation,
+                floatingMini: miniBar.floating && !miniBar.compactFloating,
               )
             else if (!lyricCollapsing &&
                 miniButtons.contains(MiniControl.playPause))
@@ -2031,7 +2135,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           ? Row(
                               children: [
                                 Expanded(
-                                  flex: 6,
+                                  flex: screenW < 640 ? 5 : 6,
                                   child: PageView(
                                     controller: _pageController,
                                     onPageChanged: (index) {
@@ -2054,7 +2158,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                   ),
                                 ),
                                 Expanded(
-                                  flex: 5,
+                                  flex: screenW < 640 ? 6 : 5,
                                   child: _buildNowPlayingDetails(
                                     currentMusic: currentMusic,
                                     playerService: playerService,
@@ -2285,9 +2389,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         );
       }
 
+      final size = MediaQuery.sizeOf(context);
+      final largeCompactBar =
+          compactStudioBar && size.width >= 1200 && size.height >= 540;
       return Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: compactStudioBar ? 20 : 28,
+          horizontal: compactStudioBar ? (largeCompactBar ? 28 : 20) : 28,
           vertical: compactStudioBar ? 4 : 8,
         ),
         child: Row(
@@ -2320,7 +2427,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     segmentPill(
                       1,
                       kPlayQueueIcon,
-                      S.of(context).queue,
+                      S.of(context).queueShort,
                     ),
                   ],
                 ),
@@ -2453,8 +2560,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }) {
     final isDark = AppColors.isDark(context);
     final spectrum = ref.watch(playerSpectrumProvider);
-    final spectrumEnabled =
-        spectrum.enabled && ref.watch(playerSpectrumSupportedProvider);
+    // 横屏三栏座舱有独立右侧歌词区，进度条上方默认常显可视频谱，避免等起播再出现导致跳动。
+    final spectrumSupported = ref.watch(playerSpectrumSupportedProvider);
 
     return Opacity(
       key: const ValueKey('cockpit-player-body'),
@@ -2470,19 +2577,57 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           final artSide = m.artSide;
           final gap = largeCockpit
               ? 30.0
-              : (innerW >= 1100 ? 24.0 : (narrowCockpit ? 14.0 : 18.0));
-          final showSpectrum = spectrumEnabled && innerH >= 360;
-          final tightHeight = innerH < 360;
+              : (innerW >= 1100 ? 24.0 : (narrowCockpit ? 18.0 : 20.0));
+          final deckInset = largeCockpit ? 12.0 : 8.0;
+          final showSpectrum = spectrumSupported && innerH >= 220;
+          final spectrumHeight = largeCockpit
+              ? 64.0
+              : (innerH >= 300 ? 52.0 : (innerH >= 270 ? 40.0 : 32.0));
+          final ultraTightHeight = innerH < 270;
+          final tightHeight = innerH < 300;
           final compactControls = innerH < 430;
           return Padding(
             padding: EdgeInsets.fromLTRB(hPad, m.topPad, hPad, m.bottomPad),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(child: _coverFrame(artSide)),
+                Center(
+                  child: SizedBox(
+                    width: artSide,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _coverFrame(artSide),
+                        SizedBox(height: m.metaGap),
+                        SizedBox(
+                          width: artSide,
+                          height: m.metaHeight,
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.topCenter,
+                              child: SizedBox(
+                                width: artSide,
+                                child: _buildSongMeta(
+                                  currentMusic,
+                                  centered: true,
+                                  compact: !largeCockpit,
+                                  subtitleGap: largeCockpit
+                                      ? 8
+                                      : (ultraTightHeight ? 4 : 6),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 SizedBox(width: gap),
                 Expanded(
-                  flex: narrowCockpit ? 6 : 5,
+                  flex: largeCockpit ? 5 : 6,
                   child: Center(
                     child: SingleChildScrollView(
                       physics: const ClampingScrollPhysics(),
@@ -2493,25 +2638,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _buildSongInfo(
-                              currentMusic,
-                              compact: !largeCockpit,
-                              horizontalVolume: true,
-                              topPadding: 0,
-                            ),
                             if (showSpectrum) ...[
-                              SizedBox(height: largeCockpit ? 10 : 4),
                               PlayerSpectrumStrip(
                                 style: spectrum.style,
+                                height: spectrumHeight,
+                                horizontalInset: deckInset,
+                                keepIdleVisible: true,
+                              ),
+                              SizedBox(
                                 height: largeCockpit
-                                    ? _compactSpectrumHeight + 6
-                                    : _compactSpectrumHeight,
-                                horizontalInset: 10,
+                                    ? 12
+                                    : (ultraTightHeight ? 6 : 8),
                               ),
                             ],
-                            SizedBox(
-                              height: largeCockpit ? 14 : (tightHeight ? 2 : 6),
-                            ),
                             _PlayerProgress(
                               duration: duration,
                               seeking: _seeking,
@@ -2528,21 +2667,71 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               ),
                               onSeekCancel: _cancelSeek,
                               pinTimesToEnds: true,
-                              horizontalInset: largeCockpit ? 12 : 8,
+                              timesBelow: true,
+                              horizontalInset: deckInset,
                             ),
-                            if (largeCockpit) const SizedBox(height: 10),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: _buildControls(
-                                playerService,
-                                isPlaying,
-                                playMode,
-                                compact: compactControls,
-                                tightCompact: tightHeight,
-                                spacious: largeCockpit,
+                            SizedBox(
+                              height: largeCockpit
+                                  ? 24
+                                  : (ultraTightHeight ? 10 : 16),
+                            ),
+                            LayoutBuilder(
+                              builder: (context, ctrlBox) {
+                                final controls = _buildControls(
+                                  playerService,
+                                  isPlaying,
+                                  playMode,
+                                  compact: compactControls,
+                                  tightCompact: tightHeight,
+                                  spacious: largeCockpit,
+                                  horizontalPadding: deckInset,
+                                  showSideActions: false,
+                                );
+                                return FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: controls,
+                                );
+                              },
+                            ),
+                            SizedBox(
+                              height: largeCockpit
+                                  ? 22
+                                  : (ultraTightHeight ? 8 : 16),
+                            ),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: deckInset,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    _buildPlayModeButton(
+                                      playerService,
+                                      playMode,
+                                      iconSize: 20,
+                                      slotSize: 40,
+                                      color: AppColors.secondaryText(context),
+                                    ),
+                                    SizedBox(
+                                      width: largeCockpit
+                                          ? 32
+                                          : (narrowCockpit ? 20 : 26),
+                                    ),
+                                    ..._buildSongActionButtons(
+                                      currentMusic,
+                                      horizontalVolume: true,
+                                      gap: largeCockpit
+                                          ? 32
+                                          : (narrowCockpit ? 20 : 26),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                            if (largeCockpit) const SizedBox(height: 8),
+                            if (!ultraTightHeight)
+                              SizedBox(height: largeCockpit ? 10 : 4),
                             _buildSourceQualityBar(currentMusic),
                           ],
                         ),
@@ -2616,13 +2805,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }) {
     final isDark = AppColors.isDark(context);
     final spectrum = ref.watch(playerSpectrumProvider);
-    final spectrumEnabled =
-        spectrum.enabled && ref.watch(playerSpectrumSupportedProvider);
+    final spectrumSupported = ref.watch(playerSpectrumSupportedProvider);
+
+    final screenW = MediaQuery.sizeOf(context).width;
+    final studioPad = screenW < 960 ? 18.0 : 28.0;
 
     return Opacity(
       opacity: chromeFade,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(28, 4, 28, 16),
+        padding: EdgeInsets.fromLTRB(studioPad, 4, studioPad, 16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -2637,7 +2828,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               : constraints.maxHeight * 0.44)
                           .clamp(176.0, 320.0);
                   final showSpectrum =
-                      spectrumEnabled && constraints.maxHeight >= 580;
+                      spectrumSupported && constraints.maxHeight >= 460;
                   return Center(
                     child: SingleChildScrollView(
                       physics: const ClampingScrollPhysics(),
@@ -2655,11 +2846,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               topPadding: 0,
                             ),
                             if (showSpectrum) ...[
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 6),
                               PlayerSpectrumStrip(
                                 style: spectrum.style,
-                                height: _compactSpectrumHeight,
+                                height: 44,
                                 horizontalInset: 16,
+                                keepIdleVisible: true,
                               ),
                             ],
                             const SizedBox(height: 6),
@@ -2681,12 +2873,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               pinTimesToEnds: true,
                               horizontalInset: 16,
                             ),
-                            _buildControls(
-                              playerService,
-                              isPlaying,
-                              playMode,
-                              compact: true,
-                              tightCompact: false,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: _buildControls(
+                                playerService,
+                                isPlaying,
+                                playMode,
+                                compact: true,
+                                tightCompact: false,
+                              ),
                             ),
                             _buildSourceQualityBar(currentMusic),
                           ],
@@ -2697,7 +2892,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 },
               ),
             ),
-            const SizedBox(width: 28),
+            SizedBox(width: studioPad),
             Expanded(
               flex: 6,
               child: DecoratedBox(
@@ -2769,7 +2964,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           final spectrumFits =
               !compact ||
               !constraints.maxHeight.isFinite ||
-              constraints.maxHeight >= 350;
+              constraints.maxHeight >= 280;
           final tightCompact =
               compact &&
               constraints.maxHeight.isFinite &&
@@ -2812,6 +3007,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           horizontalInset: compact
                               ? 16
                               : _portraitPlayerContentInset,
+                          keepIdleVisible: compact,
                         )
                       : null,
                 ),
@@ -2834,20 +3030,34 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   ),
                   onSeekCancel: _cancelSeek,
                   pinTimesToEnds: true,
-                  horizontalInset: compact ? 16 : _portraitPlayerContentInset,
+                  horizontalInset: compact
+                      ? (constraints.maxWidth < 300 ? 10 : 16)
+                      : _portraitPlayerContentInset,
                 ),
               ),
               _StaggeredFade(
                 progress: _staggerProgress,
                 delay: 0.5,
-                child: _buildControls(
-                  playerService,
-                  isPlaying,
-                  playMode,
-                  compact: compact,
-                  tightCompact: tightCompact,
-                  density: density,
-                ),
+                child: compact
+                    ? FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _buildControls(
+                          playerService,
+                          isPlaying,
+                          playMode,
+                          compact: compact,
+                          tightCompact: tightCompact,
+                          density: density,
+                        ),
+                      )
+                    : _buildControls(
+                        playerService,
+                        isPlaying,
+                        playMode,
+                        compact: compact,
+                        tightCompact: tightCompact,
+                        density: density,
+                      ),
               ),
               _buildSourceQualityBar(currentMusic),
             ],
@@ -2919,23 +3129,197 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
+  Widget _buildSongMeta(
+    MusicItem music, {
+    bool centered = false,
+    bool compact = false,
+    double? subtitleGap,
+  }) {
+    final hasSinger = music.singer.trim().isNotEmpty;
+    final titleSize = compact ? 18.0 : 22.0;
+    final singerSize = compact ? 14.0 : 15.0;
+    final titleStrut = StrutStyle(
+      fontSize: titleSize,
+      height: 1.25,
+      forceStrutHeight: true,
+    );
+    final singerStrut = StrutStyle(
+      fontSize: singerSize,
+      height: 1.25,
+      forceStrutHeight: true,
+    );
+    return AnimatedSwitcher(
+      duration: motionDuration(context, kFullPlayerTrackSwitchDuration),
+      reverseDuration: motionDuration(
+        context,
+        kFullPlayerTrackSwitchReverseDuration,
+      ),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (currentChild, previousChildren) {
+        return Stack(
+          alignment: centered ? Alignment.center : Alignment.centerLeft,
+          children: <Widget>[
+            ...previousChildren,
+            if (currentChild != null) currentChild,
+          ],
+        );
+      },
+      transitionBuilder: (child, animation) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: MotionCurve.iosSpring,
+          reverseCurve: Curves.easeInCubic,
+        );
+        final offset = Tween<Offset>(
+          begin: const Offset(0, 0.16),
+          end: Offset.zero,
+        ).animate(curved);
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(position: offset, child: child),
+        );
+      },
+      child: SizedBox(
+        key: ValueKey<String>(music.identityKey),
+        width: double.infinity,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: centered
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
+          children: [
+            Text(
+              music.name,
+              textAlign: centered ? TextAlign.center : TextAlign.start,
+              style: TextStyle(
+                color: AppColors.onScaffold(context),
+                fontSize: titleSize,
+                height: 1.25,
+                fontWeight: FontWeight.bold,
+              ),
+              strutStyle: titleStrut,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            SizedBox(height: subtitleGap ?? (compact ? 3 : 6)),
+            // 有歌手时可点进歌手页；无歌手时用锁定 strut 行高与最小高度占位，
+            // 避免中英文/有无歌手/右箭头行高差异把封面撑大或压小导致切歌抖动。
+            if (hasSinger)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _openArtist(music),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 19),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            music.singer,
+                            textAlign: centered
+                                ? TextAlign.center
+                                : TextAlign.start,
+                            style: TextStyle(
+                              color: AppColors.accentOf(context),
+                              fontSize: singerSize,
+                              height: 1.25,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            strutStyle: singerStrut,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        KoyzeIcon(
+                          CupertinoIcons.chevron_right,
+                          size: compact ? 14 : 15,
+                          color: AppColors.accentOf(
+                            context,
+                          ).withValues(alpha: 0.78),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 19),
+                  child: ExcludeSemantics(
+                    child: Text(
+                      ' ',
+                      style: TextStyle(fontSize: singerSize, height: 1.25),
+                      strutStyle: singerStrut,
+                      maxLines: 1,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildSongActionButtons(
+    MusicItem music, {
+    required bool horizontalVolume,
+    double gap = 2,
+  }) => [
+    PlayerVolumeButton(horizontal: horizontalVolume),
+    SizedBox(width: gap),
+    Pressable(
+      tooltip: S.of(context).download,
+      semanticLabel: S.of(context).download,
+      scale: 0.9,
+      onTap: () async {
+        try {
+          await ref.read(downloadSongProvider)(music);
+          if (!mounted) return;
+          showAppNotification(
+            S.of(context).addedToDownloads,
+            type: AppNotificationType.success,
+          );
+        } catch (_) {
+          if (!mounted) return;
+          showAppNotification(
+            S.of(context).downloadFailed,
+            type: AppNotificationType.error,
+          );
+        }
+      },
+      child: SizedBox.square(
+        dimension: 40,
+        child: KoyzeIcon(
+          CupertinoIcons.arrow_down_to_line,
+          color: AppColors.secondaryText(context),
+          size: 20,
+        ),
+      ),
+    ),
+    SizedBox(width: gap),
+    FavoriteButton(
+      key: ValueKey<String>('player-fav-${music.identityKey}'),
+      song: music,
+      iconSize: 21,
+      buttonExtent: 40,
+      activeColor: AppColors.error,
+      inactiveColor: AppColors.secondaryText(context),
+    ),
+  ];
+
   Widget _buildSongInfo(
     MusicItem music, {
     bool compact = false,
     bool horizontalVolume = false,
     double? topPadding,
   }) {
-    final hasSinger = music.singer.trim().isNotEmpty;
-    const titleStrut = StrutStyle(
-      fontSize: 22,
-      height: 1.25,
-      forceStrutHeight: true,
-    );
-    const singerStrut = StrutStyle(
-      fontSize: 15,
-      height: 1.25,
-      forceStrutHeight: true,
-    );
     return Padding(
       padding: EdgeInsets.fromLTRB(
         compact ? 16 : _portraitPlayerContentInset,
@@ -2947,157 +3331,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       ),
       child: Row(
         children: [
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: motionDuration(context, kFullPlayerTrackSwitchDuration),
-              reverseDuration: motionDuration(
-                context,
-                kFullPlayerTrackSwitchReverseDuration,
-              ),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              layoutBuilder: (currentChild, previousChildren) {
-                return Stack(
-                  alignment: Alignment.centerLeft,
-                  children: <Widget>[
-                    ...previousChildren,
-                    if (currentChild != null) currentChild,
-                  ],
-                );
-              },
-              transitionBuilder: (child, animation) {
-                final curved = CurvedAnimation(
-                  parent: animation,
-                  curve: MotionCurve.iosSpring,
-                  reverseCurve: Curves.easeInCubic,
-                );
-                final offset = Tween<Offset>(
-                  begin: const Offset(0, 0.16),
-                  end: Offset.zero,
-                ).animate(curved);
-                return FadeTransition(
-                  opacity: curved,
-                  child: SlideTransition(position: offset, child: child),
-                );
-              },
-              child: SizedBox(
-                key: ValueKey<String>(music.identityKey),
-                width: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      music.name,
-                      style: TextStyle(
-                        color: AppColors.onScaffold(context),
-                        fontSize: 22,
-                        height: 1.25,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      strutStyle: titleStrut,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    // 有歌手时可点进歌手页；无歌手时用锁定 strut 行高与最小高度占位，
-                    // 避免中英文/有无歌手/右箭头行高差异把封面撑大或压小导致切歌抖动。
-                    if (hasSinger)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _openArtist(music),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 19),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    music.singer,
-                                    style: TextStyle(
-                                      color: AppColors.accentOf(context),
-                                      fontSize: 15,
-                                      height: 1.25,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                    strutStyle: singerStrut,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 2),
-                                KoyzeIcon(
-                                  CupertinoIcons.chevron_right,
-                                  size: 15,
-                                  color: AppColors.accentOf(
-                                    context,
-                                  ).withValues(alpha: 0.78),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 19),
-                          child: const ExcludeSemantics(
-                            child: Text(
-                              ' ',
-                              style: TextStyle(fontSize: 15, height: 1.25),
-                              strutStyle: singerStrut,
-                              maxLines: 1,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          PlayerVolumeButton(horizontal: horizontalVolume),
-          const SizedBox(width: 2),
-          Pressable(
-            tooltip: S.of(context).download,
-            semanticLabel: S.of(context).download,
-            scale: 0.9,
-            onTap: () async {
-              try {
-                await ref.read(downloadSongProvider)(music);
-                if (!mounted) return;
-                showAppNotification(
-                  S.of(context).addedToDownloads,
-                  type: AppNotificationType.success,
-                );
-              } catch (_) {
-                if (!mounted) return;
-                showAppNotification(
-                  S.of(context).downloadFailed,
-                  type: AppNotificationType.error,
-                );
-              }
-            },
-            child: SizedBox.square(
-              dimension: 40,
-              child: KoyzeIcon(
-                CupertinoIcons.arrow_down_to_line,
-                color: AppColors.secondaryText(context),
-                size: 20,
-              ),
-            ),
-          ),
-          const SizedBox(width: 2),
-          FavoriteButton(
-            key: ValueKey<String>('player-fav-${music.identityKey}'),
-            song: music,
-            iconSize: 21,
-            buttonExtent: 40,
-            activeColor: AppColors.error,
-            inactiveColor: AppColors.secondaryText(context),
+          Expanded(child: _buildSongMeta(music)),
+          ..._buildSongActionButtons(
+            music,
+            horizontalVolume: horizontalVolume,
           ),
         ],
       ),
@@ -3338,6 +3575,52 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
   }
 
+  Widget _buildPlayModeButton(
+    PlayerService playerService,
+    PlayMode playMode, {
+    required double iconSize,
+    required double slotSize,
+    required Color color,
+    EdgeInsets padding = EdgeInsets.zero,
+    Alignment alignment = Alignment.center,
+  }) {
+    return Pressable(
+      tooltip: S.of(context).playMode,
+      scale: 0.9,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        final nextMode = nextPlayMode(playMode);
+        applyPlayMode(playerService, nextMode);
+      },
+      child: Padding(
+        padding: padding,
+        child: SizedBox.square(
+          dimension: slotSize,
+          child: Align(
+            alignment: alignment,
+            child: AnimatedSwitcher(
+              duration: motionDuration(
+                context,
+                const Duration(milliseconds: 300),
+              ),
+              switchInCurve: Curves.easeOutCubic,
+              transitionBuilder: (child, animation) => ScaleTransition(
+                scale: Tween<double>(begin: 0.82, end: 1).animate(animation),
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: KoyzeIcon(
+                playModeIcon(playMode),
+                key: ValueKey(playMode),
+                color: color,
+                size: iconSize,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildControls(
     PlayerService playerService,
     bool isPlaying,
@@ -3346,14 +3629,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     bool tightCompact = false,
     bool spacious = false,
     double density = 1,
+    double? horizontalPadding,
+    bool alignEnds = false,
+    bool showSideActions = true,
   }) {
     final modeColor = AppColors.mutedText(context);
     final sideIconSize = spacious ? 21.0 : 19.0;
     final sideSlotSize = spacious ? 36.0 : 32.0;
-    final sidePadding = EdgeInsets.all(spacious ? 7 : 6);
+    final sidePadV = spacious ? 7.0 : 6.0;
+    final sidePadding = alignEnds
+        ? EdgeInsets.symmetric(vertical: sidePadV)
+        : EdgeInsets.all(sidePadV);
+    final transportGap = spacious ? 44.0 : (tightCompact ? 24.0 : 32.0);
     return Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 8 : 28,
+        horizontal: horizontalPadding ?? (compact ? 8 : 28),
         vertical: tightCompact
             ? 2
             : compact
@@ -3361,43 +3651,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             : _densityLerp(6, 16, density),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: showSideActions
+            ? MainAxisAlignment.spaceBetween
+            : MainAxisAlignment.center,
+        mainAxisSize: showSideActions ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          Pressable(
-            tooltip: S.of(context).playMode,
-            scale: 0.9,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              final nextMode = nextPlayMode(playMode);
-              applyPlayMode(playerService, nextMode);
-            },
-            child: Padding(
+          if (showSideActions)
+            _buildPlayModeButton(
+              playerService,
+              playMode,
+              iconSize: sideIconSize,
+              slotSize: sideSlotSize,
+              color: modeColor,
               padding: sidePadding,
-              child: SizedBox.square(
-                dimension: sideSlotSize,
-                child: AnimatedSwitcher(
-                  duration: motionDuration(
-                    context,
-                    const Duration(milliseconds: 300),
-                  ),
-                  switchInCurve: Curves.easeOutCubic,
-                  transitionBuilder: (child, animation) => ScaleTransition(
-                    scale: Tween<double>(
-                      begin: 0.82,
-                      end: 1,
-                    ).animate(animation),
-                    child: FadeTransition(opacity: animation, child: child),
-                  ),
-                  child: KoyzeIcon(
-                    playModeIcon(playMode),
-                    key: ValueKey(playMode),
-                    color: modeColor,
-                    size: sideIconSize,
-                  ),
-                ),
-              ),
+              alignment: alignEnds ? Alignment.centerLeft : Alignment.center,
             ),
-          ),
           Pressable(
             semanticLabel: S.of(context).previous,
             onTap: () async {
@@ -3423,6 +3691,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               ),
             ),
           ),
+          if (!showSideActions) SizedBox(width: transportGap),
           PlayPulseButton(
             key: _controlsPlayKey,
             isPlaying: isPlaying,
@@ -3430,6 +3699,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             size: spacious ? 72 : (tightCompact ? 54 : 64),
             iconSize: spacious ? 38 : (tightCompact ? 30 : 34),
           ),
+          if (!showSideActions) SizedBox(width: transportGap),
           Pressable(
             semanticLabel: S.of(context).next,
             onTap: () async {
@@ -3446,25 +3716,31 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               ),
             ),
           ),
-          Pressable(
-            tooltip: S.of(context).queue,
-            scale: 0.9,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              showPlaybackQueue(context, playerService);
-            },
-            child: Padding(
-              padding: sidePadding,
-              child: SizedBox.square(
-                dimension: sideSlotSize,
-                child: KoyzeIcon(
-                  kPlayQueueIcon,
-                  color: AppColors.mutedText(context),
-                  size: sideIconSize,
+          if (showSideActions)
+            Pressable(
+              tooltip: S.of(context).queue,
+              scale: 0.9,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                showPlaybackQueue(context, playerService);
+              },
+              child: Padding(
+                padding: sidePadding,
+                child: SizedBox.square(
+                  dimension: sideSlotSize,
+                  child: Align(
+                    alignment: alignEnds
+                        ? Alignment.centerRight
+                        : Alignment.center,
+                    child: KoyzeIcon(
+                      kPlayQueueIcon,
+                      color: AppColors.mutedText(context),
+                      size: sideIconSize,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

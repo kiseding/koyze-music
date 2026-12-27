@@ -55,9 +55,15 @@ class LandscapeSplitPane extends StatelessWidget {
         if (available < breakpoint) {
           return compact;
         }
-        final leadingWidth = (available * leadingFraction)
+        final effectiveGap = available < 760
+            ? (gap > 12 ? 12.0 : gap)
+            : gap;
+        final rawLeading = (available * leadingFraction)
             .clamp(minLeadingWidth, maxLeadingWidth)
             .toDouble();
+        final leadingWidth = available < 760
+            ? rawLeading.clamp(minLeadingWidth, available * 0.42).toDouble()
+            : rawLeading;
         final leftChild = scrollableLeading
             ? SingleChildScrollView(
                 physics: const ClampingScrollPhysics(),
@@ -70,15 +76,15 @@ class LandscapeSplitPane extends StatelessWidget {
           children: [
             SizedBox(width: leadingWidth, child: leftChild),
             if (showDivider) ...[
-              SizedBox(width: gap / 2),
+              SizedBox(width: effectiveGap / 2),
               CupertinoVerticalDivider(
                 width: 1,
                 thickness: 0.6,
                 color: AppColors.hairline(context),
               ),
-              SizedBox(width: gap / 2),
+              SizedBox(width: effectiveGap / 2),
             ] else
-              SizedBox(width: gap),
+              SizedBox(width: effectiveGap),
             Expanded(child: trailing),
           ],
         );

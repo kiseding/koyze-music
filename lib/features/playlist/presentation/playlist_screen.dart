@@ -253,7 +253,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                             ? 4
                             : (innerWidth >= 820
                                   ? 3
-                                  : (innerWidth >= 500 ? 2 : 1));
+                                  : (innerWidth >= 440 ? 2 : 1));
                         // 1.0x 原生 1920×720 等高宽屏下若无自建歌单，内置卡下方
                         // 会有约 380pt 空域：就地承接最近/收藏的真实曲目做「快速续播」
                         // 多列卡片，绝不留大片空白，也绝不显示空自定义歌单占位栏。
@@ -404,25 +404,23 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                           12,
                         ),
                         child: isLandscapeShell && !widget.standalone
-                            ? Row(
-                                children: [
-                                  Expanded(child: searchBar),
-                                  const SizedBox(width: 10),
-                                  FrostedHeaderButton(
-                                    icon: CupertinoIcons.add,
-                                    label: s.create,
-                                    semanticLabel: s.createPlaylist,
-                                    onTap: () =>
-                                        _showCreateDialog(context, ref),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  FrostedHeaderButton(
-                                    icon: CupertinoIcons.text_badge_plus,
-                                    label: s.importAction,
-                                    semanticLabel: s.importPlaylist,
-                                    onTap: openImport,
-                                  ),
-                                ],
+                            ? LayoutBuilder(
+                                builder: (context, barBox) {
+                                  final compactActions = barBox.maxWidth < 460;
+                                  return Row(
+                                    children: [
+                                      Expanded(child: searchBar),
+                                      SizedBox(width: compactActions ? 8 : 10),
+                                      FrostedHeaderButton(
+                                        icon: CupertinoIcons.add,
+                                        label: compactActions ? null : s.create,
+                                        semanticLabel: s.createPlaylist,
+                                        onTap: () =>
+                                            _showCreateDialog(context, ref),
+                                      ),
+                                    ],
+                                  );
+                                },
                               )
                             : searchBar,
                       ),
@@ -1520,34 +1518,73 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
             final accentText = AppColors.accentTextOf(ctx);
             final borderColor = AppColors.cardBorder(ctx);
             final fillColor = AppColors.fill(ctx);
+            final screenSize = MediaQuery.sizeOf(ctx);
+            final compactDialog = screenSize.height < 520;
+            final hPad = compactDialog ? 18.0 : 22.0;
+            final segmentedControl = GlassSegmentedControl(
+              useOwnLayer: true,
+              height: compactDialog ? 34 : 40,
+              enabled: !busy,
+              backgroundColor: fillColor,
+              selectedIndex: importTab,
+              selectedTextStyle: TextStyle(
+                fontSize: compactDialog ? 12.5 : 13.5,
+                fontWeight: FontWeight.w700,
+                color: accentText,
+              ),
+              unselectedTextStyle: TextStyle(
+                fontSize: compactDialog ? 12.5 : 13.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.secondaryText(ctx),
+              ),
+              segments: [
+                GlassSegment(label: S.of(context).importTabLink),
+                GlassSegment(label: S.of(context).importTabFile),
+              ],
+              onSegmentSelected: (value) {
+                if (busy) return;
+                setLocal(() {
+                  importTab = value;
+                  error = null;
+                });
+              },
+            );
             return KoyzeDialog(
-              maxWidth: 460,
-              insetPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 24,
+              maxWidth: compactDialog ? 540 : 460,
+              insetPadding: EdgeInsets.symmetric(
+                horizontal: compactDialog ? 16 : 20,
+                vertical: compactDialog ? 10 : 24,
               ),
               clipBehavior: Clip.antiAlias,
               contentPadding: EdgeInsets.zero,
               content: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: 460,
-                  maxHeight: MediaQuery.sizeOf(ctx).height * .84,
+                  maxWidth: compactDialog ? 540 : 460,
+                  maxHeight:
+                      screenSize.height * (compactDialog ? 0.92 : 0.84),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 20, 14, 14),
+                      padding: EdgeInsets.fromLTRB(
+                        hPad,
+                        compactDialog ? 14 : 20,
+                        compactDialog ? 12 : 14,
+                        compactDialog ? 10 : 14,
+                      ),
                       child: Row(
                         children: [
                           Container(
-                            width: 44,
-                            height: 44,
+                            width: compactDialog ? 36 : 44,
+                            height: compactDialog ? 36 : 44,
                             decoration: BoxDecoration(
                               color: accent.withValues(
                                 alpha: isDark ? 0.18 : 0.12,
                               ),
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(
+                                compactDialog ? 11 : 14,
+                              ),
                               border: Border.all(
                                 color: accent.withValues(alpha: 0.24),
                                 width: 0.8,
@@ -1556,10 +1593,10 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                             child: KoyzeIcon(
                               CupertinoIcons.text_badge_plus,
                               color: accentText,
-                              size: 23,
+                              size: compactDialog ? 19 : 23,
                             ),
                           ),
-                          const SizedBox(width: 13),
+                          SizedBox(width: compactDialog ? 10 : 13),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1567,28 +1604,34 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                 Text(
                                   S.of(context).importPlaylist,
                                   style: TextStyle(
-                                    fontSize: 18,
+                                    fontSize: compactDialog ? 16 : 18,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: -0.3,
                                     color: AppColors.onScaffold(ctx),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  importTab == 0
-                                      ? S.of(context).pastePlaylistLink
-                                      : S.of(context).importM3uHint,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: AppColors.secondaryText(ctx),
+                                if (!compactDialog) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    importTab == 0
+                                        ? S.of(context).pastePlaylistLink
+                                        : S.of(context).importM3uHint,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.secondaryText(ctx),
+                                    ),
                                   ),
-                                ),
+                                ],
                               ],
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          if (compactDialog) ...[
+                            const SizedBox(width: 8),
+                            SizedBox(width: 148, child: segmentedControl),
+                          ],
+                          const SizedBox(width: 8),
                           IgnorePointer(
                             ignoring: busy,
                             child: AnimatedOpacity(
@@ -1603,43 +1646,22 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                         ],
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 0, 22, 16),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: GlassSegmentedControl(
-                          useOwnLayer: true,
-                          height: 40,
-                          enabled: !busy,
-                          backgroundColor: fillColor,
-                          selectedIndex: importTab,
-                          selectedTextStyle: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: accentText,
-                          ),
-                          unselectedTextStyle: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.secondaryText(ctx),
-                          ),
-                          segments: [
-                            GlassSegment(label: S.of(context).importTabLink),
-                            GlassSegment(label: S.of(context).importTabFile),
-                          ],
-                          onSegmentSelected: (value) {
-                            if (busy) return;
-                            setLocal(() {
-                              importTab = value;
-                              error = null;
-                            });
-                          },
+                    if (!compactDialog)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 16),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: segmentedControl,
                         ),
                       ),
-                    ),
                     Flexible(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
+                        padding: EdgeInsets.fromLTRB(
+                          hPad,
+                          0,
+                          hPad,
+                          compactDialog ? 10 : 18,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -1652,7 +1674,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              SizedBox(height: compactDialog ? 6 : 8),
                               if (linkOptions.isEmpty)
                                 Container(
                                   padding: const EdgeInsets.all(13),
@@ -1701,7 +1723,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                   onChanged: (value) =>
                                       setLocal(() => platform = value),
                                 ),
-                              const SizedBox(height: 16),
+                              SizedBox(height: compactDialog ? 10 : 16),
                               Row(
                                 children: [
                                   Text(
@@ -1773,7 +1795,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
+                              SizedBox(height: compactDialog ? 6 : 8),
                               ValueListenableBuilder<TextEditingValue>(
                                 valueListenable: inputCtrl,
                                 builder: (ctx, value, _) {
@@ -1786,8 +1808,8 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                     textInputAction: TextInputAction.done,
                                     autocorrect: false,
                                     enabled: !busy,
-                                    minLines: 2,
-                                    maxLines: 3,
+                                    minLines: compactDialog ? 1 : 2,
+                                    maxLines: compactDialog ? 2 : 3,
                                     style: TextStyle(
                                       color: AppColors.onScaffold(ctx),
                                       fontSize: 14,
@@ -1800,16 +1822,16 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                       color: AppColors.mutedText(ctx),
                                       fontSize: 13.5,
                                     ),
-                                    padding: const EdgeInsets.fromLTRB(
+                                    padding: EdgeInsets.fromLTRB(
                                       8,
-                                      12,
+                                      compactDialog ? 10 : 12,
                                       8,
-                                      12,
+                                      compactDialog ? 10 : 12,
                                     ),
                                     prefix: Padding(
-                                      padding: const EdgeInsets.only(
+                                      padding: EdgeInsets.only(
                                         left: 12,
-                                        bottom: 20,
+                                        bottom: compactDialog ? 0 : 20,
                                       ),
                                       child: KoyzeIcon(
                                         CupertinoIcons.link,
@@ -1820,9 +1842,9 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                     suffix: value.text.isEmpty || busy
                                         ? null
                                         : Padding(
-                                            padding: const EdgeInsets.only(
+                                            padding: EdgeInsets.only(
                                               right: 4,
-                                              bottom: 20,
+                                              bottom: compactDialog ? 0 : 20,
                                             ),
                                             child: FxIconButton(
                                               tooltip: S
@@ -1855,12 +1877,9 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                               ),
                             ] else if (importTab == 1) ...[
                               Container(
-                                padding: const EdgeInsets.fromLTRB(
-                                  18,
-                                  20,
-                                  18,
-                                  18,
-                                ),
+                                padding: compactDialog
+                                    ? const EdgeInsets.fromLTRB(14, 12, 14, 12)
+                                    : const EdgeInsets.fromLTRB(18, 20, 18, 18),
                                 decoration: BoxDecoration(
                                   color: fillColor,
                                   borderRadius: BorderRadius.circular(18),
@@ -1869,49 +1888,109 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                     width: 0.8,
                                   ),
                                 ),
-                                child: Column(
-                                  children: [
-                                    Container(
-                                      width: 50,
-                                      height: 50,
-                                      decoration: BoxDecoration(
-                                        color: accent.withValues(
-                                          alpha: isDark ? 0.18 : 0.12,
-                                        ),
-                                        borderRadius: BorderRadius.circular(16),
+                                child: compactDialog
+                                    ? Row(
+                                        children: [
+                                          Container(
+                                            width: 44,
+                                            height: 44,
+                                            decoration: BoxDecoration(
+                                              color: accent.withValues(
+                                                alpha: isDark ? 0.18 : 0.12,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                            ),
+                                            child: KoyzeIcon(
+                                              CupertinoIcons.doc_text,
+                                              size: 22,
+                                              color: accentText,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  S.of(context).importM3uHint,
+                                                  style: TextStyle(
+                                                    color: AppColors.onScaffold(
+                                                      ctx,
+                                                    ),
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 3),
+                                                Text(
+                                                  S
+                                                      .of(context)
+                                                      .importM3uPickHint,
+                                                  style: TextStyle(
+                                                    color:
+                                                        AppColors.secondaryText(
+                                                          ctx,
+                                                        ),
+                                                    fontSize: 12,
+                                                    height: 1.3,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 8),
+                                                const _PlaylistFormatChips(),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : Column(
+                                        children: [
+                                          Container(
+                                            width: 50,
+                                            height: 50,
+                                            decoration: BoxDecoration(
+                                              color: accent.withValues(
+                                                alpha: isDark ? 0.18 : 0.12,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                            ),
+                                            child: KoyzeIcon(
+                                              CupertinoIcons.doc_text,
+                                              size: 25,
+                                              color: accentText,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          Text(
+                                            S.of(context).importM3uHint,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              color: AppColors.onScaffold(ctx),
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 5),
+                                          Text(
+                                            S.of(context).importM3uPickHint,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              color: AppColors.secondaryText(
+                                                ctx,
+                                              ),
+                                              fontSize: 12.5,
+                                              height: 1.4,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 14),
+                                          const _PlaylistFormatChips(),
+                                        ],
                                       ),
-                                      child: KoyzeIcon(
-                                        CupertinoIcons.doc_text,
-                                        size: 25,
-                                        color: accentText,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      S.of(context).importM3uHint,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: AppColors.onScaffold(ctx),
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      S.of(context).importM3uPickHint,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: AppColors.secondaryText(ctx),
-                                        fontSize: 12.5,
-                                        height: 1.4,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    const _PlaylistFormatChips(),
-                                  ],
-                                ),
                               ),
-                              const SizedBox(height: 12),
+                              SizedBox(height: compactDialog ? 8 : 12),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -1986,16 +2065,23 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 4, 22, 20),
+                      padding: EdgeInsets.fromLTRB(
+                        hPad,
+                        compactDialog ? 2 : 4,
+                        hPad,
+                        compactDialog ? 14 : 20,
+                      ),
                       child: SizedBox(
                         width: double.infinity,
                         child: importTab == 0
                             ? CupertinoButton.filled(
-                                minimumSize: const Size.fromHeight(48),
+                                minimumSize: Size.fromHeight(
+                                  compactDialog ? 42 : 48,
+                                ),
                                 borderRadius: BorderRadius.circular(15),
-                                padding: const EdgeInsets.symmetric(
+                                padding: EdgeInsets.symmetric(
                                   horizontal: 16,
-                                  vertical: 12,
+                                  vertical: compactDialog ? 9 : 12,
                                 ),
                                 onPressed: busy || linkOptions.isEmpty
                                     ? null
@@ -2120,11 +2206,13 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                               )
                             : importTab == 1
                             ? CupertinoButton.filled(
-                                minimumSize: const Size.fromHeight(48),
+                                minimumSize: Size.fromHeight(
+                                  compactDialog ? 42 : 48,
+                                ),
                                 borderRadius: BorderRadius.circular(15),
-                                padding: const EdgeInsets.symmetric(
+                                padding: EdgeInsets.symmetric(
                                   horizontal: 16,
-                                  vertical: 12,
+                                  vertical: compactDialog ? 9 : 12,
                                 ),
                                 onPressed: busy
                                     ? null

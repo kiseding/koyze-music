@@ -81,13 +81,14 @@ class SpectrumPainter extends CustomPainter {
   void _paintIdle(Canvas canvas, Size size) {
     final count = 56;
     final step = size.width / count;
-    final width = math.max(1.5, step * 0.42);
-    final paint = Paint()..color = trackColor.withValues(alpha: 0.55);
+    final width = math.max(1.8, step * 0.42);
+    final idleColor = Color.lerp(trackColor, accent, 0.25) ?? trackColor;
+    final paint = Paint()..color = idleColor.withValues(alpha: 0.72);
     for (var i = 0; i < count; i++) {
       final left = i * step + (step - width) / 2;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(left, size.height - 2, width, 2),
+          Rect.fromLTWH(left, size.height - 2.5, width, 2.5),
           Radius.circular(width / 2),
         ),
         paint,

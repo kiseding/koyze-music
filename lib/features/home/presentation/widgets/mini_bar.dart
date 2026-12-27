@@ -31,14 +31,40 @@ const double kMiniBarFloatingPaddingLeft = 10;
 const double kMiniBarFloatingControlsWidth = 148;
 const double kMiniBarFloatingPlaySize = 44;
 
+/// 高缩放矮横屏（视口高度 < 380dp，如 2.0× 车机 360dp / 312dp / 最小短边 300dp）
+/// 使用紧凑悬浮档，释放底部纵向视野，同时保持封面/按钮清晰好点。
+const double kMiniBarCompactFloatingBelow = 380;
+const double kMiniBarCompactFloatingHeight = 64;
+const double kMiniBarCompactFloatingArtworkSize = 48;
+const double kMiniBarCompactFloatingPaddingLeft = 8;
+const double kMiniBarCompactFloatingPlaySize = 38;
+
+bool isCompactFloatingMiniBar(double viewportHeight) =>
+    viewportHeight > 0 && viewportHeight < kMiniBarCompactFloatingBelow;
+
 /// 给封面和歌名留出空间。播放页的收起动画也按同一格宽定位播放按钮。
-double miniControlExtent(double barWidth, bool floating, int count) {
+double miniControlExtent(
+  double barWidth,
+  bool floating,
+  int count, {
+  bool compactFloating = false,
+}) {
   if (count == 0) return 0;
-  final cover = floating ? kMiniBarFloatingArtworkSize : kMiniBarArtworkSize;
-  final left = floating ? kMiniBarFloatingPaddingLeft : kMiniBarPaddingLeft;
+  final fullFloating = floating && !compactFloating;
+  final cover = !floating
+      ? kMiniBarArtworkSize
+      : (compactFloating
+            ? kMiniBarCompactFloatingArtworkSize
+            : kMiniBarFloatingArtworkSize);
+  final left = !floating
+      ? kMiniBarPaddingLeft
+      : (compactFloating
+            ? kMiniBarCompactFloatingPaddingLeft
+            : kMiniBarFloatingPaddingLeft);
   final available = barWidth - left - cover - 11 - 48 - kMiniBarPaddingRight;
   final normal =
-      (floating ? kMiniBarFloatingControlsWidth : kMiniBarControlsWidth) / 3;
+      (fullFloating ? kMiniBarFloatingControlsWidth : kMiniBarControlsWidth) /
+      3;
   return (available / count).clamp(0.0, normal);
 }
 
@@ -49,29 +75,59 @@ class KoyzeMiniBarMetrics {
     this.floating = false,
     this.contentRightInset = 0,
     this.sideMargin = kMiniBarSideMargin,
+    this.paneLeftOffset = 0,
+    this.bottomOverride,
   });
 
-  /// 主壳与播放器用同一份安全区和内容宽度。侧栏在外层，不能再扣一次。
+  /// 主壳与播放器用同一份安全区和内容宽度。侧栏在外层，不能再扣一次；
+  /// 窄横屏播放器覆盖侧栏期间传入 [paneLeftOffset]（原侧栏宽度），确保飞行封面
+  /// 精确起落于右侧主壳迷你栏的真实位置。
   factory KoyzeMiniBarMetrics.of(
     BuildContext context, {
     required bool floating,
+    double paneLeftOffset = 0,
+    double paneRightOffset = 0,
   }) {
     final media = MediaQuery.of(context);
-    final right = floating
-        ? max(20.0, max(media.padding.right, media.viewPadding.right))
-        : 0.0;
+    final paneW = (media.size.width - paneLeftOffset - paneRightOffset).clamp(
+      0.0,
+      media.size.width,
+    );
+    final paneSize = Size(paneW, media.size.height);
+    final compactFloat = floating && isCompactFloatingMiniBar(paneSize.height);
+    final defaultRight = paneSize.width < 680
+        ? 12.0
+        : (compactFloat ? 16.0 : 20.0);
+    final rightSafe = paneRightOffset > 0
+        ? 0.0
+        : max(media.padding.right, media.viewPadding.right);
+    final right = floating ? max(defaultRight, rightSafe) : 0.0;
+    final topInset = media.viewPadding.top;
+    final bottomInset = max(media.padding.bottom, media.viewPadding.bottom);
+    final railBottomOverride = SideRailTransitionScope.chromeOf(
+      context,
+    )?.chromeBottomGap;
     return KoyzeMiniBarMetrics(
-      screen: media.size,
-      bottomInset: max(media.padding.bottom, media.viewPadding.bottom),
+      screen: paneSize,
+      bottomInset: bottomInset,
       floating: floating,
       contentRightInset: right,
       sideMargin: floating
           ? miniPlayerSideInset(
-              pageWidth: media.size.width - right,
+              pageWidth: paneSize.width - right,
               usesSideNavigation: true,
               ultraWide: isUltraWideCockpitOf(context),
             )
           : kMiniBarSideMargin,
+      paneLeftOffset: paneLeftOffset,
+      bottomOverride: floating
+          ? (railBottomOverride ??
+                landscapeChromeBottomGap(
+                  viewportHeight: paneSize.height,
+                  systemTopInset: topInset,
+                  systemBottomInset: bottomInset,
+                ))
+          : null,
     );
   }
 
@@ -81,8 +137,39 @@ class KoyzeMiniBarMetrics {
   final bool floating;
   final double contentRightInset;
   final double sideMargin;
+  final double paneLeftOffset;
+  final double? bottomOverride;
 
-  double get height => floating ? kMiniBarFloatingHeight : kMiniBarHeight;
+  bool get compactFloating =>
+      floating && isCompactFloatingMiniBar(screen.height);
+
+  double get height => !floating
+      ? kMiniBarHeight
+      : (compactFloating
+            ? kMiniBarCompactFloatingHeight
+            : kMiniBarFloatingHeight);
+
+  double get artworkSize => !floating
+      ? kMiniBarArtworkSize
+      : (compactFloating
+            ? kMiniBarCompactFloatingArtworkSize
+            : kMiniBarFloatingArtworkSize);
+
+  double get paddingLeft => !floating
+      ? kMiniBarPaddingLeft
+      : (compactFloating
+            ? kMiniBarCompactFloatingPaddingLeft
+            : kMiniBarFloatingPaddingLeft);
+
+  double get playSize => !floating
+      ? 38.0
+      : (compactFloating
+            ? kMiniBarCompactFloatingPlaySize
+            : kMiniBarFloatingPlaySize);
+
+  double get controlsWidth => !floating || compactFloating
+      ? kMiniBarControlsWidth
+      : kMiniBarFloatingControlsWidth;
 
   double get width => (screen.width - contentRightInset - sideMargin * 2).clamp(
     0.0,
@@ -90,17 +177,22 @@ class KoyzeMiniBarMetrics {
   );
 
   /// 玻璃卡底边距屏幕底边。
-  double get bottom => bottomInset + kMiniBarBottomGap;
+  double get bottom =>
+      bottomOverride ??
+      (bottomInset + (compactFloating ? 6.0 : kMiniBarBottomGap));
 
-  Rect get barRect =>
-      Rect.fromLTWH(sideMargin, screen.height - bottom - height, width, height);
+  Rect get barRect => Rect.fromLTWH(
+    paneLeftOffset + sideMargin,
+    screen.height - bottom - height,
+    width,
+    height,
+  );
 
   /// 卡片左侧的封面方块。
   Rect get artworkRect {
-    final side = floating ? kMiniBarFloatingArtworkSize : kMiniBarArtworkSize;
-    final left = floating ? kMiniBarFloatingPaddingLeft : kMiniBarPaddingLeft;
+    final side = artworkSize;
     return Rect.fromLTWH(
-      barRect.left + left,
+      barRect.left + paddingLeft,
       barRect.center.dy - side / 2,
       side,
       side,
@@ -110,16 +202,14 @@ class KoyzeMiniBarMetrics {
   /// 播放键：右侧控件区居中那一格。
   Rect get playRect => Rect.fromCenter(
     center: Offset(
-      barRect.right -
-          kMiniBarPaddingRight -
-          (floating ? kMiniBarFloatingControlsWidth : kMiniBarControlsWidth) /
-              2,
+      barRect.right - kMiniBarPaddingRight - controlsWidth / 2,
       barRect.center.dy,
     ),
-    width: floating ? kMiniBarFloatingPlaySize : 38,
-    height: floating ? kMiniBarFloatingPlaySize : 38,
+    width: playSize,
+    height: playSize,
   );
 
   /// 页面内容需要让出的底部高度。
-  double get contentObstruction => bottom + height + (floating ? 8 : 6);
+  double get contentObstruction =>
+      bottom + height + (floating && !compactFloating ? 8 : 6);
 }

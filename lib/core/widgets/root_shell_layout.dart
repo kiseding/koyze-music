@@ -24,7 +24,12 @@ bool shouldUseSideNavigation({
 ///
 /// It grows with the screen instead of staying on one constant, and it keeps
 /// enough room for the label and the trailing action button to stay apart.
+/// Under high landscape scaling (logical width < 800dp), it trims down smoothly
+/// to 148dp so the right content pane keeps room for dual-column layouts.
 double sideRailContentWidth(double screenWidth) {
+  if (screenWidth < 800) {
+    return (screenWidth * 0.225).clamp(148.0, 180.0);
+  }
   return (screenWidth * 0.22).clamp(180.0, 320.0);
 }
 
@@ -78,6 +83,71 @@ bool isUltraWideCockpitOf(BuildContext context) {
       isUltraWideViewport(MediaQuery.sizeOf(context));
 }
 
+enum SideRailScopeAspect { chrome, transition }
+
+/// 窄横屏（纵横比 < 2.5）下全屏播放器接管整窗时的侧栏几何作用域。
+///
+/// 展开/收起全屏播放器期间，侧栏改为纯 GPU 平移滑出，不再每帧修改外层
+/// `MediaQuery.size`：播放器从首帧起直接按整窗宽度布局，底层主壳由
+/// `_PlayerTransitionRoute._buildUnderlay` 按 [fullRailWidth] 钉在右侧，
+/// 彻底消除横屏转场期间每帧触发的整树重建、布局跳变与重复快照回读。
+class SideRailTransitionScope extends InheritedModel<SideRailScopeAspect> {
+  const SideRailTransitionScope({
+    super.key,
+    required this.fullRailWidth,
+    this.trailingSafeInset = 0,
+    this.chromeBottomGap,
+    required this.active,
+    required super.child,
+  });
+
+  final double fullRailWidth;
+  final double trailingSafeInset;
+
+  /// 左侧独立 Tab 栏卡片实际使用的底边距。供悬浮迷你播放条与页码胶囊直接读取，
+  /// 避免 `CupertinoPageScaffold` 将导航栏高度叠加到 `MediaQuery.padding.top`
+  /// 后导致下层重新计算出的底边距漂移。
+  final double? chromeBottomGap;
+
+  final bool active;
+
+  static SideRailTransitionScope? maybeOf(BuildContext context) =>
+      InheritedModel.inheritFrom<SideRailTransitionScope>(context);
+
+  /// 仅订阅静态侧栏几何（宽/安全区/底边距），播放器关闭收尾切换 [active] 时
+  /// 不会误触发 `MainScaffold` / `MiniPlayer` / `PageNavigationBar` 重建。
+  static SideRailTransitionScope? chromeOf(BuildContext context) =>
+      InheritedModel.inheritFrom<SideRailTransitionScope>(
+        context,
+        aspect: SideRailScopeAspect.chrome,
+      );
+
+  @override
+  bool updateShouldNotify(SideRailTransitionScope oldWidget) =>
+      fullRailWidth != oldWidget.fullRailWidth ||
+      trailingSafeInset != oldWidget.trailingSafeInset ||
+      chromeBottomGap != oldWidget.chromeBottomGap ||
+      active != oldWidget.active;
+
+  @override
+  bool updateShouldNotifyDependent(
+    SideRailTransitionScope oldWidget,
+    Set<SideRailScopeAspect> dependencies,
+  ) {
+    if (dependencies.contains(SideRailScopeAspect.chrome) &&
+        (fullRailWidth != oldWidget.fullRailWidth ||
+            trailingSafeInset != oldWidget.trailingSafeInset ||
+            chromeBottomGap != oldWidget.chromeBottomGap)) {
+      return true;
+    }
+    if (dependencies.contains(SideRailScopeAspect.transition) &&
+        active != oldWidget.active) {
+      return true;
+    }
+    return false;
+  }
+}
+
 /// 横屏无顶栏（系统顶部安全区 <= 4）时的统一顶部呼吸留白基准。
 ///
 /// - 1.0× 原生大屏/座舱（高度 >= 540）：`34dp`，左侧栏与右侧根页顶缘严格齐平；
@@ -89,11 +159,35 @@ double landscapeTopBreathingGap({
   required double systemTopInset,
 }) {
   if (systemTopInset > 4) {
-    return systemTopInset + (viewportHeight >= 540 ? 14.0 : 10.0);
+    return systemTopInset +
+        (viewportHeight >= 540 ? 14.0 : (viewportHeight >= 360 ? 10.0 : 6.0));
   }
   if (viewportHeight >= 540) return 34.0;
   if (viewportHeight >= 430) return 22.0;
-  return 14.0;
+  if (viewportHeight >= 360) return 14.0;
+  return 10.0;
+}
+
+/// 横屏侧栏卡片与悬浮迷你播放条共用的底边距，确保二者底缘严格齐平。
+///
+/// 横屏手机（< 540dp）底部手势条只位于屏幕正中且高度约 5–8dp，与 `railTop`
+/// 保持对称（14dp / 10dp）既避开手势条又避免底边距虚高、同时让迷你栏与
+/// 侧栏底缘落在同一水平线上。
+double landscapeChromeBottomGap({
+  required double viewportHeight,
+  required double systemTopInset,
+  required double systemBottomInset,
+}) {
+  if (viewportHeight >= 540) {
+    return systemBottomInset + 20.0;
+  }
+  if (systemTopInset <= 4) {
+    return landscapeTopBreathingGap(
+      viewportHeight: viewportHeight,
+      systemTopInset: systemTopInset,
+    );
+  }
+  return systemBottomInset + 8.0;
 }
 
 /// 当前横屏页面顶部距窗口上缘的统一呼吸留白（避免与 [MainScaffold] 壳层已消化

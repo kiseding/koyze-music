@@ -217,6 +217,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           )
         : null;
 
+    final railScope = SideRailTransitionScope.maybeOf(context);
+    final inSideRailPane =
+        (railScope?.fullRailWidth ?? 0) > 0 && !(railScope?.active ?? false);
+    // CupertinoNavigationBar 的 NavigationToolbar 已为 middle 右侧预留 6dp
+    // middleSpacing：横屏胶囊标题栏内边距本就是 6dp，无需额外留白；竖屏补齐到
+    // KoyzePageAppBar.horizontalPadding（16dp），与左侧返回键严格对称。
+    final sourceTrailingGap = inSideRailPane
+        ? 0.0
+        : (KoyzePageAppBar.horizontalPadding - 6.0);
+
     final page = CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(
@@ -242,10 +252,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 sources: allSources,
                 selectedId: selectedSourceId,
                 onSelected: _onSourceSelected,
-                height: tight ? 36 : 40,
+                height: (tight || inSideRailPane)
+                    ? KoyzePageAppBar.chromeButtonExtent
+                    : 40,
               ),
             ),
-            const SizedBox(width: _searchContentInset),
+            if (sourceTrailingGap > 0) SizedBox(width: sourceTrailingGap),
           ],
         ),
         bottom: progress == null
@@ -461,9 +473,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       ? 42.0
       : SearchFieldBar.defaultHeight;
 
-  // 与迷你栏底边对齐。Scaffold 已让出键盘高度，只补未被键盘覆盖的安全区。
+  // 与迷你栏及横屏侧栏底边对齐。Scaffold 已让出键盘高度，只补未被键盘覆盖的安全区。
   double get _controlsBottom {
     final media = MediaQuery.of(context);
+    if (media.viewInsets.bottom <= 0) {
+      final railBottom = SideRailTransitionScope.chromeOf(
+        context,
+      )?.chromeBottomGap;
+      if (railBottom != null) return railBottom;
+    }
     final safeBottom = math.max(media.padding.bottom, media.viewPadding.bottom);
     return kMiniBarBottomGap + math.max(0.0, safeBottom - media.viewInsets.bottom);
   }

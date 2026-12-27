@@ -1,7 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
+import 'package:koyze/core/widgets/liquid_glass.dart';
 import 'package:koyze/core/widgets/page_navigation_bar.dart';
+import 'package:koyze/core/widgets/root_shell_layout.dart';
 
 /// 页码选择弹窗：块要够大，且不能被安全区撑出上下空白。
 ///
@@ -110,5 +112,54 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(picked, 6);
+  });
+
+  testWidgets('aligns pill bottom with landscape side rail chrome gap', (
+    tester,
+  ) async {
+    const viewport = Size(874, 402);
+    tester.view.physicalSize = viewport;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(558, 402),
+          // 模拟 CupertinoPageScaffold 把导航栏高度写进 padding.top，
+          // 而真实系统顶部安全区 viewPadding.top 为 0 的场景。
+          padding: EdgeInsets.only(top: 56, bottom: 21),
+          viewPadding: EdgeInsets.only(bottom: 21),
+        ),
+        child: SideRailTransitionScope(
+          fullRailWidth: 254,
+          trailingSafeInset: 62,
+          chromeBottomGap: 14,
+          active: false,
+          child: CupertinoApp(
+            home: CupertinoPageScaffold(
+              navigationBar: const CupertinoNavigationBar(middle: Text('收藏')),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: PageNavigationBar(
+                  pageIndex: 0,
+                  pageCount: 18,
+                  onPageChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final pillRect = tester.getRect(find.byType(LiquidGlassSurface));
+    final expectedBottomGap = landscapeChromeBottomGap(
+      viewportHeight: 402,
+      systemTopInset: 0,
+      systemBottomInset: 21,
+    );
+    expect(402 - pillRect.bottom, closeTo(expectedBottomGap, 0.5));
   });
 }

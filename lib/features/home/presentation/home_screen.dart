@@ -55,10 +55,11 @@ class HomeScreen extends ConsumerWidget {
             final contentWidth = isLandscapeShell
                 ? min(width, isUltraWide ? 1520.0 : 1140.0)
                 : shellContentWidth(width);
-            // 横屏手机与平板/桌面宽屏统一启用左右双栏看板：左主卡 + 右搜索与快捷方式，
+            // 横屏手机与平板/桌面宽屏统一启用左右双栏看板：左主卡 + 右搜索与快捷方式；
+            // 2.0× 高缩放下右侧视口可能缩至 440–490dp，同样保留双栏而不是跌回竖屏堆叠，
             // 竖屏窄窗（含 420×3000 内容高度契约测试）保持原有纵向排布。
             final isLandscape =
-                (isLandscapeShell && width >= 500) ||
+                (isLandscapeShell && width >= 440) ||
                 (width > height * 1.12 && width >= 520);
             final headerExtent = isLandscapeShell
                 ? 0.0
@@ -133,7 +134,9 @@ class HomeScreen extends ConsumerWidget {
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           isWide ? 0 : 16,
-          headerExtent == 0 ? 24 : headerExtent + 12,
+          headerExtent == 0
+              ? (RootShellLayout.topInsetConsumedOf(context) ? 4 : 24)
+              : headerExtent + 12,
           isWide ? 0 : 16,
           28 + obscuredBottom,
         ),
@@ -185,7 +188,8 @@ class HomeScreen extends ConsumerWidget {
         obscuredBottom;
     final horizontalPad = contentWidth >= 1100
         ? 24.0
-        : (contentWidth >= 900 ? 20.0 : 16.0);
+        : (contentWidth >= 900 ? 20.0 : (contentWidth >= 580 ? 16.0 : 12.0));
+    final narrowDual = contentWidth < 580;
     return Align(
       alignment: Alignment.topCenter,
       child: Padding(
@@ -226,7 +230,7 @@ class HomeScreen extends ConsumerWidget {
                       child: HomeHeroCard(height: null),
                     ),
                   ),
-                  SizedBox(width: spacious ? 22 : 16),
+                  SizedBox(width: spacious ? 22 : (narrowDual ? 12 : 16)),
                   Expanded(
                     flex: isUltraWide ? 7 : 6,
                     child: Column(
@@ -234,19 +238,7 @@ class HomeScreen extends ConsumerWidget {
                       children: [
                         ListEntrance(
                           index: 0,
-                          child: Row(
-                            children: [
-                              Expanded(child: _buildSearchBar(context)),
-                              const SizedBox(width: 10),
-                              FrostedHeaderButton(
-                                icon: CupertinoIcons.slider_horizontal_3,
-                                label: S.of(context).heroCardActionShort,
-                                semanticLabel:
-                                    S.of(context).heroCardSettingsAction,
-                                onTap: () => _showHeroCardSettings(context),
-                              ),
-                            ],
-                          ),
+                          child: _buildSearchBar(context),
                         ),
                         SizedBox(
                           height: spacious ? 18 : (tightCockpit ? 10 : 12),
@@ -264,7 +256,6 @@ class HomeScreen extends ConsumerWidget {
                             builder: (context, box) {
                               final dense = !spacious;
                               final spacing = dense ? 10.0 : 12.0;
-                              const bottomFade = 14.0;
                               final columns = isUltraWide
                                   ? (box.maxWidth >= 760 && quickIds.length >= 7
                                         ? 4
@@ -275,11 +266,8 @@ class HomeScreen extends ConsumerWidget {
                               final minGridHeight =
                                   rows * minTileHeight + (rows - 1) * spacing;
                               final needsScroll = minGridHeight > box.maxHeight;
-                              final fadePad = needsScroll ? bottomFade : 0.0;
                               final tileHeight =
-                                  ((box.maxHeight -
-                                              fadePad -
-                                              (rows - 1) * spacing) /
+                                  ((box.maxHeight - (rows - 1) * spacing) /
                                           rows)
                                       .clamp(
                                         minTileHeight,
@@ -298,25 +286,7 @@ class HomeScreen extends ConsumerWidget {
                               if (!needsScroll) {
                                 return grid;
                               }
-                              return ShaderMask(
-                                shaderCallback: (rect) => const LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    CupertinoColors.white,
-                                    CupertinoColors.white,
-                                    Color(0x00000000),
-                                  ],
-                                  stops: [0, 0.9, 1],
-                                ).createShader(rect),
-                                blendMode: BlendMode.dstIn,
-                                child: SingleChildScrollView(
-                                  padding: const EdgeInsets.only(
-                                    bottom: bottomFade,
-                                  ),
-                                  child: grid,
-                                ),
-                              );
+                              return SingleChildScrollView(child: grid);
                             },
                           ),
                         ),

@@ -211,6 +211,25 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       showPlaybackQueue(context, playerService);
     }
 
+    final compactFloating =
+        widget.floating &&
+        isCompactFloatingMiniBar(MediaQuery.sizeOf(context).height);
+    final barHeight = !widget.floating
+        ? kMiniBarHeight
+        : (compactFloating
+              ? kMiniBarCompactFloatingHeight
+              : kMiniBarFloatingHeight);
+    final barPaddingLeft = !widget.floating
+        ? kMiniBarPaddingLeft
+        : (compactFloating
+              ? kMiniBarCompactFloatingPaddingLeft
+              : kMiniBarFloatingPaddingLeft);
+    final playButtonSize = !widget.floating
+        ? 38.0
+        : (compactFloating
+              ? kMiniBarCompactFloatingPlaySize
+              : kMiniBarFloatingPlaySize);
+
     Widget control(MiniControl button) {
       final s = S.of(context);
       final enabled = currentMusic != null;
@@ -219,8 +238,8 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
           isPlaying: isPlayingValue,
           onPressed: enabled ? playerService.togglePlay : null,
           enabled: enabled,
-          size: widget.floating ? kMiniBarFloatingPlaySize : 38,
-          iconSize: widget.floating ? 25 : 23,
+          size: playButtonSize,
+          iconSize: widget.floating && !compactFloating ? 25 : 23,
           mini: true,
         );
       }
@@ -325,19 +344,19 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
               }
             : null,
         child: SizedBox(
-          height: widget.floating ? kMiniBarFloatingHeight : kMiniBarHeight,
+          height: barHeight,
           child: LiquidGlassSurface.controlBar(
             context,
             floating: widget.floating,
-            borderRadius: BorderRadius.circular(widget.floating ? 24 : 20),
+            borderRadius: BorderRadius.circular(
+              widget.floating && !compactFloating ? 24 : 20,
+            ),
             quality: quality,
             child: Stack(
               children: [
                 Padding(
                   padding: EdgeInsets.fromLTRB(
-                    widget.floating
-                        ? kMiniBarFloatingPaddingLeft
-                        : kMiniBarPaddingLeft,
+                    barPaddingLeft,
                     7,
                     kMiniBarPaddingRight,
                     7,
@@ -351,11 +370,10 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                       final extent = miniControlExtent(
                         constraints.maxWidth +
                             kMiniBarPaddingRight +
-                            (widget.floating
-                                ? kMiniBarFloatingPaddingLeft
-                                : kMiniBarPaddingLeft),
+                            barPaddingLeft,
                         widget.floating,
                         buttons.length,
+                        compactFloating: compactFloating,
                       );
                       return Row(
                         children: [
@@ -374,7 +392,10 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                                     : null,
                                 child: Row(
                                   children: [
-                                    _MiniCover(floating: widget.floating),
+                                    _MiniCover(
+                                      floating: widget.floating,
+                                      compactFloating: compactFloating,
+                                    ),
                                     const SizedBox(width: 11),
                                     Expanded(
                                       child: Column(
@@ -459,15 +480,21 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
 }
 
 class _MiniCover extends ConsumerWidget {
-  const _MiniCover({required this.floating});
+  const _MiniCover({required this.floating, this.compactFloating = false});
 
   final bool floating;
+  final bool compactFloating;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final url = ref.watch(playerArtworkUrlProvider);
+    final size = !floating
+        ? kMiniBarArtworkSize
+        : (compactFloating
+              ? kMiniBarCompactFloatingArtworkSize
+              : kMiniBarFloatingArtworkSize);
     return SizedBox.square(
-      dimension: floating ? kMiniBarFloatingArtworkSize : kMiniBarArtworkSize,
+      dimension: size,
       child: AnimatedBuilder(
         animation: Listenable.merge([
           playerRouteProgress,
@@ -484,7 +511,7 @@ class _MiniCover extends ConsumerWidget {
         ),
         child: PlayerCoverFrame(
           progress: 0,
-          floatingMini: floating,
+          floatingMini: floating && !compactFloating,
           child: AnimatedSwitcher(
             duration: playerRouteProgress.value > 0
                 ? Duration.zero

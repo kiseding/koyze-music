@@ -17,6 +17,27 @@ double playerUnderlayDepth(double routeProgress) =>
 /// 否则 Navigator 反向动画会先把已收拢的界面弹回全屏再播放关闭动效。
 bool playerRouteDismissLocked = false;
 
+/// 全屏播放器路由是否正挂载在 Navigator 中。
+///
+/// 由 `_PlayerTransitionRoute` 在 `didPush` / `didPop`(锁定收尾) / `dispose`
+/// 同步维护，用于与 [IndependentSideRail] 在同一帧切换右侧主壳的约束来源，
+/// 避免关闭收尾时因路由已摘除而外层侧栏延后一帧才恢复导致的界面跳动。
+final ValueNotifier<bool> playerRouteMounted = ValueNotifier<bool>(false);
+
+void setPlayerRouteMounted(bool mounted) {
+  if (playerRouteMounted.value == mounted) return;
+  if (SchedulerBinding.instance.schedulerPhase ==
+      SchedulerPhase.persistentCallbacks) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (playerRouteMounted.value != mounted) {
+        playerRouteMounted.value = mounted;
+      }
+    });
+    return;
+  }
+  playerRouteMounted.value = mounted;
+}
+
 /// 播放器转场期间是否由飞行封面接管迷你栏封面位。
 ///
 /// 封面页与横屏双栏存在独立飞行封面，需隐藏迷你栏原位封面避免重影；

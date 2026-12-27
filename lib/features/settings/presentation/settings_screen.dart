@@ -13,6 +13,7 @@ import '../../../core/app_version.dart';
 import '../../../core/card_expand.dart';
 import '../../../core/io/bounded_input.dart';
 import '../../../core/logging/app_log.dart';
+import '../../../core/motion/motion_tokens.dart';
 import '../../../core/platform/save_file_target.dart';
 import '../../../core/storage/cache_maintenance_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -226,51 +227,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               : null,
           child: Builder(
             builder: (bodyContext) {
+              final landscapeTop = landscapeFramelessTopInset(context);
               final topInset = widget.standalone
                   ? koyzeAppBarExtent(bodyContext)
-                  : (isLandscapeShell ? 0.0 : FrostedTabHeader.extent(context));
+                  : (isLandscapeShell
+                        ? landscapeTop
+                        : FrostedTabHeader.extent(context));
               final bottomInset = widget.standalone
                   ? MediaQuery.paddingOf(bodyContext).bottom
                   : RootShellLayout.obscuredBottomOf(context);
-              final showLandscapeHeader =
-                  isLandscapeShell && !widget.standalone;
-              final landscapeTop = landscapeFramelessTopInset(context);
-              Widget landscapeHeaderBar({double horizontal = 16}) => Padding(
-                padding: EdgeInsets.fromLTRB(
-                  horizontal,
-                  landscapeTop,
-                  horizontal,
-                  10,
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      s.settings,
-                      style: TextStyle(
-                        fontSize: MediaQuery.sizeOf(context).height >= 540
-                            ? 26
-                            : 22,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                        color: AppColors.onScaffold(context),
-                      ),
-                    ),
-                    const Spacer(),
-                    FrostedHeaderButton(
-                      icon: searchIcon,
-                      label: _searching ? s.close : s.searchAction,
-                      emphasized: _searching,
-                      semanticLabel: searchLabel,
-                      onTap: toggleSearch,
-                    ),
-                  ],
-                ),
-              );
               return Stack(
                 children: [
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      if (constraints.maxWidth >= 720) {
+                      if (constraints.maxWidth >= 660) {
                         // 宽屏对称多栏：按行权重均衡分配，8:3 超宽车机屏解锁三列、
                         // 常规平板/桌面保持双列，消除底部悬殊留白并将列间距统一为 16pt。
                         final isUltraWide = isUltraWideCockpitOf(context);
@@ -315,8 +285,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (showLandscapeHeader)
-                                  landscapeHeaderBar(horizontal: 0),
                                 accountCard(margin: 0),
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,7 +303,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         );
                       }
                       final sectionCards = [
-                        if (showLandscapeHeader) landscapeHeaderBar(),
                         accountCard(),
                         for (final section in groups)
                           // 一张卡一层：卡片底色、圆角、边线、分隔线和里面的
@@ -366,17 +333,65 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       );
                     },
                   ),
-                  if (_searching)
-                    Positioned.fill(
-                      child: SettingsSearchLayer(
-                        sections: sections,
-                        topInset: topInset,
-                        bottomInset: bottomInset,
-                        keyboardVisible: keyboardVisible,
-                        onClose: () => setState(() => _searching = false),
-                        onActivate: _activateFromSearch,
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      ignoring: !_searching,
+                      child: AnimatedSwitcher(
+                        duration: motionDuration(
+                          context,
+                          const Duration(milliseconds: 380),
+                        ),
+                        reverseDuration: motionDuration(
+                          context,
+                          const Duration(milliseconds: 280),
+                        ),
+                        switchInCurve: MotionCurve.iosSpring,
+                        switchOutCurve: Curves.easeOutCubic,
+                        layoutBuilder: (currentChild, previousChildren) =>
+                            Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                ...previousChildren,
+                                if (currentChild != null) currentChild,
+                              ],
+                            ),
+                        transitionBuilder: (child, animation) {
+                          final slide = Tween<Offset>(
+                            begin: const Offset(0, 0.045),
+                            end: Offset.zero,
+                          ).animate(animation);
+                          final scale = Tween<double>(
+                            begin: 0.975,
+                            end: 1.0,
+                          ).animate(animation);
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: slide,
+                              child: ScaleTransition(
+                                scale: scale,
+                                child: child,
+                              ),
+                            ),
+                          );
+                        },
+                        child: _searching
+                            ? SettingsSearchLayer(
+                                key: const ValueKey('settings-search-layer'),
+                                sections: sections,
+                                topInset: topInset,
+                                bottomInset: bottomInset,
+                                keyboardVisible: keyboardVisible,
+                                onClose: () =>
+                                    setState(() => _searching = false),
+                                onActivate: _activateFromSearch,
+                              )
+                            : const SizedBox.shrink(
+                                key: ValueKey('settings-search-closed'),
+                              ),
                       ),
                     ),
+                  ),
                   if (!widget.standalone)
                     RootHeaderPublisher(
                       index: 3,
