@@ -14,10 +14,10 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: 'Runner image label. arm64（默认）: macos-15；Intel x64 回退: macos-15-intel'
+        description: 'Runner image label. Intel x64（默认，排队更稳）: macos-15-intel；Apple Silicon 可选: macos-15'
         required: false
         type: string
-        default: macos-15
+        default: macos-15-intel
       probe:
         description: '编译进帧探针（AppLog 记 build_p95/raster_p95），用于定位卡顿在 UI 侧还是光栅侧。只产 artifact，不发 Release'
         required: false
@@ -33,9 +33,9 @@ concurrency:
 
 jobs:
   build-ios:
-    # 默认使用 Apple Silicon（macos-15）以缩短 Xcode 与 Shorebird 编译耗时；
-    # 若 ARM 池高峰期排队超时，可在 workflow_dispatch 手动回退到 macos-15-intel。
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    # 默认使用 macos-15-intel：GitHub 免费 macos-15（ARM）池排队常超 15 分钟被取消；
+    # 若需尝试 ARM 加速，可在 workflow_dispatch 手动指定 macos-15。
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 90
     env:
       SHOREBIRD_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SHOREBIRD_APP_ID != '' && !inputs.probe }}
