@@ -363,4 +363,167 @@ void main() {
       expect(manager.playlistImporters.map((item) => item.id), ['with_playlist']);
     });
   });
+
+  group('playlistVariants / paging.hasMore / useForSearch / 冒号时长', () {
+    test('playlistVariants 优先于主 playlist 匹配，并支持 toJson 往返', () async {
+      final raw = jsonEncode({
+        'platform': 'demo',
+        'name': '示例',
+        'baseUrl': 'https://api.example.com',
+        'calls': [
+          jsonDecode(_searchCall),
+          {
+            'id': 'defaultDetail',
+            'method': 'GET',
+            'url': '/default/{playlistId}',
+            'response': {
+              'listPath': 'songs',
+              'fields': {'id': 'id', 'name': 'name'},
+            },
+          },
+          {
+            'id': 'favDetail',
+            'method': 'GET',
+            'url': '/fav/{playlistId}',
+            'query': {'pn': '{page}', 'ps': '{limit}'},
+            'response': {
+              'listPath': 'data.medias',
+              'fields': {'id': 'id', 'name': 'name', 'duration': 'duration'},
+            },
+          },
+        ],
+        'playlist': {
+          'links': [
+            {
+              'hosts': ['example.com'],
+              'idPatterns': [r'[?&]id=(\d+)'],
+            },
+          ],
+          'detail': 'defaultDetail',
+          'name': 'title',
+        },
+        'playlistVariants': [
+          {
+            'links': [
+              {
+                'hosts': ['example.com'],
+                'idPatterns': [r'favlist\?[^#]*fid=(\d+)'],
+              },
+            ],
+            'detail': 'favDetail',
+            'name': 'data.title',
+            'paging': {
+              'pageParam': 'pn',
+              'sizeParam': 'ps',
+              'pageSize': 20,
+              'maxPages': 5,
+              'hasMore': 'data.has_more',
+            },
+          },
+        ],
+      });
+
+      final api = parsePlatformApiJson(raw);
+      expect(api.playlistVariants, hasLength(1));
+      expect(api.playlistVariants.single.paging!.hasMore, 'data.has_more');
+      // 往返序列化保留 playlistVariants 和 hasMore
+      final roundTrip = parsePlatformApiJson(api.toPrettyJson());
+      expect(roundTrip.playlistVariants, hasLength(1));
+      expect(
+        roundTrip.playlistVariants.single.paging!.hasMore,
+        'data.has_more',
+      );
+
+      final fixture = _fixture(roundTrip.toPrettyJson(), const [
+        // 第 1 页只有 1 条（< pageSize 20），但 has_more=true，应继续翻第 2 页
+        _Fake(
+          '{"data":{"title":"收藏夹","has_more":true,"medias":[{"id":"1","name":"A","duration":"3:43"}]}}',
+        ),
+        // 第 2 页 has_more=false，应停止
+        _Fake(
+          '{"data":{"title":"收藏夹","has_more":false,"medias":[{"id":"2","name":"B","duration":"00:03:29"}]}}',
+        ),
+      ]);
+
+      final result = await fixture.platform.importPlaylistFromLink(
+        'https://example.com/favlist?fid=999',
+      );
+      expect(result, isNotNull);
+      expect(result!.playlistId, '999');
+      expect(result.name, '收藏夹');
+      expect(result.songs.map((s) => s.id), ['1', '2']);
+      expect(result.songs[0].duration, const Duration(minutes: 3, seconds: 43));
+      expect(result.songs[1].duration, const Duration(minutes: 3, seconds: 29));
+      expect(fixture.adapter.requests, hasLength(2));
+      expect(fixture.adapter.requests.first.uri.path, '/fav/999');
+    });
+
+    test('playlist.useForSearch 让歌单搜索详情复用批量导入流程', () async {
+      final api = parsePlatformApiJson(
+        jsonEncode({
+          'platform': 'demo',
+          'name': '示例',
+          'baseUrl': 'https://api.example.com',
+          'calls': [
+            jsonDecode(_searchCall),
+            {
+              'id': 'plDetail',
+              'method': 'POST',
+              'url': '/pl',
+              'bodyEncoding': 'form',
+              'body': {'id': '{playlistId}'},
+              'response': {
+                'listPath': 'playlist.trackIds',
+                'fields': {'id': 'id'},
+              },
+            },
+            {
+              'id': 'plTracks',
+              'method': 'POST',
+              'url': '/tracks',
+              'bodyEncoding': 'form',
+              'body': {'c': '{c}'},
+              'response': {
+                'listPath': 'songs',
+                'fields': {'id': 'id', 'name': 'name'},
+              },
+            },
+          ],
+          'playlist': {
+            'links': [
+              {
+                'hosts': ['example.com'],
+                'idPatterns': [r'playlist/(\d+)'],
+              },
+            ],
+            'detail': 'plDetail',
+            'useForSearch': true,
+            'name': 'playlist.name',
+            'trackIds': 'playlist.trackIds[].id',
+            'batch': {
+              'call': 'plTracks',
+              'size': 2,
+              'concurrency': 1,
+              'idsParam': 'c',
+              'encode': 'json',
+              'itemTemplate': {'id': '{id}', 'v': 0},
+            },
+          },
+        }),
+      );
+
+      expect(api.playlist!.useForSearch, isTrue);
+      expect(parsePlatformApiJson(api.toPrettyJson()).playlist!.useForSearch, isTrue);
+
+      final fixture = _fixture(api.toPrettyJson(), const [
+        _Fake('{"playlist":{"name":"全量","trackIds":[{"id":1},{"id":2},{"id":3}]}}'),
+        _Fake('{"songs":[{"id":1,"name":"S1"},{"id":2,"name":"S2"}]}'),
+        _Fake('{"songs":[{"id":3,"name":"S3"}]}'),
+      ]);
+
+      final songs = await fixture.platform.getSongListDetail('777');
+      expect(songs.map((s) => s.id), ['1', '2', '3']);
+      expect(await fixture.platform.getSongListDetail('777', page: 2), isEmpty);
+    });
+  });
 }

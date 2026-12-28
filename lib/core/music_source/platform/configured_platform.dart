@@ -120,6 +120,27 @@ class ConfiguredPlatform extends MusicPlatform {
   }) async {
     final id = songListId.trim();
     if (id.isEmpty) return const [];
+    final playlist = api.playlist;
+    if (playlist != null && playlist.useForSearch) {
+      if (page > 1) return const [];
+      try {
+        final fieldMap = playlist.response ?? _callFieldMap(playlist.detail);
+        final songs = playlist.usesBatch
+            ? await _playlistSongsByBatch(playlist, id, null, (_) {})
+            : await _playlistSongsByDetail(
+                playlist,
+                id,
+                fieldMap,
+                null,
+                (_) {},
+              );
+        clearFailure();
+        return songs;
+      } catch (error) {
+        noteFailure('songListDetail', error);
+        return const [];
+      }
+    }
     return _fetchItemsSafely('songListDetail', {
       'songListId': id,
       'playlistId': id,
@@ -540,19 +561,21 @@ class ConfiguredPlatform extends MusicPlatform {
   // ---------------------------------------------------------------------------
 
   /// 这个平台有没有声明「链接导入歌单」规则。
-  bool get supportsPlaylistImport => api.playlist != null;
+  bool get supportsPlaylistImport => api.allPlaylists.isNotEmpty;
 
   /// 链接里的域名有没有对上这个平台的规则。
   ///
   /// 只用来排优先级：纯数字 id 的规则谁都能写，域名对得上的那个平台更可能
   /// 是用户想要的。真正的判定仍在 [importPlaylistFromLink] 里。
   bool matchesPlaylistHost(String input) {
-    final spec = api.playlist;
-    if (spec == null) return false;
+    final specs = api.allPlaylists;
+    if (specs.isEmpty) return false;
     final lower = input.toLowerCase();
-    for (final link in spec.links) {
-      if (link.hosts.isEmpty) continue;
-      if (link.hosts.any((host) => lower.contains(host))) return true;
+    for (final spec in specs) {
+      for (final link in spec.links) {
+        if (link.hosts.isEmpty) continue;
+        if (link.hosts.any((host) => lower.contains(host))) return true;
+      }
     }
     return false;
   }
@@ -565,13 +588,23 @@ class ConfiguredPlatform extends MusicPlatform {
     String input, {
     void Function(int loaded, int total)? onProgress,
   }) async {
-    final spec = api.playlist;
-    if (spec == null) return null;
+    final specs = api.allPlaylists;
+    if (specs.isEmpty) return null;
     final text = input.trim();
     if (text.isEmpty || text.length > maxPlaylistInputLength) return null;
 
-    final playlistId = await _playlistIdOf(spec, text);
-    if (playlistId == null) return null;
+    PlatformApiPlaylist? matchedSpec;
+    String? playlistId;
+    for (final candidate in specs) {
+      final id = await _playlistIdOf(candidate, text);
+      if (id != null) {
+        matchedSpec = candidate;
+        playlistId = id;
+        break;
+      }
+    }
+    if (matchedSpec == null || playlistId == null) return null;
+    final spec = matchedSpec;
 
     final fieldMap = spec.response ?? _callFieldMap(spec.detail);
     // 歌单名通常就在 detail 的第一页响应里，顺手记下来，避免为了取个名字
@@ -722,13 +755,24 @@ class ConfiguredPlatform extends MusicPlatform {
 
       final sent = await _send(spec.detail, values);
       if (sent == null) break;
-      capture(_decodePayload(sent.response.data, sent.call));
+      final payload = _decodePayload(sent.response.data, sent.call);
+      capture(payload);
       final rows = _rowsOf(sent, fieldMap);
       final before = items.length;
       _collectSongs(sent, fieldMap, items, seen);
       onProgress?.call(items.length, 0);
       // 本页没有新曲目（空页或整页重复）就停下，避免在坏接口上空转到上限。
       if (rows.isEmpty || items.length == before) break;
+      if (paging.hasMore.isNotEmpty) {
+        final moreRaw = payload == null
+            ? ''
+            : readPlatformApiStringAny(
+                payload,
+                paging.hasMore,
+              ).trim().toLowerCase();
+        if (moreRaw == 'false' || moreRaw == '0') break;
+        if (moreRaw == 'true' || moreRaw == '1') continue;
+      }
       if (rows.length < paging.pageSize) break;
     }
     return items;
@@ -1088,11 +1132,38 @@ class ConfiguredPlatform extends MusicPlatform {
       final String text => double.tryParse(text.trim()),
       _ => null,
     };
-    if (numeric == null || numeric <= 0) return Duration.zero;
-    if (unit == 'milliseconds') {
-      return Duration(milliseconds: numeric.round());
+    if (numeric != null) {
+      if (numeric <= 0) return Duration.zero;
+      if (unit == 'milliseconds') {
+        return Duration(milliseconds: numeric.round());
+      }
+      return Duration(seconds: numeric.round());
     }
-    return Duration(seconds: numeric.round());
+    if (value is String) {
+      final text = value.trim();
+      if (text.contains(':')) {
+        final parts = text.split(':');
+        if (parts.length == 2 || parts.length == 3) {
+          final seconds = double.tryParse(parts.last.trim());
+          final minutes = int.tryParse(parts[parts.length - 2].trim());
+          final hours = parts.length == 3
+              ? int.tryParse(parts.first.trim())
+              : 0;
+          if (seconds != null &&
+              minutes != null &&
+              hours != null &&
+              seconds >= 0 &&
+              minutes >= 0 &&
+              hours >= 0) {
+            final totalSeconds = hours * 3600 + minutes * 60 + seconds;
+            if (totalSeconds > 0) {
+              return Duration(milliseconds: (totalSeconds * 1000).round());
+            }
+          }
+        }
+      }
+    }
+    return Duration.zero;
   }
 
   Map<String, Object?> _pagedValues({

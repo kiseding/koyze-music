@@ -62,6 +62,9 @@ const int maxImportedPlatformLeaderboards = 100;
 /// 短链、移动站、旧版路径这几种入口。
 const int maxPlaylistLinks = 8;
 
+/// 一份配置最多声明多少个额外歌单变体（如波点多来源、B 站收藏夹）。
+const int maxPlaylistVariants = 8;
+
 /// 一条链接规则最多点名几个域名片段。
 const int maxPlaylistHosts = 8;
 
@@ -390,6 +393,7 @@ PlatformApi parsePlatformApiMap(
     calls: calls,
     leaderboards: _parseLeaderboards(root['leaderboards']),
     playlist: _parsePlaylist(root['playlist'], calls),
+    playlistVariants: _parsePlaylistVariants(root['playlistVariants'], calls),
     artwork: _parseArtwork(root['artwork']),
     scriptFields: _parseScriptFields(root['scriptFields']),
     checkQuery: _parseCheckQuery(root),
@@ -485,27 +489,56 @@ List<PlatformApiLeaderboard> _parseLeaderboards(Object? raw) {
 /// 执行，而 Dart 的 RegExp 没有超时机制，所以拒绝嵌套量词（`(\d+)+` 这种
 /// 能让回溯爆炸的写法），并限制输入长度；`followRedirect` 会让应用按配置里
 /// 的地址去发请求，因此只允许 https、且跳转次数由执行器限死。
-PlatformApiPlaylist? _parsePlaylist(Object? raw, List<PlatformApiCall> calls) {
+List<PlatformApiPlaylist> _parsePlaylistVariants(
+  Object? raw,
+  List<PlatformApiCall> calls,
+) {
+  if (raw == null) return const [];
+  if (raw is! List) {
+    throw const PlatformApiImportException('playlistVariants 必须是数组。');
+  }
+  if (raw.length > maxPlaylistVariants) {
+    throw PlatformApiImportException(
+      'playlistVariants 最多 $maxPlaylistVariants 项，这份有 ${raw.length} 项。',
+    );
+  }
+  final variants = <PlatformApiPlaylist>[];
+  for (var index = 0; index < raw.length; index++) {
+    final parsed = _parsePlaylist(
+      raw[index],
+      calls,
+      field: 'playlistVariants[$index]',
+    );
+    if (parsed != null) variants.add(parsed);
+  }
+  return variants;
+}
+
+PlatformApiPlaylist? _parsePlaylist(
+  Object? raw,
+  List<PlatformApiCall> calls, {
+  String field = 'playlist',
+}) {
   if (raw == null) return null;
   if (raw is! Map) {
-    throw const PlatformApiImportException('playlist 必须是对象。');
+    throw PlatformApiImportException('$field 必须是对象。');
   }
   final map = raw.cast<String, dynamic>();
   final callIds = {for (final call in calls) call.id};
 
   final linksRaw = map['links'];
   if (linksRaw is! List || linksRaw.isEmpty) {
-    throw const PlatformApiImportException('playlist.links 必须是非空数组。');
+    throw PlatformApiImportException('$field.links 必须是非空数组。');
   }
   if (linksRaw.length > maxPlaylistLinks) {
     throw PlatformApiImportException(
-      'playlist.links 最多 $maxPlaylistLinks 条，这份有 ${linksRaw.length} 条。',
+      '$field.links 最多 $maxPlaylistLinks 条，这份有 ${linksRaw.length} 条。',
     );
   }
   final links = <PlatformApiPlaylistLink>[];
   for (var index = 0; index < linksRaw.length; index++) {
     final entry = linksRaw[index];
-    final path = 'playlist.links[$index]';
+    final path = '$field.links[$index]';
     if (entry is! Map) {
       throw PlatformApiImportException('$path 必须是对象。');
     }
@@ -543,38 +576,43 @@ PlatformApiPlaylist? _parsePlaylist(Object? raw, List<PlatformApiCall> calls) {
     );
   }
 
-  final detail = _requiredString(map, 'detail', 'playlist.detail').trim();
+  final detail = _requiredString(map, 'detail', '$field.detail').trim();
   if (!callIds.contains(detail)) {
-    throw PlatformApiImportException('playlist.detail 指向的接口「$detail」不存在。');
+    throw PlatformApiImportException('$field.detail 指向的接口「$detail」不存在。');
   }
   final name = _optionalString(map, 'name')?.trim() ?? '';
-  _checkPath(name, 'playlist.name');
+  _checkPath(name, '$field.name');
   final nameCallRaw = _optionalString(map, 'nameCall')?.trim() ?? '';
   if (nameCallRaw.isNotEmpty && !callIds.contains(nameCallRaw)) {
     throw PlatformApiImportException(
-      'playlist.nameCall 指向的接口「$nameCallRaw」不存在。',
+      '$field.nameCall 指向的接口「$nameCallRaw」不存在。',
     );
   }
 
-  final paging = _parsePlaylistPaging(map['paging']);
+  final paging = _parsePlaylistPaging(map['paging'], field: '$field.paging');
   final trackIds = _optionalString(map, 'trackIds')?.trim() ?? '';
-  _checkPath(trackIds, 'playlist.trackIds');
-  final batch = _parsePlaylistBatch(map['batch'], callIds, detail: detail);
+  _checkPath(trackIds, '$field.trackIds');
+  final batch = _parsePlaylistBatch(
+    map['batch'],
+    callIds,
+    detail: detail,
+    field: '$field.batch',
+  );
   if (trackIds.isNotEmpty && batch == null) {
-    throw const PlatformApiImportException(
-      'playlist.trackIds 声明了「先取 id 再批量查」，必须同时给出 playlist.batch。',
+    throw PlatformApiImportException(
+      '$field.trackIds 声明了「先取 id 再批量查」，必须同时给出 $field.batch。',
     );
   }
   if (trackIds.isEmpty && batch != null) {
-    throw const PlatformApiImportException(
-      'playlist.batch 只在 playlist.trackIds 非空时生效，请补上 id 数组路径。',
+    throw PlatformApiImportException(
+      '$field.batch 只在 $field.trackIds 非空时生效，请补上 id 数组路径。',
     );
   }
 
   final responseRaw = map['response'];
   final response = responseRaw == null
       ? null
-      : _parseResponseMap(responseRaw, 'playlist.response');
+      : _parseResponseMap(responseRaw, '$field.response');
 
   // 执行器最终要按一份字段映射把响应变成歌曲；映射可以写在 playlist 上，
   // 也可以写在真正返回曲目的那条 call 上。
@@ -588,7 +626,7 @@ PlatformApiPlaylist? _parsePlaylist(Object? raw, List<PlatformApiCall> calls) {
   if (!hasFieldMap) {
     throw PlatformApiImportException(
       '接口「$sourceCallId」没有 response 字段映射，导入后取不到歌名与 id。'
-      '请在 playlist.response 里补一份。',
+      '请在 $field.response 里补一份。',
     );
   }
 
@@ -601,34 +639,38 @@ PlatformApiPlaylist? _parsePlaylist(Object? raw, List<PlatformApiCall> calls) {
     trackIds: trackIds,
     batch: batch,
     response: response,
+    useForSearch: map['useForSearch'] == true,
   );
 }
 
-PlatformApiPlaylistPaging? _parsePlaylistPaging(Object? raw) {
+PlatformApiPlaylistPaging? _parsePlaylistPaging(
+  Object? raw, {
+  String field = 'playlist.paging',
+}) {
   if (raw == null) return null;
   if (raw is! Map) {
-    throw const PlatformApiImportException('playlist.paging 必须是对象。');
+    throw PlatformApiImportException('$field 必须是对象。');
   }
   final map = raw.cast<String, dynamic>();
   final pageParam = _requiredString(
     map,
     'pageParam',
-    'playlist.paging.pageParam',
+    '$field.pageParam',
   ).trim();
   if (!_variablePattern.hasMatch(pageParam)) {
-    throw const PlatformApiImportException(
-      'playlist.paging.pageParam 必须是字母或下划线开头的标识符。',
+    throw PlatformApiImportException(
+      '$field.pageParam 必须是字母或下划线开头的标识符。',
     );
   }
   final sizeParam = _optionalString(map, 'sizeParam')?.trim() ?? '';
   if (sizeParam.isNotEmpty && !_variablePattern.hasMatch(sizeParam)) {
-    throw const PlatformApiImportException(
-      'playlist.paging.sizeParam 必须是字母或下划线开头的标识符。',
+    throw PlatformApiImportException(
+      '$field.sizeParam 必须是字母或下划线开头的标识符。',
     );
   }
   final pageSize = _intInRange(
     map['pageSize'],
-    'playlist.paging.pageSize',
+    '$field.pageSize',
     fallback: 100,
     min: 1,
     // 酷我这类接口一次给 1000 首；再大就该考虑分批接口了。
@@ -636,24 +678,27 @@ PlatformApiPlaylistPaging? _parsePlaylistPaging(Object? raw) {
   );
   final startPage = _intInRange(
     map['startPage'],
-    'playlist.paging.startPage',
+    '$field.startPage',
     fallback: 1,
     min: 0,
     max: 10000,
   );
   final maxPages = _intInRange(
     map['maxPages'],
-    'playlist.paging.maxPages',
+    '$field.maxPages',
     fallback: 30,
     min: 1,
     max: 100,
   );
+  final hasMore = _optionalString(map, 'hasMore')?.trim() ?? '';
+  _checkPath(hasMore, '$field.hasMore');
   return PlatformApiPlaylistPaging(
     pageParam: pageParam,
     sizeParam: sizeParam.isEmpty ? null : sizeParam,
     pageSize: pageSize,
     startPage: startPage,
     maxPages: maxPages,
+    hasMore: hasMore,
   );
 }
 
@@ -661,47 +706,48 @@ PlatformApiPlaylistBatch? _parsePlaylistBatch(
   Object? raw,
   Set<String> callIds, {
   required String detail,
+  String field = 'playlist.batch',
 }) {
   if (raw == null) return null;
   if (raw is! Map) {
-    throw const PlatformApiImportException('playlist.batch 必须是对象。');
+    throw PlatformApiImportException('$field 必须是对象。');
   }
   final map = raw.cast<String, dynamic>();
   final call = _optionalString(map, 'call')?.trim() ?? '';
   if (call.isNotEmpty && !callIds.contains(call)) {
-    throw PlatformApiImportException('playlist.batch.call 指向的接口「$call」不存在。');
+    throw PlatformApiImportException('$field.call 指向的接口「$call」不存在。');
   }
   final idsParam = _optionalString(map, 'idsParam')?.trim() ?? 'ids';
   if (!_variablePattern.hasMatch(idsParam)) {
-    throw const PlatformApiImportException(
-      'playlist.batch.idsParam 必须是字母或下划线开头的标识符。',
+    throw PlatformApiImportException(
+      '$field.idsParam 必须是字母或下划线开头的标识符。',
     );
   }
   final encode = (_optionalString(map, 'encode')?.trim() ?? 'join')
       .toLowerCase();
   if (encode != 'join' && encode != 'json') {
-    throw const PlatformApiImportException(
-      'playlist.batch.encode 只能是 join（逗号拼接）或 json。',
+    throw PlatformApiImportException(
+      '$field.encode 只能是 join（逗号拼接）或 json。',
     );
   }
   final itemTemplateRaw = map['itemTemplate'];
   if (itemTemplateRaw != null && itemTemplateRaw is! Map) {
-    throw const PlatformApiImportException(
-      'playlist.batch.itemTemplate 必须是对象。',
+    throw PlatformApiImportException(
+      '$field.itemTemplate 必须是对象。',
     );
   }
   return PlatformApiPlaylistBatch(
     call: call,
     size: _intInRange(
       map['size'],
-      'playlist.batch.size',
+      '$field.size',
       fallback: 100,
       min: 1,
       max: 500,
     ),
     concurrency: _intInRange(
       map['concurrency'],
-      'playlist.batch.concurrency',
+      '$field.concurrency',
       fallback: 3,
       min: 1,
       max: 8,

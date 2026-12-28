@@ -512,6 +512,7 @@ class PlatformApiPlaylistPaging {
     this.pageSize = 100,
     this.startPage = 1,
     this.maxPages = 30,
+    this.hasMore = '',
   });
 
   /// 页码参数名；同时会把 `page`、`pageIndex`（从 0 起）都填进变量表，
@@ -529,12 +530,16 @@ class PlatformApiPlaylistPaging {
   /// 页数上限，防止接口在"不满一页"之外又返回满页而导致死循环。
   final int maxPages;
 
+  /// 可选的「是否还有下一页」响应路径（如 B 站收藏夹 `data.has_more`）。
+  final String hasMore;
+
   Map<String, dynamic> toJson() => {
     'pageParam': pageParam,
     if (sizeParam != null && sizeParam!.isNotEmpty) 'sizeParam': sizeParam,
     'pageSize': pageSize,
     'startPage': startPage,
     'maxPages': maxPages,
+    if (hasMore.isNotEmpty) 'hasMore': hasMore,
   };
 }
 
@@ -605,6 +610,7 @@ class PlatformApiPlaylist {
     this.trackIds = '',
     this.batch,
     this.response,
+    this.useForSearch = false,
   });
 
   final List<PlatformApiPlaylistLink> links;
@@ -629,11 +635,15 @@ class PlatformApiPlaylist {
   /// 曲目字段映射；为空时沿用 [detail] 那条 call 的 response。
   final PlatformApiResponseMap? response;
 
+  /// 歌单搜索结果点进详情时，是否复用这套导入规则（如网易云的 trackIds 批量拉取）。
+  final bool useForSearch;
+
   bool get usesBatch => trackIds.isNotEmpty;
 
   Map<String, dynamic> toJson() => {
     'links': links.map((link) => link.toJson()).toList(growable: false),
     'detail': detail,
+    if (useForSearch) 'useForSearch': true,
     if (name.isNotEmpty) 'name': name,
     if (nameCall != null) 'nameCall': nameCall,
     if (paging != null) 'paging': paging!.toJson(),
@@ -703,6 +713,7 @@ class PlatformApi {
     this.notes = const [],
     this.leaderboards = const [],
     this.playlist,
+    this.playlistVariants = const [],
     this.artwork,
     this.scriptFields = const {},
     this.checkQuery = '',
@@ -743,6 +754,16 @@ class PlatformApi {
 
   /// 「从分享链接导入歌单」规则。为空表示这个平台不支持该入口。
   final PlatformApiPlaylist? playlist;
+
+  /// 额外的歌单导入变体（例如波点按 source 分流、B 站收藏夹与合集分流）。
+  /// 匹配链接时优先于主 [playlist] 尝试，未命中时再回落到主 [playlist]。
+  final List<PlatformApiPlaylist> playlistVariants;
+
+  /// 按匹配优先级排列的全部歌单规则：特化变体在前，默认主规则兜底。
+  List<PlatformApiPlaylist> get allPlaylists => [
+    ...playlistVariants,
+    if (playlist != null) playlist!,
+  ];
 
   /// 封面地址的尺寸改写规则。为空时原样使用接口返回的地址。
   final PlatformApiArtwork? artwork;
@@ -826,6 +847,10 @@ class PlatformApi {
           .map((board) => board.toJson())
           .toList(growable: false),
     if (playlist != null) 'playlist': playlist!.toJson(),
+    if (playlistVariants.isNotEmpty)
+      'playlistVariants': playlistVariants
+          .map((variant) => variant.toJson())
+          .toList(growable: false),
     if (artwork != null && !artwork!.isEmpty) 'artwork': artwork!.toJson(),
     if (scriptFields.isNotEmpty) 'scriptFields': scriptFields,
     if (checkQuery.isNotEmpty) 'checkQuery': checkQuery,
