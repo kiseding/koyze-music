@@ -14,10 +14,10 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: 'Runner image label. Intel x64（默认）: macos-15-intel；arm64: macos-15 / macos-26'
+        description: 'Runner image label. arm64（默认）: macos-15；Intel x64 回退: macos-15-intel'
         required: false
         type: string
-        default: macos-15-intel
+        default: macos-15
       probe:
         description: '编译进帧探针（AppLog 记 build_p95/raster_p95），用于定位卡顿在 UI 侧还是光栅侧。只产 artifact，不发 Release'
         required: false
@@ -33,9 +33,9 @@ concurrency:
 
 jobs:
   build-ios:
-    # 原因同 build-macos.yml：arm64 池无容量时改走 x64 池。iOS 设备目标
-    # 恒为 arm64，构建主机的架构不影响产出的 IPA。
-    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    # 默认使用 Apple Silicon（macos-15）以缩短 Xcode 与 Shorebird 编译耗时；
+    # 若 ARM 池高峰期排队超时，可在 workflow_dispatch 手动回退到 macos-15-intel。
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 90
     env:
       SHOREBIRD_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SHOREBIRD_APP_ID != '' && !inputs.probe }}
@@ -94,6 +94,16 @@ jobs:
       - name: Validate cross-platform build configuration
         run: flutter test test/build_configuration_test.dart
 
+      - name: Cache CocoaPods
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-ios-${{ runner.arch }}-${{ hashFiles('ios/Podfile.lock') }}
+          restore-keys: |
+            pods-ios-${{ runner.arch }}-
+
       - name: Install CocoaPods dependencies
         working-directory: ios
         # `pod install` 第一次跑会去 cdn.cocoapods.org 克隆 trunk spec 仓库，
@@ -123,6 +133,15 @@ jobs:
           # probe 为 false 时它展开成空串，不会留下一个多余的空参数。
           PROBE_DEFINE: ${{ inputs.probe && '--dart-define=KOYZE_PROBE=true' || '' }}
         run: flutter build ios --release --no-codesign $PROBE_DEFINE
+
+      - name: Cache Shorebird engine
+        if: env.SHOREBIRD_RELEASE == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.shorebird/bin/cache
+          key: shorebird-ios-${{ runner.arch }}-3.44.9-1.6.157
+          restore-keys: |
+            shorebird-ios-${{ runner.arch }}-3.44.9-
 
       - name: Build Shorebird release
         if: env.SHOREBIRD_RELEASE == 'true'

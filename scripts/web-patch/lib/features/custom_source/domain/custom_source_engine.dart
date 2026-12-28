@@ -79,6 +79,8 @@ class CustomSourceEngine {
   Future<({String url, String? type})?> getMusicUrlDetailed(
     MusicItem music, {
     String quality = '320k',
+    Duration? timeout,
+    bool rethrowTimeout = false,
   }) async {
     final platform = capabilities.playbackPlatform(music);
     final source = _currentSource;
@@ -92,7 +94,7 @@ class CustomSourceEngine {
         'https://placeholder.invalid',
         platform,
       );
-      final data = await _post('/api/url', {
+      final request = _post('/api/url', {
         'scriptId': source.id,
         'source': platform,
         'quality': quality.isEmpty ? '320k' : quality,
@@ -100,6 +102,7 @@ class CustomSourceEngine {
         'userAgent': mediaHeaders['User-Agent'],
         'referer': mediaHeaders['Referer'],
       });
+      final data = timeout == null ? await request : await request.timeout(timeout);
       final rawUrl = data['url'];
       if (rawUrl is! String || rawUrl.isEmpty) return null;
       // /api/url 直接返回 /api/stream?id=<不透明 id>，客户端不再解析
@@ -108,6 +111,17 @@ class CustomSourceEngine {
         url: Uri.base.resolve(rawUrl).toString(),
         type: data['type']?.toString(),
       );
+    } on TimeoutException {
+      if (rethrowTimeout) rethrow;
+      return null;
+    } on DioException catch (error) {
+      if (rethrowTimeout &&
+          (error.type == DioExceptionType.connectionTimeout ||
+              error.type == DioExceptionType.sendTimeout ||
+              error.type == DioExceptionType.receiveTimeout)) {
+        throw TimeoutException(error.message ?? 'Web source request timed out', timeout);
+      }
+      return null;
     } catch (_) {
       return null;
     }
