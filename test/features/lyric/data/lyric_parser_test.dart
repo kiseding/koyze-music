@@ -504,5 +504,35 @@ void main() {
       final merged = LyricParser.attachParallelText(main);
       expect(identical(merged, main), isTrue);
     });
+
+    test('过滤译文和主歌词中的 // 占位符，但保留正常含斜杠的歌词', () {
+      final main = LyricParser.parseLrc('''
+[00:10.00]//
+[00:12.00]Ah ya ya check it
+[00:14.00]Pie Jesu
+[00:16.00]A / B
+''');
+      final merged = LyricParser.attachParallelText(
+        main,
+        translation: '''
+[00:12.00]//
+[00:14.00]慈悲的耶稣
+''',
+      );
+
+      expect(merged.lines.map((l) => l.text), [
+        'Ah ya ya check it',
+        'Pie Jesu',
+        'A / B',
+      ]);
+      expect(merged.lines[0].translation, isNull);
+      expect(merged.lines[1].translation, '慈悲的耶稣');
+
+      final qrc = LyricParser.parseQrc('''
+[1000,500]//(1000,500)
+[2000,800]Pie(2000,400) Jesu(2400,400)
+''');
+      expect(qrc.lines.map((l) => l.text), ['Pie Jesu']);
+    });
   });
 }

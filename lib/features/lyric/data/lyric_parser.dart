@@ -43,7 +43,8 @@ class LyricParser {
 
     final parsedLines = <_ParsedLine>[];
     for (final line in lineList) {
-      if (_isCreditLine(_lineBody(line))) continue;
+      final body = _lineBody(line);
+      if (_isPlaceholderLine(body) || _isCreditLine(body)) continue;
       final parsed = _parseLrcLine(
         line,
         hasTimingScale: hasTimingScale,
@@ -180,6 +181,7 @@ class LyricParser {
     r'^(?:男|女|合|主歌|副歌)[:：]?$',
     caseSensitive: false,
   );
+  static final RegExp _placeholderSlashPattern = RegExp(r'^/+$');
   static final RegExp _copyrightPrefixPattern = RegExp(r'^.{0,16}版权\s*[:：]');
   static final RegExp _lrcLineTimePattern = RegExp(
     r'\[(?:(\d{2}):(\d{2})\.?(\d{0,3})|(\d+))\]',
@@ -212,6 +214,12 @@ class LyricParser {
         .replaceAll(_angleWordTagPattern, '')
         .replaceAll(_clockWordTagPattern, '')
         .trim();
+  }
+
+  /// 过滤歌词/译文中的纯斜杠占位符（如 `//`，平台用来标记「该行无翻译」或间奏空行）。
+  static bool _isPlaceholderLine(String body) {
+    final text = body.trim();
+    return text.isEmpty || _placeholderSlashPattern.hasMatch(text);
   }
 
   /// 删除常见的歌词贡献者/版权署名，但保留正常歌词与对唱标签。
@@ -506,7 +514,7 @@ class LyricParser {
       final match = regExp.firstMatch(raw);
       if (match == null) continue;
       final body = raw.replaceAll(regExp, '').trim();
-      if (body.isEmpty) continue;
+      if (_isPlaceholderLine(body)) continue;
       final fraction = match.group(3)!.padRight(3, '0').substring(0, 3);
       final ms =
           int.parse(match.group(1)!) * 60000 +
@@ -543,7 +551,8 @@ class LyricParser {
     final offset = _parseOffset(content);
 
     for (final line in lineList) {
-      if (_isCreditLine(_lineBody(line))) continue;
+      final body = _lineBody(line);
+      if (_isPlaceholderLine(body) || _isCreditLine(body)) continue;
       final parsed = _parseQrcLine(line, offset: offset);
       if (parsed != null) {
         lines.add(parsed);

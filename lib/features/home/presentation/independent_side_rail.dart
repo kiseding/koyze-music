@@ -408,14 +408,18 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
                   )
                 : railCard,
           ),
-          // 模态弹窗（底部弹层 / 对话框）打开时，以与右侧遮罩完全相同的颜色和动画进度
-          // 同步压暗左侧独立侧栏，消除横屏浅色/深色模式下左右割裂感；轻点左侧遮罩即关闭弹窗。
-          if (side && fullRail > 0)
+          // 模态弹窗（底部弹层 / 对话框）打开时，仅在右侧内容窗格未覆盖左侧区域
+          // （contentLeft > 0，即侧栏处于停靠态而非全屏播放器接管全屏）时，
+          // 以完全相同的颜色和动画进度同步压暗左侧独立侧栏；全屏播放器展开时
+          // Navigator 自身已铺满 [0, width]，绝不可再叠加一层左侧遮罩，否则会在
+          // 弹窗左半边叠出明显的垂直阴阳色分界线并截获左侧点击。
+          if (contentLeft > 0)
             Positioned(
+              key: const ValueKey('side-rail-modal-scrim'),
               left: 0,
               top: 0,
               bottom: 0,
-              width: fullRail,
+              width: contentLeft,
               child: ValueListenableBuilder<double>(
                 valueListenable: RootModalScrimController.instance.progress,
                 builder: (context, scrimProgress, _) {

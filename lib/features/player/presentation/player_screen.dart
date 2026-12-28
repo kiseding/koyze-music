@@ -2850,10 +2850,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     isDark: isDark,
                     playerService: playerService,
                     currentMusic: currentMusic,
+                    // 左右两列与中间进度条的视觉间距保持严格对称（均为 gap + deckInset）：
+                    // 去掉歌词外层与内层多余水平留白，避免右侧歌词比左侧封面离进度条更远、
+                    // 同时给歌词多留出可用宽度减少截断。
                     lyricsPadding: EdgeInsets.symmetric(
-                      horizontal: largeCockpit ? 22 : 10,
                       vertical: largeCockpit ? 8 : 4,
                     ),
+                    lyricHorizontalPadding: 0,
                   ),
                 ),
               ],
@@ -2872,6 +2875,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     required PlayerService playerService,
     required MusicItem currentMusic,
     required EdgeInsets lyricsPadding,
+    double? lyricHorizontalPadding,
   }) {
     return ClipRect(
       key: const ValueKey('studio-player-right-stage'),
@@ -2883,7 +2887,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ? Padding(
                 key: const ValueKey('studio-stage-lyrics'),
                 padding: lyricsPadding,
-                child: const LyricView(isFullScreen: true),
+                child: LyricView(
+                  isFullScreen: true,
+                  horizontalPadding: lyricHorizontalPadding,
+                ),
               )
             : _StudioInlineQueue(
                 key: const ValueKey('studio-stage-queue'),

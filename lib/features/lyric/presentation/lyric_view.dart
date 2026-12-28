@@ -31,8 +31,13 @@ String _formatLyricTime(Duration duration) {
 
 class LyricView extends ConsumerStatefulWidget {
   final bool isFullScreen;
+  final double? horizontalPadding;
 
-  const LyricView({super.key, this.isFullScreen = false});
+  const LyricView({
+    super.key,
+    this.isFullScreen = false,
+    this.horizontalPadding,
+  });
 
   @override
   ConsumerState<LyricView> createState() => _LyricViewState();
@@ -376,13 +381,15 @@ class _LyricViewState extends ConsumerState<LyricView>
             : _verticalPadding;
 
         final lineHorizontalPadding =
-            constraints.maxWidth.isFinite && constraints.maxWidth < 280
-            ? 14.0
-            : 24.0;
-        final bandHorizontalInset =
-            constraints.maxWidth.isFinite && constraints.maxWidth < 280
-            ? 4.0
-            : 12.0;
+            widget.horizontalPadding ??
+            (constraints.maxWidth.isFinite && constraints.maxWidth < 280
+                ? 14.0
+                : 24.0);
+        final bandHorizontalInset = widget.horizontalPadding != null
+            ? widget.horizontalPadding!.clamp(0.0, 12.0)
+            : (constraints.maxWidth.isFinite && constraints.maxWidth < 280
+                  ? 4.0
+                  : 12.0);
 
         final lyricList = NotificationListener<ScrollNotification>(
           onNotification: _handleScrollNotification,
