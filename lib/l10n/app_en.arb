@@ -1692,7 +1692,7 @@
   "carModeStatusDisconnected": "No head unit connected",
   "carModeStatusUnsupported": "Car Kit is unavailable here",
   "settingsSearch": "Search settings",
-  "settingsSearchHint": "Search settings, e.g. quality or dark mode",
+  "settingsSearchHint": "Search settings",
   "settingsSearchEmpty": "No matching settings",
   "aiSectionTitle": "AI",
   "aiSchedulesTitle": "AI scheduled tasks",

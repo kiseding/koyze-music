@@ -79,21 +79,17 @@ class SpectrumPainter extends CustomPainter {
   static const _stepLevels = 8;
 
   void _paintIdle(Canvas canvas, Size size) {
-    final count = 56;
-    final step = size.width / count;
-    final width = math.max(1.8, step * 0.42);
-    final idleColor = Color.lerp(trackColor, accent, 0.25) ?? trackColor;
-    final paint = Paint()..color = idleColor.withValues(alpha: 0.72);
-    for (var i = 0; i < count; i++) {
-      final left = i * step + (step - width) / 2;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(left, size.height - 2.5, width, 2.5),
-          Radius.circular(width / 2),
-        ),
-        paint,
-      );
-    }
+    // 暂停/未起播的静息态：用极轻柔的低振幅对称声波代替贴底虚线点，
+    // 避免在进度条上方留下一条生硬的虚线。
+    paintStaticWaveform(
+      canvas: canvas,
+      size: size,
+      accent: accent,
+      trackColor: trackColor,
+      seed: 17,
+      heightScale: 0.42,
+      alphaScale: 0.72,
+    );
   }
 
   /// 柱状：最直白的包络读法。
@@ -352,4 +348,90 @@ class SpectrumPainter extends CustomPainter {
       oldDelegate.accent != accent ||
       oldDelegate.trackColor != trackColor ||
       oldDelegate.revision != revision;
+}
+
+/// 关闭特效 / 减弱动效时的静态对称声波画笔。
+///
+/// 不依赖逐帧动画或 FFT 订阅，仅根据歌曲种子绘制一组柔和起伏的细胶囊波形，
+/// 既保持播放器中栏的声学质感，又彻底避免进度条上方出现突兀的直线或虚线。
+class StaticWaveformPainter extends CustomPainter {
+  const StaticWaveformPainter({
+    required this.accent,
+    required this.trackColor,
+    this.seed = 0,
+  });
+
+  final Color accent;
+  final Color trackColor;
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    paintStaticWaveform(
+      canvas: canvas,
+      size: size,
+      accent: accent,
+      trackColor: trackColor,
+      seed: seed,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant StaticWaveformPainter oldDelegate) =>
+      oldDelegate.seed != seed ||
+      oldDelegate.accent != accent ||
+      oldDelegate.trackColor != trackColor;
+}
+
+/// 绘制确定性的柔和对称静态声波（供关闭特效态与频谱静息态共用）。
+void paintStaticWaveform({
+  required Canvas canvas,
+  required Size size,
+  required Color accent,
+  required Color trackColor,
+  int seed = 0,
+  double heightScale = 0.82,
+  double alphaScale = 1.0,
+}) {
+  if (size.width <= 0 || size.height <= 0) return;
+  final count = (size.width / 7.2).round().clamp(26, 60);
+  final step = size.width / count;
+  final barWidth = math.min(2.5, math.max(1.8, step * 0.36));
+  final radius = Radius.circular(barWidth / 2);
+  final phase = (seed & 0xFFFF) * 0.017;
+  final maxBarHeight = math.max(4.0, (size.height - 2.0) * heightScale);
+  final minBarHeight = math.min(
+    maxBarHeight,
+    math.max(3.0, size.height * 0.11),
+  );
+  final paint = Paint()..style = PaintingStyle.fill;
+
+  for (var i = 0; i < count; i++) {
+    final t = count <= 1 ? 0.5 : i / (count - 1);
+    // 两端柔和收口，中部自然起伏，避免像硬切出来的矩形条。
+    final edgeWindow = 0.28 + 0.72 * math.pow(math.sin(math.pi * t), 0.72);
+    final swell =
+        0.54 +
+        0.24 * math.sin(t * math.pi * 3.0 + phase) +
+        0.15 * math.sin(t * math.pi * 7.0 + phase * 1.6) +
+        0.07 * math.cos(t * math.pi * 13.0 - phase * 0.8);
+    final mixed = ((i * 2654435761) ^ (seed * 2246822519)) & 0xFF;
+    final jitter = mixed / 255.0;
+    final norm = ((swell * 0.76 + jitter * 0.24) * edgeWindow).clamp(0.0, 1.0);
+    final barHeight = minBarHeight + (maxBarHeight - minBarHeight) * norm;
+    final left = i * step + (step - barWidth) / 2;
+    final top = (size.height - barHeight) / 2;
+
+    final tint = Color.lerp(trackColor, accent, 0.30 + 0.42 * norm) ?? accent;
+    paint.color = tint.withValues(
+      alpha: ((0.24 + 0.44 * norm) * alphaScale).clamp(0.0, 1.0),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(left, top, barWidth, barHeight),
+        radius,
+      ),
+      paint,
+    );
+  }
 }

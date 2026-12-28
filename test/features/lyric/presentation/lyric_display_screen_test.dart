@@ -168,10 +168,14 @@ void main() {
 
     expect(container.read(lyricScaleProvider), 1);
     expect(container.read(lyricBlurProvider), LyricBlurNotifier.defaultBlur);
-    expect(container.read(lyricTextAlignProvider), 0, reason: '水平对齐默认靠左');
+    expect(
+      container.read(lyricTextAlignProvider),
+      LyricTextAlignNotifier.center,
+      reason: '水平对齐默认居中',
+    );
   });
 
-  testWidgets('水平对齐三选一：默认靠左，点选立即生效', (tester) async {
+  testWidgets('水平对齐三选一：默认居中，点选立即生效', (tester) async {
     await _pump(tester);
     final s = _strings(tester);
 
@@ -180,11 +184,11 @@ void main() {
     expect(find.text(s.lyricTextAlignCenter), findsOneWidget);
     expect(find.text(s.lyricTextAlignRight), findsOneWidget);
 
-    // 默认靠左：预览里的歌词行左对齐。
-    final leftText = tester.widget<Text>(
+    // 默认居中：预览里的歌词行居中对齐。
+    final centerText = tester.widget<Text>(
       find.text('沈むように溶けてゆくように'),
     );
-    expect(leftText.textAlign, TextAlign.left);
+    expect(centerText.textAlign, TextAlign.center);
 
     await tester.tap(find.text(s.lyricTextAlignRight));
     await tester.pumpAndSettle();

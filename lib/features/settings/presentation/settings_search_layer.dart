@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/fx_switch.dart';
+import '../../../core/widgets/origo_chrome.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../l10n/app_strings.dart';
+import '../../search/presentation/search_chrome.dart';
 import '../../search/presentation/search_controls.dart';
 import '../domain/settings_search.dart';
 import 'settings_entry.dart';
@@ -18,6 +21,26 @@ import 'package:koyze/core/widgets/koyze_icon.dart';
 /// mounted, so switch results flip the real provider and the list behind the
 /// layer is already up to date when the layer closes. A route would have to
 /// re-read every provider to stay honest.
+/// 由外层 `AnimatedSwitcher.transitionBuilder` 向下注入搜索栏滑入/滑出进度，
+/// 让仅顶部搜索栏从上缘滑入滑出，而结果区按淡入淡出衔接。
+class SettingsSearchSlideScope extends InheritedWidget {
+  const SettingsSearchSlideScope({
+    super.key,
+    required this.animation,
+    required super.child,
+  });
+
+  final Animation<double> animation;
+
+  static Animation<double>? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<SettingsSearchSlideScope>()
+      ?.animation;
+
+  @override
+  bool updateShouldNotify(SettingsSearchSlideScope oldWidget) =>
+      oldWidget.animation != animation;
+}
+
 class SettingsSearchLayer extends StatefulWidget {
   const SettingsSearchLayer({
     super.key,
@@ -25,9 +48,15 @@ class SettingsSearchLayer extends StatefulWidget {
     required this.topInset,
     required this.bottomInset,
     this.keyboardVisible,
+    this.showResultsWhenEmpty = true,
+    this.barSlideAnimation,
     required this.onClose,
     required this.onActivate,
   });
+
+  /// 搜索栏本身的高度占位（与 [SearchFieldBar] + 上下内边距一致），
+  /// 供设置页底层列表在展开搜索栏时平滑让出顶部空间。
+  static const double barHeight = 58.0;
 
   final List<SettingsSectionSpec> sections;
 
@@ -39,6 +68,13 @@ class SettingsSearchLayer extends StatefulWidget {
 
   /// Override when an ancestor Scaffold has already consumed viewInsets.
   final bool? keyboardVisible;
+
+  /// 空查询时是否直接铺满结果目录。独立测试保持 `true`；嵌在设置页时传 `false`，
+  /// 打开搜索只滑入顶部搜索栏，输入关键词后才渐显过滤结果。
+  final bool showResultsWhenEmpty;
+
+  /// 外部路由/切换动画进度：仅驱动顶部搜索栏从顶部滑入滑出，不整页拖曳。
+  final Animation<double>? barSlideAnimation;
 
   final VoidCallback onClose;
 
@@ -101,29 +137,32 @@ class _SettingsSearchLayerState extends State<SettingsSearchLayer> {
       grouped.putIfAbsent(hit.sectionLabel, () => []).add(hit);
     }
 
+    final hasQuery = _controller.text.trim().isNotEmpty;
+    final showResults = widget.showResultsWhenEmpty || hasQuery;
     final keyboardIsVisible =
         widget.keyboardVisible ?? MediaQuery.viewInsetsOf(context).bottom > 0;
-    final content = Padding(
-      padding: EdgeInsets.only(
-        top: widget.topInset,
-        // The settings Scaffold resizes its body above the keyboard. The
-        // mini-player is outside that resized viewport, so keep its extra
-        // reservation only while the keyboard is hidden.
-        bottom: keyboardIsVisible ? 0 : widget.bottomInset,
-      ),
-      child: ShellContentFrame(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+    final slideAnim =
+        widget.barSlideAnimation ?? SettingsSearchSlideScope.maybeOf(context);
+
+    Widget searchBar = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: OrigoChromeSurface(
+              borderRadius: BorderRadius.circular(16),
+              style: AppGlassStyle.bar,
+              shareBackdrop: false,
               child: SearchFieldBar(
                 controller: _controller,
                 focusNode: _focusNode,
                 hintText: s.settingsSearchHint,
                 autofocus: false,
+                inlineSubmit: false,
+                decorated: false,
+                height: 46,
                 clearTooltip: s.clearSearch,
                 submitTooltip: s.searchAction,
-                cancelLabel: s.cancel,
                 onChanged: (_) => setState(() {}),
                 onClear: _clear,
                 // 回车直取第一条：搜「音质」再敲一下回车就该进到那个面板，
@@ -131,46 +170,123 @@ class _SettingsSearchLayerState extends State<SettingsSearchLayer> {
                 onSubmit: (_) {
                   if (hits.isNotEmpty) _activate(hits.first.entry);
                 },
-                onCancel: widget.onClose,
               ),
             ),
-            Expanded(
-              child: grouped.isEmpty
-                  ? _EmptyResult(label: s.settingsSearchEmpty)
-                  : ListView(
-                      padding: const EdgeInsets.only(top: 6, bottom: 28),
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      children: [
-                        for (final group in grouped.entries)
-                          SettingsSectionCard(
-                            title: group.key,
-                            children: [
-                              for (final item in group.value)
-                                _SearchResultTile(
-                                  item: item,
-                                  onTap: () => _activate(item.entry),
-                                ),
-                            ],
-                          ),
-                      ],
-                    ),
+          ),
+          const SizedBox(width: 10),
+          OrigoChromeSurface(
+            borderRadius: BorderRadius.circular(16),
+            style: AppGlassStyle.bar,
+            shareBackdrop: false,
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _controller,
+              builder: (context, value, _) {
+                final ready = value.text.trim().isNotEmpty;
+                return SearchGoButton(
+                  size: 46,
+                  enabled: ready,
+                  tooltip: s.searchAction,
+                  onTap: ready
+                      ? () {
+                          if (hits.isNotEmpty) _activate(hits.first.entry);
+                        }
+                      : _focusNode.requestFocus,
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
+    if (slideAnim != null) {
+      final barOffset = Tween<Offset>(
+        begin: const Offset(0, -1.0),
+        end: Offset.zero,
+      ).animate(slideAnim);
+      searchBar = ClipRect(
+        child: SlideTransition(position: barOffset, child: searchBar),
+      );
+    }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.scaffold(context),
-      ),
-      // 页面底层还挂着设置列表：没有这层不透明的手势，落在空白处的点击会
-      // 穿到被盖住的行上，看着什么都没点，实际已经进了别的页面。
+    final resultsPanel = DecoratedBox(
+      decoration: BoxDecoration(color: AppColors.scaffold(context)),
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: (_) {},
-        child: content,
+        child: grouped.isEmpty
+            ? _EmptyResult(label: s.settingsSearchEmpty)
+            : ListView(
+                padding: const EdgeInsets.only(top: 6, bottom: 28),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                children: [
+                  for (final group in grouped.entries)
+                    SettingsSectionCard(
+                      title: group.key,
+                      children: [
+                        for (final item in group.value)
+                          _SearchResultTile(
+                            item: item,
+                            onTap: () => _activate(item.entry),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+      ),
+    );
+
+    final Widget resultsArea = widget.showResultsWhenEmpty
+        ? (slideAnim != null
+              ? FadeTransition(opacity: slideAnim, child: resultsPanel)
+              : resultsPanel)
+        : IgnorePointer(
+            ignoring: !showResults,
+            child: slideAnim != null
+                ? FadeTransition(
+                    opacity: slideAnim,
+                    child: AnimatedOpacity(
+                      opacity: showResults ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOut,
+                      child: showResults
+                          ? resultsPanel
+                          : const SizedBox.expand(),
+                    ),
+                  )
+                : AnimatedOpacity(
+                    opacity: showResults ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    child: showResults ? resultsPanel : const SizedBox.expand(),
+                  ),
+          );
+
+    return Padding(
+      padding: EdgeInsets.only(
+        top: widget.topInset,
+        // The settings Scaffold resizes its body above the keyboard. The
+        // mini-player is outside that resized viewport, so keep its extra
+        // reservation only while the keyboard is hidden.
+        bottom: keyboardIsVisible ? 0 : widget.bottomInset,
+      ),
+      child: Column(
+        children: [
+          ColoredBox(
+            color: showResults
+                ? AppColors.scaffold(context)
+                : const Color(0x00000000),
+            child: ShellContentFrame(child: searchBar),
+          ),
+          Expanded(
+            child: showResults
+                ? ColoredBox(
+                    color: AppColors.scaffold(context),
+                    child: ShellContentFrame(child: resultsArea),
+                  )
+                : resultsArea,
+          ),
+        ],
       ),
     );
   }

@@ -807,7 +807,6 @@ const _sideNavTitleExtent = 80.0;
 const _sideNavRuleExtent = 1.0;
 const _sideNavTabExtent = 54.0;
 const _sideNavTabGap = 8.0;
-const _sideNavShortcutExtent = 36.0;
 
 /// 手机横屏（393pt 高）放不下常规档：标题整段会被判掉，栏顶直接从第一个
 /// tab 开始，看上去像少了一块。矮屏换成紧凑档——标题留着但压扁，行高和
@@ -817,18 +816,15 @@ const _sideNavTabCompactExtent = 46.0;
 const _sideNavTabCompactGap = 6.0;
 
 /// 高缩放矮横屏（300–350dp 高度，如 2.0× 带车机栏或小屏横屏）使用超紧凑档，
-/// 仍完整保留 Koyze 品牌标题、四个主入口、当前页动作胶囊与登录项，避免 300dp 高度下标题被隐藏。
+/// 仍完整保留 Koyze 品牌标题、四个主入口与当前页动作胶囊，避免 300dp 高度下标题被隐藏。
 const _sideNavTitleUltraCompactExtent = 44.0;
 const _sideNavTabUltraCompactExtent = 34.0;
 const _sideNavTabUltraCompactGap = 3.0;
 const double _sideNavUltraCompactBelow = 350;
 
-/// 低于这个高度就换紧凑档（手机横屏 393、1.5x 车机 444–460 均走紧凑主 tab，
-/// 为下方快捷曲库腾出空间；桌面 / 1.0x 车机 720 回到常规档）。
+/// 低于这个高度就换紧凑档（手机横屏 393、1.5x 车机 444–460 均走紧凑主 tab；
+/// 桌面 / 1.0x 车机 720 回到常规档）。
 const double _sideNavCompactBelow = 470;
-const double _sideNavQuickItemExtent = 36.0;
-const double _sideNavQuickLargeExtent = 40.0;
-const double _sideNavQuickCompactExtent = 32.0;
 
 /// Selected rail item: an accent wash, not an opaque card. A solid white pill
 /// on top of glass reads as a different material.
@@ -861,7 +857,6 @@ class RootSideNav extends ConsumerWidget {
     return ListenableBuilder(
       listenable: headers,
       builder: (context, _) {
-        final path = currentPath;
         return LayoutBuilder(
           builder: (context, constraints) {
             final ultraCompact =
@@ -893,89 +888,6 @@ class RootSideNav extends ConsumerWidget {
             final showTitle =
                 constraints.maxHeight >=
                 titleExtent + _sideNavRuleExtent + bodyExtent;
-            final baseUsed =
-                (showTitle ? titleExtent + _sideNavRuleExtent : 8.0) +
-                bodyExtent;
-            final extraHeight = constraints.maxHeight - baseUsed;
-            final largeRail = !compact && constraints.maxHeight >= 560;
-            final quickExtent = compact
-                ? _sideNavQuickCompactExtent
-                : (largeRail
-                      ? _sideNavQuickLargeExtent
-                      : _sideNavQuickItemExtent);
-            const quickGap = 4.0;
-            final quickEntries =
-                <({IconData icon, Color color, String label, String route})>[
-                  (
-                    icon: CupertinoIcons.search,
-                    color: AppColors.accentOf(context),
-                    label: s.searchAction,
-                    route: '/search',
-                  ),
-                  (
-                    icon: CupertinoIcons.heart_fill,
-                    color: const Color(0xFFFF453A),
-                    label: s.favorites,
-                    route: '/playlist/favorites',
-                  ),
-                  (
-                    icon: CupertinoIcons.clock,
-                    color: const Color(0xFF3E8BFF),
-                    label: s.recentPlays,
-                    route: '/playlist/recent',
-                  ),
-                  (
-                    icon: CupertinoIcons.folder_fill,
-                    color: const Color(0xFFAF6BFF),
-                    label: s.localMusic,
-                    route: '/playlist/local',
-                  ),
-                  (
-                    icon: CupertinoIcons.arrow_down_to_line,
-                    color: const Color(0xFF10B981),
-                    label: s.downloadsTitle,
-                    route: '/downloads',
-                  ),
-                  (
-                    icon: CupertinoIcons.chart_bar_fill,
-                    color: const Color(0xFFF59E0B),
-                    label: s.listeningStats,
-                    route: '/stats',
-                  ),
-                ];
-            // 精确计算 2×3 快捷宫格真实所需高度（间隔 10 + 分隔线 1 + 标题 28*textScale +
-            // 上内边距 4 + N 行×60 + (N-1)×8 + 12 冗余），杜绝 220–240dp 边界溢出。
-            const quickGridTileHeight = 60.0;
-            const quickGridRowGap = 8.0;
-            final quickGridRows = (quickEntries.length / 2).ceil();
-            final textScale = MediaQuery.textScalerOf(
-              context,
-            ).scale(1).clamp(1.0, 1.5);
-            final requiredQuickGridHeight =
-                10.0 +
-                _sideNavRuleExtent +
-                (12.0 + 18.0 * textScale) +
-                4.0 +
-                quickGridRows * quickGridTileHeight +
-                (quickGridRows - 1) * quickGridRowGap +
-                12.0;
-            final useQuickGrid =
-                largeRail &&
-                constraints.maxWidth >= 230 &&
-                extraHeight >= requiredQuickGridHeight;
-            final showQuickLabel =
-                useQuickGrid || extraHeight >= quickExtent * 2 + 46;
-            final quickChrome = showQuickLabel ? 38.0 : 20.0;
-            final visibleQuickCount = constraints.maxHeight < 420
-                ? 0
-                : (useQuickGrid
-                      ? quickEntries.length
-                      : (extraHeight >= quickExtent + 24
-                            ? ((extraHeight - quickChrome) /
-                                      (quickExtent + quickGap))
-                                  .floor()
-                                  .clamp(0, quickEntries.length)
-                            : 0));
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -984,7 +896,6 @@ class RootSideNav extends ConsumerWidget {
                     context,
                     compact: compact,
                     ultraCompact: ultraCompact,
-                    showHiResBadge: useQuickGrid,
                   ),
                   _rule(context),
                 ] else
@@ -1027,114 +938,6 @@ class RootSideNav extends ConsumerWidget {
                   s.settings,
                   extent: tabExtent,
                 ),
-                if (visibleQuickCount > 0) ...[
-                  const SizedBox(height: 10),
-                  _rule(context),
-                  if (showQuickLabel)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 8, 12, 4),
-                      child: Text(
-                        s.shortcuts,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.4,
-                          color: AppColors.mutedText(context),
-                        ),
-                      ),
-                    )
-                  else
-                    const SizedBox(height: 6),
-                  if (useQuickGrid)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
-                      child: Column(
-                        children: [
-                          for (
-                            var row = 0;
-                            row < quickEntries.length;
-                            row += 2
-                          ) ...[
-                            if (row > 0) const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _quickGridTile(
-                                    context,
-                                    icon: quickEntries[row].icon,
-                                    color: quickEntries[row].color,
-                                    label: quickEntries[row].label,
-                                    selected: _isPath(
-                                      path,
-                                      quickEntries[row].route,
-                                    ),
-                                    onTap: () {
-                                      final handler = onPushLocation;
-                                      if (handler != null) {
-                                        handler(quickEntries[row].route);
-                                      } else {
-                                        context.push(quickEntries[row].route);
-                                      }
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: row + 1 < quickEntries.length
-                                      ? _quickGridTile(
-                                          context,
-                                          icon: quickEntries[row + 1].icon,
-                                          color: quickEntries[row + 1].color,
-                                          label: quickEntries[row + 1].label,
-                                          selected: _isPath(
-                                            path,
-                                            quickEntries[row + 1].route,
-                                          ),
-                                          onTap: () {
-                                            final handler = onPushLocation;
-                                            if (handler != null) {
-                                              handler(
-                                                quickEntries[row + 1].route,
-                                              );
-                                            } else {
-                                              context.push(
-                                                quickEntries[row + 1].route,
-                                              );
-                                            }
-                                          },
-                                        )
-                                      : const SizedBox.shrink(),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    )
-                  else
-                    for (var i = 0; i < visibleQuickCount; i++) ...[
-                      if (i > 0) const SizedBox(height: quickGap),
-                      _shortcut(
-                        context,
-                        icon: quickEntries[i].icon,
-                        color: quickEntries[i].color,
-                        label: quickEntries[i].label,
-                        selected: _isPath(path, quickEntries[i].route),
-                        compact: compact,
-                        large: largeRail,
-                        onTap: () {
-                          final handler = onPushLocation;
-                          if (handler != null) {
-                            handler(quickEntries[i].route);
-                          } else {
-                            context.push(quickEntries[i].route);
-                          }
-                        },
-                      ),
-                    ],
-                ],
                 const Spacer(),
                 if (hasHeaderActions) ...[
                   _rule(context),
@@ -1267,72 +1070,6 @@ class RootSideNav extends ConsumerWidget {
     );
   }
 
-  Widget _quickGridTile(
-    BuildContext context, {
-    required IconData icon,
-    required Color color,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final isDark = AppColors.isDark(context);
-    final accent = AppColors.accentOf(context);
-    return SizedBox(
-      height: 60,
-      child: Pressable(
-        semanticLabel: label,
-        onTap: onTap,
-        scale: 0.97,
-        borderRadius: BorderRadius.circular(14),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: selected
-                ? _sideNavSelectedFill(context)
-                : (isDark
-                      ? CupertinoColors.white.withValues(alpha: 0.045)
-                      : CupertinoColors.black.withValues(alpha: 0.035)),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected
-                  ? accent.withValues(alpha: 0.35)
-                  : AppColors.hairline(context),
-              width: 0.8,
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  alignment: Alignment.center,
-                  child: KoyzeIcon(icon, size: 13.5, color: color),
-                ),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: selected ? accent : AppColors.onScaffold(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _rule(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1342,100 +1079,6 @@ class RootSideNav extends ConsumerWidget {
           borderRadius: BorderRadius.circular(1),
         ),
         child: const SizedBox(height: 1),
-      ),
-    );
-  }
-
-  Widget _shortcut(
-    BuildContext context, {
-    required IconData icon,
-    required Color color,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-    String? semanticLabel,
-    Widget? trailing,
-    bool compact = false,
-    bool large = false,
-  }) {
-    final accent = AppColors.accentOf(context);
-    final isDark = AppColors.isDark(context);
-    final muted = isDark ? const Color(0xC7FFFFFF) : const Color(0xC7000000);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _sideNavItemOuterPadding),
-      child: SizedBox(
-        height: compact
-            ? 32
-            : (large ? _sideNavQuickLargeExtent : _sideNavShortcutExtent),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: selected
-                ? _sideNavSelectedFill(context)
-                : const Color(0x00000000),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: _sideNavItemInnerPadding,
-              right: 2,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Pressable(
-                    semanticLabel: semanticLabel ?? label,
-                    onTap: onTap,
-                    scale: 0.98,
-                    borderRadius: BorderRadius.circular(10),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 24,
-                          child: Center(
-                            child: large
-                                ? Container(
-                                    width: 24,
-                                    height: 24,
-                                    decoration: BoxDecoration(
-                                      color: color.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: KoyzeIcon(
-                                      icon,
-                                      size: 14,
-                                      color: color,
-                                    ),
-                                  )
-                                : KoyzeIcon(
-                                    icon,
-                                    size: compact ? 15 : 16,
-                                    color: color,
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: selected ? accent : muted,
-                              fontSize: compact ? 13 : (large ? 14.5 : 14),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (trailing != null) trailing,
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -1533,10 +1176,6 @@ class RootSideNav extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  bool _isPath(String path, String location) {
-    return path == location || path.startsWith('$location/');
   }
 
   Widget _item(

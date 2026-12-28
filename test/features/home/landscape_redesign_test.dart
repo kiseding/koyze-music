@@ -387,12 +387,11 @@ void main() {
     container.dispose();
   });
 
-  testWidgets('横屏侧栏在充裕高度下填充快捷曲库入口不再留大片空白', (tester) async {
-    tester.view.physicalSize = const Size(1280, 480);
+  testWidgets('横屏侧栏不展示快捷功能，保持四个主导航清爽聚焦', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final tappedRoutes = <String>[];
     final container = ProviderContainer(
       overrides: [
         cloudSessionProvider.overrideWith(
@@ -408,16 +407,16 @@ void main() {
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: CupertinoPageScaffold(child: SizedBox(
+          home: CupertinoPageScaffold(
+            child: SizedBox(
               width: 260,
-              height: 456,
+              height: 680,
               child: RootSideNav(
                 selectedIndex: 0,
                 headers: RootHeaderController(),
                 onTap: (_) {},
                 currentPath: '/',
                 onOpenSync: () {},
-                onPushLocation: tappedRoutes.add,
               ),
             ),
           ),
@@ -426,11 +425,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('搜索'), findsOneWidget);
-    expect(find.text('收藏列表'), findsOneWidget);
-    await tester.tap(find.text('收藏列表'));
-    await tester.pump();
-    expect(tappedRoutes, ['/playlist/favorites']);
+    expect(find.text('首页'), findsOneWidget);
+    expect(find.text('榜单'), findsOneWidget);
+    expect(find.text('歌单'), findsOneWidget);
+    expect(find.text('设置'), findsOneWidget);
+    expect(find.text('快捷功能'), findsNothing);
+    expect(find.text('搜索'), findsNothing);
+    expect(find.text('收藏列表'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -1051,7 +1052,7 @@ void main() {
     container.dispose();
   });
 
-  testWidgets('1.0x 无顶栏时左侧栏距顶 34dp 且呈 2×3 宫格，右侧子页标题栏保持 60dp 不虚胖', (
+  testWidgets('1.0x 无顶栏时左侧栏保持清爽主导航，右侧子页标题栏保持 60dp 不虚胖', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1920, 720);
@@ -1092,11 +1093,11 @@ void main() {
       tester.getSize(find.byType(KoyzePageAppBar)).height,
       koyzeToolbarHeight,
     );
-    expect(find.text('HI-RES'), findsOneWidget);
-    final firstTile = tester.getTopLeft(find.text('搜索'));
-    final secondTile = tester.getTopLeft(find.text('收藏列表'));
-    expect((firstTile.dy - secondTile.dy).abs(), lessThanOrEqualTo(1.0));
-    expect(secondTile.dx, greaterThan(firstTile.dx + 40));
+    expect(find.text('Koyze'), findsOneWidget);
+    expect(find.text('首页'), findsOneWidget);
+    expect(find.text('快捷功能'), findsNothing);
+    expect(find.text('搜索'), findsNothing);
+    expect(find.text('收藏列表'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());

@@ -1472,14 +1472,14 @@ class LyricAlignNotifier extends _PersistedSettingNotifier<double> {
   }
 }
 
-/// 歌词的水平对齐：0 = 靠左，1 = 居中，2 = 靠右。
+/// 歌词的水平对齐：0 = 靠左，1 = 居中（默认），2 = 靠右。
 ///
 /// 与 [LyricAlignNotifier] 不是一回事：那个管「当前行停在视口什么高度」，
-/// 这个管「每一行文字贴在左边、中间还是右边」。默认靠左——歌词是拿来读的，
-/// 左对齐的行首稳定，长句换行时不会左右跳。
+/// 这个管「每一行文字贴在左边、中间还是右边」。默认居中以适配竖屏与横屏宽舞台，
+/// 用户仍可在歌词显示设置里自由切回靠左或靠右。
 class LyricTextAlignNotifier extends _PersistedSettingNotifier<int> {
   LyricTextAlignNotifier({StorageLoader? storage})
-    : super(0, storage: storage) {
+    : super(center, storage: storage) {
     startLoad();
   }
 

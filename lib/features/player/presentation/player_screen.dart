@@ -2422,7 +2422,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (studioLandscape) {
       var queueCount = 0;
       try {
-        queueCount = ref.read(playerServiceProvider).queue.length;
+        final service = ref.read(playerServiceProvider);
+        queueCount = service.currentLazyPlaylistSongCount > 0
+            ? service.currentLazyPlaylistSongCount
+            : service.queue.length;
       } catch (_) {
         queueCount = 0;
       }
@@ -5235,8 +5238,13 @@ class _StaggeredFade extends StatelessWidget {
   }
 }
 
-/// 平板/桌面横屏 Studio 右侧舞台的内嵌待播队列。
-class _StudioInlineQueue extends ConsumerWidget {
+/// 平板/桌面/横屏右侧舞台的内嵌待播队列。
+///
+/// 大歌单（如数百首收藏）采用按需分页的无感连续滚动：界面上不放翻页栏，
+/// 列表直接呈现完整 1–N 首，底层按 100 首/页懒加载并自动预取前后相邻页
+///（LRU 最多常驻 5 页），兼顾低内存占用与丝滑跨页滚动；滚离当前歌曲后
+/// 右下角自动浮现极简定位小圆键一键回到正在播放曲目。
+class _StudioInlineQueue extends ConsumerStatefulWidget {
   const _StudioInlineQueue({
     super.key,
     required this.playerService,
@@ -5247,22 +5255,552 @@ class _StudioInlineQueue extends ConsumerWidget {
   final MusicItem currentMusic;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    var queue = const <MediaItem>[];
-    var currentIndex = -1;
+  ConsumerState<_StudioInlineQueue> createState() => _StudioInlineQueueState();
+}
+
+class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
+  static const double _tileExtent = 52.0;
+  static const int _pageSize = PageRange.defaultPageSize;
+  static const int _maxCachedPages = 5;
+
+  final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<bool> _showLocateCurrent = ValueNotifier<bool>(false);
+  final Map<int, List<MusicItem>> _pageCache = <int, List<MusicItem>>{};
+  final List<int> _pageLru = <int>[];
+  final Set<int> _loadingPages = <int>{};
+
+  String? _trackedPlaylistId;
+  int _trackedTotalCount = 0;
+  int _activeCurrentIndex = -1;
+  int _columns = 1;
+  int _loadGeneration = 0;
+  bool _hasAutoCentered = false;
+
+  static int _columnsForWidth(double width) {
+    if (width >= 680) return 3;
+    if (width >= 440) return 2;
+    return 1;
+  }
+
+  int _lazyCurrentIndex() {
     try {
-      queue = playerService.queue;
-      currentIndex = playerService.currentIndex;
+      final lazyIndex =
+          widget.playerService.mediaItem?.extras?['_lazyPlaylistIndex'];
+      if (lazyIndex is int) return lazyIndex;
+      final idx = widget.playerService.currentIndex;
+      return idx >= 0 ? idx : 0;
     } catch (_) {
-      queue = const <MediaItem>[];
-      currentIndex = -1;
+      return 0;
     }
+  }
+
+  String? _readLazyPlaylistId() {
+    try {
+      return widget.playerService.currentLazyPlaylistId;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  int _readLazySongCount() {
+    try {
+      return widget.playerService.currentLazyPlaylistSongCount;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_updateLocateVisibility);
+    _trackedPlaylistId = _readLazyPlaylistId();
+    _trackedTotalCount = _readLazySongCount();
+    if (_trackedPlaylistId != null && _trackedTotalCount > 0) {
+      _warmAround(_trackedPlaylistId!, _lazyCurrentIndex(), _trackedTotalCount);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_updateLocateVisibility);
+    _scrollController.dispose();
+    _showLocateCurrent.dispose();
+    super.dispose();
+  }
+
+  void _syncPlaylistIfChanged(String? playlistId, int totalCount) {
+    if (_trackedPlaylistId == playlistId && _trackedTotalCount == totalCount) {
+      return;
+    }
+    final playlistChanged = _trackedPlaylistId != playlistId;
+    _trackedPlaylistId = playlistId;
+    _trackedTotalCount = totalCount;
+    if (playlistChanged) {
+      _loadGeneration++;
+      _pageCache.clear();
+      _pageLru.clear();
+      _loadingPages.clear();
+      _hasAutoCentered = false;
+      _showLocateCurrent.value = false;
+    }
+    if (playlistId != null && totalCount > 0) {
+      _warmAround(playlistId, _lazyCurrentIndex(), totalCount);
+    }
+  }
+
+  void _touchPage(int pageIndex) {
+    _pageLru.remove(pageIndex);
+    _pageLru.add(pageIndex);
+    while (_pageLru.length > _maxCachedPages) {
+      final evicted = _pageLru.removeAt(0);
+      _pageCache.remove(evicted);
+    }
+  }
+
+  void _warmAround(String playlistId, int itemIndex, int totalCount) {
+    if (totalCount <= 0) return;
+    final clamped = itemIndex.clamp(0, totalCount - 1);
+    final page = clamped ~/ _pageSize;
+    final pageCount = (totalCount + _pageSize - 1) ~/ _pageSize;
+    _ensurePageLoaded(playlistId, page, totalCount);
+    if (page > 0) _ensurePageLoaded(playlistId, page - 1, totalCount);
+    if (page + 1 < pageCount) {
+      _ensurePageLoaded(playlistId, page + 1, totalCount);
+    }
+  }
+
+  void _ensurePageLoaded(String playlistId, int pageIndex, int totalCount) {
+    if (pageIndex < 0 || pageIndex * _pageSize >= totalCount) return;
+    if (_pageCache.containsKey(pageIndex)) {
+      _touchPage(pageIndex);
+      return;
+    }
+    if (!_loadingPages.add(pageIndex)) return;
+    final generation = _loadGeneration;
+    Future<void>(() async {
+      try {
+        final page = await ref
+            .read(playlistServiceProvider)
+            .getSongsPage(
+              playlistId,
+              offset: pageIndex * _pageSize,
+              limit: _pageSize,
+            );
+        if (!mounted || generation != _loadGeneration) return;
+        setState(() {
+          _pageCache[pageIndex] = page.songs;
+          _touchPage(pageIndex);
+        });
+      } catch (_) {
+        // 忽略偶发读取失败，下次滚入时会自动重试。
+      } finally {
+        _loadingPages.remove(pageIndex);
+      }
+    });
+  }
+
+  double _targetOffsetFor(int index) {
+    final position = _scrollController.position;
+    final row = index ~/ _columns;
+    return (row * _tileExtent - (position.viewportDimension - _tileExtent) / 2)
+        .clamp(0.0, position.maxScrollExtent);
+  }
+
+  void _updateLocateVisibility() {
+    if (!_scrollController.hasClients || _activeCurrentIndex < 0) {
+      if (_showLocateCurrent.value) _showLocateCurrent.value = false;
+      return;
+    }
+    final position = _scrollController.position;
+    final row = _activeCurrentIndex ~/ _columns;
+    final itemTop = row * _tileExtent;
+    final itemBottom = itemTop + _tileExtent;
+    final viewTop = position.pixels;
+    final viewBottom = viewTop + position.viewportDimension;
+    final margin = position.viewportDimension * 0.35;
+    final offscreen =
+        itemBottom < viewTop - margin || itemTop > viewBottom + margin;
+    if (_showLocateCurrent.value != offscreen) {
+      _showLocateCurrent.value = offscreen;
+    }
+  }
+
+  void _autoCenterIfNeeded(int currentIndex) {
+    if (_hasAutoCentered || currentIndex < 0) return;
+    _hasAutoCentered = true;
+    void jumpToCurrent() {
+      if (!mounted || !_scrollController.hasClients) return;
+      _scrollController.jumpTo(_targetOffsetFor(currentIndex));
+      _updateLocateVisibility();
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!_scrollController.hasClients) {
+        _hasAutoCentered = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) => jumpToCurrent());
+        return;
+      }
+      jumpToCurrent();
+    });
+  }
+
+  void _scrollToCurrentAnimated() {
+    if (!_scrollController.hasClients || _activeCurrentIndex < 0) return;
+    HapticFeedback.selectionClick();
+    if (_trackedPlaylistId != null && _trackedTotalCount > 0) {
+      _warmAround(
+        _trackedPlaylistId!,
+        _activeCurrentIndex,
+        _trackedTotalCount,
+      );
+    }
+    _scrollController.animateTo(
+      _targetOffsetFor(_activeCurrentIndex),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _playLazyAt(
+    String playlistId,
+    int songCount,
+    int globalIndex,
+  ) async {
+    await widget.playerService.playPagedPlaylist(
+      songCount: songCount,
+      startIndex: globalIndex,
+      playlistId: playlistId,
+      manual: true,
+      loadPage: (offset, limit) async {
+        final page = await ref
+            .read(playlistServiceProvider)
+            .getSongsPage(playlistId, offset: offset, limit: limit);
+        return page.songs;
+      },
+    );
+  }
+
+  Widget _buildPlaceholderRow(BuildContext context, int displayNumber) {
+    final muted = AppColors.mutedText(context);
+    final bar = AppColors.onScaffold(
+      context,
+    ).withValues(alpha: AppColors.isDark(context) ? 0.08 : 0.07);
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 28,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$displayNumber',
+                  style: TextStyle(
+                    color: muted.withValues(alpha: 0.55),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: AppText.tabular,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 112,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    color: bar,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  width: 68,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: bar,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRow(
+    BuildContext context, {
+    required int displayNumber,
+    required String title,
+    required String subtitle,
+    required bool isCurrent,
+    required VoidCallback? onTap,
+  }) {
     final isDark = AppColors.isDark(context);
     final accent = AppColors.accentOf(context);
     final accentText = AppColors.accentTextOf(context);
     final on = AppColors.onScaffold(context);
     final muted = AppColors.mutedText(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: isCurrent
+            ? BoxDecoration(
+                color: accent.withValues(alpha: isDark ? 0.16 : 0.12),
+                borderRadius: BorderRadius.circular(12),
+              )
+            : null,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 28,
+              child: Center(
+                child: isCurrent
+                    ? KoyzeIcon(
+                        CupertinoIcons.waveform,
+                        size: 16,
+                        color: accentText,
+                      )
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '$displayNumber',
+                          style: TextStyle(
+                            color: muted,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppText.tabular,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isCurrent ? accentText : on,
+                      fontSize: 13.5,
+                      fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: muted, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
+  Widget _wrapWithLocateButton(BuildContext context, Widget list) {
+    final isDark = AppColors.isDark(context);
+    final accentText = AppColors.accentTextOf(context);
+    final surface = (isDark ? const Color(0xFF1E222A) : CupertinoColors.white)
+        .withValues(alpha: isDark ? 0.86 : 0.90);
+    return Stack(
+      children: [
+        Positioned.fill(child: list),
+        Positioned(
+          right: 8,
+          bottom: 10,
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _showLocateCurrent,
+            builder: (context, visible, child) {
+              return IgnorePointer(
+                ignoring: !visible,
+                child: AnimatedOpacity(
+                  opacity: visible ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                  child: AnimatedScale(
+                    scale: visible ? 1.0 : 0.86,
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    child: child,
+                  ),
+                ),
+              );
+            },
+            child: Pressable(
+              semanticLabel: S.of(context).en ? 'Locate playing' : '定位当前歌曲',
+              scale: 0.94,
+              borderRadius: BorderRadius.circular(999),
+              onTap: _scrollToCurrentAnimated,
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: surface,
+                  shape: BoxShape.circle,
+                  border: Border.fromBorderSide(
+                    AppGlass.hairline(context, emphasized: true),
+                  ),
+                  boxShadow: AppGlass.shadowFor(
+                    context,
+                    style: AppGlassStyle.chrome,
+                  ),
+                ),
+                child: Center(
+                  child: KoyzeIcon(
+                    CupertinoIcons.scope,
+                    size: 16,
+                    color: accentText,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResponsiveList({
+    required BuildContext context,
+    required int totalCount,
+    required int currentIndex,
+    required Widget Function(BuildContext context, int globalIndex) itemBuilder,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = _columnsForWidth(constraints.maxWidth);
+        if (_columns != columns) {
+          _columns = columns;
+          _hasAutoCentered = false;
+        }
+        _activeCurrentIndex = currentIndex;
+        _autoCenterIfNeeded(currentIndex);
+        final rowCount = (totalCount + columns - 1) ~/ columns;
+        final list = ListView.builder(
+          controller: _scrollController,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          itemExtent: _tileExtent,
+          itemCount: rowCount,
+          itemBuilder: (context, rowIndex) {
+            if (columns == 1) {
+              return itemBuilder(context, rowIndex);
+            }
+            final start = rowIndex * columns;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var c = 0; c < columns; c++) ...[
+                  if (c > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: start + c < totalCount
+                        ? itemBuilder(context, start + c)
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            );
+          },
+        );
+        return _wrapWithLocateButton(context, list);
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(currentMediaItemProvider);
+    final muted = AppColors.mutedText(context);
+    final lazyPlaylistId = _readLazyPlaylistId();
+
+    var queue = const <MediaItem>[];
+    var currentIndex = -1;
+    try {
+      queue = widget.playerService.queue;
+      currentIndex = widget.playerService.currentIndex;
+    } catch (_) {
+      queue = const <MediaItem>[];
+      currentIndex = -1;
+    }
+
+    if (lazyPlaylistId != null) {
+      final lazySongCount = _readLazySongCount();
+      final totalCount = lazySongCount > 0 ? lazySongCount : queue.length;
+      _syncPlaylistIfChanged(lazyPlaylistId, totalCount);
+      if (totalCount <= 0) {
+        return Center(
+          child: Text(
+            S.of(context).queueEmpty,
+            style: TextStyle(color: muted, fontSize: 14),
+          ),
+        );
+      }
+
+      final lazyCurrent = _lazyCurrentIndex().clamp(0, totalCount - 1);
+      return _buildResponsiveList(
+        context: context,
+        totalCount: totalCount,
+        currentIndex: lazyCurrent,
+        itemBuilder: (context, globalIndex) {
+          final pageIndex = globalIndex ~/ _pageSize;
+          final offsetInPage = globalIndex % _pageSize;
+          final cachedPage = _pageCache[pageIndex];
+          if (cachedPage == null) {
+            _ensurePageLoaded(lazyPlaylistId, pageIndex, totalCount);
+            return _buildPlaceholderRow(context, globalIndex + 1);
+          }
+          // 临近页首/页尾时静默预取相邻页，跨页滚动零卡顿。
+          if (offsetInPage < 24 && pageIndex > 0) {
+            _ensurePageLoaded(lazyPlaylistId, pageIndex - 1, totalCount);
+          } else if (offsetInPage > _pageSize - 24 &&
+              (pageIndex + 1) * _pageSize < totalCount) {
+            _ensurePageLoaded(lazyPlaylistId, pageIndex + 1, totalCount);
+          }
+          if (offsetInPage >= cachedPage.length) {
+            return _buildPlaceholderRow(context, globalIndex + 1);
+          }
+          final song = cachedPage[offsetInPage];
+          final isCurrent = globalIndex == lazyCurrent;
+          return _buildRow(
+            context,
+            displayNumber: globalIndex + 1,
+            title: song.name,
+            subtitle: song.singer,
+            isCurrent: isCurrent,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              _playLazyAt(lazyPlaylistId, totalCount, globalIndex);
+            },
+          );
+        },
+      );
+    }
+
+    _syncPlaylistIfChanged(null, queue.length);
     if (queue.isEmpty) {
       return Center(
         child: Text(
@@ -5272,98 +5810,27 @@ class _StudioInlineQueue extends ConsumerWidget {
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      itemExtent: 52,
-      itemCount: queue.length,
+    return _buildResponsiveList(
+      context: context,
+      totalCount: queue.length,
+      currentIndex: currentIndex,
       itemBuilder: (context, index) {
         final mediaItem = queue[index];
         final isCurrent = index == currentIndex;
-        final song = MusicItem(
-          id: mediaItem.id,
-          name: mediaItem.title,
-          singer: mediaItem.artist ?? '',
-          album: mediaItem.album ?? '',
-          artwork: mediaItem.artUri?.toString(),
-          duration: mediaItem.duration ?? Duration.zero,
-          source: mediaItem.extras?['source']?.toString() ?? '',
-          platform: mediaItem.extras?['platform']?.toString() ?? '',
-        );
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        return _buildRow(
+          context,
+          displayNumber: index + 1,
+          title: mediaItem.title,
+          subtitle: mediaItem.artist ?? '',
+          isCurrent: isCurrent,
           onTap: () {
             HapticFeedback.selectionClick();
-            playerService.setQueue(
+            widget.playerService.setQueue(
               queue.map((e) => MusicItem.fromJson(e.extras ?? {})).toList(),
               startIndex: index,
               manualPlayName: mediaItem.title,
             );
           },
-          child: Container(
-            margin: const EdgeInsets.symmetric(vertical: 2),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: isCurrent
-                ? BoxDecoration(
-                    color: accent.withValues(alpha: isDark ? 0.16 : 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  )
-                : null,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 24,
-                  child: Center(
-                    child: isCurrent
-                        ? KoyzeIcon(
-                            CupertinoIcons.waveform,
-                            size: 16,
-                            color: accentText,
-                          )
-                        : FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '${index + 1}',
-                              style: TextStyle(
-                                color: muted,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                fontFeatures: AppText.tabular,
-                              ),
-                            ),
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        song.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isCurrent ? accentText : on,
-                          fontSize: 13.5,
-                          fontWeight: isCurrent
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        song.singer,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: muted, fontSize: 11.5),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
         );
       },
     );

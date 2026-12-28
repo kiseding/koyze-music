@@ -236,10 +236,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               final bottomInset = widget.standalone
                   ? MediaQuery.paddingOf(bodyContext).bottom
                   : RootShellLayout.obscuredBottomOf(context);
+              final listExtraTop = _searching
+                  ? SettingsSearchLayer.barHeight
+                  : 0.0;
               return Stack(
                 children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
+                  AnimatedPadding(
+                    duration: motionDuration(
+                      context,
+                      _searching
+                          ? const Duration(milliseconds: 300)
+                          : const Duration(milliseconds: 240),
+                    ),
+                    curve: _searching
+                        ? Curves.easeOutCubic
+                        : Curves.easeInCubic,
+                    padding: EdgeInsets.only(top: listExtraTop),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
                       if (constraints.maxWidth >= 660) {
                         // 宽屏对称多栏：按行权重均衡分配，8:3 超宽车机屏解锁三列、
                         // 常规平板/桌面保持双列，消除底部悬殊留白并将列间距统一为 16pt。
@@ -317,7 +331,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ),
                           ),
                       ];
-                      return ShellContentFrame(
+                        return ShellContentFrame(
                         // 这里**不要**再给整个 ListView 套 RepaintBoundary：那是把整页
                         // 内容包成一个整屏高的超大图层，滚动时必然撑爆栅格缓存，等于
                         // 每帧全页重画。分层交给下面的卡片（一卡一层）。
@@ -333,20 +347,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       );
                     },
                   ),
+                  ),
                   Positioned.fill(
                     child: IgnorePointer(
                       ignoring: !_searching,
                       child: AnimatedSwitcher(
                         duration: motionDuration(
                           context,
-                          const Duration(milliseconds: 380),
+                          const Duration(milliseconds: 300),
                         ),
                         reverseDuration: motionDuration(
                           context,
-                          const Duration(milliseconds: 280),
+                          const Duration(milliseconds: 240),
                         ),
-                        switchInCurve: MotionCurve.iosSpring,
-                        switchOutCurve: Curves.easeOutCubic,
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
                         layoutBuilder: (currentChild, previousChildren) =>
                             Stack(
                               fit: StackFit.expand,
@@ -356,23 +371,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ],
                             ),
                         transitionBuilder: (child, animation) {
-                          final slide = Tween<Offset>(
-                            begin: const Offset(0, 0.045),
-                            end: Offset.zero,
-                          ).animate(animation);
-                          final scale = Tween<double>(
-                            begin: 0.975,
-                            end: 1.0,
-                          ).animate(animation);
-                          return FadeTransition(
-                            opacity: animation,
-                            child: SlideTransition(
-                              position: slide,
-                              child: ScaleTransition(
-                                scale: scale,
-                                child: child,
-                              ),
-                            ),
+                          if (child.key ==
+                              const ValueKey('settings-search-closed')) {
+                            return child;
+                          }
+                          return SettingsSearchSlideScope(
+                            animation: animation,
+                            child: child,
                           );
                         },
                         child: _searching
@@ -382,6 +387,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 topInset: topInset,
                                 bottomInset: bottomInset,
                                 keyboardVisible: keyboardVisible,
+                                showResultsWhenEmpty: false,
                                 onClose: () =>
                                     setState(() => _searching = false),
                                 onActivate: _activateFromSearch,

@@ -43,6 +43,7 @@ class _LyricViewState extends ConsumerState<LyricView>
   final ScrollController _scrollController = ScrollController();
   int _lastScrolledIndex = -1;
   int _wheelFocusedIndex = -1;
+  double _lastStageWidth = 0.0;
   String _lyricsIdentity = '';
   bool _isUserScrolling = false;
   bool _programmaticScroll = false;
@@ -69,19 +70,28 @@ class _LyricViewState extends ConsumerState<LyricView>
   double get _verticalPadding =>
       widget.isFullScreen ? (_shortFullScreen ? 68.0 : 150.0) : 80.0;
 
+  double _stageScaleForWidth(double width) {
+    if (!widget.isFullScreen || !width.isFinite) return 1.0;
+    if (width >= 600) return 1.24;
+    if (width >= 440) return 1.14;
+    return 1.0;
+  }
+
   /// 行高随内容与字号变化。
   ///
   /// `ListView.builder` 用了 [itemExtent]，滚动定位才能靠 `index * extent` 直接
   /// 算出来（未构建的行拿不到 `RenderObject`）。代价是每行高度必须一致：多出
   /// 音译/翻译一行以及当前行两行折行时要把整个行高一起抬高，避免被裁掉。
-  double _itemExtent(Lyrics lyrics, double scale) {
+  double _itemExtent(Lyrics lyrics, double scale, {double? stageWidth}) {
     final hasTranslation = lyrics.lines.any(
       (line) => line.translation != null && line.translation!.isNotEmpty,
     );
     final textScale = mounted
         ? MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0)
         : 1.0;
-    return (_baseItemExtent * scale + (hasTranslation ? 18.0 * scale : 0.0)) *
+    final stageScale = _stageScaleForWidth(stageWidth ?? _lastStageWidth);
+    return (_baseItemExtent * scale * stageScale +
+            (hasTranslation ? 18.0 * scale * stageScale : 0.0)) *
         textScale;
   }
 
@@ -314,7 +324,6 @@ class _LyricViewState extends ConsumerState<LyricView>
     // 自定义字体的字体族是异步注册的：没注册好之前 family 为 null，退回主题
     // 字体，注册完成后这个 provider 一变，整段歌词就换成新字体。
     final lyricFamily = ref.watch(lyricFontProvider).family;
-    final itemExtent = _itemExtent(lyrics, scale);
     final upcomingColor = AppColors.isDark(context) ? AppColors.white : primary;
     final restInactiveColor = widget.isFullScreen
         ? primary.withValues(alpha: 0.35)
@@ -342,16 +351,38 @@ class _LyricViewState extends ConsumerState<LyricView>
     // 每一句都能完整滚进滚轮选中条正中。
     final lyricStack = LayoutBuilder(
       builder: (context, constraints) {
+        final rawWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 0.0;
+        _lastStageWidth = rawWidth;
+        final stageScale = _stageScaleForWidth(rawWidth);
+        final wideStage = widget.isFullScreen && rawWidth >= 440;
+        final itemExtent = _itemExtent(lyrics, scale, stageWidth: rawWidth);
         final viewport = constraints.maxHeight.isFinite &&
                 constraints.maxHeight > 0
             ? constraints.maxHeight
             : 0.0;
+        // 横屏全屏矮视口下将锚点严格居中（0.5），与左侧封面、中栏播放键保持同一水平中线；
+        // 并按 (viewport - itemExtent) * align 计算留白，使当前行几何中心精确落在锚点上。
+        final effectiveAlign =
+            (widget.isFullScreen && viewport > 0 && viewport < 420)
+            ? 0.5
+            : align;
         final topPad = viewport > 0
-            ? (viewport * align).clamp(0.0, viewport)
+            ? ((viewport - itemExtent) * effectiveAlign).clamp(0.0, viewport)
             : _verticalPadding;
         final bottomPad = viewport > 0
             ? math.max(0.0, viewport - topPad - itemExtent)
             : _verticalPadding;
+
+        final lineHorizontalPadding =
+            constraints.maxWidth.isFinite && constraints.maxWidth < 280
+            ? 14.0
+            : 24.0;
+        final bandHorizontalInset =
+            constraints.maxWidth.isFinite && constraints.maxWidth < 280
+            ? 4.0
+            : 12.0;
 
         final lyricList = NotificationListener<ScrollNotification>(
           onNotification: _handleScrollNotification,
@@ -413,7 +444,7 @@ class _LyricViewState extends ConsumerState<LyricView>
                   final baseFontSize = isCurrent
                       ? (widget.isFullScreen ? 20.0 : 16.0)
                       : (widget.isFullScreen ? 16.0 : 14.0);
-                  final fontSize = baseFontSize * scale;
+                  final fontSize = baseFontSize * scale * stageScale;
                   final weight =
                       isCurrent ? FontWeight.bold : FontWeight.normal;
 
@@ -427,11 +458,6 @@ class _LyricViewState extends ConsumerState<LyricView>
 
                   // 原文与译文合并进单个 RepaintBoundary + 单次 lyricBlurred，
                   // 将每行离屏模糊层减半，并让非当前行免受逐字 KTV 刷新牵连。
-                  final lineHorizontalPadding =
-                      constraints.maxWidth.isFinite &&
-                          constraints.maxWidth < 280
-                      ? 10.0
-                      : 24.0;
                   final lineContent = Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: lineHorizontalPadding,
@@ -467,7 +493,9 @@ class _LyricViewState extends ConsumerState<LyricView>
                                       lineIndex: index,
                                       lyrics: lyrics,
                                       activeColor: accent,
-                                      dimColor: primary,
+                                      dimColor: AppColors.isDark(context)
+                                          ? primary
+                                          : primary.withValues(alpha: 0.72),
                                       textAlign: textAlign,
                                     )
                                   : Text(
@@ -478,7 +506,8 @@ class _LyricViewState extends ConsumerState<LyricView>
                                           : null,
                                       textAlign: lyricTextAlignOf(textAlign),
                                       maxLines:
-                                          isCurrent && widget.isFullScreen
+                                          (isCurrent && widget.isFullScreen) ||
+                                              wideStage
                                           ? 2
                                           : 1,
                                       overflow: TextOverflow.ellipsis,
@@ -493,7 +522,10 @@ class _LyricViewState extends ConsumerState<LyricView>
                                 style: baseStyle.copyWith(
                                   color: transColor,
                                   fontFamily: lyricFamily,
-                                  fontSize: (isCurrent ? 13.0 : 11.0) * scale,
+                                  fontSize:
+                                      (isCurrent ? 13.0 : 11.0) *
+                                      scale *
+                                      stageScale,
                                   height: 1.15,
                                 ),
                                 child: Text(
@@ -554,10 +586,18 @@ class _LyricViewState extends ConsumerState<LyricView>
                               1.0,
                             ),
                           );
+                        final transformAlignment =
+                            switch (lyricTextAlignOf(textAlign)) {
+                              TextAlign.left ||
+                              TextAlign.start => Alignment.centerLeft,
+                              TextAlign.right ||
+                              TextAlign.end => Alignment.centerRight,
+                              _ => Alignment.center,
+                            };
                         return Opacity(
                           opacity: wheelOpacity,
                           child: Transform(
-                            alignment: Alignment.center,
+                            alignment: transformAlignment,
                             transform: matrix,
                             child: child,
                           ),
@@ -584,10 +624,11 @@ class _LyricViewState extends ConsumerState<LyricView>
           ),
         );
 
-        final bandHeight = itemExtent.clamp(44.0, 68.0);
+        final bandHeight = itemExtent.clamp(44.0, 82.0);
         final bandTop = topPad + (itemExtent - bandHeight) * 0.5;
         final isDark = AppColors.isDark(context);
 
+        final resolvedTextAlign = lyricTextAlignOf(textAlign);
         final wheelSelectionBand = AnimatedBuilder(
           animation: _focusBlurController,
           builder: (context, _) {
@@ -595,11 +636,19 @@ class _LyricViewState extends ConsumerState<LyricView>
             if (wheel <= 0.001 || viewport <= 0) {
               return const SizedBox.shrink();
             }
+            final showSideBar =
+                resolvedTextAlign == TextAlign.left ||
+                resolvedTextAlign == TextAlign.start ||
+                resolvedTextAlign == TextAlign.right ||
+                resolvedTextAlign == TextAlign.end;
+            final barOnRight =
+                resolvedTextAlign == TextAlign.right ||
+                resolvedTextAlign == TextAlign.end;
             return Stack(
               children: [
                 Positioned(
-                  left: 14,
-                  right: 14,
+                  left: bandHorizontalInset,
+                  right: bandHorizontalInset,
                   top: bandTop,
                   height: bandHeight,
                   child: IgnorePointer(
@@ -609,14 +658,27 @@ class _LyricViewState extends ConsumerState<LyricView>
                         key: const ValueKey('lyric-wheel-selection-band'),
                         decoration: BoxDecoration(
                           color: (isDark ? AppColors.white : AppColors.black)
-                              .withValues(alpha: isDark ? 0.11 : 0.06),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: (isDark ? AppColors.white : AppColors.black)
-                                .withValues(alpha: isDark ? 0.16 : 0.08),
-                            width: 0.5,
-                          ),
+                              .withValues(alpha: isDark ? 0.065 : 0.045),
+                          borderRadius: BorderRadius.circular(12),
                         ),
+                        child: showSideBar
+                            ? Align(
+                                alignment: barOnRight
+                                    ? Alignment.centerRight
+                                    : Alignment.centerLeft,
+                                child: Container(
+                                  margin: barOnRight
+                                      ? const EdgeInsets.only(right: 4)
+                                      : const EdgeInsets.only(left: 4),
+                                  width: 3,
+                                  height: 18,
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(alpha: 0.85),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                              )
+                            : null,
                       ),
                     ),
                   ),
@@ -641,50 +703,86 @@ class _LyricViewState extends ConsumerState<LyricView>
               return const SizedBox.shrink();
             }
             final targetLine = lyrics.lines[focusedIndex];
+            final pillBg =
+                (isDark ? const Color(0xFF1C2028) : AppColors.white)
+                    .withValues(alpha: isDark ? 0.86 : 0.90);
+            final pillBorder = (isDark ? AppColors.white : AppColors.black)
+                .withValues(alpha: isDark ? 0.14 : 0.10);
+            final pillAlignment = switch (lyricTextAlignOf(textAlign)) {
+              TextAlign.left || TextAlign.start => Alignment.bottomLeft,
+              TextAlign.right || TextAlign.end => Alignment.bottomRight,
+              _ => Alignment.bottomCenter,
+            };
             return Stack(
               children: [
                 Positioned(
-                  right: 20,
-                  top: bandTop + (bandHeight - 28) * 0.5,
-                  height: 28,
-                  child: IgnorePointer(
-                    ignoring: wheel < 0.5,
-                    child: Opacity(
-                      opacity: wheel,
-                      child: CupertinoButton(
-                        key: const ValueKey('lyric-wheel-seek-chip'),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: const Size(0, 28),
-                        color: (isDark ? AppColors.white : AppColors.black)
-                            .withValues(alpha: isDark ? 0.16 : 0.09),
-                        borderRadius: BorderRadius.circular(999),
-                        onPressed: () {
-                          _resumeFollowTimer?.cancel();
-                          _wheelFocusedIndex = -1;
-                          _setUserScrolling(false);
-                          ref.read(seekProvider)(targetLine.time);
-                        },
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            KoyzeIcon(
-                              CupertinoIcons.play_fill,
-                              size: 10,
-                              color: accent,
+                  left: bandHorizontalInset,
+                  right: bandHorizontalInset,
+                  bottom: 8,
+                  child: Align(
+                    alignment: pillAlignment,
+                    child: IgnorePointer(
+                      ignoring: wheel < 0.5,
+                      child: Opacity(
+                        opacity: wheel,
+                        child: Transform.scale(
+                          scale: 0.92 + 0.08 * wheel,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: pillBg,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: pillBorder,
+                                width: 0.7,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.black.withValues(
+                                    alpha: isDark ? 0.28 : 0.08,
+                                  ),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              _formatLyricTime(targetLine.time),
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: primary,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
+                            child: CupertinoButton(
+                              key: const ValueKey('lyric-wheel-seek-chip'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 5,
+                              ),
+                              minimumSize: const Size(0, 30),
+                              borderRadius: BorderRadius.circular(999),
+                              onPressed: () {
+                                _resumeFollowTimer?.cancel();
+                                _wheelFocusedIndex = -1;
+                                _setUserScrolling(false);
+                                ref.read(seekProvider)(targetLine.time);
+                              },
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  KoyzeIcon(
+                                    CupertinoIcons.play_fill,
+                                    size: 10,
+                                    color: accent,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    _formatLyricTime(targetLine.time),
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: primary,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -700,7 +798,7 @@ class _LyricViewState extends ConsumerState<LyricView>
         // 之前是「有间奏才包一层 Stack」：进到长间奏那一行时树结构从 ListView
         // 变成 Stack(ListView)，ListView 会被整个摘下来重建，滚动位置有一帧是
         // 0，看起来就是歌词闪一下再滚回去——而且刚好发生在换行的瞬间。
-        return Stack(
+        final stageStack = Stack(
           children: [
             Positioned.fill(child: wheelSelectionBand),
             Positioned.fill(child: lyricList),
@@ -746,6 +844,16 @@ class _LyricViewState extends ConsumerState<LyricView>
               ),
           ],
         );
+        // 宽屏舞台保持舒适单行阅读版心（上限 540dp 并居中留白），避免歌词拉得过长难以扫视。
+        if (widget.isFullScreen && rawWidth > 540) {
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 540),
+              child: stageStack,
+            ),
+          );
+        }
+        return stageStack;
       },
     );
     final body = LyricEntrance(

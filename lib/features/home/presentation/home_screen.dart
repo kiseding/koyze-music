@@ -623,8 +623,12 @@ class _QuickEntryCard extends ConsumerWidget {
     // 让 2×4 快捷网格一眼可辨，不再整排同色难以定位。
     final color = entry.color;
     final isPageEntry = entry.action == null && entry.route.isNotEmpty;
+    final height = tileHeight ?? (dense ? 46.0 : 56.0);
+    final borderRadius = BorderRadius.circular(
+      (!dense && height >= 120) ? 20.0 : (compactTile ? 15.0 : 18.0),
+    );
     return Pressable(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: borderRadius,
       captureExpandRect: isPageEntry,
       onTap: () {
         switch (entry.action) {
@@ -653,7 +657,13 @@ class _QuickEntryCard extends ConsumerWidget {
             }
         }
       },
-      child: _buildCardBody(context, ref, color),
+      child: _buildCardBody(
+        context,
+        ref,
+        color,
+        height: height,
+        borderRadius: borderRadius,
+      ),
     );
   }
 
@@ -663,7 +673,13 @@ class _QuickEntryCard extends ConsumerWidget {
     return ref.watch(downloadCountProvider);
   }
 
-  Widget _buildCardBody(BuildContext context, WidgetRef ref, Color color) {
+  Widget _buildCardBody(
+    BuildContext context,
+    WidgetRef ref,
+    Color color, {
+    required double height,
+    required BorderRadius borderRadius,
+  }) {
     // The whole tile is tappable, so the trailing arrow only stole width from
     // the label — at 2 columns it was the reason "Local music" clipped.
     //
@@ -678,7 +694,6 @@ class _QuickEntryCard extends ConsumerWidget {
     // 没有留白，八张摞起来是一堵方格墙。56/36 让上下各留 10（原来 8），
     // 卡间也从 10 拉到 12——要的呼吸感是「留白变多」，不是「整块变小」，
     // 所以卡压 6、图标压 10，留白反而涨了。
-    final height = tileHeight ?? (dense ? 46.0 : 56.0);
     // 1.0x 1920×720 等高宽屏下快捷卡可自然撑高至 120–244pt：切为座舱竖排布局
     // （左上大图标徽章 + 左下大号标题与实时状态），让快捷卡底缘与左侧主卡精确齐平。
     if (!dense && height >= 120) {
@@ -686,7 +701,7 @@ class _QuickEntryCard extends ConsumerWidget {
       return SizedBox(
         height: height,
         child: OrigoChromeSurface(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: borderRadius,
           padding: const EdgeInsets.all(18),
           backdrop: false,
           solidBehind: true,
@@ -754,7 +769,7 @@ class _QuickEntryCard extends ConsumerWidget {
     return SizedBox(
       height: height,
       child: OrigoChromeSurface(
-        borderRadius: BorderRadius.circular(compactTile ? 15 : 18),
+        borderRadius: borderRadius,
         padding: compactTile
             ? EdgeInsets.symmetric(horizontal: 7, vertical: inset)
             : EdgeInsets.all(inset),

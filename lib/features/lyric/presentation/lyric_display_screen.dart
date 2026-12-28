@@ -214,7 +214,7 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
                   ref.read(lyricAlignProvider.notifier).setAlign(0.38);
                   ref
                       .read(lyricTextAlignProvider.notifier)
-                      .setAlign(LyricTextAlignNotifier.left);
+                      .setAlign(LyricTextAlignNotifier.center);
                   ref
                       .read(lyricBlurProvider.notifier)
                       .setBlur(LyricBlurNotifier.defaultBlur);

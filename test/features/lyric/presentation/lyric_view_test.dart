@@ -176,19 +176,27 @@ void main() {
     expect(find.byKey(const ValueKey('lyric-wheel-selection-band')), findsNothing);
     expect(find.byKey(const ValueKey('lyric-wheel-seek-chip')), findsNothing);
 
-    // 手动拖动一段非整行高度的距离（355px，行高 64px），松手后应通过
-    // _LyricWheelSnapPhysics 自动吸附到最近的整行偏移（64 * k）。
+    // 手动拖动一段非整行高度的距离，松手后应通过
+    // _LyricWheelSnapPhysics 自动吸附到最近的整行偏移（itemExtent * k）。
+    final listView = tester.widget<ListView>(find.byType(ListView));
+    final extent = listView.itemExtent!;
+    // 800dp 宽屏下歌词阅读版心应控制在 540dp 内且字号行高阶梯放大。
+    expect(tester.getSize(find.byType(ListView)).width, closeTo(540.0, 0.5));
+    expect(extent, greaterThan(64.0));
+
     await tester.drag(find.byType(ListView), const Offset(0, -355));
     await tester.pumpAndSettle();
 
     final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
     final offset = scrollable.position.pixels;
-    final remainder = offset % 64.0;
-    final distanceToGrid = remainder < 32.0 ? remainder : 64.0 - remainder;
+    final remainder = offset % extent;
+    final distanceToGrid = remainder < extent / 2
+        ? remainder
+        : extent - remainder;
     expect(
       distanceToGrid,
       lessThan(0.5),
-      reason: '松手后必须自动磁吸到最近整行歌词，实际 offset=$offset',
+      reason: '松手后必须自动磁吸到最近整行歌词，实际 offset=$offset extent=$extent',
     );
 
     expect(

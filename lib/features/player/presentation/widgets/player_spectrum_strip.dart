@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/audio/audio_handler.dart';
 import '../../../../core/audio/audio_spectrum.dart';
+import '../../../../core/performance/low_memory.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/player_spectrum_settings.dart';
 import 'player_spectrum_painter.dart';
@@ -134,7 +135,9 @@ class _PlayerSpectrumStripState extends ConsumerState<PlayerSpectrumStrip>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    _reduceMotion =
+        (MediaQuery.maybeOf(context)?.disableAnimations ?? false) ||
+        LowMemory.active;
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
     if (!_canRunSpectrum) {
       _pauseStream();
@@ -470,17 +473,20 @@ class _PlayerSpectrumStripState extends ConsumerState<PlayerSpectrumStrip>
     final track = AppColors.cardBorder(context);
 
     if (_reduceMotion) {
-      // 减弱动效：保留位置与语义，但不逐帧重绘。
-      return Padding(
-        padding: EdgeInsets.symmetric(horizontal: widget.horizontalInset),
-        child: SizedBox(
-          height: widget.height,
-          child: Center(
-            child: Container(
-              height: 2,
-              decoration: BoxDecoration(
-                color: track,
-                borderRadius: BorderRadius.circular(1),
+      // 关闭特效 / 减弱动效：绘制确定性的静态对称声波，零逐帧重绘与 FFT 开销，
+      // 替代此前生硬的灰线/虚线。
+      final seed = _track?.$2?.hashCode ?? 17;
+      return RepaintBoundary(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: widget.horizontalInset),
+          child: SizedBox(
+            height: widget.height,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: StaticWaveformPainter(
+                accent: accent,
+                trackColor: track,
+                seed: seed,
               ),
             ),
           ),

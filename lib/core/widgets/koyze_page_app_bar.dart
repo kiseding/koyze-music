@@ -223,48 +223,62 @@ class KoyzePageAppBar extends StatelessWidget
       );
       final Widget floatingBar = SizedBox(
         height: totalHeight,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: topPadding + floatingBarTopGap + 28,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        scaffoldBg.withValues(alpha: 0.94),
-                        scaffoldBg.withValues(alpha: 0.0),
-                      ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final maxW = constraints.maxWidth;
+            final fullBarWidth = (maxW - floatingBarOuterH * 2).clamp(
+              0.0,
+              maxW,
+            );
+            // 横屏悬浮标题栏对称收起 2/5（保留 3/5 居中宽度），窄缩放窗保底 280dp。
+            final minWidth = fullBarWidth < 280.0 ? fullBarWidth : 280.0;
+            final barWidth = (fullBarWidth * 0.6).clamp(minWidth, fullBarWidth);
+            final sideInset = (maxW - barWidth) / 2;
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: topPadding + floatingBarTopGap + 28,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            scaffoldBg.withValues(alpha: 0.94),
+                            scaffoldBg.withValues(alpha: 0.0),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                floatingBarOuterH,
-                topPadding + floatingBarTopGap,
-                floatingBarOuterH,
-                floatingBarBottomGap,
-              ),
-              child: floatingPill,
-            ),
-            if (floatingLeading != null)
-              PositionedDirectional(
-                start: floatingBarOuterH + floatingBarInnerH,
-                top:
-                    topPadding +
-                    floatingBarTopGap +
-                    (floatingRowHeight - (floatingLeading.height ?? 36)) / 2,
-                child: floatingLeading,
-              ),
-          ],
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    sideInset,
+                    topPadding + floatingBarTopGap,
+                    sideInset,
+                    floatingBarBottomGap,
+                  ),
+                  child: floatingPill,
+                ),
+                if (floatingLeading != null)
+                  PositionedDirectional(
+                    start: sideInset + floatingBarInnerH,
+                    top:
+                        topPadding +
+                        floatingBarTopGap +
+                        (floatingRowHeight - (floatingLeading.height ?? 36)) /
+                            2,
+                    child: floatingLeading,
+                  ),
+              ],
+            );
+          },
         ),
       );
       return floatingBar;

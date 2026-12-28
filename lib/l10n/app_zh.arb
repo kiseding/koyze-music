@@ -946,7 +946,7 @@
   "carModeStatusDisconnected": "未连接车机",
   "carModeStatusUnsupported": "此设备不支持 Car Kit",
   "settingsSearch": "搜索设置",
-  "settingsSearchHint": "搜索设置项，试试「音质」「深色模式」",
+  "settingsSearchHint": "搜索设置项",
   "settingsSearchEmpty": "没有匹配的设置项",
   "aiSectionTitle": "AI",
   "aiSchedulesTitle": "AI 定时任务",

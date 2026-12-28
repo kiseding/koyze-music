@@ -172,7 +172,7 @@ void main() {
     expect(source, contains('semanticLabel: S.of(context).shortcutSettings'));
     expect(strings, contains('设置首页大卡片'));
     expect(strings, contains('快捷功能设置'));
-    expect(source, contains('ReorderableListView.builder'));
+    expect(source, contains('ReorderableList'));
     expect(quick, contains('home_quick_features_v1'));
     expect(source, isNot(contains('CupertinoIcons.moon')));
     expect(quick, contains("id: 'subsonic'"));
@@ -440,12 +440,10 @@ void main() {
     );
     expect(
       card,
-      contains(
-        'final iconExtent = (height * 0.66).clamp(30.0, 46.0).toDouble();',
-      ),
+      contains('(height * 0.66).clamp(30.0, 46.0).toDouble()'),
     );
     expect(card, contains('final inset = (height - iconExtent) / 2;'));
-    expect(card, contains('padding: EdgeInsets.all(inset)'));
+    expect(card, contains('EdgeInsets.all(inset)'));
     expect(card, isNot(contains('EdgeInsets.fromLTRB(11,')));
 
     // 卡高收到 62、图标收到 46，留白仍是 8；(48-36)/2 也是 6，横屏同节奏。

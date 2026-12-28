@@ -3016,7 +3016,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSearch => 'Search settings';
 
   @override
-  String get settingsSearchHint => 'Search settings, e.g. quality or dark mode';
+  String get settingsSearchHint => 'Search settings';
 
   @override
   String get settingsSearchEmpty => 'No matching settings';

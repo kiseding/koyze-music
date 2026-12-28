@@ -27,6 +27,52 @@ void showSleepTimerSheet(BuildContext context, WidgetRef ref) {
         final untilTrackEnd = state is SleepTimerUntilTrackEnd;
         final fadeOut = ref.watch(sleepTimerFadeProvider);
         const options = [10, 15, 30, 60, 90];
+        final actionWidgets = <Widget>[
+          KoyzeSheetAction(
+            icon: CupertinoIcons.music_note,
+            label: s.untilTrackEnd,
+            selected: untilTrackEnd,
+            trailing: untilTrackEnd
+                ? KoyzeIcon(CupertinoIcons.checkmark, size: 20, color: accent)
+                : null,
+            onTap: () {
+              Navigator.pop(context);
+              ref
+                  .read(sleepTimerProvider.notifier)
+                  .startUntilTrackEnd(fadeOut: fadeOut);
+              showAppNotification(
+                s.untilTrackEndNote,
+                type: AppNotificationType.success,
+              );
+            },
+          ),
+          for (final minutes in options)
+            KoyzeSheetAction(
+              icon: CupertinoIcons.timer,
+              label: s.minutes(minutes),
+              selected:
+                  state is SleepTimerRunning &&
+                  state.duration == Duration(minutes: minutes),
+              trailing:
+                  state is SleepTimerRunning &&
+                      state.duration == Duration(minutes: minutes)
+                  ? KoyzeIcon(CupertinoIcons.checkmark, size: 20, color: accent)
+                  : null,
+              onTap: () {
+                Navigator.pop(context);
+                ref
+                    .read(sleepTimerProvider.notifier)
+                    .startTimer(
+                      Duration(minutes: minutes),
+                      fadeOut: fadeOut,
+                    );
+                showAppNotification(
+                  s.stopsInMinutes(minutes),
+                  type: AppNotificationType.success,
+                );
+              },
+            ),
+        ];
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(
@@ -44,76 +90,74 @@ void showSleepTimerSheet(BuildContext context, WidgetRef ref) {
                       ),
                 onClose: () => Navigator.pop(context),
               ),
-              KoyzeSheetAction(
-                icon: CupertinoIcons.music_note,
-                label: s.untilTrackEnd,
-                trailing: untilTrackEnd
-                    ? KoyzeIcon(CupertinoIcons.checkmark, size: 20, color: accent)
-                    : null,
-                onTap: () {
-                  Navigator.pop(context);
-                  ref
-                      .read(sleepTimerProvider.notifier)
-                      .startUntilTrackEnd(fadeOut: fadeOut);
-                  showAppNotification(
-                    s.untilTrackEndNote,
-                    type: AppNotificationType.success,
-                  );
-                },
-              ),
-              for (final minutes in options)
-                KoyzeSheetAction(
-                  icon: CupertinoIcons.timer,
-                  label: s.minutes(minutes),
-                  trailing:
-                      state is SleepTimerRunning &&
-                          state.duration == Duration(minutes: minutes)
-                      ? KoyzeIcon(CupertinoIcons.checkmark, size: 20, color: accent)
-                      : null,
-                  onTap: () {
-                    Navigator.pop(context);
-                    ref
-                        .read(sleepTimerProvider.notifier)
-                        .startTimer(
-                          Duration(minutes: minutes),
-                          fadeOut: fadeOut,
-                        );
-                    showAppNotification(
-                      s.stopsInMinutes(minutes),
-                      type: AppNotificationType.success,
+              Flexible(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final twoColumns = constraints.maxWidth >= 460;
+                    return SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (twoColumns)
+                            for (
+                              var i = 0;
+                              i < actionWidgets.length;
+                              i += 2
+                            )
+                              Row(
+                                children: [
+                                  Expanded(child: actionWidgets[i]),
+                                  Expanded(
+                                    child: i + 1 < actionWidgets.length
+                                        ? actionWidgets[i + 1]
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
+                              )
+                          else
+                            ...actionWidgets,
+                          FxSwitchTile(
+                            dense: true,
+                            value: fadeOut,
+                            onChanged: (value) =>
+                                ref
+                                        .read(sleepTimerFadeProvider.notifier)
+                                        .state =
+                                    value,
+                            title: Text(
+                              s.fadeOutBeforeStop,
+                              style: TextStyle(
+                                color: AppColors.onScaffold(context),
+                                fontSize: 14,
+                              ),
+                            ),
+                            subtitle: Text(
+                              s.fadeOutBeforeStopHint,
+                              style: TextStyle(
+                                color: AppColors.mutedText(context),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          if (running || untilTrackEnd)
+                            KoyzeSheetAction(
+                              icon: CupertinoIcons.timer,
+                              label: s.cancelSleepTimer,
+                              danger: true,
+                              onTap: () {
+                                Navigator.pop(context);
+                                ref
+                                    .read(sleepTimerProvider.notifier)
+                                    .cancelTimer();
+                              },
+                            ),
+                        ],
+                      ),
                     );
                   },
                 ),
-              FxSwitchTile(
-                dense: true,
-                value: fadeOut,
-                onChanged: (value) =>
-                    ref.read(sleepTimerFadeProvider.notifier).state = value,
-                title: Text(
-                  s.fadeOutBeforeStop,
-                  style: TextStyle(
-                    color: AppColors.onScaffold(context),
-                    fontSize: 14,
-                  ),
-                ),
-                subtitle: Text(
-                  s.fadeOutBeforeStopHint,
-                  style: TextStyle(
-                    color: AppColors.mutedText(context),
-                    fontSize: 12,
-                  ),
-                ),
               ),
-              if (running || untilTrackEnd)
-                KoyzeSheetAction(
-                  icon: CupertinoIcons.timer,
-                  label: s.cancelSleepTimer,
-                  danger: true,
-                  onTap: () {
-                    Navigator.pop(context);
-                    ref.read(sleepTimerProvider.notifier).cancelTimer();
-                  },
-                ),
             ],
           ),
         );

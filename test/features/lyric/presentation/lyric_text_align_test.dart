@@ -17,34 +17,34 @@ Future<StorageService> _freshStorage() async {
 
 void main() {
   group('水平对齐映射', () {
-    test('索引映射到 TextAlign，越界退回靠左', () {
+    test('索引映射到 TextAlign，越界退回居中', () {
       expect(lyricTextAlignOf(LyricTextAlignNotifier.left), TextAlign.left);
       expect(lyricTextAlignOf(LyricTextAlignNotifier.center), TextAlign.center);
       expect(lyricTextAlignOf(LyricTextAlignNotifier.right), TextAlign.right);
-      expect(lyricTextAlignOf(-1), TextAlign.left);
-      expect(lyricTextAlignOf(99), TextAlign.left);
+      expect(lyricTextAlignOf(-1), TextAlign.center);
+      expect(lyricTextAlignOf(99), TextAlign.center);
     });
 
     test('逐字歌词 Wrap 用等价的 start/center/end', () {
       expect(lyricWrapAlignmentOf(0), WrapAlignment.start);
       expect(lyricWrapAlignmentOf(1), WrapAlignment.center);
       expect(lyricWrapAlignmentOf(2), WrapAlignment.end);
-      expect(lyricWrapAlignmentOf(99), WrapAlignment.start);
+      expect(lyricWrapAlignmentOf(99), WrapAlignment.center);
     });
 
-    test('默认靠左，不是居中', () {
+    test('默认居中，支持切回靠左或靠右', () {
       final notifier = LyricTextAlignNotifier(storage: _freshStorage);
-      expect(notifier.value, LyricTextAlignNotifier.left);
-      expect(lyricTextAlignOf(notifier.value), TextAlign.left);
+      expect(notifier.value, LyricTextAlignNotifier.center);
+      expect(lyricTextAlignOf(notifier.value), TextAlign.center);
     });
   });
 
   group('持久化', () {
-    test('缺键时保持默认靠左', () async {
+    test('缺键时保持默认居中', () async {
       SharedPreferences.setMockInitialValues({});
       final notifier = LyricTextAlignNotifier(storage: _freshStorage);
       await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(notifier.value, 0);
+      expect(notifier.value, LyricTextAlignNotifier.center);
     });
 
     test('读取已存的值', () async {
@@ -68,11 +68,11 @@ void main() {
     test('setAlign 写回存储并拒绝越界', () async {
       SharedPreferences.setMockInitialValues({});
       final notifier = LyricTextAlignNotifier(storage: _freshStorage);
-      notifier.setAlign(1);
-      expect(notifier.value, 1);
+      notifier.setAlign(0);
+      expect(notifier.value, 0);
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getInt(LyricTextAlignNotifier.storageKey), 1);
+      expect(prefs.getInt(LyricTextAlignNotifier.storageKey), 0);
 
       notifier.setAlign(99);
       expect(notifier.value, 2);
@@ -81,10 +81,10 @@ void main() {
     });
   });
 
-  testWidgets('Provider 默认值靠左，可被改写', (tester) async {
+  testWidgets('Provider 默认值居中，可被改写', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    expect(container.read(lyricTextAlignProvider), 0);
+    expect(container.read(lyricTextAlignProvider), LyricTextAlignNotifier.center);
     container.read(lyricTextAlignProvider.notifier).setAlign(2);
     expect(container.read(lyricTextAlignProvider), 2);
   });

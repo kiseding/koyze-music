@@ -203,7 +203,9 @@ class _PreviewLine extends StatelessWidget {
                   lyrics: sample!,
                   position: Duration.zero,
                   activeColor: accent,
-                  dimColor: primary,
+                  dimColor: AppColors.isDark(context)
+                      ? primary
+                      : primary.withValues(alpha: 0.72),
                   playing: true,
                   textAlign: textAlign,
                 ),
