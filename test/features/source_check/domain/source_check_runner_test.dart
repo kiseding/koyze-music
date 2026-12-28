@@ -382,6 +382,81 @@ void main() {
     // 取样结束后进入测试阶段。
     expect(progress.last.stage, SourceCheckStage.testing);
   });
+  test('VIP sample check distinguishes full audio from trial clips and forwards timeout', () async {
+    final probe = _FakeProbe((url, platform) async {
+      // tx: regular & VIP both return 5 MB; wy: VIP returns 400 KB trial clip.
+      final isWyVip = platform == 'wy' && url.contains('vip');
+      return MediaProbeResult(
+        ok: true,
+        message: '',
+        sizeBytes: isWyVip ? 400 * 1024 : 5 * 1024 * 1024,
+        extension: '.mp3',
+      );
+    });
+    final service = _FakeService(
+      capabilities: _capabilities({'tx': ['flac', '320k'], 'wy': ['320k']}),
+      respond: (platform, quality) async => (
+        url: 'https://cdn/$platform-$quality.mp3',
+        type: null,
+      ),
+      respondWithMusic: (music, quality) async => (
+        url: 'https://cdn/${music.platform}-${music.songmid}-$quality.mp3',
+        type: null,
+      ),
+    );
+    final report = await SourceCheckRunner(
+      service: service,
+      probe: probe,
+      samples: {
+        'tx': const SourceCheckSample(
+          platform: 'tx',
+          name: 'Normal',
+          singer: 'A',
+          songmid: 'norm-tx',
+          duration: Duration(minutes: 4),
+        ),
+        'wy': const SourceCheckSample(
+          platform: 'wy',
+          name: 'Normal',
+          singer: 'B',
+          songmid: 'norm-wy',
+          duration: Duration(minutes: 4),
+        ),
+      },
+      vipSamples: {
+        'tx': const SourceCheckSample(
+          platform: 'tx',
+          name: 'VIP Full',
+          singer: 'A',
+          songmid: 'vip-tx',
+          duration: Duration(minutes: 4),
+        ),
+        'wy': const SourceCheckSample(
+          platform: 'wy',
+          name: 'VIP Trial',
+          singer: 'B',
+          songmid: 'vip-wy',
+          duration: Duration(minutes: 4),
+        ),
+      },
+      firstTimeout: const Duration(milliseconds: 200),
+      retryTimeout: const Duration(milliseconds: 400),
+    ).runScript(source);
+
+    expect(report, isNotNull);
+    expect(report!.forPlatform('tx')!.vipOk, isTrue);
+    expect(report.forPlatform('wy')!.anyOk, isTrue);
+    expect(report.forPlatform('wy')!.vipOk, isFalse);
+    expect(report.forPlatform('wy')!.vipResult!.message, contains('试听'));
+    expect(report.vipOkPlatformCount, 1);
+    expect(report.vipTestedPlatformCount, 2);
+    expect(service.rethrowTimeoutFlags, everyElement(isTrue));
+
+    final roundTrip = SourceCheckReport.fromJson(report.toJson());
+    expect(roundTrip.forPlatform('tx')!.vipOk, isTrue);
+    expect(roundTrip.forPlatform('wy')!.vipOk, isFalse);
+    expect(roundTrip.vipOkPlatformCount, 1);
+  });
 }
 
 /// 检测样本来自平台配置的试听关键词，测试里给固定的几首即可。
@@ -473,6 +548,7 @@ class _FakeService extends CustomSourceService {
   _FakeService({
     required this.capabilities,
     required this.respond,
+    this.respondWithMusic,
     this.missing = const <String>{},
     this.throwing = const <String>{},
   });
@@ -483,6 +559,11 @@ class _FakeService extends CustomSourceService {
     String quality,
   )
   respond;
+  final Future<({String url, String? type})?> Function(
+    MusicItem music,
+    String quality,
+  )?
+  respondWithMusic;
 
   /// 这些 id 模拟「脚本加载失败」。
   final Set<String> missing;
@@ -491,6 +572,7 @@ class _FakeService extends CustomSourceService {
   final Set<String> throwing;
 
   final List<bool> requireEnabledFlags = <bool>[];
+  final List<bool> rethrowTimeoutFlags = <bool>[];
 
   @override
   Future<LxSourceCapabilities?> capabilitiesOf(String sourceId) async {
@@ -504,8 +586,12 @@ class _FakeService extends CustomSourceService {
     MusicItem music, {
     String quality = '320k',
     bool requireEnabled = true,
+    Duration? timeout,
+    bool rethrowTimeout = false,
   }) {
     requireEnabledFlags.add(requireEnabled);
+    rethrowTimeoutFlags.add(rethrowTimeout);
+    if (respondWithMusic != null) return respondWithMusic!(music, quality);
     return respond(music.platform, quality);
   }
 }

@@ -74,6 +74,8 @@ class _HangingFetchService extends CustomSourceService {
     MusicItem music, {
     String quality = '320k',
     bool requireEnabled = true,
+    Duration? timeout,
+    bool rethrowTimeout = false,
   }) => Completer<({String url, String? type})?>().future;
 }
 

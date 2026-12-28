@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'package:uuid/uuid.dart';
 import 'package:encrypt/encrypt.dart' as encrypt_lib;
 import 'package:pointycastle/export.dart' as pc;
+import 'jsc_bridge_patch.dart';
 import 'lx_source_capabilities.dart';
 import 'source_runtime_polyfill.dart';
 import 'source_zlib.dart';
@@ -74,6 +75,7 @@ class CustomSourceEngine {
 
   /// 仅在 inited + 能力校验成功后为 true（避免失败 init 被当成成功缓存）
   bool _sourceReady = false;
+  bool _disposed = false;
   Future<bool>? _loadInFlight;
   final _uuid = const Uuid();
   final StreamController<Map<String, dynamic>> _eventController =
@@ -134,13 +136,17 @@ class CustomSourceEngine {
   LxSourceCapabilities get capabilities => _capabilities;
 
   Future<void> _ensureInitialized() async {
+    if (_disposed) return;
     if (_initialized && _runtime != null) return;
 
     // 给 UI 线程一个机会去渲染（如显示加载动画）
     await Future.delayed(Duration.zero);
+    if (_disposed) return;
 
     try {
-      _runtime = getJavascriptRuntime();
+      final runtime = getJavascriptRuntime();
+      installContextAwareJscBridge(runtime);
+      _runtime = runtime;
       _setupBaseEnvironment();
       _initialized = true;
     } catch (e) {
@@ -1090,6 +1096,7 @@ class CustomSourceEngine {
   }
 
   Future<bool> _loadSourceBody(CustomSource source) async {
+    if (_disposed) return false;
     // 仅当脚本未变且 inited 成功时短路
     if (_sourceReady &&
         _initialized &&
@@ -1268,23 +1275,38 @@ class CustomSourceEngine {
       // 初始化。同时在等待期间定期 flush microtask，确保脚本里 setTimeout
       // 链上的 lx.send('inited') 能被调度。
       final initTimeout = const Duration(seconds: 30);
+      final initCompleter = _initCompleter!;
       final deadline = DateTime.now().add(initTimeout);
-      while (!_initCompleter!.isCompleted &&
+      while (!initCompleter.isCompleted &&
           DateTime.now().isBefore(deadline)) {
         // 轮询 flush microtask，让 setTimeout 链上的 lx.send('inited') 跑掉
         _flushMicrotasks(maxIterations: 4);
         try {
-          await _initCompleter!.future.timeout(
+          await initCompleter.future.timeout(
             const Duration(milliseconds: 500),
           );
           break;
-        } catch (error) {
-          AppLog.instance.record('custom_source', 'source init poll failed: $error', level: AppLogLevel.warning);
+        } on TimeoutException {
           // 500ms 内没完成就继续轮询
+        } catch (error) {
+          AppLog.instance.record(
+            'custom_source',
+            'source init aborted: $error',
+            level: AppLogLevel.warning,
+          );
+          break;
         }
       }
-      if (!_initCompleter!.isCompleted) {
+      if (!initCompleter.isCompleted || !identical(_initCompleter, initCompleter)) {
         _emitError('Source initialization timed out or was rejected.');
+        _sourceReady = false;
+        return false;
+      }
+      // Re-check if initCompleter completed with error (e.g. session invalidated).
+      try {
+        await initCompleter.future;
+      } catch (error) {
+        _emitError('Source initialization failed: $error');
         _sourceReady = false;
         return false;
       }
@@ -1297,7 +1319,11 @@ class CustomSourceEngine {
     }
   }
 
-  Future<dynamic> _callRequestEvent(Map<String, dynamic> params) async {
+  Future<dynamic> _callRequestEvent(
+    Map<String, dynamic> params, {
+    Duration timeout = const Duration(seconds: 15),
+    bool rethrowTimeout = false,
+  }) async {
     final action = params['action'];
 
     await _ensureInitialized();
@@ -1407,7 +1433,7 @@ class CustomSourceEngine {
     // 因此退出轮询后仍要取出已完成的结果（包括 null 或脚本错误）。
     _flushMicrotasks();
 
-    const requestTimeout = Duration(seconds: 15);
+    final requestTimeout = timeout;
     const pollInterval = Duration(milliseconds: 500);
     final pollExpired = Object();
     final elapsed = Stopwatch()..start();
@@ -1434,8 +1460,11 @@ class CustomSourceEngine {
     debugPrint(
       '[LX] _callRequestEvent TIMEOUT reqId=$reqId action=${params['action']} — lx_response never arrived',
     );
-    final errMsg = '请求超时(15s): ${params['action']}';
+    final errMsg = '请求超时(${requestTimeout.inSeconds}s): ${params['action']}';
     _eventController.add({'type': 'error', 'message': errMsg});
+    if (rethrowTimeout) {
+      throw TimeoutException(errMsg, requestTimeout);
+    }
     return null;
   }
 
@@ -1599,6 +1628,8 @@ class CustomSourceEngine {
   Future<({String url, String? type})?> getMusicUrlDetailed(
     MusicItem music, {
     String quality = '320k',
+    Duration? timeout,
+    bool rethrowTimeout = false,
   }) async {
     final platform = capabilities.playbackPlatform(music);
     if (platform == null) return null;
@@ -1606,11 +1637,15 @@ class CustomSourceEngine {
       final resolvedQuality = quality.isEmpty ? '320k' : quality;
       final musicInfo = buildLxMobileMusicInfo(music, platform);
 
-      final result = await _callRequestEvent({
-        'action': 'musicUrl',
-        'source': platform,
-        'info': {'type': resolvedQuality, 'musicInfo': musicInfo},
-      });
+      final result = await _callRequestEvent(
+        {
+          'action': 'musicUrl',
+          'source': platform,
+          'info': {'type': resolvedQuality, 'musicInfo': musicInfo},
+        },
+        timeout: timeout ?? const Duration(seconds: 15),
+        rethrowTimeout: rethrowTimeout,
+      );
       if (result == null) {
         _emitDiagnostic('empty_result', {
           'platform': platform,
@@ -1671,6 +1706,7 @@ class CustomSourceEngine {
       });
       return null;
     } catch (e) {
+      if (rethrowTimeout && e is TimeoutException) rethrow;
       debugPrint(
         '[LX] getMusicUrlDetailed failed source=${music.source} id=${music.id}: $e',
       );
@@ -1856,6 +1892,9 @@ class CustomSourceEngine {
       );
     } catch (_) {}
     try {
+      detachContextAwareJscBridge(runtime);
+    } catch (_) {}
+    try {
       JavascriptRuntime.channelFunctionsRegistered.remove(
         runtime.getEngineInstanceId(),
       );
@@ -1863,6 +1902,7 @@ class CustomSourceEngine {
   }
 
   void dispose() {
+    _disposed = true;
     _invalidateSession('Source disposed');
     if (!_eventController.isClosed) {
       _eventController.close();

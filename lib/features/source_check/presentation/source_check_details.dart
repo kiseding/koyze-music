@@ -165,12 +165,23 @@ class SourceCheckDetailsPanel extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (platform.vipOk) ...[
+                const SizedBox(width: 6),
+                const SourceCheckVipBadge(),
+              ],
               const SizedBox(width: 8),
               _VerdictPill(verdict: verdict),
             ],
           ),
           for (final entry in results)
             _qualityRow(context, entry.key, entry.value),
+          if (platform.vipResult case final vip?)
+            _qualityRow(
+              context,
+              vip.quality,
+              vip,
+              labelOverride: 'VIP',
+            ),
         ],
       ),
     );
@@ -179,8 +190,9 @@ class SourceCheckDetailsPanel extends ConsumerWidget {
   Widget _qualityRow(
     BuildContext context,
     String quality,
-    SourceCheckResult result,
-  ) {
+    SourceCheckResult result, {
+    String? labelOverride,
+  }) {
     final s = S.of(context);
     final tone = _toneOf(result.verdict);
 
@@ -212,9 +224,10 @@ class SourceCheckDetailsPanel extends ConsumerWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      quality.isEmpty
-                          ? s.sourceCheckDefaultQuality
-                          : s.qualityText(quality),
+                      labelOverride ??
+                          (quality.isEmpty
+                              ? s.sourceCheckDefaultQuality
+                              : s.qualityText(quality)),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -264,6 +277,50 @@ class SourceCheckDetailsPanel extends ConsumerWidget {
     SourceCheckVerdict.softFail => AppColors.warning,
     SourceCheckVerdict.hardFail => AppColors.error,
   };
+}
+
+/// VIP 可播认证徽章：用于音源检测栏与单平台明细标题行。
+class SourceCheckVipBadge extends StatelessWidget {
+  const SourceCheckVipBadge({super.key, this.label = 'VIP'});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final tone = isDark ? const Color(0xFFF5B731) : const Color(0xFFB4690E);
+    return Semantics(
+      label: label,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+        decoration: BoxDecoration(
+          color: tone.withValues(alpha: isDark ? 0.18 : 0.13),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: tone.withValues(alpha: isDark ? 0.42 : 0.34),
+            width: 0.7,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            KoyzeIcon(CupertinoIcons.sparkles, size: 10.5, color: tone),
+            const SizedBox(width: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.15,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.2,
+                color: tone,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _VerdictPill extends StatelessWidget {

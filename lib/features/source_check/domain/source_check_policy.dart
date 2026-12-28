@@ -15,10 +15,27 @@ class SourceCheckPolicy {
 
   /// 当前生效的报告。检测跑完由界面层调用 [update] 换掉。
   SourceCheckBook book;
+  bool hydrated = false;
   final Duration maxAge;
 
   void update(SourceCheckBook next) {
     book = next;
+  }
+
+  /// 清掉指定音源的过期检测结论；有变动时返回 true。
+  bool invalidateSources(Iterable<String> sourceIds) {
+    final next = book.withoutSources(sourceIds);
+    if (identical(next, book)) return false;
+    book = next;
+    return true;
+  }
+
+  /// 清掉指定平台的过期检测结论；有变动时返回 true。
+  bool invalidatePlatforms(Iterable<String> platformIds) {
+    final next = book.withoutPlatforms(platformIds);
+    if (identical(next, book)) return false;
+    book = next;
+    return true;
   }
 
   bool isFresh(SourceCheckPlatformReport report, {DateTime? now}) {

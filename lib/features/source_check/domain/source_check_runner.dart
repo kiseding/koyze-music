@@ -55,6 +55,8 @@ class SourceCheckRunner {
     MediaProbe? probe,
     this.samples = const {},
     this.findSample,
+    this.vipSamples = const {},
+    this.findVipSample,
     this.firstTimeout = const Duration(seconds: 8),
     this.retryTimeout = const Duration(seconds: 25),
     this.qualitiesPerPlatform = 2,
@@ -65,6 +67,8 @@ class SourceCheckRunner {
   final MediaProbe probe;
   final Map<String, SourceCheckSample> samples;
   final Future<SourceCheckSample?> Function(String platform)? findSample;
+  final Map<String, SourceCheckSample> vipSamples;
+  final Future<SourceCheckSample?> Function(String platform)? findVipSample;
   final Duration firstTimeout;
   final Duration retryTimeout;
   final int qualitiesPerPlatform;
@@ -98,6 +102,7 @@ class SourceCheckRunner {
 
     final declared = capabilities.platformsFor('musicUrl');
     final resolvedSamples = <String, SourceCheckSample>{};
+    final resolvedVipSamples = <String, SourceCheckSample>{};
     var sampledSoFar = 0;
     try {
       for (final platform in declared) {
@@ -137,6 +142,25 @@ class SourceCheckRunner {
           }
         }
         if (sample != null) resolvedSamples[platform] = sample;
+
+        SourceCheckSample? vipSample = vipSamples[platform];
+        if (vipSample == null && findVipSample != null) {
+          try {
+            vipSample = await _awaitCancel(
+              findVipSample!(platform),
+              cancelSignal: cancelSignal,
+            );
+          } on _SourceCheckCancelled {
+            return null;
+          } catch (error) {
+            AppLog.instance.record(
+              'source_check',
+              'vip sample lookup failed, vip skipped: platform=$platform error=$error',
+              level: AppLogLevel.warning,
+            );
+          }
+        }
+        if (vipSample != null) resolvedVipSamples[platform] = vipSample;
         sampledSoFar++;
       }
     } on _SourceCheckCancelled {
@@ -155,7 +179,8 @@ class SourceCheckRunner {
     }
 
     // 每个平台实际要测的音质：声明的按高→低排序，最多测 [qualitiesPerPlatform] 档；
-    // 一档都没声明时测「默认音质」（空串）。
+    // 一档都没声明时测「默认音质」（空串）。若平台 JSON 声明了 vipCheckQuery，
+    // 额外追加 1 次 VIP 曲目完整音频探测。
     final plan = <String, List<String>>{};
     var total = 0;
     for (final platform in tested) {
@@ -167,7 +192,7 @@ class SourceCheckRunner {
           ? const ['']
           : declaredQualities.take(qualitiesPerPlatform).toList(growable: false);
       plan[platform] = qualities;
-      total += qualities.length;
+      total += qualities.length + (resolvedVipSamples.containsKey(platform) ? 1 : 0);
     }
 
     var doneItems = 0;
@@ -216,11 +241,49 @@ class SourceCheckRunner {
             ),
           );
         }
-        if (qualities.isNotEmpty) {
+        SourceCheckResult? vipResult;
+        final vipSample = resolvedVipSamples[platform];
+        if (!cancelled() && vipSample != null) {
+          // 优先沿用常规检测已跑通的那档音质，否则取最高声明音质。
+          final vipQuality =
+              qualities.entries
+                  .where((entry) => entry.value.ok)
+                  .map((entry) => entry.key)
+                  .firstOrNull ??
+              plan[platform]!.first;
+          onProgress?.call(
+            SourceCheckProgress(
+              done: doneItems,
+              total: total,
+              current: '$platform · VIP',
+              currentSourceId: source.id,
+              reports: done,
+            ),
+          );
+          vipResult = await _checkOne(
+            source: source,
+            platform: platform,
+            quality: vipQuality,
+            sample: vipSample,
+            cancelSignal: cancelSignal,
+          );
+          doneItems++;
+          onProgress?.call(
+            SourceCheckProgress(
+              done: doneItems,
+              total: total,
+              current: '$platform · VIP',
+              currentSourceId: source.id,
+              reports: done,
+            ),
+          );
+        }
+        if (qualities.isNotEmpty || vipResult != null) {
           perPlatform[platform] = SourceCheckPlatformReport(
             platform: platform,
             qualities: qualities,
             testedAt: DateTime.now(),
+            vipResult: vipResult,
           );
         }
       }
@@ -292,7 +355,7 @@ class SourceCheckRunner {
     ({String url, String? type})? detailed;
     try {
       detailed = await _awaitCancel(
-        _fetch(source, sample, requestedQuality),
+        _fetch(source, sample, requestedQuality, timeout: firstTimeout),
         cancelSignal: cancelSignal,
         timeout: firstTimeout,
       );
@@ -300,7 +363,7 @@ class SourceCheckRunner {
       // 冷启动很常见：第一次调用要建连接、跑脚本里的初始化。放宽一次再判死。
       try {
         detailed = await _awaitCancel(
-          _fetch(source, sample, requestedQuality),
+          _fetch(source, sample, requestedQuality, timeout: retryTimeout),
           cancelSignal: cancelSignal,
           timeout: retryTimeout,
         );
@@ -387,13 +450,16 @@ class SourceCheckRunner {
   Future<({String url, String? type})?> _fetch(
     CustomSource source,
     SourceCheckSample sample,
-    String quality,
-  ) {
+    String quality, {
+    required Duration timeout,
+  }) {
     return service.getMusicUrlDetailed(
       source.id,
       sample.toMusicItem(source.id),
       quality: quality,
       requireEnabled: false,
+      timeout: timeout,
+      rethrowTimeout: true,
     );
   }
 

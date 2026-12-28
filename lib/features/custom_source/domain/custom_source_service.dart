@@ -74,7 +74,9 @@ class CustomSourceService {
     this._storage,
     this._storageLoader,
     DateTime Function()? clock,
+    CustomSourceEngine Function()? engineFactory,
   }) : _clock = clock ?? DateTime.now,
+       _engineFactory = engineFactory ?? CustomSourceEngine.new,
        _importSandbox =
            importSandbox ??
            SourceRequestSandbox(
@@ -98,6 +100,7 @@ class CustomSourceService {
   final List<CustomSource> _sources = [];
   final Map<String, CustomSourceEngine> _engines = {};
   final Map<String, CustomSourceInitState> _initStates = {};
+  final Map<String, int> _warmEpochs = {};
   final StreamController<int> _revisionController =
       StreamController<int>.broadcast(sync: true);
   final StreamController<Map<String, CustomSourceInitState>>
@@ -106,8 +109,10 @@ class CustomSourceService {
   final SourceRequestSandbox _importSandbox;
   final StorageLoader? _storageLoader;
   final DateTime Function() _clock;
+  final CustomSourceEngine Function() _engineFactory;
   StorageService? _storage;
   bool _initialized = false;
+  bool _disposed = false;
   Future<void>? _initFuture;
   Future<void> _mutationTail = Future<void>.value();
 
@@ -279,6 +284,7 @@ class CustomSourceService {
     _SourceMutation<T> Function(List<CustomSource> current) calculate,
   ) {
     final operation = _mutationTail.then((_) async {
+      final previousById = {for (final s in _sources) s.id: s};
       final mutation = calculate(List<CustomSource>.of(_sources));
       final sources = mutation.sources
           .map(
@@ -290,11 +296,35 @@ class CustomSourceService {
           )
           .toList();
       await _saveSources(sources);
-      _publish(sources);
+      // 先作废并移除失效引擎，再同步发布 revision 通知：
+      // revisionStream 是 sync broadcast，若先发布再销毁，监听方在旧引擎
+      // 销毁前就会读到陈旧引擎，随后请求又被紧接着的 dispose 打断。
       for (final id in mutation.invalidateEngines) {
+        _warmEpochs[id] = (_warmEpochs[id] ?? 0) + 1;
         _engines[id]?.dispose();
         _engines.remove(id);
         _setInitState(id, null);
+      }
+      _publish(sources);
+      // 原地更新/导入并保持启用的音源必须立刻在后台预热新引擎，而不是把
+      // JS 初始化留到用户下一次点播时去挤占播放解析超时预算。
+      if (mutation.autoWarmEnabled && !_disposed) {
+        for (final source in sources) {
+          if (!source.isEnabled ||
+              source.needsDownload ||
+              source.script.trim().isEmpty) {
+            continue;
+          }
+          final previous = previousById[source.id];
+          final needsWarm =
+              mutation.invalidateEngines.contains(source.id) ||
+              previous == null ||
+              !previous.isEnabled ||
+              previous.script != source.script;
+          if (needsWarm) {
+            unawaited(_warmSource(source));
+          }
+        }
       }
       return mutation.result;
     });
@@ -395,29 +425,36 @@ class CustomSourceService {
       }
       // 切换/停用源时不销毁底层 JS runtime（flutter_js QuickJS 在存在残留引用时
       // 调用 dispose 会触发 native JS_FreeRuntime 断言闪退），仅停用会话并清理状态。
-      return _SourceMutation(current, null);
+      return _SourceMutation(current, null, autoWarmEnabled: false);
     });
     for (final deactivatedId in deactivatedIds) {
+      _warmEpochs[deactivatedId] = (_warmEpochs[deactivatedId] ?? 0) + 1;
       _engines[deactivatedId]?.deactivate();
       _setInitState(deactivatedId, null);
     }
     // 启用时立即初始化引擎（真实加载脚本并注册 handler），
     // 而不是等到第一次请求才懒加载。
     if (willEnable) {
+      final epoch = (_warmEpochs[id] ?? 0) + 1;
+      _warmEpochs[id] = epoch;
       _setInitState(id, const CustomSourceInitState.initializing());
       final engine = _getEngine(id);
       String? failureReason;
       try {
         final loaded = await engine.loadSource(target);
         if (loaded) {
-          _setInitState(
-            id,
-            CustomSourceInitState.ready(
-              platforms: engine.capabilities
-                  .platformsFor('musicUrl')
-                  .toList(growable: false),
-            ),
-          );
+          if (!_disposed &&
+              _warmEpochs[id] == epoch &&
+              identical(_engines[id], engine)) {
+            _setInitState(
+              id,
+              CustomSourceInitState.ready(
+                platforms: engine.capabilities
+                    .platformsFor('musicUrl')
+                    .toList(growable: false),
+              ),
+            );
+          }
           return true;
         }
       } catch (error) {
@@ -435,7 +472,7 @@ class CustomSourceService {
             isEnabled: previouslyEnabled.contains(current[i].id),
           );
         }
-        return _SourceMutation(current, null);
+        return _SourceMutation(current, null, autoWarmEnabled: false);
       });
       _engines[id]?.deactivate('Initialization failed');
       _setInitState(id, CustomSourceInitState.failed(failureReason));
@@ -449,40 +486,78 @@ class CustomSourceService {
   Future<void> warmEnabledEngines() async {
     await init();
     for (final source in enabledSources) {
-      if (source.needsDownload || source.script.trim().isEmpty) continue;
-      _setInitState(source.id, const CustomSourceInitState.initializing());
-      try {
-        final engine = _getEngine(source.id);
-        final loaded = await engine.loadSource(source);
-        if (loaded) {
-          _setInitState(
-            source.id,
-            CustomSourceInitState.ready(
-              platforms: engine.capabilities
-                  .platformsFor('musicUrl')
-                  .toList(growable: false),
-            ),
-          );
-        } else {
-          _setInitState(source.id, const CustomSourceInitState.failed());
-        }
-      } catch (error) {
+      await _warmSource(source);
+    }
+  }
+
+  Future<void> _warmSource(CustomSource source) async {
+    if (_disposed || source.needsDownload || source.script.trim().isEmpty) {
+      return;
+    }
+    final epoch = (_warmEpochs[source.id] ?? 0) + 1;
+    _warmEpochs[source.id] = epoch;
+    _setInitState(source.id, const CustomSourceInitState.initializing());
+    final engine = _getEngine(source.id);
+    try {
+      final loaded = await engine.loadSource(source);
+      if (_disposed ||
+          _warmEpochs[source.id] != epoch ||
+          !identical(_engines[source.id], engine)) {
+        return;
+      }
+      final latest = _sources
+          .where((item) => item.id == source.id)
+          .firstOrNull;
+      if (latest == null ||
+          !latest.isEnabled ||
+          latest.script != source.script) {
+        return;
+      }
+      if (loaded) {
         _setInitState(
           source.id,
-          CustomSourceInitState.failed(error.toString()),
+          CustomSourceInitState.ready(
+            platforms: engine.capabilities
+                .platformsFor('musicUrl')
+                .toList(growable: false),
+          ),
         );
-        AppLog.instance.record(
-          'custom_source',
-          'warm engine failed for ${source.id}: $error',
-          level: AppLogLevel.warning,
-        );
+      } else {
+        _setInitState(source.id, const CustomSourceInitState.failed());
       }
+    } catch (error) {
+      if (_disposed ||
+          _warmEpochs[source.id] != epoch ||
+          !identical(_engines[source.id], engine)) {
+        return;
+      }
+      _setInitState(source.id, CustomSourceInitState.failed(error.toString()));
+      AppLog.instance.record(
+        'custom_source',
+        'warm engine failed for ${source.id}: $error',
+        level: AppLogLevel.warning,
+      );
     }
+  }
+
+  void _markReadyIfCurrent(String sourceId, CustomSourceEngine engine) {
+    if (_disposed || !identical(_engines[sourceId], engine)) return;
+    if (_initStates[sourceId]?.status == CustomSourceInitStatus.ready) return;
+    final latest = _sources.where((item) => item.id == sourceId).firstOrNull;
+    if (latest == null || !latest.isEnabled) return;
+    _setInitState(
+      sourceId,
+      CustomSourceInitState.ready(
+        platforms: engine.capabilities
+            .platformsFor('musicUrl')
+            .toList(growable: false),
+      ),
+    );
   }
 
   CustomSourceEngine _getEngine(String sourceId) {
     if (!_engines.containsKey(sourceId)) {
-      _engines[sourceId] = CustomSourceEngine();
+      _engines[sourceId] = _engineFactory();
     }
     return _engines[sourceId]!;
   }
@@ -497,6 +572,7 @@ class CustomSourceService {
     final source = _sources[index];
     final engine = _getEngine(sourceId);
     if (!await engine.loadSource(source)) return null;
+    _markReadyIfCurrent(sourceId, engine);
     return engine.effectiveMusicQuality(platform, requested);
   }
 
@@ -530,6 +606,8 @@ class CustomSourceService {
     MusicItem music, {
     String quality = '320k',
     bool requireEnabled = true,
+    Duration? timeout,
+    bool rethrowTimeout = false,
   }) async {
     try {
       final customSource = _sources.firstWhere(
@@ -545,7 +623,15 @@ class CustomSourceService {
       if (!loaded) {
         throw Exception('源脚本加载失败: ${customSource.name}');
       }
-      return await engine.getMusicUrlDetailed(music, quality: quality);
+      if (customSource.isEnabled) {
+        _markReadyIfCurrent(sourceId, engine);
+      }
+      return await engine.getMusicUrlDetailed(
+        music,
+        quality: quality,
+        timeout: timeout,
+        rethrowTimeout: rethrowTimeout,
+      );
     } catch (e) {
       // 向上抛出由调用方记录；勿静默吞掉导致“源没生效”难排查
       rethrow;
@@ -861,6 +947,10 @@ class CustomSourceService {
       script_safety.hasUnsafeSynchronousLoop(script);
 
   void dispose() {
+    _disposed = true;
+    for (final id in _engines.keys) {
+      _warmEpochs[id] = (_warmEpochs[id] ?? 0) + 1;
+    }
     for (final engine in _engines.values) {
       engine.dispose();
     }
@@ -876,9 +966,11 @@ final class _SourceMutation<T> {
     this.sources,
     this.result, {
     this.invalidateEngines = const {},
+    this.autoWarmEnabled = true,
   });
 
   final List<CustomSource> sources;
   final T result;
   final Set<String> invalidateEngines;
+  final bool autoWarmEnabled;
 }

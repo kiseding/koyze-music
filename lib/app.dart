@@ -143,6 +143,7 @@ class _LxMusicAppState extends ConsumerState<LxMusicApp>
     ref.watch(playbackSpeedBindingProvider);
     ref.watch(playbackTuningBindingProvider);
     ref.watch(audioEnhancementBindingProvider);
+    ref.watch(playerServiceProvider);
     ref.watch(queueArtworkWarmerProvider);
     ref.watch(recentPlayRecorderProvider);
     ref.watch(playHistoryRecorderProvider);

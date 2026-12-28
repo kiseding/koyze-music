@@ -174,5 +174,79 @@ void main() {
 
     // 没样本曲的平台写在最后
     expect(find.text('没有样本曲，未测：音乐丙'), findsOneWidget);
+    // 报告里没有通过 VIP 检测的平台，不展示 VIP 徽章。
+    expect(find.byType(SourceCheckVipBadge), findsNothing);
+  });
+
+  testWidgets('VIP 检测通过时在卡片和明细中展示 VIP 图标', (tester) async {
+    final vipReport = SourceCheckReport(
+      sourceId: source.id,
+      sourceName: source.name,
+      testedAt: DateTime(2026, 11, 4, 13, 20),
+      perPlatform: {
+        'tx': SourceCheckPlatformReport(
+          platform: 'tx',
+          testedAt: DateTime(2026, 11, 4, 13, 20),
+          qualities: const {
+            'flac': SourceCheckResult(
+              platform: 'tx',
+              quality: 'flac',
+              verdict: SourceCheckVerdict.ok,
+              latencyMs: 300,
+              sizeBytes: 12 * 1024 * 1024,
+              extension: '.flac',
+            ),
+          },
+          vipResult: const SourceCheckResult(
+            platform: 'tx',
+            quality: 'flac',
+            verdict: SourceCheckVerdict.ok,
+            latencyMs: 420,
+            sizeBytes: 24 * 1024 * 1024,
+            extension: '.flac',
+          ),
+        ),
+        'wy': SourceCheckPlatformReport(
+          platform: 'wy',
+          testedAt: DateTime(2026, 11, 4, 13, 20),
+          qualities: const {
+            '320k': SourceCheckResult(
+              platform: 'wy',
+              quality: '320k',
+              verdict: SourceCheckVerdict.ok,
+              latencyMs: 260,
+              sizeBytes: 8 * 1024 * 1024,
+              extension: '.mp3',
+            ),
+          },
+          vipResult: const SourceCheckResult(
+            platform: 'wy',
+            quality: '320k',
+            verdict: SourceCheckVerdict.hardFail,
+            latencyMs: 180,
+            message: '文件仅 0.5 MB（样本曲约 4 分钟），疑似试听片段或防盗链语音',
+          ),
+        ),
+      },
+    );
+
+    await tester.pumpWidget(
+      wrap(
+        SizedBox(
+          width: 400,
+          child: SourceCheckDetailsPanel(
+            sourceName: source.name,
+            report: vipReport,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 只有通过 VIP 检测的平台卡片显示 VIP 徽章，同时两个平台都列出 VIP 行明细。
+    expect(find.byType(SourceCheckVipBadge), findsOneWidget);
+    expect(find.text('VIP'), findsNWidgets(3));
+    expect(find.textContaining('24 MB'), findsOneWidget);
+    expect(find.textContaining('疑似试听片段'), findsOneWidget);
   });
 }

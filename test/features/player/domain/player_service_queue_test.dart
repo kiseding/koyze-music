@@ -118,6 +118,76 @@ void main() {
   );
 
   test(
+    'refreshQueuePlaybackResolution cancels stuck foreground resolution and retries with updated source',
+    () async {
+      audioHandler = handler;
+      final stuckFirstCall = Completer<String?>();
+      var callCount = 0;
+      handler.urlResolver = (mediaId, [extras]) {
+        callCount++;
+        if (callCount == 1) return stuckFirstCall.future;
+        return Future<String?>.value('file:///tmp/updated.mp3');
+      };
+
+      final service = PlayerService();
+      final song = MusicItem(
+        id: 'stuck-1',
+        name: 'Stuck',
+        singer: 'Artist',
+        source: 'demo',
+        platform: 'demo',
+      );
+
+      final playFuture = service.playPlaylist([song]);
+      await Future<void>.delayed(Duration.zero);
+      expect(callCount, 1);
+
+      // Platform/source updated while the first resolution is still stuck.
+      await service.refreshQueuePlaybackResolution();
+      stuckFirstCall.complete(null);
+      await playFuture;
+      await Future<void>.delayed(Duration.zero);
+
+      expect(callCount, 2);
+      expect(player.playedSourceIds, contains(song.identityKey));
+    },
+  );
+
+  test(
+    'refreshQueuePlaybackResolution resets halted failure streak after source update',
+    () async {
+      audioHandler = handler;
+      var failAll = true;
+      handler.urlResolver = (mediaId, [extras]) async =>
+          failAll ? null : 'file:///tmp/recovered.mp3';
+
+      final service = PlayerService();
+      final songs = [
+        for (var i = 0; i < 6; i++)
+          MusicItem(
+            id: 'fail-$i',
+            name: 'Fail $i',
+            singer: 'Artist',
+            source: 'demo',
+            platform: 'demo',
+          ),
+      ];
+
+      await service.playPlaylist(songs);
+      expect(handler.debugAutomaticFailureSkippingHalted, isTrue);
+
+      failAll = false;
+      await service.refreshQueuePlaybackResolution();
+
+      expect(handler.debugAutomaticFailureSkippingHalted, isFalse);
+      expect(handler.debugConsecutiveAutomaticTrackFailures, 0);
+
+      await handler.play();
+      expect(player.playedSourceIds, isNotEmpty);
+    },
+  );
+
+  test(
     'manual skip stays responsive after mode toggles on a lazy paged playlist',
     () async {
       audioHandler = handler;

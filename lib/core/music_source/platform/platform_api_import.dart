@@ -397,6 +397,7 @@ PlatformApi parsePlatformApiMap(
     artwork: _parseArtwork(root['artwork']),
     scriptFields: _parseScriptFields(root['scriptFields']),
     checkQuery: _parseCheckQuery(root),
+    vipCheckQuery: _parseVipCheckQuery(root),
   );
 }
 
@@ -439,6 +440,14 @@ String _parseCheckQuery(Map<String, dynamic> root) {
   final query = _optionalString(root, 'checkQuery')?.trim() ?? '';
   if (query.length > 128) {
     throw const PlatformApiImportException('checkQuery 最长 128 个字符。');
+  }
+  return query;
+}
+
+String _parseVipCheckQuery(Map<String, dynamic> root) {
+  final query = _optionalString(root, 'vipCheckQuery')?.trim() ?? '';
+  if (query.length > 128) {
+    throw const PlatformApiImportException('vipCheckQuery 最长 128 个字符。');
   }
   return query;
 }

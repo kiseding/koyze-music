@@ -95,6 +95,7 @@ class SourceCheckPlatformReport {
     required this.platform,
     required this.qualities,
     required this.testedAt,
+    this.vipResult,
   });
 
   final String platform;
@@ -104,13 +105,21 @@ class SourceCheckPlatformReport {
 
   final DateTime testedAt;
 
-  bool get tested => qualities.isNotEmpty;
+  /// 由平台配置 `vipCheckQuery` 触发的 VIP 曲目检测结果；平台未声明时为 null。
+  final SourceCheckResult? vipResult;
+
+  bool get tested => qualities.isNotEmpty || vipResult != null;
+
+  bool get vipTested => vipResult != null;
+
+  bool get vipOk => vipResult?.ok == true;
 
   bool get anyOk =>
-      qualities.values.any((r) => r.verdict == SourceCheckVerdict.ok);
+      qualities.values.any((r) => r.verdict == SourceCheckVerdict.ok) || vipOk;
 
   bool get anySoft =>
-      qualities.values.any((r) => r.verdict == SourceCheckVerdict.softFail);
+      qualities.values.any((r) => r.verdict == SourceCheckVerdict.softFail) ||
+      vipResult?.verdict == SourceCheckVerdict.softFail;
 
   /// 声明的音质全部明确失败 —— 播放这个平台时可以跳过这个脚本。
   bool get allHardFail => tested && !anyOk && !anySoft;
@@ -131,6 +140,7 @@ class SourceCheckPlatformReport {
     'platform': platform,
     'testedAt': testedAt.toIso8601String(),
     'qualities': qualities.map((key, value) => MapEntry(key, value.toJson())),
+    if (vipResult != null) 'vip': vipResult!.toJson(),
   };
 
   factory SourceCheckPlatformReport.fromJson(Map<String, dynamic> json) {
@@ -145,12 +155,17 @@ class SourceCheckPlatformReport {
         }
       }
     }
+    final rawVip = json['vip'];
+    final vipResult = rawVip is Map
+        ? SourceCheckResult.fromJson(Map<String, dynamic>.from(rawVip))
+        : null;
     return SourceCheckPlatformReport(
       platform: json['platform']?.toString() ?? '',
       qualities: qualities,
       testedAt:
           DateTime.tryParse(json['testedAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
+      vipResult: vipResult,
     );
   }
 }
@@ -184,6 +199,14 @@ class SourceCheckReport {
 
   int get okPlatformCount =>
       perPlatform.values.where((report) => report.anyOk).length;
+
+  int get vipOkPlatformCount =>
+      perPlatform.values.where((report) => report.vipOk).length;
+
+  int get vipTestedPlatformCount =>
+      perPlatform.values.where((report) => report.vipTested).length;
+
+  bool get anyVipOk => vipOkPlatformCount > 0;
 
   Map<String, dynamic> toJson() => {
     'sourceId': sourceId,
@@ -253,6 +276,57 @@ class SourceCheckBook {
     return next.length == bySource.length
         ? this
         : SourceCheckBook(bySource: next);
+  }
+
+  /// 脚本内容更新或删除后清掉对应报告，避免旧的不可用结论继续拦截播放。
+  SourceCheckBook withoutSources(Iterable<String> sourceIds) {
+    final drop = sourceIds.toSet();
+    if (drop.isEmpty || bySource.isEmpty) return this;
+    final next = <String, SourceCheckReport>{};
+    for (final entry in bySource.entries) {
+      if (!drop.contains(entry.key)) next[entry.key] = entry.value;
+    }
+    return next.length == bySource.length
+        ? this
+        : SourceCheckBook(bySource: next);
+  }
+
+  /// 平台配置更新或删除后清掉该平台上的旧结论，保留其他平台的有效报告。
+  SourceCheckBook withoutPlatforms(Iterable<String> platformIds) {
+    final drop = platformIds.toSet();
+    if (drop.isEmpty || bySource.isEmpty) return this;
+    var changed = false;
+    final next = <String, SourceCheckReport>{};
+    for (final entry in bySource.entries) {
+      final report = entry.value;
+      final hasPlatform = report.perPlatform.keys.any(drop.contains);
+      final hasSkipped = report.skippedPlatforms.any(drop.contains);
+      if (!hasPlatform && !hasSkipped) {
+        next[entry.key] = report;
+        continue;
+      }
+      changed = true;
+      final nextPlatforms = <String, SourceCheckPlatformReport>{
+        for (final item in report.perPlatform.entries)
+          if (!drop.contains(item.key)) item.key: item.value,
+      };
+      final nextSkipped = report.skippedPlatforms
+          .where((id) => !drop.contains(id))
+          .toList(growable: false);
+      if (nextPlatforms.isNotEmpty ||
+          nextSkipped.isNotEmpty ||
+          report.scriptFailed) {
+        next[entry.key] = SourceCheckReport(
+          sourceId: report.sourceId,
+          sourceName: report.sourceName,
+          perPlatform: nextPlatforms,
+          testedAt: report.testedAt,
+          skippedPlatforms: nextSkipped,
+          scriptFailed: report.scriptFailed,
+        );
+      }
+    }
+    return changed ? SourceCheckBook(bySource: next) : this;
   }
 
   Map<String, dynamic> toJson() => {

@@ -95,13 +95,31 @@ class SourceCheckStrip extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  s.sourceCheckTitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onScaffold(context),
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        s.sourceCheckTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.onScaffold(context),
+                        ),
+                      ),
+                    ),
+                    if (!running && report != null && report.anyVipOk) ...[
+                      const SizedBox(width: 6),
+                      SourceCheckVipBadge(
+                        label: report.vipTestedPlatformCount > 1 &&
+                                report.vipOkPlatformCount <
+                                    report.vipTestedPlatformCount
+                            ? 'VIP ${report.vipOkPlatformCount}/${report.vipTestedPlatformCount}'
+                            : 'VIP',
+                      ),
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(

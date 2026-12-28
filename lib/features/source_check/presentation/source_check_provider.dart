@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import '../../../core/music_source/platform/platform_api_config.dart';
 import '../../../core/state/buildless_notifier.dart';
 import '../../player/domain/music_item.dart';
 import '../../search/presentation/search_provider.dart';
+import '../../settings/presentation/imported_platform_provider.dart';
 import '../../custom_source/domain/custom_source.dart';
 import '../../custom_source/presentation/custom_source_provider.dart';
 import '../data/source_check_store.dart';
@@ -27,13 +29,123 @@ final sourceCheckStoreProvider = Provider<SourceCheckStore>(
 /// 选源策略单例：检测跑完写进来，播放时读出去。
 ///
 /// 挂在 provider 上而不是页面里，是因为播放链路在用户还没打开检测页时就要用到它，
-/// 所以这里主动把上次的结果读回来一次。
+/// 所以这里主动把上次的结果读回来一次；同时监听音源脚本和平台配置变更，
+/// 一旦某个脚本或平台被更新，立即清掉对应的旧检测结论，避免先前的
+/// `hardFail` 结论在更新后继续把新配置拦截 7 天。
 final sourceCheckPolicyProvider = Provider<SourceCheckPolicy>((ref) {
   final policy = SourceCheckPolicy();
   final store = ref.watch(sourceCheckStoreProvider);
+  final sourceService = ref.watch(customSourceServiceProvider);
+  var hydrated = false;
+  var disposed = false;
+  ref.onDispose(() => disposed = true);
+
+  final pendingInvalidSources = <String>{};
+  final pendingInvalidPlatforms = <String>{};
+
+  void syncControllerIfAlive(SourceCheckBook next) {
+    if (disposed || !ref.exists(sourceCheckControllerProvider)) return;
+    ref.read(sourceCheckControllerProvider.notifier).syncBook(next);
+  }
+
+  void invalidateSources(Set<String> ids) {
+    if (ids.isEmpty || disposed) return;
+    if (!hydrated) {
+      pendingInvalidSources.addAll(ids);
+    }
+    if (policy.invalidateSources(ids)) {
+      syncControllerIfAlive(policy.book);
+      if (hydrated) unawaited(store.save(policy.book));
+    }
+  }
+
+  void invalidatePlatforms(Set<String> ids) {
+    if (ids.isEmpty || disposed) return;
+    if (!hydrated) {
+      pendingInvalidPlatforms.addAll(ids);
+    }
+    if (policy.invalidatePlatforms(ids)) {
+      syncControllerIfAlive(policy.book);
+      if (hydrated) unawaited(store.save(policy.book));
+    }
+  }
+
+  // 音源脚本变更追踪：仅对已有基线后的脚本内容变动或删除作废旧结论，
+  // 冷启动首次从磁盘装载不视为「更新」。
+  var knownScriptsReady = sourceService.sources.isNotEmpty;
+  var knownScripts = <String, String>{
+    for (final source in sourceService.sources) source.id: source.script,
+  };
+  if (!knownScriptsReady) {
+    unawaited(
+      sourceService.init().then((_) {
+        if (disposed || knownScriptsReady) return;
+        knownScripts = {
+          for (final source in sourceService.sources) source.id: source.script,
+        };
+        knownScriptsReady = true;
+      }),
+    );
+  }
+  ref.listen(customSourceRevisionProvider, (_, next) {
+    if (!next.hasValue) return;
+    final current = <String, String>{
+      for (final source in sourceService.sources) source.id: source.script,
+    };
+    if (!knownScriptsReady) {
+      knownScripts = current;
+      knownScriptsReady = true;
+      return;
+    }
+    final changed = <String>{
+      for (final entry in knownScripts.entries)
+        if (current[entry.key] != entry.value) entry.key,
+    };
+    knownScripts = current;
+    invalidateSources(changed);
+  });
+
+  // 平台配置变更追踪：同一平台 id 的接口配置被更新或移除后，清掉该平台的
+  // 旧检测结论，保留其他平台报告。
+  Map<String, String> platformFingerprints(List<ImportedPlatform> items) => {
+    for (final item in items) item.id: jsonEncode(item.api.toJson()),
+  };
+  var knownPlatforms = platformFingerprints(
+    ref.read(importedPlatformsProvider),
+  );
+  ref.listen<List<ImportedPlatform>>(importedPlatformsProvider, (_, next) {
+    final current = platformFingerprints(next);
+    final changed = <String>{
+      for (final entry in knownPlatforms.entries)
+        if (current[entry.key] != entry.value) entry.key,
+    };
+    knownPlatforms = current;
+    invalidatePlatforms(changed);
+  });
+
   unawaited(
-    store.load().then((book) {
-      if (book.isNotEmpty) policy.update(book);
+    store.load().then((loaded) {
+      if (disposed) return;
+      var next = loaded;
+      if (pendingInvalidSources.isNotEmpty) {
+        next = next.withoutSources(pendingInvalidSources);
+      }
+      if (pendingInvalidPlatforms.isNotEmpty) {
+        next = next.withoutPlatforms(pendingInvalidPlatforms);
+      }
+      hydrated = true;
+      policy.hydrated = true;
+      final pruned = !identical(next, loaded);
+      if (policy.book.isEmpty && next.isNotEmpty) {
+        policy.update(next);
+        syncControllerIfAlive(next);
+      } else if (pruned) {
+        policy.update(next);
+        syncControllerIfAlive(next);
+      }
+      if (pruned) {
+        unawaited(store.save(next));
+      }
     }),
   );
   return policy;
@@ -60,48 +172,62 @@ List<String> sourceCheckQueriesFor(PlatformApi api) => <String>[
 const Duration sourceCheckSampleSearchTimeout = Duration(seconds: 8);
 
 final sourceCheckRunnerProvider = Provider<SourceCheckRunner>((ref) {
+  Future<SourceCheckSample?> searchSample(
+    String platform,
+    List<String> queries,
+  ) async {
+    final entry = ImportedPlatformRegistry.get(platform);
+    // 这个平台没导入配置，就没有元数据源，取不到样本曲。
+    if (entry == null) return null;
+    final sources = ref.read(musicSourceServiceProvider);
+    for (final query in queries) {
+      final List<MusicItem> songs;
+      try {
+        songs = await sources
+            .search(query, customSourceId: platform, limit: 5)
+            .timeout(sourceCheckSampleSearchTimeout);
+      } on TimeoutException {
+        // 同一平台的后续关键词打的是同一个搜索后端，大概率同样慢：
+        // 直接放弃该平台，别让检测陪它把关键词逐个耗满超时。
+        AppLog.instance.record(
+          'source_check',
+          'sample search timed out after ${sourceCheckSampleSearchTimeout.inSeconds}s, platform skipped: platform=$platform query=$query',
+          level: AppLogLevel.warning,
+        );
+        break;
+      } catch (error) {
+        AppLog.instance.record(
+          'source_check',
+          'sample search failed, platform skipped: platform=$platform query=$query error=$error',
+          level: AppLogLevel.warning,
+        );
+        break;
+      }
+      // 等结果的这段时间里配置可能换过，样本随之作废。
+      if (!identical(ImportedPlatformRegistry.get(platform), entry)) {
+        return null;
+      }
+      for (final song in songs) {
+        if (song.isPlayable && song.platform == platform) {
+          return SourceCheckSample.fromMusicItem(song);
+        }
+      }
+    }
+    return null;
+  }
+
   return SourceCheckRunner(
     service: ref.watch(customSourceServiceProvider),
     findSample: (platform) async {
       final entry = ImportedPlatformRegistry.get(platform);
-      // 这个平台没导入配置，就没有元数据源，取不到样本曲。
       if (entry == null) return null;
-      final queries = sourceCheckQueriesFor(entry.api);
-      final sources = ref.read(musicSourceServiceProvider);
-      for (final query in queries) {
-        final List<MusicItem> songs;
-        try {
-          songs = await sources
-              .search(query, customSourceId: platform, limit: 5)
-              .timeout(sourceCheckSampleSearchTimeout);
-        } on TimeoutException {
-          // 同一平台的后续关键词打的是同一个搜索后端，大概率同样慢：
-          // 直接放弃该平台，别让检测陪它把关键词逐个耗满超时。
-          AppLog.instance.record(
-            'source_check',
-            'sample search timed out after ${sourceCheckSampleSearchTimeout.inSeconds}s, platform skipped: platform=$platform query=$query',
-            level: AppLogLevel.warning,
-          );
-          break;
-        } catch (error) {
-          AppLog.instance.record(
-            'source_check',
-            'sample search failed, platform skipped: platform=$platform query=$query error=$error',
-            level: AppLogLevel.warning,
-          );
-          break;
-        }
-        // 等结果的这段时间里配置可能换过，样本随之作废。
-        if (!identical(ImportedPlatformRegistry.get(platform), entry)) {
-          return null;
-        }
-        for (final song in songs) {
-          if (song.isPlayable && song.platform == platform) {
-            return SourceCheckSample.fromMusicItem(song);
-          }
-        }
-      }
-      return null;
+      return searchSample(platform, sourceCheckQueriesFor(entry.api));
+    },
+    findVipSample: (platform) async {
+      final entry = ImportedPlatformRegistry.get(platform);
+      final vipQuery = entry?.api.vipCheckQuery.trim() ?? '';
+      if (vipQuery.isEmpty) return null;
+      return searchSample(platform, [vipQuery]);
     },
   );
 });
@@ -179,11 +305,25 @@ class SourceCheckController extends BuildlessNotifier<SourceCheckState> {
   }
 
   Future<void> _hydrate() async {
+    final policy = ref.read(sourceCheckPolicyProvider);
+    if (policy.hydrated) {
+      publish(value.copyWith(book: policy.book, loaded: true));
+      return;
+    }
     final store = ref.read(sourceCheckStoreProvider);
-    final book = await store.load();
+    final loaded = await store.load();
     if (!mounted) return;
-    ref.read(sourceCheckPolicyProvider).update(book);
+    final book = policy.hydrated ? policy.book : loaded;
+    if (!policy.hydrated && book.isNotEmpty) {
+      policy.update(book);
+    }
     publish(value.copyWith(book: book, loaded: true));
+  }
+
+  /// 外部（如平台/音源更新导致过期结论被作废）同步最新检测册到界面状态。
+  void syncBook(SourceCheckBook book) {
+    if (!mounted) return;
+    publish(value.copyWith(book: book));
   }
 
   void cancel() {

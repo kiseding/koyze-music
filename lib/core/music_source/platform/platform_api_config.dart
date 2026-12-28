@@ -717,6 +717,7 @@ class PlatformApi {
     this.artwork,
     this.scriptFields = const {},
     this.checkQuery = '',
+    this.vipCheckQuery = '',
   });
 
   /// 配置声明的稳定平台标识，用于匹配搜索结果和音源脚本。
@@ -773,6 +774,10 @@ class PlatformApi {
 
   /// Search term for the optional playback health check.
   final String checkQuery;
+
+  /// Search term for checking whether a source can unlock VIP/paid tracks.
+  /// Left empty on platforms without VIP gating.
+  final String vipCheckQuery;
 
   /// 平台级注意事项，例如"全部接口免登录"。
   final List<String> notes;
@@ -854,6 +859,7 @@ class PlatformApi {
     if (artwork != null && !artwork!.isEmpty) 'artwork': artwork!.toJson(),
     if (scriptFields.isNotEmpty) 'scriptFields': scriptFields,
     if (checkQuery.isNotEmpty) 'checkQuery': checkQuery,
+    if (vipCheckQuery.isNotEmpty) 'vipCheckQuery': vipCheckQuery,
     'calls': calls.map((call) => call.toJson()).toList(growable: false),
   };
 

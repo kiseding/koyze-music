@@ -675,6 +675,74 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     }
   }
 
+  /// 平台或自定义音源变更时清理陈旧解析与失败计数。
+  ///
+  /// - 丢弃非当前曲的预加载与暂存租约；
+  /// - 重置自动跳歌失败链与重试标记（避免更新前的连续失败停播锁死新配置）；
+  /// - 若当前曲正卡在旧配置的在途前台解析中且尚未装入可播音源，取消在途
+  ///   解析并通知调用方清理当前曲陈旧快照（需要播放时自动按新配置重试）。
+  ({bool interruptedForeground, bool shouldReloadCurrent, int generation})
+  prepareForSourceRefresh() {
+    if (_disposed) {
+      return (
+        interruptedForeground: false,
+        shouldReloadCurrent: false,
+        generation: _playGeneration,
+      );
+    }
+    discardPreloads();
+    _resetAutomaticTrackFailureChain();
+
+    final hasInFlightForeground =
+        _foregroundResolutionRequest != null && !hasInstalledPositionSource;
+    if (hasInFlightForeground) {
+      final wantsPlay = _userWantsPlay;
+      final gen = _bumpGeneration();
+      _cancelForegroundCacheWork();
+      _installedPlaybackGeneration = -1;
+      _installedMediaId = null;
+      _nativeTransitionSourceToken = null;
+      if (!wantsPlay) {
+        _publishPlaybackState(
+          override: AudioProcessingState.idle,
+          playingOverride: false,
+        );
+      }
+      return (
+        interruptedForeground: true,
+        shouldReloadCurrent:
+            wantsPlay && _queue.isNotEmpty && _currentIndex >= 0,
+        generation: gen,
+      );
+    }
+
+    if (!_player.playing && !hasInstalledPositionSource) {
+      _installedPlaybackGeneration = -1;
+      _installedMediaId = null;
+    }
+    return (
+      interruptedForeground: false,
+      shouldReloadCurrent: false,
+      generation: _playGeneration,
+    );
+  }
+
+  /// 清理队列陈旧快照后，用最新平台/音源重新解析并播放当前曲。
+  Future<void> reloadCurrentTrackAfterSourceChange() =>
+      _runPublicOperation<void>(() async {
+        if (_disposed ||
+            _queue.isEmpty ||
+            _currentIndex < 0 ||
+            _currentIndex >= _queue.length) {
+          return;
+        }
+        await _loadQueueItem(
+          _currentIndex,
+          preserveUserIntent: true,
+          provenance: _captureStartProvenance(),
+        );
+      }, disposedValue: null);
+
   void _discardPendingResolution(int occurrenceId) =>
       _leases.discard(occurrenceId);
 
