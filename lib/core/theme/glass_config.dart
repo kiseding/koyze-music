@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 
 import 'app_colors.dart';
+import 'effect_policy.dart';
 
 import '../widgets/liquid_glass_filter.dart';
 
@@ -159,6 +160,33 @@ abstract final class GlassEffectConfig {
   );
 
   static ValueListenable<bool> get liquidGlassListenable => _liquidGlassSignal;
+
+  /// 缓存合并后的全局信号：避免每个玻璃卡片在 `build()` 里重复创建
+  /// `Listenable.merge([...])` 并在列表滚动时反复解绑/重绑监听器。
+  static final Listenable opacityBlurListenable = Listenable.merge([
+    _surfaceOpacitySignal,
+    _surfaceBlurSignal,
+  ]);
+  static final Listenable opacityAndLiquidListenable = Listenable.merge([
+    _surfaceOpacitySignal,
+    _liquidGlassSignal,
+  ]);
+  static final Listenable opacityBlurLiquidListenable = Listenable.merge([
+    _surfaceOpacitySignal,
+    _surfaceBlurSignal,
+    _liquidGlassSignal,
+  ]);
+  static final Listenable opacityBlurScrollListenable = Listenable.merge([
+    _surfaceOpacitySignal,
+    _surfaceBlurSignal,
+    GlassScrollActivity.listenable,
+  ]);
+  static final Listenable opacityBlurLiquidScrollListenable = Listenable.merge([
+    _surfaceOpacitySignal,
+    _surfaceBlurSignal,
+    _liquidGlassSignal,
+    GlassScrollActivity.listenable,
+  ]);
 
   /// 用户是否想要液态玻璃。**不代表此刻真的用得上**——还要看着色器有没有
   /// 编译出来，见 [liquidGlass]。

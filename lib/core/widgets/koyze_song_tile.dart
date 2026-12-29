@@ -168,22 +168,14 @@ class KoyzeSongTile extends ConsumerStatefulWidget {
 
 class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _playPulse;
-  bool _pressed = false;
+  AnimationController? _playPulse;
+  final ValueNotifier<bool> _pressed = ValueNotifier<bool>(false);
   Offset? _downPosition;
 
   @override
-  void initState() {
-    super.initState();
-    _playPulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 460),
-    );
-  }
-
-  @override
   void dispose() {
-    _playPulse.dispose();
+    _playPulse?.dispose();
+    _pressed.dispose();
     super.dispose();
   }
 
@@ -193,7 +185,18 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
     if (widget.playFeedbackOnTap) {
       HapticFeedback.selectionClick();
       if (!reduceMotion(context)) {
-        _playPulse.forward(from: 0);
+        final existing = _playPulse;
+        if (existing == null) {
+          final created = AnimationController(
+            vsync: this,
+            duration: const Duration(milliseconds: 460),
+          );
+          _playPulse = created;
+          setState(() {});
+          created.forward(from: 0);
+        } else {
+          existing.forward(from: 0);
+        }
       }
     }
     callback();
@@ -351,31 +354,32 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
             ),
           ),
         // 点击播放瞬间的高亮脉冲层（纯色透明度过渡，无渐变暗角）。
-        Positioned.fill(
-          child: IgnorePointer(
-            child: AnimatedBuilder(
-              animation: _playPulse,
-              builder: (context, _) {
-                final t = _playPulse.value;
-                if (t <= 0 || t >= 1) return const SizedBox.shrink();
-                final flash = _flashCurve(t);
-                return DecoratedBox(
-                  key: const ValueKey('song-play-feedback-flash'),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(
-                      alpha: flash * (isDark ? 0.22 : 0.15),
+        if (_playPulse case final pulse?)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: pulse,
+                builder: (context, _) {
+                  final t = pulse.value;
+                  if (t <= 0 || t >= 1) return const SizedBox.shrink();
+                  final flash = _flashCurve(t);
+                  return DecoratedBox(
+                    key: const ValueKey('song-play-feedback-flash'),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(
+                        alpha: flash * (isDark ? 0.22 : 0.15),
+                      ),
+                      borderRadius: radius,
+                      border: Border.all(
+                        color: accent.withValues(alpha: flash * 0.56),
+                        width: 1.2,
+                      ),
                     ),
-                    borderRadius: radius,
-                    border: Border.all(
-                      color: accent.withValues(alpha: flash * 0.56),
-                      width: 1.2,
-                    ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
-        ),
         // ListTile 只按自身 minTileHeight(62) 排版，卡片被行槽撑到 68 时它会
         // 贴顶，内容整体比卡片中心高 3px。这里把 ListTile 在卡片内居中，
         // 让封面、序号、歌名和收藏按钮都以卡片中心对齐；无界高度下
@@ -434,28 +438,32 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
         onPointerDown: (event) {
           if (!mounted) return;
           _downPosition = event.position;
-          if (!_pressed) setState(() => _pressed = true);
+          if (!_pressed.value) _pressed.value = true;
         },
         onPointerMove: (event) {
-          if (!mounted || !_pressed) return;
+          if (!mounted || !_pressed.value) return;
           final origin = _downPosition;
           if (origin != null && (event.position - origin).distanceSquared > 64) {
-            setState(() => _pressed = false);
+            _pressed.value = false;
           }
         },
         onPointerUp: (_) {
           _downPosition = null;
-          if (mounted && _pressed) setState(() => _pressed = false);
+          if (mounted && _pressed.value) _pressed.value = false;
         },
         onPointerCancel: (_) {
           _downPosition = null;
-          if (mounted && _pressed) setState(() => _pressed = false);
+          if (mounted && _pressed.value) _pressed.value = false;
         },
-        child: AnimatedScale(
-          scale: _pressed ? 0.985 : 1.0,
-          duration: MotionDuration.micro,
-          curve: Curves.easeOutCubic,
+        child: ValueListenableBuilder<bool>(
+          valueListenable: _pressed,
           child: surface,
+          builder: (context, pressed, child) => AnimatedScale(
+            scale: pressed ? 0.985 : 1.0,
+            duration: MotionDuration.micro,
+            curve: Curves.easeOutCubic,
+            child: child,
+          ),
         ),
       );
     }
@@ -605,51 +613,54 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
             ),
           ),
           // 点击播放时在封面上闪现一枚圆润的播放徽章。
-          IgnorePointer(
-            child: AnimatedBuilder(
-              animation: _playPulse,
-              builder: (context, child) {
-                final t = _playPulse.value;
-                if (t <= 0 || t >= 1) return const SizedBox.shrink();
-                final opacity = t < 0.22
-                    ? (t / 0.22)
-                    : (1.0 - (t - 0.22) / 0.78).clamp(0.0, 1.0);
-                final scale = t < 0.28
-                    ? 0.55 + 0.53 * Curves.easeOutBack.transform(t / 0.28)
-                    : 1.08 - 0.16 * ((t - 0.28) / 0.72);
-                return Opacity(
-                  key: const ValueKey('song-play-feedback-badge'),
-                  opacity: opacity * 0.96,
-                  child: Transform.scale(scale: scale, child: child),
-                );
-              },
-              child: Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: accent,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: KoyzeIcon(
-                  CupertinoIcons.play_fill,
-                  size: 16,
-                  color: AppColors.onAccentOf(context),
+          if (_playPulse case final pulse?)
+            IgnorePointer(
+              child: AnimatedBuilder(
+                animation: pulse,
+                builder: (context, child) {
+                  final t = pulse.value;
+                  if (t <= 0 || t >= 1) return const SizedBox.shrink();
+                  final opacity = t < 0.22
+                      ? (t / 0.22)
+                      : (1.0 - (t - 0.22) / 0.78).clamp(0.0, 1.0);
+                  final scale = t < 0.28
+                      ? 0.55 + 0.53 * Curves.easeOutBack.transform(t / 0.28)
+                      : 1.08 - 0.16 * ((t - 0.28) / 0.72);
+                  return Opacity(
+                    key: const ValueKey('song-play-feedback-badge'),
+                    opacity: opacity * 0.96,
+                    child: Transform.scale(scale: scale, child: child),
+                  );
+                },
+                child: Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: accent,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: KoyzeIcon(
+                    CupertinoIcons.play_fill,
+                    size: 16,
+                    color: AppColors.onAccentOf(context),
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
   }
 
   Widget _buildHaloRing({required Color accent, required double baseSize}) {
+    final pulse = _playPulse;
+    if (pulse == null) return const SizedBox.shrink();
     return IgnorePointer(
       child: AnimatedBuilder(
-        animation: _playPulse,
+        animation: pulse,
         builder: (context, _) {
-          final t = _playPulse.value;
+          final t = pulse.value;
           if (t <= 0 || t >= 1) return const SizedBox.shrink();
           final progress = Curves.easeOutCubic.transform(t);
           return Opacity(
@@ -731,22 +742,14 @@ class KoyzeSongPlayFeedback extends StatefulWidget {
 
 class _KoyzeSongPlayFeedbackState extends State<KoyzeSongPlayFeedback>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
-  bool _pressed = false;
+  AnimationController? _pulse;
+  final ValueNotifier<bool> _pressed = ValueNotifier<bool>(false);
   Offset? _downPosition;
 
   @override
-  void initState() {
-    super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 440),
-    );
-  }
-
-  @override
   void dispose() {
-    _pulse.dispose();
+    _pulse?.dispose();
+    _pressed.dispose();
     super.dispose();
   }
 
@@ -754,7 +757,18 @@ class _KoyzeSongPlayFeedbackState extends State<KoyzeSongPlayFeedback>
     if (widget.enabled) {
       HapticFeedback.selectionClick();
       if (!reduceMotion(context)) {
-        _pulse.forward(from: 0);
+        final existing = _pulse;
+        if (existing == null) {
+          final created = AnimationController(
+            vsync: this,
+            duration: const Duration(milliseconds: 440),
+          );
+          _pulse = created;
+          setState(() {});
+          created.forward(from: 0);
+        } else {
+          existing.forward(from: 0);
+        }
       }
     }
     widget.onPlay();
@@ -764,35 +778,42 @@ class _KoyzeSongPlayFeedbackState extends State<KoyzeSongPlayFeedback>
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
     final isDark = AppColors.isDark(context);
-    final content = Stack(
-      children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: AnimatedBuilder(
-              animation: _pulse,
-              builder: (context, _) {
-                final t = _pulse.value;
-                if (t <= 0 || t >= 1) return const SizedBox.shrink();
-                final flash = t < 0.18
-                    ? Curves.easeOut.transform(t / 0.18)
-                    : (1.0 - Curves.easeOutCubic.transform((t - 0.18) / 0.82))
-                          .clamp(0.0, 1.0);
-                return DecoratedBox(
-                  key: const ValueKey('song-play-feedback-flash'),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(
-                      alpha: flash * (isDark ? 0.20 : 0.14),
-                    ),
-                    borderRadius: widget.borderRadius,
+    final child = widget.child(context, _trigger);
+    final pulse = _pulse;
+    final Widget content = pulse == null
+        ? child
+        : Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: pulse,
+                    builder: (context, _) {
+                      final t = pulse.value;
+                      if (t <= 0 || t >= 1) return const SizedBox.shrink();
+                      final flash = t < 0.18
+                          ? Curves.easeOut.transform(t / 0.18)
+                          : (1.0 -
+                                    Curves.easeOutCubic.transform(
+                                      (t - 0.18) / 0.82,
+                                    ))
+                                .clamp(0.0, 1.0);
+                      return DecoratedBox(
+                        key: const ValueKey('song-play-feedback-flash'),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(
+                            alpha: flash * (isDark ? 0.20 : 0.14),
+                          ),
+                          borderRadius: widget.borderRadius,
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-          ),
-        ),
-        widget.child(context, _trigger),
-      ],
-    );
+                ),
+              ),
+              child,
+            ],
+          );
 
     if (!widget.enabled || reduceMotion(context)) return content;
     return Listener(
@@ -800,28 +821,32 @@ class _KoyzeSongPlayFeedbackState extends State<KoyzeSongPlayFeedback>
       onPointerDown: (event) {
         if (!mounted) return;
         _downPosition = event.position;
-        if (!_pressed) setState(() => _pressed = true);
+        if (!_pressed.value) _pressed.value = true;
       },
       onPointerMove: (event) {
-        if (!mounted || !_pressed) return;
+        if (!mounted || !_pressed.value) return;
         final origin = _downPosition;
         if (origin != null && (event.position - origin).distanceSquared > 64) {
-          setState(() => _pressed = false);
+          _pressed.value = false;
         }
       },
       onPointerUp: (_) {
         _downPosition = null;
-        if (mounted && _pressed) setState(() => _pressed = false);
+        if (mounted && _pressed.value) _pressed.value = false;
       },
       onPointerCancel: (_) {
         _downPosition = null;
-        if (mounted && _pressed) setState(() => _pressed = false);
+        if (mounted && _pressed.value) _pressed.value = false;
       },
-      child: AnimatedScale(
-        scale: _pressed ? 0.985 : 1.0,
-        duration: MotionDuration.micro,
-        curve: Curves.easeOutCubic,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _pressed,
         child: content,
+        builder: (context, pressed, built) => AnimatedScale(
+          scale: pressed ? 0.985 : 1.0,
+          duration: MotionDuration.micro,
+          curve: Curves.easeOutCubic,
+          child: built,
+        ),
       ),
     );
   }

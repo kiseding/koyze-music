@@ -33,21 +33,22 @@ class Pressable extends StatefulWidget {
 }
 
 class _PressableState extends State<Pressable> {
-  bool _pressed = false;
-  bool _releasing = false;
+  final ValueNotifier<(bool pressed, bool releasing)> _pressState =
+      ValueNotifier<(bool, bool)>((false, false));
   final FocusNode _focusNode = FocusNode();
-  final GlobalKey _expandAnchorKey = GlobalKey();
+  GlobalKey? _expandAnchorKey;
+
+  GlobalKey _ensureExpandAnchorKey() => _expandAnchorKey ??= GlobalKey();
 
   void _setPressed(bool value) {
-    if (_pressed == value && (!value || !_releasing)) return;
-    setState(() {
-      _pressed = value;
-      if (value || _releasing) _releasing = false;
-    });
+    final (pressed, releasing) = _pressState.value;
+    if (pressed == value && (!value || !releasing)) return;
+    _pressState.value = (value, (value || releasing) ? false : releasing);
   }
 
   @override
   void dispose() {
+    _pressState.dispose();
     _focusNode.dispose();
     super.dispose();
   }
@@ -55,6 +56,15 @@ class _PressableState extends State<Pressable> {
   @override
   Widget build(BuildContext context) {
     final onActivate = widget.onTap;
+    final expandAnchorKey =
+        widget.captureExpandRect ? _ensureExpandAnchorKey() : null;
+    final clippedChild = widget.borderRadius == null
+        ? widget.child
+        : ClipRRect(borderRadius: widget.borderRadius!, child: widget.child);
+    final staticChild = expandAnchorKey != null
+        ? RepaintBoundary(key: expandAnchorKey, child: clippedChild)
+        : clippedChild;
+
     final interactiveChild = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: onActivate == null
@@ -66,15 +76,12 @@ class _PressableState extends State<Pressable> {
       onTapUp: onActivate == null
           ? null
           : (_) {
-              setState(() {
-                _pressed = false;
-                _releasing = true;
-              });
-              if (!widget.captureExpandRect) {
+              _pressState.value = (false, true);
+              if (expandAnchorKey == null) {
                 onActivate.call();
                 return;
               }
-              final anchor = _expandAnchorKey.currentContext;
+              final anchor = expandAnchorKey.currentContext;
               final pending = anchor == null
                   ? Future<void>.value()
                   : captureCardExpandOrigin(anchor);
@@ -84,44 +91,36 @@ class _PressableState extends State<Pressable> {
               pending.catchError((Object _) {});
             },
       onTapCancel: onActivate == null ? null : () => _setPressed(false),
-      child: AnimatedScale(
-        scale: _pressed ? widget.scale : 1,
-        duration: motionDuration(
-          context,
-          _releasing ? const Duration(milliseconds: 220) : widget.duration,
-        ),
-        curve: _releasing ? MotionCurve.emphasize : MotionCurve.easeOutQuart,
-        onEnd: () {
-          if (_releasing && mounted) {
-            setState(() => _releasing = false);
-          }
+      child: ValueListenableBuilder<(bool, bool)>(
+        valueListenable: _pressState,
+        child: staticChild,
+        builder: (context, state, child) {
+          final (pressed, releasing) = state;
+          return AnimatedScale(
+            scale: pressed ? widget.scale : 1,
+            duration: motionDuration(
+              context,
+              releasing ? const Duration(milliseconds: 220) : widget.duration,
+            ),
+            curve: releasing ? MotionCurve.emphasize : MotionCurve.easeOutQuart,
+            onEnd: () {
+              if (_pressState.value.$2 && mounted) {
+                _pressState.value = (_pressState.value.$1, false);
+              }
+            },
+            child: AnimatedOpacity(
+              opacity: pressed ? 0.92 : 1,
+              duration: motionDuration(context, widget.duration),
+              child: child,
+            ),
+          );
         },
-        child: AnimatedOpacity(
-          opacity: _pressed ? 0.92 : 1,
-          duration: motionDuration(context, widget.duration),
-          child: widget.captureExpandRect
-              ? RepaintBoundary(
-                  key: _expandAnchorKey,
-                  child: widget.borderRadius == null
-                      ? widget.child
-                      : ClipRRect(
-                          borderRadius: widget.borderRadius!,
-                          child: widget.child,
-                        ),
-                )
-              : (widget.borderRadius == null
-                    ? widget.child
-                    : ClipRRect(
-                        borderRadius: widget.borderRadius!,
-                        child: widget.child,
-                      )),
-        ),
       ),
     );
 
-    final visibleChild = widget.captureExpandRect
+    final visibleChild = expandAnchorKey != null
         ? CardExpandSourceVisibility(
-            sourceKey: _expandAnchorKey,
+            sourceKey: expandAnchorKey,
             borderRadius: widget.borderRadius ?? BorderRadius.zero,
             child: interactiveChild,
           )

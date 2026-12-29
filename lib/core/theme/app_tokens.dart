@@ -353,19 +353,28 @@ class GlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 「界面不透明度」「虚化」和「正在滚动」都是全局信号，改它们不会让外层
-    // 重建；这里直接监听，拖动滑杆/起手滑动时这一块当帧重画。
-    final listenables = <Listenable>[
-      GlassEffectConfig.surfaceOpacityListenable,
-      GlassEffectConfig.surfaceBlurListenable,
-      if (!solidBehind && backdrop) GlassScrollActivity.listenable,
-    ];
+    // 重建；复用静态合并信号避免每次 build 新建 Listenable.merge 导致解绑重绑。
+    // solidBehind 永不模糊也不响应滚动，只需监听不透明度；同时把 child 透传给
+    // ListenableBuilder，避免材质信号变化时重复重建业务子树。
+    final Listenable listenable;
+    if (solidBehind) {
+      listenable = GlassEffectConfig.surfaceOpacityListenable;
+    } else if (backdrop) {
+      listenable = GlassEffectConfig.opacityBlurScrollListenable;
+    } else {
+      listenable = GlassEffectConfig.opacityBlurListenable;
+    }
+    final content = padding == null
+        ? child
+        : Padding(padding: padding!, child: child);
     return ListenableBuilder(
-      listenable: Listenable.merge(listenables),
-      builder: (context, _) => _buildSurface(context),
+      listenable: listenable,
+      child: content,
+      builder: (context, builtChild) => _buildSurface(context, builtChild!),
     );
   }
 
-  Widget _buildSurface(BuildContext context) {
+  Widget _buildSurface(BuildContext context, Widget material) {
     final radius = borderRadius ?? BorderRadius.circular(16);
     final baseSigma = blur ?? AppGlass.blurFor(style);
     // 设置里的「虚化」只缩放真正下发给引擎的半径，不参与「这块面要不要退化成
@@ -388,13 +397,6 @@ class GlassSurface extends StatelessWidget {
         Border.fromBorderSide(
           AppGlass.hairline(context, emphasized: emphasized),
         );
-    final content = padding == null
-        ? child
-        : Padding(padding: padding!, child: child);
-    // 玻璃是有底色的 DecoratedBox，ListTile 的水波纹要画在最近的 Material 上。
-    // 不给它一层透明 Material，Flutter 会直接断言"ink 可能不可见"，而且点击
-    // 反馈会被这层底色盖住。
-    final material = content;
     // 圆角裁剪只在需要时加，见 [clipContent]。
     Widget clipped(Widget inner) => clipContent
         ? ClipRRect(

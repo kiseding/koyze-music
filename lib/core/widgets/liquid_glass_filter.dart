@@ -393,8 +393,16 @@ class _LiquidGlassLayer extends BackdropFilterLayer {
     return bounds.translate(-align(passBounds.left), -align(passBounds.top));
   }
 
+  static bool _sameBounds(Rect? a, Rect b) {
+    if (a == null) return false;
+    return (a.left - b.left).abs() < 1e-3 &&
+        (a.top - b.top).abs() < 1e-3 &&
+        (a.right - b.right).abs() < 1e-3 &&
+        (a.bottom - b.bottom).abs() < 1e-3;
+  }
+
   void _updateFilter(Rect bounds) {
-    if (_bounds == bounds) return;
+    if (_sameBounds(_bounds, bounds)) return;
     _bounds = bounds;
     filter = renderGlass._createFilter(bounds);
   }

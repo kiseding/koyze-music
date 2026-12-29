@@ -41,6 +41,31 @@ const float N_R = 1.0 - 0.02;
 const float N_G = 1.0;
 const float N_B = 1.0 + 0.02;
 const float REF_FACTOR = 1.4;
+const float INV_REF_FACTOR = 1.0 / 1.4;
+
+// 斯涅尔定律精确代数化简：-tan(thetaT - thetaI) = tan(thetaI - thetaT)，
+// 省去 2 次 asin、1 次 sin 和 1 次 tan，误差 < 1e-6。
+float snellEdgeFactor(float sinI) {
+  float cosI = sqrt(max(1.0 - sinI * sinI, 1e-6));
+  float sinT = sinI * INV_REF_FACTOR;
+  float cosT = sqrt(max(1.0 - sinT * sinT, 1e-6));
+  return (sinI * cosT - cosI * sinT) / (cosI * cosT + sinI * sinT);
+}
+
+// 正圆弧圆角矩形的解析法线（uRoundness == 2），避免边缘像素再算 4 次 shapeSDF。
+vec2 roundedRectNormal(vec2 p) {
+  vec2 halfSize = uShape * 0.5;
+  float cr = min(uRadius, min(halfSize.x, halfSize.y));
+  vec2 q = abs(p) - (halfSize - vec2(cr));
+  vec2 n;
+  if (q.x > 0.0 && q.y > 0.0) {
+    float len = length(q);
+    n = len > 0.0 ? (q / len) : vec2(0.0);
+  } else {
+    n = q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  }
+  return n * vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+}
 
 vec4 sampleBg(vec2 uv) {
 #ifdef IMPELLER_TARGET_OPENGLES
@@ -113,17 +138,13 @@ void main() {
     if (depth < thickness) {
       float r = 1.0 - clamp(depth / thickness, 0.0, 1.0);
       float smoothR = r * r * (3.0 - 2.0 * r);
-      float thetaI = asin(clamp(smoothR * 0.62, -1.0, 1.0));
-      float thetaT = asin(clamp(sin(thetaI) / REF_FACTOR, -1.0, 1.0));
-      edgeFactor = -1.0 * tan(thetaT - thetaI);
+      edgeFactor = snellEdgeFactor(clamp(smoothR * 0.62, 0.0, 0.9999));
       rimBlend = smoothR;
     }
     uv.y -= faceBend * (1.0 - rimBlend) * uRefraction * uOpacity * uDpr / uSize.y;
   } else if (depth < thickness) {
     float ratio = 1.0 - max(depth, 0.0) / thickness;
-    float thetaI = asin(clamp(ratio * ratio, -1.0, 1.0));
-    float thetaT = asin(clamp(sin(thetaI) / REF_FACTOR, -1.0, 1.0));
-    edgeFactor = -1.0 * tan(thetaT - thetaI);
+    edgeFactor = snellEdgeFactor(clamp(ratio * ratio, 0.0, 0.9999));
   }
   vec4 bg = sampleBg(uv);
 
@@ -131,10 +152,12 @@ void main() {
   if (edgeFactor <= 0.0) {
     outColor = mix(bg, vec4(uTintColor, 1.0), tintAmount);
   } else {
-    // 仅在真正处于边缘弯折带内时才求法线，内部像素跳过 4 次 shapeSDF。
+    // 仅在真正处于边缘弯折带内时才求法线；圆角指数为 2 时走解析法线，省去 4 次 shapeSDF。
     vec2 normal;
     if (bottomEdge) {
       normal = vec2(0.0, 1.0);
+    } else if (abs(uRoundness - 2.0) < 0.01) {
+      normal = roundedRectNormal(p);
     } else {
       vec2 e = vec2(1.0, 0.0);
       vec2 grad = vec2(
@@ -165,12 +188,10 @@ void main() {
     if (fresnel > 0.001) {
       outColor = mix(outColor, vec4(1.0), fresnel * 0.14 * uOpacity * bg.a);
 
-      // 高光：按法线角度（换算到 y 向上的坐标系，与原版一致）。
-      float angle = atan(-normal.y, normal.x);
-      if (angle < 0.0) angle += 2.0 * PI;
-      float glareAngle = (angle - PI * 0.5) * 2.0;
-      bool farside = (glareAngle > PI * 1.5 && glareAngle < PI * 3.5) || glareAngle < -PI * 0.5;
-      float glareFactor = (0.5 + sin(glareAngle) * 0.5) * (farside ? 0.96 : 1.2) * uGlare * uOpacity;
+      // 高光：sin((angle - PI/2) * 2) = 2 * normal.x * normal.y，
+      // farside 等价于 normal.x + normal.y > 0，省去 atan 与 sin。
+      bool farside = (normal.x + normal.y) > 0.0;
+      float glareFactor = (0.5 + normal.x * normal.y) * (farside ? 0.96 : 1.2) * uGlare * uOpacity;
       glareFactor = clamp(pow(max(glareFactor, 0.0), 1.1), 0.0, 1.0);
       float glareStrength = glareFactor * fresnel;
       if (glareStrength > 0.001) {

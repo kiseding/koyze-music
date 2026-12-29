@@ -93,19 +93,17 @@ class LiquidGlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 迷你播放条、tab 胶囊都挂在这块材质上：设置里拖「界面不透明度」或
-    // 「虚化」时，它们得当场跟着变，而不是等下一次路由重建。
+    // 「虚化」时，它们得当场跟着变；复用静态合并信号并透传 child 避免子树重建。
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        GlassEffectConfig.surfaceOpacityListenable,
-        GlassEffectConfig.surfaceBlurListenable,
-        GlassEffectConfig.liquidGlassListenable,
-        if (!keepBlurWhileScrolling) GlassScrollActivity.listenable,
-      ]),
-      builder: (context, _) => _buildSurface(context),
+      listenable: keepBlurWhileScrolling
+          ? GlassEffectConfig.opacityBlurLiquidListenable
+          : GlassEffectConfig.opacityBlurLiquidScrollListenable,
+      child: child,
+      builder: (context, builtChild) => _buildSurface(context, builtChild!),
     );
   }
 
-  Widget _buildSurface(BuildContext context) {
+  Widget _buildSurface(BuildContext context, Widget builtChild) {
     final isDark = AppColors.isDark(context);
     final base = tint ?? AppGlass.tintBase(context);
     // 设置里的档位就是最终 alpha，这里只乘调用方给的整体倍率（淡出、收起）。
@@ -145,12 +143,18 @@ class LiquidGlassSurface extends StatelessWidget {
         uniformGlassRadius(borderRadius) != null;
 
     return switch (resolved) {
-      GlassQuality.off => _fallback(context, base: base, edge: edge),
+      GlassQuality.off => _fallback(
+        context,
+        base: base,
+        edge: edge,
+        content: builtChild,
+      ),
       GlassQuality.minimal => _minimal(
         base: base,
         edge: edge,
         alpha: alpha,
         isDark: isDark,
+        content: builtChild,
       ),
       GlassQuality.standard => _backdrop(
         base: base,
@@ -161,6 +165,7 @@ class LiquidGlassSurface extends StatelessWidget {
         saturation: 1.0,
         allowBlur: allowBlur,
         shaderActive: shaderActive,
+        content: builtChild,
       ),
       GlassQuality.premium => _backdrop(
         base: base,
@@ -171,6 +176,7 @@ class LiquidGlassSurface extends StatelessWidget {
         saturation: saturation,
         allowBlur: allowBlur,
         shaderActive: shaderActive,
+        content: builtChild,
       ),
     };
   }
@@ -184,6 +190,7 @@ class LiquidGlassSurface extends StatelessWidget {
     required double saturation,
     required bool allowBlur,
     required bool shaderActive,
+    required Widget content,
   }) {
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -205,6 +212,7 @@ class LiquidGlassSurface extends StatelessWidget {
             edge: edge,
             alpha: alpha,
             isDark: isDark,
+            content: content,
             // 真液态玻璃着色器自身已绘制菲涅尔与 LCH 高光边；抑制 Dart 层
             // 冗余的斜向渐变与描边，避免三层高光叠加显得浑浊发厚。
             drawSheen: !shaderActive,
@@ -222,6 +230,7 @@ class LiquidGlassSurface extends StatelessWidget {
     required Color edge,
     required double alpha,
     required bool isDark,
+    required Widget content,
   }) {
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -237,6 +246,7 @@ class LiquidGlassSurface extends StatelessWidget {
           edge: edge,
           alpha: 0,
           isDark: isDark,
+          content: content,
         ),
       ),
     );
@@ -247,6 +257,7 @@ class LiquidGlassSurface extends StatelessWidget {
     required Color edge,
     required double alpha,
     required bool isDark,
+    required Widget content,
     bool drawSheen = true,
     bool drawBorder = true,
   }) {
@@ -281,7 +292,7 @@ class LiquidGlassSurface extends StatelessWidget {
               ),
             ),
           ),
-        child,
+        content,
         if (drawBorder)
           Positioned.fill(
             child: IgnorePointer(
@@ -303,6 +314,7 @@ class LiquidGlassSurface extends StatelessWidget {
     BuildContext context, {
     required Color base,
     required Color edge,
+    required Widget content,
   }) {
     final opaque = Color.alphaBlend(
       base.withValues(alpha: AppColors.isDark(context) ? 0.90 : 0.86),
@@ -322,6 +334,7 @@ class LiquidGlassSurface extends StatelessWidget {
           edge: edge,
           alpha: 0,
           isDark: AppColors.isDark(context),
+          content: content,
         ),
       ),
     );

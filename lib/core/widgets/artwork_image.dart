@@ -65,36 +65,58 @@ abstract interface class ArtworkHttpClient {
 
 typedef ArtworkClientFactory = ArtworkHttpClient Function();
 
-class _IoArtworkHttpClient implements ArtworkHttpClient {
-  _IoArtworkHttpClient() : _client = HttpClient();
+/// 生产环境复用的连接池客户端：避免列表滚过几十张封面时每张都冷建 TCP+TLS 握手。
+/// 仍保持单次请求句柄可独立中止，不会因为超时或取消把整条连接池关掉。
+class _PooledIoArtworkHttpClient implements ArtworkHttpClient {
+  static final HttpClient _shared = HttpClient()
+    ..maxConnectionsPerHost = 6
+    ..idleTimeout = const Duration(seconds: 15)
+    ..connectionTimeout = const Duration(seconds: 8);
 
-  final HttpClient _client;
+  String? _userAgent;
+  HttpClientRequest? _activeRequest;
 
   @override
   set userAgent(String? value) {
-    _client.userAgent = value;
+    _userAgent = value;
   }
 
   @override
   Future<HttpClientRequest> getUrl(Uri url) async {
-    final request = await _client.getUrl(url);
+    final request = await _shared.getUrl(url);
     request
       ..followRedirects = false
       ..maxRedirects = 0;
+    final ua = _userAgent;
+    if (ua != null) {
+      request.headers.set(HttpHeaders.userAgentHeader, ua);
+    }
+    _activeRequest = request;
     return request;
   }
 
   @override
-  void close({bool force = false}) => _client.close(force: force);
+  void close({bool force = false}) {
+    if (force) {
+      // 只中止尚未完成的当前请求，保留底层 Keep-Alive 连接池供后续封面复用。
+      try {
+        _activeRequest?.abort();
+      } catch (_) {
+        // 已关闭的请求无需再次中止。
+      }
+    }
+    _activeRequest = null;
+  }
 }
 
-/// Bounded download of artwork bytes with forced client close.
+/// Bounded download of artwork bytes with connection reuse in production and
+/// forced client close for injected clients.
 class ArtworkBytesLoader {
   ArtworkBytesLoader({
     ArtworkClientFactory? createClient,
     this.maximumBytes = 8 * 1024 * 1024,
     this.timeout = const Duration(seconds: 12),
-  }) : createClient = createClient ?? _IoArtworkHttpClient.new;
+  }) : createClient = createClient ?? _PooledIoArtworkHttpClient.new;
 
   final ArtworkClientFactory createClient;
   final int maximumBytes;
@@ -293,44 +315,74 @@ class ArtworkImage extends StatelessWidget {
     this.placeholder,
   });
 
+  Widget _buildWithPixels(
+    BuildContext context, {
+    required int pixels,
+    required double fallbackExtent,
+  }) {
+    final provider = ResizeImage.resizeIfNeeded(
+      pixels,
+      null,
+      ArtworkNetworkImage(url),
+    );
+    final image = Image(
+      image: provider,
+      fit: fit,
+      alignment: alignment,
+      width: width,
+      height: height,
+      errorBuilder: errorBuilder,
+      frameBuilder: frameBuilder,
+    );
+    if (!deferDuringEntrance) return image;
+    return RouteEntranceGate(
+      builder: (context, settled) {
+        // 已经解过的（同一首重新打开、播放器预热过的大图）照常立刻画，
+        // 只有真的要去下载的才押后。
+        if (settled || artworkIsCached(provider)) return image;
+        return SizedBox(
+          width: width,
+          height: height,
+          child: placeholder ?? ArtworkPlaceholder(extent: fallbackExtent),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // 已知显式 cacheWidth 或显式宽高时直接跳过 LayoutBuilder，
+    // 避免滚动列表中每一行在 layout 阶段都触发一次额外 Dart builder 回调。
+    final explicitCache = cacheWidth;
+    if (explicitCache != null && explicitCache > 0) {
+      return _buildWithPixels(
+        context,
+        pixels: explicitCache,
+        fallbackExtent: width ?? height ?? 48,
+      );
+    }
+    final w = width;
+    if (w != null && w.isFinite && w > 0) {
+      final pixels = artworkCachePixels(
+        cacheWidth: null,
+        width: w,
+        maxConstraintWidth: w,
+        devicePixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
+      );
+      return _buildWithPixels(context, pixels: pixels, fallbackExtent: w);
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final pixels = artworkCachePixels(
           cacheWidth: cacheWidth,
           width: width,
           maxConstraintWidth: constraints.maxWidth,
-          devicePixelRatio: MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1,
+          devicePixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
         );
-        final provider = ResizeImage.resizeIfNeeded(
-          pixels,
-          null,
-          ArtworkNetworkImage(url),
-        );
-        final image = Image(
-          image: provider,
-          fit: fit,
-          alignment: alignment,
-          width: width,
-          height: height,
-          errorBuilder: errorBuilder,
-          frameBuilder: frameBuilder,
-        );
-        if (!deferDuringEntrance) return image;
-        return RouteEntranceGate(
-          builder: (context, settled) {
-            // 已经解过的（同一首重新打开、播放器预热过的大图）照常立刻画，
-            // 只有真的要去下载的才押后。
-            if (settled || artworkIsCached(provider)) return image;
-            return SizedBox(
-              width: width,
-              height: height,
-              child:
-                  placeholder ??
-                  ArtworkPlaceholder(extent: constraints.maxWidth),
-            );
-          },
+        return _buildWithPixels(
+          context,
+          pixels: pixels,
+          fallbackExtent: constraints.maxWidth,
         );
       },
     );

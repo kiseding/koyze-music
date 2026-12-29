@@ -293,10 +293,7 @@ class FrostedHeaderButton extends StatelessWidget {
     final radius = BorderRadius.circular(kRootTabBarHeight / 2 - inset);
 
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        GlassEffectConfig.surfaceOpacityListenable,
-        GlassEffectConfig.liquidGlassListenable,
-      ]),
+      listenable: GlassEffectConfig.opacityAndLiquidListenable,
       builder: (context, _) {
         final surfaceAlpha = GlassEffectConfig.surfaceAlpha;
 

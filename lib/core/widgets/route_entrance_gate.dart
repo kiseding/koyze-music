@@ -22,6 +22,12 @@ class RouteEntranceGate extends StatefulWidget {
 class _RouteEntranceGateState extends State<RouteEntranceGate> {
   static const int _maxOffstageRetries = 8;
 
+  /// 已完成入场过渡的路由缓存：后续滚入视口的列表行直接同步放行，
+  /// 避免每一行新挂载的封面都再跑一次 post-frame 回调和占位闪烁。
+  static final Expando<bool> _settledRoutes = Expando<bool>(
+    'koyzeSettledRoutes',
+  );
+
   ModalRoute<Object?>? _route;
   Animation<double>? _routeAnimation;
   bool _settled = false;
@@ -30,16 +36,22 @@ class _RouteEntranceGateState extends State<RouteEntranceGate> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _route = ModalRoute.of(context);
-    final animation = _route?.animation;
+    if (_settled) return;
+    final route = ModalRoute.of(context);
+    _route = route;
+    // 根本不在路由里，或该路由已确认入场完成：同步直接放行，零额外帧开销。
+    if (route == null ||
+        (!route.offstage && _settledRoutes[route] == true)) {
+      _settled = true;
+      return;
+    }
+    final animation = route.animation;
     if (!identical(animation, _routeAnimation)) {
       _routeAnimation?.removeStatusListener(_handleStatus);
       _routeAnimation = animation;
       animation?.addStatusListener(_handleStatus);
       _checkAfterFrame();
     }
-    // 根本不在路由里，没什么可等的。
-    if (_route == null) _settle();
   }
 
   void _checkAfterFrame() {
@@ -79,7 +91,13 @@ class _RouteEntranceGateState extends State<RouteEntranceGate> {
   void _settle() {
     if (_settled) return;
     _settled = true;
-    setState(() {});
+    final route = _route;
+    if (route != null) {
+      _settledRoutes[route] = true;
+    }
+    _routeAnimation?.removeStatusListener(_handleStatus);
+    _routeAnimation = null;
+    if (mounted) setState(() {});
   }
 
   @override

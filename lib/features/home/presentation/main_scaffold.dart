@@ -67,10 +67,13 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
   @override
   Widget build(BuildContext context) {
     final navigationShell = widget.navigationShell;
-    final media = MediaQuery.of(context);
+    // 窄订阅 size/orientation/padding/viewPadding，避免键盘弹出/收起时
+    // viewInsets 60-120Hz 变化触发整棵 MainScaffold 重建。
+    final screenSize = MediaQuery.sizeOf(context);
+    final orientation = MediaQuery.orientationOf(context);
     final usesSideNavigation = shouldUseSideNavigation(
-      size: media.size,
-      orientation: media.orientation,
+      size: screenSize,
+      orientation: orientation,
       platform: defaultTargetPlatform,
       isWeb: kIsWeb,
       forceLandscape: ref.watch(landscapeShellProvider),
@@ -85,12 +88,12 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     // 直接顶到状态栏下沿，读起来像内容压在了系统栏上。这里把状态栏安全区
     // 补到壳层上，页面的间距就变成「状态栏下面再留一段」。
     // 迷你播放条是另一个 Positioned 层，位置不受这段内边距影响。
-    final topInset = media.padding.top > media.viewPadding.top
-        ? media.padding.top
-        : media.viewPadding.top;
+    final paddingTop = MediaQuery.paddingOf(context).top;
+    final viewPaddingTop = MediaQuery.viewPaddingOf(context).top;
+    final topInset = paddingTop > viewPaddingTop ? paddingTop : viewPaddingTop;
     final contentTopInset = usesSideNavigation
         ? landscapeTopBreathingGap(
-            viewportHeight: media.size.height,
+            viewportHeight: screenSize.height,
             systemTopInset: topInset,
           )
         : 0.0;

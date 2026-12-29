@@ -79,8 +79,8 @@ class _MiniTimeBadge extends ConsumerWidget {
   final bool hasSong;
   final Duration fallback;
 
-  String _fmt(Duration d) {
-    final secs = d.inSeconds < 0 ? 0 : d.inSeconds;
+  String _fmtSecs(int rawSecs) {
+    final secs = rawSecs < 0 ? 0 : rawSecs;
     final m = secs ~/ 60;
     final s = secs % 60;
     return '$m:${s.toString().padLeft(2, '0')}';
@@ -89,19 +89,24 @@ class _MiniTimeBadge extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!hasSong) return const SizedBox.shrink();
-    final position = ref.watch(playerPositionProvider);
+    // 只在整秒变化时重建（1Hz），避免跟随 5.5Hz 位置流重复重绘迷你栏。
+    final posSecs = ref.watch(
+      playerPositionProvider.select((position) => position.inSeconds),
+    );
     final total = ref.watch(durationProvider).value ?? fallback;
     if (total <= Duration.zero) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Text(
-        '${_fmt(position)} / ${_fmt(total)}',
-        maxLines: 1,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          color: AppColors.mutedText(context),
-          fontFeatures: AppText.tabular,
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: Text(
+          '${_fmtSecs(posSecs)} / ${_fmtSecs(total.inSeconds)}',
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: AppColors.mutedText(context),
+            fontFeatures: AppText.tabular,
+          ),
         ),
       ),
     );
@@ -122,12 +127,21 @@ class _MiniProgressHairline extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!hasSong) return const SizedBox.shrink();
-    final position = ref.watch(playerPositionProvider);
     final total = ref.watch(durationProvider).value ?? fallback;
     final totalMs = total.inMilliseconds;
-    final ratio = totalMs > 0
-        ? (position.inMilliseconds / totalMs).clamp(0.0, 1.0)
-        : 0.0;
+    // 量化到 ~360 档（约 1px 步进），避免亚像素变化触发 5.5Hz 无效重绘。
+    const steps = 360;
+    final step = totalMs > 0
+        ? ref.watch(
+            playerPositionProvider.select(
+              (pos) => ((pos.inMilliseconds * steps) ~/ totalMs).clamp(
+                0,
+                steps,
+              ),
+            ),
+          )
+        : 0;
+    final ratio = step / steps;
     final accent = AppColors.accentOf(context);
     return RepaintBoundary(
       child: SizedBox(

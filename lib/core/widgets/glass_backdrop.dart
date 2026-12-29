@@ -89,11 +89,12 @@ class GlassBackdrop extends StatelessWidget {
     // 没变时子树不会被重建，设置页里那块预览就会停在旧材质上。
     return ListenableBuilder(
       listenable: GlassEffectConfig.liquidGlassListenable,
-      builder: (context, _) => _buildGlass(context),
+      child: child,
+      builder: (context, builtChild) => _buildGlass(context, builtChild!),
     );
   }
 
-  Widget _buildGlass(BuildContext context) {
+  Widget _buildGlass(BuildContext context, Widget builtChild) {
     final liquidRadius = radius;
     if (liquidRadius != null && GlassEffectConfig.liquidGlass) {
       // 液态玻璃自带折射，不采样就什么都没有，因此不看 allowBlur。
@@ -104,17 +105,17 @@ class GlassBackdrop extends StatelessWidget {
         opacity: opacity,
         bottomEdgeOnly: bottomEdgeOnly,
         shareBackdrop: shareBackdrop,
-        child: child,
+        child: builtChild,
       );
     }
 
-    if (sigma <= 0 || !allowBlur) return child;
+    if (sigma <= 0 || !allowBlur) return builtChild;
 
     final config = _resolveConfig();
     if (!shareBackdrop || BackdropGroup.of(context) == null) {
-      return BackdropFilter(filterConfig: config, child: child);
+      return BackdropFilter(filterConfig: config, child: builtChild);
     }
-    return BackdropFilter.grouped(filterConfig: config, child: child);
+    return BackdropFilter.grouped(filterConfig: config, child: builtChild);
   }
 
   ImageFilterConfig _resolveConfig() {

@@ -78,18 +78,21 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
   static const double _openThreshold = 0.42;
   static const double _flingVelocity = 280;
 
-  late final AnimationController _snapController;
+  AnimationController? _snapController;
   Animation<double>? _snapAnimation;
-  double _offset = 0;
+  final ValueNotifier<double> _offset = ValueNotifier<double>(0);
   bool _dragging = false;
+
+  AnimationController _ensureSnapController() {
+    return _snapController ??= AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..addListener(_onSnapTick);
+  }
 
   @override
   void initState() {
     super.initState();
-    _snapController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 220),
-    )..addListener(_onSnapTick);
     widget.controller?.addListener(_onControllerChanged);
   }
 
@@ -109,44 +112,48 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
   void dispose() {
     widget.controller?.removeListener(_onControllerChanged);
     _snapController
-      ..removeListener(_onSnapTick)
+      ?..removeListener(_onSnapTick)
       ..dispose();
+    _offset.dispose();
     super.dispose();
   }
 
   void _onSnapTick() {
     final anim = _snapAnimation;
     if (!mounted || anim == null) return;
-    setState(() => _offset = anim.value);
+    _offset.value = anim.value;
   }
 
   void _onControllerChanged() {
     if (!mounted || _dragging) return;
     final shouldStayOpen = widget.controller?.isOpen(widget.itemKey) ?? false;
-    if (!shouldStayOpen && _offset < -0.5) {
+    if (!shouldStayOpen && _offset.value < -0.5) {
       _animateTo(0);
     }
   }
 
   void _resetImmediate() {
-    _snapController.stop();
+    _snapController?.stop();
     _snapAnimation = null;
     _dragging = false;
-    _offset = 0;
+    _offset.value = 0;
   }
 
   void _animateTo(double target, {bool immediate = false}) {
-    _snapController.stop();
+    _snapController?.stop();
     if (!mounted) return;
-    if (immediate || reduceMotion(context) || (_offset - target).abs() < 0.5) {
+    if (immediate ||
+        reduceMotion(context) ||
+        (_offset.value - target).abs() < 0.5) {
       _snapAnimation = null;
-      setState(() => _offset = target);
+      _offset.value = target;
       return;
     }
-    _snapAnimation = Tween<double>(begin: _offset, end: target).animate(
-      CurvedAnimation(parent: _snapController, curve: Curves.easeOutCubic),
+    final controller = _ensureSnapController();
+    _snapAnimation = Tween<double>(begin: _offset.value, end: target).animate(
+      CurvedAnimation(parent: controller, curve: Curves.easeOutCubic),
     );
-    _snapController.forward(from: 0);
+    controller.forward(from: 0);
   }
 
   void _open({bool haptic = false}) {
@@ -162,7 +169,7 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
 
   void _handleDragStart(DragStartDetails _) {
     if (!widget.enabled) return;
-    _snapController.stop();
+    _snapController?.stop();
     _snapAnimation = null;
     _dragging = true;
     // 准备滑开当前行时，先收起列表中已展开的其他行。
@@ -178,7 +185,7 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
     final dx = details.delta.dx;
     if (dx == 0) return;
     double next;
-    final raw = _offset + dx;
+    final raw = _offset.value + dx;
     if (raw >= 0) {
       next = 0;
     } else if (raw >= -widget.actionExtent) {
@@ -187,8 +194,8 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
       final extra = (-raw - widget.actionExtent) * 0.22;
       next = -(widget.actionExtent + extra.clamp(0.0, _maxOverscroll));
     }
-    if (next != _offset) {
-      setState(() => _offset = next);
+    if (next != _offset.value) {
+      _offset.value = next;
     }
   }
 
@@ -199,7 +206,7 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
     final shouldOpen =
         vx < -_flingVelocity ||
         (vx <= _flingVelocity &&
-            _offset <= -widget.actionExtent * _openThreshold);
+            _offset.value <= -widget.actionExtent * _openThreshold);
     if (shouldOpen) {
       _open(haptic: true);
     } else {
@@ -210,7 +217,7 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
   void _handleDragCancel() {
     if (!_dragging) return;
     _dragging = false;
-    if (_offset <= -widget.actionExtent * 0.5) {
+    if (_offset.value <= -widget.actionExtent * 0.5) {
       _open();
     } else {
       _close();
@@ -231,88 +238,96 @@ class _KoyzeSwipeActionTileState extends State<KoyzeSwipeActionTile>
           : widget.child;
     }
 
-    final openFraction = (-_offset / widget.actionExtent).clamp(0.0, 1.0);
-    final isRevealed = openFraction > 0.25;
     final actionWidth = (widget.actionExtent - _gapBetweenCardAndAction).clamp(
       56.0,
       widget.actionExtent,
     );
     final actionBg = widget.actionColor ?? AppColors.error;
 
-    final Widget foreground = isRevealed
-        ? GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _close,
-            child: AbsorbPointer(child: widget.child),
-          )
-        : widget.child;
+    Widget content = ValueListenableBuilder<double>(
+      valueListenable: _offset,
+      child: widget.child,
+      builder: (context, offset, child) {
+        final openFraction = (-offset / widget.actionExtent).clamp(0.0, 1.0);
+        final isRevealed = openFraction > 0.25;
+        // 保持子树结构恒定，避免 offset 跨过 0 或 0.25 时重建/重挂载 child（歌曲行）。
+        final foreground = GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: isRevealed ? _close : null,
+          child: AbsorbPointer(absorbing: isRevealed, child: child),
+        );
 
-    Widget content = Stack(
-      fit: StackFit.passthrough,
-      children: [
-        if (openFraction > 0.01)
-          Positioned(
-            top: 0,
-            bottom: 0,
-            // 透明行没有卡片底色遮挡，让自定义按钮跟随手势从右侧滑入。
-            right: widget.actionBuilder == null
-                ? 0
-                : (openFraction - 1) * actionWidth,
-            width: actionWidth,
-            child: IgnorePointer(
-              ignoring: openFraction < 0.35,
-              child: Opacity(
-                opacity: (openFraction * 1.35).clamp(0.0, 1.0),
-                child: Transform.scale(
-                  scale: 0.88 + 0.12 * openFraction,
-                  alignment: Alignment.centerRight,
-                  child: Semantics(
-                    button: true,
-                    label: widget.actionLabel,
-                    child:
-                        widget.actionBuilder?.call(context, _handleActionTap) ??
-                        ClipRRect(
-                          key: const ValueKey('koyze-swipe-action-button'),
-                          borderRadius: widget.borderRadius,
-                          child: ColoredBox(
-                            color: actionBg,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: _handleActionTap,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  KoyzeIcon(
-                                    widget.actionIcon,
-                                    color: CupertinoColors.white,
-                                    size: widget.iconOnly ? 26 : 20,
-                                  ),
-                                  if (!widget.iconOnly) ...[
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      widget.actionLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+        return Stack(
+          fit: StackFit.passthrough,
+          children: [
+            if (openFraction > 0.01)
+              Positioned(
+                top: 0,
+                bottom: 0,
+                // 透明行没有卡片底色遮挡，让自定义按钮跟随手势从右侧滑入。
+                right: widget.actionBuilder == null
+                    ? 0
+                    : (openFraction - 1) * actionWidth,
+                width: actionWidth,
+                child: IgnorePointer(
+                  ignoring: openFraction < 0.35,
+                  child: Opacity(
+                    opacity: (openFraction * 1.35).clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: 0.88 + 0.12 * openFraction,
+                      alignment: Alignment.centerRight,
+                      child: Semantics(
+                        button: true,
+                        label: widget.actionLabel,
+                        child:
+                            widget.actionBuilder?.call(
+                              context,
+                              _handleActionTap,
+                            ) ??
+                            ClipRRect(
+                              key: const ValueKey('koyze-swipe-action-button'),
+                              borderRadius: widget.borderRadius,
+                              child: ColoredBox(
+                                color: actionBg,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: _handleActionTap,
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      KoyzeIcon(
+                                        widget.actionIcon,
                                         color: CupertinoColors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        height: 1.1,
+                                        size: widget.iconOnly ? 26 : 20,
                                       ),
-                                    ),
-                                  ],
-                                ],
+                                      if (!widget.iconOnly) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          widget.actionLabel,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: CupertinoColors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            height: 1.1,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-        Transform.translate(offset: Offset(_offset, 0), child: foreground),
-      ],
+            Transform.translate(offset: Offset(offset, 0), child: foreground),
+          ],
+        );
+      },
     );
 
     content = GestureDetector(

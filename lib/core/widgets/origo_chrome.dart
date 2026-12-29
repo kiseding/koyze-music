@@ -282,16 +282,13 @@ class GradientFrost extends StatelessWidget {
     // 只包了根壳层），同一个组件在两种页面里表现不一样。省下的那点卷积时间
     // 换不来「同一根栏看着会变」，所以标题栏恒定满档。
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        GlassEffectConfig.surfaceOpacityListenable,
-        GlassEffectConfig.surfaceBlurListenable,
-        GlassEffectConfig.liquidGlassListenable,
-      ]),
-      builder: (context, _) => _buildTint(context),
+      listenable: GlassEffectConfig.opacityBlurLiquidListenable,
+      child: child,
+      builder: (context, builtChild) => _buildTint(context, builtChild!),
     );
   }
 
-  Widget _buildTint(BuildContext context) {
+  Widget _buildTint(BuildContext context, Widget builtChild) {
     final tint = base ?? AppGlass.tintBase(context, style: AppGlassStyle.bar);
     // 简化特效时不能只留一层半透明染色：底下的列表文字会清晰地压在标题上，
     // 读起来像标题栏没画完。退回接近不透明的底色。
@@ -365,7 +362,7 @@ class GradientFrost extends StatelessWidget {
             ),
           ),
         Positioned.fill(child: tintLayer),
-        child,
+        builtChild,
       ],
     );
   }

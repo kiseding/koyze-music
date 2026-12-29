@@ -43,38 +43,46 @@ class FavoriteButton extends ConsumerStatefulWidget {
 
 class _FavoriteButtonState extends ConsumerState<FavoriteButton>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 520),
-  );
+  AnimationController? _controller;
+  Animation<double>? _scale;
 
   bool _pending = false;
   bool? _optimisticFavorite;
 
-  /// q 弹缩放：1.0 → 1.45 → 0.85 → 1.0。
-  late final Animation<double> _scale = TweenSequence<double>([
-    TweenSequenceItem(
-      tween: Tween(
-        begin: 1.0,
-        end: 1.45,
-      ).chain(CurveTween(curve: Curves.easeOutBack)),
-      weight: 45,
-    ),
-    TweenSequenceItem(
-      tween: Tween(
-        begin: 1.45,
-        end: 0.85,
-      ).chain(CurveTween(curve: Curves.easeIn)),
-      weight: 25,
-    ),
-    TweenSequenceItem(
-      tween: Tween(
-        begin: 0.85,
-        end: 1.0,
-      ).chain(CurveTween(curve: Curves.elasticOut)),
-      weight: 30,
-    ),
-  ]).animate(_controller);
+  /// q 弹缩放：1.0 → 1.45 → 0.85 → 1.0。仅在用户点击收藏时按需创建控制器。
+  AnimationController _ensureController() {
+    final existing = _controller;
+    if (existing != null) return existing;
+    final controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
+    _controller = controller;
+    _scale = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.0,
+          end: 1.45,
+        ).chain(CurveTween(curve: Curves.easeOutBack)),
+        weight: 45,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.45,
+          end: 0.85,
+        ).chain(CurveTween(curve: Curves.easeIn)),
+        weight: 25,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 0.85,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.elasticOut)),
+        weight: 30,
+      ),
+    ]).animate(controller);
+    return controller;
+  }
 
   @override
   void didUpdateWidget(covariant FavoriteButton oldWidget) {
@@ -95,7 +103,7 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton>
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
@@ -104,12 +112,14 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton>
     unawaited(HapticFeedback.selectionClick());
     final current = _currentFavorite;
     final next = !current;
+    final playBounce = !reduceMotion(context);
+    final controller = playBounce ? _ensureController() : null;
     setState(() {
       _pending = true;
       _optimisticFavorite = next;
     });
     _publishOptimisticPage(favorited: next);
-    if (!reduceMotion(context)) unawaited(_controller.forward(from: 0));
+    if (controller != null) unawaited(controller.forward(from: 0));
     // Yield one frame so the heart animation/state paints before the potentially
     // expensive playlist persistence work begins.
     await Future<void>.delayed(Duration.zero);
@@ -186,6 +196,12 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton>
         ? widget.activeColor
         : (widget.inactiveColor ?? AppColors.mutedText(context));
     final extent = widget.buttonExtent;
+    final icon = KoyzeIcon(
+      isFavorite ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
+      color: heartColor,
+      size: widget.iconSize,
+    );
+    final scale = _scale;
     return FxIconButton(
       tooltip: isFavorite ? S.of(context).unfavorite : S.of(context).favorite,
       padding: extent != null ? EdgeInsets.zero : const EdgeInsets.all(8),
@@ -194,14 +210,7 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton>
           : null,
       iconSize: widget.iconSize,
       onPressed: _pending ? null : _toggle,
-      icon: ScaleTransition(
-        scale: _scale,
-        child: KoyzeIcon(
-          isFavorite ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
-          color: heartColor,
-          size: widget.iconSize,
-        ),
-      ),
+      icon: scale == null ? icon : ScaleTransition(scale: scale, child: icon),
     );
   }
 }

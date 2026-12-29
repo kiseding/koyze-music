@@ -49,6 +49,8 @@ class _LyricViewState extends ConsumerState<LyricView>
   int _lastScrolledIndex = -1;
   int _wheelFocusedIndex = -1;
   double _lastStageWidth = 0.0;
+  double _lastItemExtent = 0.0;
+  bool _hasTranslation = false;
   String _lyricsIdentity = '';
   bool _isUserScrolling = false;
   bool _programmaticScroll = false;
@@ -88,15 +90,12 @@ class _LyricViewState extends ConsumerState<LyricView>
   /// 算出来（未构建的行拿不到 `RenderObject`）。代价是每行高度必须一致：多出
   /// 音译/翻译一行以及当前行两行折行时要把整个行高一起抬高，避免被裁掉。
   double _itemExtent(Lyrics lyrics, double scale, {double? stageWidth}) {
-    final hasTranslation = lyrics.lines.any(
-      (line) => line.translation != null && line.translation!.isNotEmpty,
-    );
     final textScale = mounted
         ? MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0)
         : 1.0;
     final stageScale = _stageScaleForWidth(stageWidth ?? _lastStageWidth);
     return (_baseItemExtent * scale * stageScale +
-            (hasTranslation ? 18.0 * scale * stageScale : 0.0)) *
+            (_hasTranslation ? 18.0 * scale * stageScale : 0.0)) *
         textScale;
   }
 
@@ -141,7 +140,10 @@ class _LyricViewState extends ConsumerState<LyricView>
       return -1;
     }
     final resolvedExtent =
-        itemExtent ?? _itemExtent(resolvedLyrics, ref.read(lyricScaleProvider));
+        itemExtent ??
+        (_lastItemExtent > 0
+            ? _lastItemExtent
+            : _itemExtent(resolvedLyrics, ref.read(lyricScaleProvider)));
     if (resolvedExtent <= 0) return -1;
     final rawIndex = (_scrollController.position.pixels / resolvedExtent)
         .round();
@@ -255,10 +257,13 @@ class _LyricViewState extends ConsumerState<LyricView>
     final muted = AppColors.mutedText(context);
     final accent = AppColors.accentOf(context);
 
-    // 换歌/重载歌词时强制滚到当前行
+    // 换歌/重载歌词时强制滚到当前行，同时缓存是否有译文避免每帧 O(N) 扫描。
     final identity = '${currentMusic?.id ?? ''}:${lyrics.raw.hashCode}';
     if (identity != _lyricsIdentity) {
       _lyricsIdentity = identity;
+      _hasTranslation = lyrics.lines.any(
+        (line) => line.translation != null && line.translation!.isNotEmpty,
+      );
       _lastScrolledIndex = -1;
       _resumeFollowTimer?.cancel();
       _isUserScrolling = false;
@@ -363,6 +368,7 @@ class _LyricViewState extends ConsumerState<LyricView>
         final stageScale = _stageScaleForWidth(rawWidth);
         final wideStage = widget.isFullScreen && rawWidth >= 440;
         final itemExtent = _itemExtent(lyrics, scale, stageWidth: rawWidth);
+        _lastItemExtent = itemExtent;
         final viewport = constraints.maxHeight.isFinite &&
                 constraints.maxHeight > 0
             ? constraints.maxHeight
@@ -586,13 +592,7 @@ class _LyricViewState extends ConsumerState<LyricView>
                         final matrix = Matrix4.identity()
                           ..setEntry(3, 2, 0.0018 * wheel)
                           ..rotateX(tilt)
-                          ..multiply(
-                            Matrix4.diagonal3Values(
-                              wheelScale,
-                              wheelScale,
-                              1.0,
-                            ),
-                          );
+                          ..scaleByDouble(wheelScale, wheelScale, 1.0, 1.0);
                         final transformAlignment =
                             switch (lyricTextAlignOf(textAlign)) {
                               TextAlign.left ||

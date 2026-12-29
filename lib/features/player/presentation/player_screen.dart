@@ -1580,8 +1580,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }),
     );
 
-    final screenH = MediaQuery.of(context).size.height;
-    final screenW = MediaQuery.of(context).size.width;
+    final screenSize = MediaQuery.sizeOf(context);
+    final screenH = screenSize.height;
+    final screenW = screenSize.width;
     // 旋屏/分屏后旧快照尺寸对不上，先退回实时正文再重抓；关闭收拢期间不再重建或回读快照。
     final closingNow =
         playerRouteDismissLocked ||
