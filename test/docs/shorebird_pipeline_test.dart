@@ -310,21 +310,21 @@ source ./build.sh "$1" "$2"
       final ok = run(
         'release',
         platform: 'ios',
-        baseUrl: 'https://koyze-update.kiseding.top',
+        baseUrl: 'https://updates.example.com',
       );
       expect(ok.exitCode, 0, reason: '${ok.stdout}${ok.stderr}');
       final patch = run(
         'patch',
         platform: 'ios',
         track: 'stable',
-        baseUrl: 'https://koyze-update.kiseding.top',
+        baseUrl: 'https://updates.example.com',
       );
       expect(patch.exitCode, 0, reason: '${patch.stdout}${patch.stderr}');
       expect(
         run(
           'release',
           platform: 'ios',
-          baseUrl: 'http://koyze-update.kiseding.top',
+          baseUrl: 'http://updates.example.com',
         ).exitCode,
         isNot(0),
       );
@@ -332,7 +332,7 @@ source ./build.sh "$1" "$2"
         run(
           'release',
           platform: 'ios',
-          baseUrl: 'https://koyze-update.kiseding.top/',
+          baseUrl: 'https://updates.example.com/',
         ).exitCode,
         isNot(0),
       );
