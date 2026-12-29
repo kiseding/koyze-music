@@ -1,12 +1,15 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:koyze/core/theme/app_theme.dart';
+import 'package:koyze/core/widgets/frosted_tab_header.dart';
 import 'package:koyze/core/widgets/pressable.dart';
 import 'package:koyze/core/widgets/root_shell_layout.dart';
 import 'package:koyze/features/cloud/presentation/cloud_provider.dart';
 import 'package:koyze/features/home/presentation/main_scaffold.dart';
+import 'package:koyze/l10n/generated/app_localizations.dart';
 
 import '../../test_helpers/icon_finder.dart';
 void main() {
@@ -17,8 +20,11 @@ void main() {
   Future<void> pumpRail(
     WidgetTester tester, {
     required void Function(int) onTap,
+    double railWidth = 200,
+    double viewportHeight = railHeight,
+    RootHeaderController? headers,
   }) async {
-    tester.view.physicalSize = const Size(800, railHeight);
+    tester.view.physicalSize = Size(800, viewportHeight);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -33,12 +39,15 @@ void main() {
         ],
         child: CupertinoApp(
           theme: AppTheme.darkTheme(),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: CupertinoPageScaffold(child: SizedBox(
-              width: 200,
-              height: railHeight,
+              width: railWidth,
+              height: viewportHeight,
               child: RootSideNav(
                 selectedIndex: 0,
-                headers: RootHeaderController(),
+                headers: headers ?? RootHeaderController(),
                 onTap: onTap,
                 currentPath: '/',
                 onOpenSync: () {},
@@ -81,5 +90,45 @@ void main() {
     await tester.tapAt(homeCenter + const Offset(0, 25));
     await tester.pumpAndSettle();
     expect(tapped, isEmpty);
+  });
+
+  testWidgets('安卓窄横屏（侧栏净宽 122dp）下 4 个 Tab 与底部动作文字不截断', (tester) async {
+    final headers = RootHeaderController()
+      ..publish(
+        0,
+        RootHeader(
+          title: 'Koyze',
+          actions: [
+            FrostedHeaderButton(
+              icon: CupertinoIcons.slider_horizontal_3,
+              label: '卡片',
+              onTap: () {},
+            ),
+          ],
+        ),
+      );
+    addTearDown(headers.dispose);
+
+    // 模拟 640×360 / 720×360 安卓横屏：sideRailContentWidth=148，扣掉左右留白后净宽 122dp。
+    await pumpRail(
+      tester,
+      onTap: (_) {},
+      railWidth: 122,
+      viewportHeight: 360,
+      headers: headers,
+    );
+
+    for (final label in const ['首页', '榜单', '歌单', '设置', '卡片']) {
+      final finder = find.text(label);
+      expect(finder, findsOneWidget, reason: '缺少侧栏文字: $label');
+      final size = tester.getSize(finder);
+      expect(size.width, greaterThanOrEqualTo(48), reason: '$label 可用宽度过窄');
+      final paragraph = tester.renderObject<RenderParagraph>(finder);
+      expect(
+        paragraph.didExceedMaxLines,
+        isFalse,
+        reason: '$label 在窄横屏侧栏被截断',
+      );
+    }
   });
 }

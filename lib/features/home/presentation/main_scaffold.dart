@@ -859,6 +859,9 @@ class RootSideNav extends ConsumerWidget {
       builder: (context, _) {
         return LayoutBuilder(
           builder: (context, constraints) {
+            final railWidth = constraints.maxWidth;
+            final narrowRail = railWidth < 136;
+            final outerPad = narrowRail ? 6.0 : _sideNavItemOuterPadding;
             final ultraCompact =
                 constraints.maxHeight < _sideNavUltraCompactBelow;
             final compact = constraints.maxHeight < _sideNavCompactBelow;
@@ -910,6 +913,7 @@ class RootSideNav extends ConsumerWidget {
                   CupertinoIcons.house_fill,
                   s.home,
                   extent: tabExtent,
+                  railWidth: railWidth,
                 ),
                 SizedBox(height: tabGap),
                 _item(
@@ -919,6 +923,7 @@ class RootSideNav extends ConsumerWidget {
                   CupertinoIcons.chart_bar_fill,
                   s.charts,
                   extent: tabExtent,
+                  railWidth: railWidth,
                 ),
                 SizedBox(height: tabGap),
                 _item(
@@ -928,6 +933,7 @@ class RootSideNav extends ConsumerWidget {
                   CupertinoIcons.music_albums_fill,
                   s.playlists,
                   extent: tabExtent,
+                  railWidth: railWidth,
                 ),
                 SizedBox(height: tabGap),
                 _item(
@@ -937,13 +943,14 @@ class RootSideNav extends ConsumerWidget {
                   CupertinoIcons.gear,
                   s.settings,
                   extent: tabExtent,
+                  railWidth: railWidth,
                 ),
                 const Spacer(),
                 if (hasHeaderActions) ...[
                   _rule(context),
                   Padding(
                     padding: EdgeInsets.symmetric(
-                      horizontal: _sideNavItemOuterPadding,
+                      horizontal: outerPad,
                       vertical: ultraCompact ? 6 : 10,
                     ),
                     child: SizedBox(
@@ -963,6 +970,7 @@ class RootSideNav extends ConsumerWidget {
                                   context,
                                   action,
                                   height: actionExtent,
+                                  railWidth: railWidth,
                                 );
                               }
                               return Align(
@@ -1089,6 +1097,7 @@ class RootSideNav extends ConsumerWidget {
     BuildContext context,
     FrostedHeaderButton action, {
     required double height,
+    required double railWidth,
   }) {
     final isDark = AppColors.isDark(context);
     final accent = AppColors.accentOf(context);
@@ -1108,6 +1117,17 @@ class RootSideNav extends ConsumerWidget {
     final iconColor = action.emphasized
         ? accentText
         : muted.withValues(alpha: isDark ? 0.78 : 0.76);
+    final narrowRail = railWidth < 136;
+    final iconWidget = KoyzeIcon(
+      action.icon,
+      size: 16.5,
+      color: action.dimmed ? iconColor.withValues(alpha: 0.38) : iconColor,
+    );
+    final labelStyle = TextStyle(
+      color: action.dimmed ? fgColor.withValues(alpha: 0.38) : fgColor,
+      fontSize: 13.0,
+      fontWeight: action.emphasized ? FontWeight.w700 : FontWeight.w500,
+    );
     return SizedBox(
       height: height,
       width: double.infinity,
@@ -1128,51 +1148,59 @@ class RootSideNav extends ConsumerWidget {
             HapticFeedback.selectionClick();
             action.onTap();
           },
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: _sideNavItemInnerPadding + 6,
-              right: _sideNavItemInnerPadding,
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: SizedBox(
-                    width: 24,
-                    child: Center(
-                      child: KoyzeIcon(
-                        action.icon,
-                        size: 16.5,
-                        color: action.dimmed
-                            ? iconColor.withValues(alpha: 0.38)
-                            : iconColor,
+          child: narrowRail
+              ? Padding(
+                  padding: const EdgeInsets.only(left: 10, right: 8),
+                  child: Row(
+                    children: [
+                      SizedBox(width: 22, child: Center(child: iconWidget)),
+                      if (hasLabel) ...[
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            trimmedLabel,
+                            maxLines: 1,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: labelStyle,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.only(
+                    left: _sideNavItemInnerPadding + 6,
+                    right: _sideNavItemInnerPadding,
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: SizedBox(
+                          width: 24,
+                          child: Center(child: iconWidget),
+                        ),
                       ),
-                    ),
+                      if (hasLabel)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            left: 34,
+                            right: railWidth >= 152 ? 22 : 8,
+                          ),
+                          child: Text(
+                            trimmedLabel,
+                            maxLines: 1,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: labelStyle,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                if (hasLabel)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 34, right: 22),
-                    child: Text(
-                      trimmedLabel,
-                      maxLines: 1,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: action.dimmed
-                            ? fgColor.withValues(alpha: 0.38)
-                            : fgColor,
-                        fontSize: 13.0,
-                        fontWeight: action.emphasized
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
         ),
       ),
     );
@@ -1185,6 +1213,7 @@ class RootSideNav extends ConsumerWidget {
     IconData activeIcon,
     String label, {
     required double extent,
+    required double railWidth,
   }) {
     final isSelected = index == selectedIndex;
     final accent = AppColors.accentOf(context);
@@ -1193,8 +1222,25 @@ class RootSideNav extends ConsumerWidget {
     final idleLabelColor = AppColors.onScaffold(
       context,
     ).withValues(alpha: isDark ? 0.84 : 0.78);
+    // 手机窄横屏（如安卓 640×360 / 720×360，侧栏净宽仅 ~122dp）：
+    // 若沿用宽屏 `left: 34 + right: 22` 的固定留白，文字区只剩 ~24dp，
+    // 两个中文字符会被 ellipsis 直接裁没。窄栏改用紧凑 Row + Expanded，
+    // 保证 4 个 Tab 标题完整清晰显示，同时宽屏保持原有视觉比例不变。
+    final narrowRail = railWidth < 136;
+    final outerPad = narrowRail ? 6.0 : _sideNavItemOuterPadding;
+    final iconWidget = AnimatedIconSwitch(
+      icon: isSelected ? activeIcon : icon,
+      keyValue: isSelected ? activeIcon : icon,
+      size: 19,
+      color: isSelected ? accent : idleIconColor,
+    );
+    final labelStyle = TextStyle(
+      color: isSelected ? accent : idleLabelColor,
+      fontSize: 14.5,
+      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+    );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _sideNavItemOuterPadding),
+      padding: EdgeInsets.symmetric(horizontal: outerPad),
       child: SizedBox(
         height: extent,
         child: DecoratedBox(
@@ -1220,47 +1266,59 @@ class RootSideNav extends ConsumerWidget {
               onTap: () => onTap(index),
               scale: 0.97,
               borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.only(
-                  left: _sideNavItemInnerPadding + 6,
-                  right: _sideNavItemInnerPadding,
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: SizedBox(
-                        width: 24,
-                        child: Center(
-                          child: AnimatedIconSwitch(
-                            icon: isSelected ? activeIcon : icon,
-                            keyValue: isSelected ? activeIcon : icon,
-                            size: 19,
-                            color: isSelected ? accent : idleIconColor,
+              child: narrowRail
+                  ? Padding(
+                      padding: const EdgeInsets.only(left: 10, right: 8),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 22,
+                            child: Center(child: iconWidget),
                           ),
-                        ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: labelStyle,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.only(
+                        left: _sideNavItemInnerPadding + 6,
+                        right: _sideNavItemInnerPadding,
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: SizedBox(
+                              width: 24,
+                              child: Center(child: iconWidget),
+                            ),
+                          ),
+                          Padding(
+                            padding: EdgeInsets.only(
+                              left: 34,
+                              right: railWidth >= 152 ? 22 : 8,
+                            ),
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: labelStyle,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 34, right: 22),
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isSelected ? accent : idleLabelColor,
-                          fontSize: 14.5,
-                          fontWeight: isSelected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ),
           ),
         ),
