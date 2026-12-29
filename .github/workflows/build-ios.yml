@@ -94,15 +94,18 @@ jobs:
       - name: Validate cross-platform build configuration
         run: flutter test test/build_configuration_test.dart
 
+      # 只缓存 CocoaPods 下载与 spec 仓库，不缓存 ios/Pods：mpv_audio_kit 等
+      # 本地开发 pod 靠 prepare_command 下载 libmpv.xcframework，缓存 ios/Pods
+      # 会让 pod install 跳过 prepare_command 导致产物缺少 libmpv.framework。
       - name: Cache CocoaPods
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ios/Pods
             ~/Library/Caches/CocoaPods
-          key: pods-ios-${{ runner.arch }}-${{ hashFiles('ios/Podfile.lock') }}
+            ~/.cocoapods/repos
+          key: cocoapods-cache-ios-${{ runner.arch }}-${{ hashFiles('ios/Podfile.lock') }}
           restore-keys: |
-            pods-ios-${{ runner.arch }}-
+            cocoapods-cache-ios-${{ runner.arch }}-
 
       - name: Install CocoaPods dependencies
         working-directory: ios
