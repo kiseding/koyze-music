@@ -237,12 +237,14 @@ class QuickJsRuntime2 extends JavascriptRuntime {
         evaluate("(key, val) => { this[key] = val; }").rawResult;
     (setToGlobalObject as JSInvokable).invoke([
       'sendMessage',
-      (String channelName, String message) {
+      (String channelName, dynamic message) {
         final channelFunctions = JavascriptRuntime
-            .channelFunctionsRegistered[getEngineInstanceId()]!;
+            .channelFunctionsRegistered[getEngineInstanceId()];
+        if (channelFunctions == null) return null;
 
         if (channelFunctions.containsKey(channelName)) {
-          return channelFunctions[channelName]!.call(jsonDecode(message));
+          final payload = message is String ? jsonDecode(message) : message;
+          return channelFunctions[channelName]!.call(payload);
         } else {
           print('No channel $channelName registered');
         }

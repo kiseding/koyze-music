@@ -144,7 +144,9 @@ class CustomSourceEngine {
     if (_disposed) return;
 
     try {
-      final runtime = getJavascriptRuntime();
+      final runtime = getJavascriptRuntime(
+        extraArgs: const {'stackSize': 4 * 1024 * 1024},
+      );
       installContextAwareJscBridge(runtime);
       _runtime = runtime;
       _setupBaseEnvironment();
@@ -203,7 +205,7 @@ class CustomSourceEngine {
         globalThis.__lxSecureRandomBytes = function(size) {
           if (size < 0 || size > 65536) throw new RangeError('Invalid random byte count');
           if (pool.length - offset < size) {
-            globalThis.__lxResetSecureRandomPool(sendMessage('lx_secure_random', size));
+            globalThis.__lxResetSecureRandomPool(sendMessage('lx_secure_random', JSON.stringify(size)));
           }
           var result = pool.slice(offset, offset + size);
           offset += size;
@@ -233,17 +235,25 @@ class CustomSourceEngine {
       // 时）会失配。
       globalThis._timeoutCounter = 0;
       globalThis.setTimeout = function(fn, ms) {
+        if (typeof fn !== 'function') return 0;
+        var extraArgs = Array.prototype.slice.call(arguments, 2);
         globalThis._timeoutCounter = (globalThis._timeoutCounter || 0) + 1;
         var id = Date.now() + globalThis._timeoutCounter;
-        globalThis._callbacks['timeout_' + id] = fn;
-        sendMessage('set_timeout', JSON.stringify({ id: id, ms: ms || 0 }));
+        globalThis._callbacks['timeout_' + id] = extraArgs.length
+          ? function() { fn.apply(null, extraArgs); }
+          : fn;
+        var delay = Number(ms);
+        if (!isFinite(delay) || delay < 0) delay = 0;
+        sendMessage('set_timeout', JSON.stringify({ id: id, ms: delay }));
         return id;
       };
 
       globalThis.clearTimeout = function(id) {
-        // 同时清掉 _callbacks 里的字符串 key 与 Dart 端的 Future
+        if (id == null) return;
+        // 同时清掉 _callbacks 里的字符串 key 与 Dart 端的 Future；
+        // 必须用 JSON.stringify 包装，QuickJS 的 sendMessage 仅接受 String。
         if (globalThis._callbacks) delete globalThis._callbacks['timeout_' + id];
-        sendMessage('clear_timeout', id);
+        sendMessage('clear_timeout', JSON.stringify(id));
       };
 
       (function() {
@@ -272,11 +282,19 @@ class CustomSourceEngine {
     _runtime!.evaluate(SourceRuntimePolyfill.js());
 
     _runtime!.onMessage('set_timeout', (dynamic args) {
-      final data = json.decode(args);
+      final dynamic data;
+      try {
+        // QuickJS / JSC 桥接层已做过 jsonDecode，args 可能是 Map 也可能是 String。
+        data = args is String ? json.decode(args) : args;
+      } catch (_) {
+        return;
+      }
+      if (data is! Map) return;
       final rawId = data['id'];
-      if (rawId is! int) return;
+      if (rawId is! num) return;
+      final id = rawId.toInt();
       final ms = (data['ms'] as num?)?.toInt().clamp(0, 60000) ?? 0;
-      final keyExpr = json.encode('timeout_$rawId');
+      final keyExpr = json.encode('timeout_$id');
       final timeoutGeneration = _timeoutGeneration;
       Future.delayed(Duration(milliseconds: ms), () {
         if (_runtime != null && timeoutGeneration == _timeoutGeneration) {
@@ -284,7 +302,7 @@ class CustomSourceEngine {
           // 取到 _callbacks 里的回调。clearTimeout 已经把 callback 删了，
           // 所以这里再次 delete 是 no-op，安全。
           _runtime!.evaluate(
-            'if(globalThis._callbacks && globalThis._callbacks[$keyExpr]) { globalThis._callbacks[$keyExpr](); delete globalThis._callbacks[$keyExpr]; }',
+            'if(globalThis._callbacks && globalThis._callbacks[$keyExpr]) { var __fn = globalThis._callbacks[$keyExpr]; delete globalThis._callbacks[$keyExpr]; __fn(); }',
           );
           // 推动 microtask 队列（例如 setTimeout 回调里再 await lx.request）
           _flushMicrotasks(maxIterations: 4);
@@ -293,7 +311,7 @@ class CustomSourceEngine {
     });
     _runtime!.onMessage('clear_timeout', (dynamic id) {
       // 同步清掉 JS 端 callbacks（防止 timeout 触发时重复调用）
-      final parsedId = id is int ? id : int.tryParse('${id ?? ''}');
+      final parsedId = id is num ? id.toInt() : int.tryParse('${id ?? ''}');
       if (parsedId == null) return;
       final keyExpr = json.encode('timeout_$parsedId');
       if (_runtime != null) {
@@ -1412,8 +1430,9 @@ class CustomSourceEngine {
           console.log('[JS Debug] sending lx_response reqId=' + reqId + ' hasData=' + (result != null));
           sendMessage('lx_response', JSON.stringify({ reqId: reqId, data: result }));
         } catch (e) {
-          console.error('[JS Debug] Runtime error during _callRequestEvent: ' + (e && e.message ? e.message : e));
-          sendMessage('lx_response', JSON.stringify({ reqId: '$reqId', error: e.message }));
+          var errMsg = (e && e.message) ? String(e.message) : String(e);
+          console.error('[JS Debug] Runtime error during _callRequestEvent: ' + errMsg);
+          sendMessage('lx_response', JSON.stringify({ reqId: '$reqId', error: errMsg }));
         }
       })();
     ''';
@@ -1562,17 +1581,19 @@ class CustomSourceEngine {
   void _scheduleDeferredTimeout(dynamic payload) {
     try {
       final data = payload is String ? json.decode(payload) : payload;
+      if (data is! Map) return;
       final rawId = data['id'];
-      if (rawId is! int) return;
+      if (rawId is! num) return;
+      final id = rawId.toInt();
       final ms = ((data['ms'] as num?)?.toInt() ?? 0).clamp(0, 60000);
-      final keyExpr = json.encode('timeout_$rawId');
+      final keyExpr = json.encode('timeout_$id');
       final timeoutGeneration = _timeoutGeneration;
       Future<void>.delayed(Duration(milliseconds: ms), () async {
         // 引擎可能已被 dispose（runtime 释放），此时直接忽略延迟回调。
         if (_runtime == null || timeoutGeneration != _timeoutGeneration) return;
         try {
           _runtime!.evaluate(
-            'if(globalThis._callbacks && globalThis._callbacks[$keyExpr]) { globalThis._callbacks[$keyExpr](); delete globalThis._callbacks[$keyExpr]; }',
+            'if(globalThis._callbacks && globalThis._callbacks[$keyExpr]) { var __fn = globalThis._callbacks[$keyExpr]; delete globalThis._callbacks[$keyExpr]; __fn(); }',
           );
           _flushMicrotasks(maxIterations: 4);
           _captureFrozenMessages();
@@ -1593,7 +1614,15 @@ class CustomSourceEngine {
   /// 初始化阶段被冻结的 clearTimeout：直接删除 JS 侧回调，防止延迟触发。
   void _clearDeferredTimeout(dynamic id) {
     if (_runtime == null) return;
-    final parsedId = id is int ? id : int.tryParse('${id ?? ''}');
+    final dynamic decoded;
+    try {
+      decoded = id is String ? json.decode(id) : id;
+    } catch (_) {
+      return;
+    }
+    final parsedId = decoded is num
+        ? decoded.toInt()
+        : int.tryParse('${decoded ?? ''}');
     if (parsedId == null) return;
     final keyExpr = json.encode('timeout_$parsedId');
     _runtime!.evaluate(
