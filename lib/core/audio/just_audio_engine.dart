@@ -80,6 +80,9 @@ class JustAudioEngine implements PlaybackEngine {
   }
 
   @override
+  void abortPendingLoad() {}
+
+  @override
   Future<void> play() => _player.play();
 
   @override

@@ -160,6 +160,10 @@ abstract class PlaybackEngine {
     Duration initialPosition = Duration.zero,
   });
 
+  /// 中断当前正在等待的音源装载（如切歌/停止时上一首仍在缓冲），
+  /// 立即解除 [setAudioSource] 的等待阻塞而不销毁引擎。
+  void abortPendingLoad();
+
   Future<void> play();
 
   Future<void> pause();

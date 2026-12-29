@@ -967,6 +967,74 @@ void main() {
 
     expect(player.seekCalls, 2);
   });
+
+  test(
+    'superseding requestSource aborts in-flight engine load without blocking next track',
+    () async {
+      final player = _LifecycleAudioPlayer();
+      final engine = _AbortableLoadEngine(player);
+      final coordinator = PlaybackCommandCoordinator(engine);
+      addTearDown(player.dispose);
+
+      await coordinator.recordExplicitPlayIntent();
+      final firstToken = coordinator.requestSource(
+        occurrenceId: 1,
+        position: Duration.zero,
+      );
+      final firstCommit = coordinator.commitSource(
+        firstToken,
+        AudioSource.uri(Uri.parse('file:///tmp/A.mp3')),
+      );
+      await engine.firstLoadStarted.future;
+
+      // User skips while Track A is still stuck waiting in setAudioSource.
+      final secondToken = coordinator.requestSource(
+        occurrenceId: 2,
+        position: Duration.zero,
+      );
+      expect(engine.abortCalls, 1);
+
+      final secondResult = await coordinator.commitSource(
+        secondToken,
+        AudioSource.uri(Uri.parse('file:///tmp/B.mp3')),
+      );
+      expect(secondResult, isA<SourceCommitInstalled>());
+      expect(await firstCommit, isA<SourceCommitStale>());
+      expect(coordinator.installedSourceToken, secondToken);
+      expect(player.playing, isTrue);
+    },
+  );
+}
+
+class _AbortableLoadEngine extends JustAudioEngine {
+  _AbortableLoadEngine(super.player);
+
+  final firstLoadStarted = Completer<void>();
+  Completer<void>? _pendingLoad;
+  int abortCalls = 0;
+
+  @override
+  Future<Duration?> setAudioSource(
+    EngineAudioSource source, {
+    Duration initialPosition = Duration.zero,
+  }) async {
+    if (!firstLoadStarted.isCompleted) {
+      firstLoadStarted.complete();
+      final completer = Completer<void>();
+      _pendingLoad = completer;
+      await completer.future;
+      return null;
+    }
+    return super.setAudioSource(source, initialPosition: initialPosition);
+  }
+
+  @override
+  void abortPendingLoad() {
+    abortCalls++;
+    final pending = _pendingLoad;
+    _pendingLoad = null;
+    if (pending != null && !pending.isCompleted) pending.complete();
+  }
 }
 
 Future<void> _install(PlaybackCommandCoordinator coordinator) async {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:koyze/core/audio/audio_handler.dart';
@@ -1448,6 +1449,50 @@ void main() {
     expect(errors, isEmpty);
     expect(player.sourceLoadCalls, 4);
   });
+
+  test(
+    'skipping while previous track is still resolving URL cancels it and plays next track immediately',
+    () async {
+      final player = _PlaybackStateAudioPlayer();
+      final handler = LxAudioHandler(player: player);
+      addTearDown(player.dispose);
+
+      final trackAResolverStarted = Completer<void>();
+      CancelToken? trackACancelToken;
+      handler.urlResolver = (id, [extras]) async {
+        if (id == 'A') {
+          trackACancelToken =
+              extras?['_playbackResolutionCancelToken'] as CancelToken?;
+          if (!trackAResolverStarted.isCompleted) {
+            trackAResolverStarted.complete();
+          }
+          // Simulates a stalled / slow audio source that never resolves.
+          await Completer<void>().future;
+        }
+        return 'file:///tmp/$id.mp3';
+      };
+
+      await handler.updateQueue(const [
+        MediaItem(id: 'A', title: 'A'),
+        MediaItem(id: 'B', title: 'B'),
+        MediaItem(id: 'C', title: 'C'),
+      ]);
+
+      // Start skipping onto Track A (which hangs in urlResolver and holds a preservingPauseOwner).
+      final stalledSkip = handler.skipToQueueItem(0);
+      await trackAResolverStarted.future;
+
+      // Immediately skip to Track B without waiting for Track A's resolver.
+      await handler.skipToNext();
+      await stalledSkip;
+      await pumpEventQueue();
+
+      expect(trackACancelToken?.isCancelled, isTrue);
+      expect(handler.currentQueueIndex, 1);
+      expect(handler.mediaItem.value?.id, 'B');
+      expect(player.playing, isTrue);
+    },
+  );
 
   test('handler disposal cancels streams and disposes native player once',
       () async {

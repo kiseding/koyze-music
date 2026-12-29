@@ -237,7 +237,10 @@ class MpvEngine implements PlaybackEngine {
       await _setStreamSilence(true);
       return source.durationHint ?? const Duration(days: 1);
     }
+    abortPendingLoad();
+    final epoch = _loadEpoch;
     await _setStreamSilence(false);
+    if (epoch != _loadEpoch) return null;
 
     await _player.open(
       mpv.Media(
@@ -246,14 +249,28 @@ class MpvEngine implements PlaybackEngine {
         extras: _extrasFor(source.tag),
       ),
     );
+    if (epoch != _loadEpoch) return null;
 
     // 0.4.x 的 Media 没有 start 参数，恢复进度只能 open 之后再 seek。
     if (initialPosition > Duration.zero) {
       await _player.seek(initialPosition);
+      if (epoch != _loadEpoch) return null;
     }
 
-    await _waitForLoad();
+    await _waitForLoad(epoch);
+    if (epoch != _loadEpoch) return null;
     return duration;
+  }
+
+  int _loadEpoch = 0;
+  void Function()? _abortActiveLoad;
+
+  @override
+  void abortPendingLoad() {
+    _loadEpoch++;
+    final abort = _abortActiveLoad;
+    _abortActiveLoad = null;
+    abort?.call();
   }
 
   /// `audio-stream-silence` 当前是否已经打开。
@@ -285,8 +302,8 @@ class MpvEngine implements PlaybackEngine {
   /// idle，[_loadFinished] 永远不会变真——没有超时就会让
   /// `setAudioSource` 永久挂起，协调器的 load token 跟着卡死，界面停在
   /// 「加载中」。超时后照常返回，让上层按「时长未知」处理。
-  Future<void> _waitForLoad() async {
-    if (_loadFinished) return;
+  Future<void> _waitForLoad(int epoch) async {
+    if (epoch != _loadEpoch || _loadFinished) return;
     final completer = Completer<void>();
     final subscriptions = <StreamSubscription<Object?>>[];
     void settle() {
@@ -294,6 +311,7 @@ class MpvEngine implements PlaybackEngine {
       completer.complete();
     }
 
+    _abortActiveLoad = settle;
     for (final source in <Stream<Object?>>[
       _player.stream.duration,
       _player.stream.playing,
@@ -302,7 +320,7 @@ class MpvEngine implements PlaybackEngine {
       subscriptions.add(
         source.listen(
           (_) {
-            if (_loadFinished) settle();
+            if (epoch != _loadEpoch || _loadFinished) settle();
           },
           // 装载失败由上层通过 error 流感知，这里只负责不再等下去。
           onError: (Object _, StackTrace __) => settle(),
@@ -310,8 +328,10 @@ class MpvEngine implements PlaybackEngine {
       );
     }
     final timer = Timer(_loadTimeout, settle);
+    if (epoch != _loadEpoch || _loadFinished) settle();
 
     await completer.future;
+    if (identical(_abortActiveLoad, settle)) _abortActiveLoad = null;
     timer.cancel();
     // 逐个显式取消：不能靠 `firstWhere` 的隐式取消，超时路径下那个
     // future 还挂着，订阅会一路泄漏到 Player 被销毁。
@@ -363,6 +383,7 @@ class MpvEngine implements PlaybackEngine {
 
   @override
   Future<void> stop() async {
+    abortPendingLoad();
     // mpv 的 stop() 会拆掉 demuxer 并重置播放头，之后必须重新 open 才能
     // 再播（不是 play）。Koyze 的 stop 语义正是「彻底停下、等下一次装载」，
     // 与之一致。
@@ -430,6 +451,7 @@ class MpvEngine implements PlaybackEngine {
 
   @override
   Future<void> dispose() async {
+    abortPendingLoad();
     await audioChain.dispose();
     await _player.dispose();
   }

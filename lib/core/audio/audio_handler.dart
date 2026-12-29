@@ -452,6 +452,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   );
   final Map<int, _PreloadRequest> _preloadRequests = {};
   _ForegroundResolutionRequest? _foregroundResolutionRequest;
+  void Function()? _abortForegroundResolution;
   int _nextPreloadRequestToken = 0;
   Future<PlaybackCachePathClassification> Function(String path)?
   _classifyExistingCache;
@@ -1336,6 +1337,9 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     _discardAllPendingResolutions();
     _preloadRequests.clear();
     _foregroundResolutionRequest = null;
+    final abortResolve = _abortForegroundResolution;
+    _abortForegroundResolution = null;
+    abortResolve?.call();
     return ++_playGeneration;
   }
 
@@ -3736,11 +3740,29 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final completer = Completer<String?>();
     Timer? watchdog;
 
+    late final void Function() abortThis;
+
     void finish(String? url) {
       watchdog?.cancel();
       watchdog = null;
+      if (identical(_abortForegroundResolution, abortThis)) {
+        _abortForegroundResolution = null;
+      }
       if (!completer.isCompleted) completer.complete(url);
     }
+
+    abortThis = () {
+      if (!cancelToken.isCancelled) {
+        cancelToken.cancel('Superseded by newer playback command');
+      }
+      finish(null);
+    };
+
+    // 先终止上一代挂起中的解析，避免旧任务的 preservingPauseOwner 一直占着
+    // 播放意图、把刚切过去的新歌卡成「点了没声音」。
+    final previousAbort = _abortForegroundResolution;
+    _abortForegroundResolution = abortThis;
+    previousAbort?.call();
 
     void onTimeout() {
       _resolveTimedOutOccurrenceId = occurrenceId;
@@ -3781,6 +3803,9 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         .catchError((Object error, StackTrace stackTrace) {
           watchdog?.cancel();
           watchdog = null;
+          if (identical(_abortForegroundResolution, abortThis)) {
+            _abortForegroundResolution = null;
+          }
           if (!completer.isCompleted) {
             completer.completeError(error, stackTrace);
           }

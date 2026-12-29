@@ -135,6 +135,7 @@ class PlaybackCommandCoordinator {
   int requestSource({required int occurrenceId, required Duration position}) {
     if (_shutdown) return -1;
     final token = ++_sourceToken;
+    final supersededInFlight = _desiredSource != null;
     _desiredSource = _DesiredSource(
       token: token,
       occurrenceId: occurrenceId,
@@ -149,6 +150,11 @@ class PlaybackCommandCoordinator {
     _stopApplied = false;
     _desiredSeek = null;
     _appliedSeekRevision = _seekRevision;
+    // 上一首若仍在引擎侧等待装载完成（如 mpv._waitForLoad），立即解除等待，
+    // 防止新切歌的 keepalive/commit 排在 _tail 后面白白卡到超时。
+    if (supersededInFlight) {
+      _player.abortPendingLoad();
+    }
     _markDirty();
     return token;
   }
@@ -421,6 +427,7 @@ class PlaybackCommandCoordinator {
     _stopDesired = true;
     _stopApplied = false;
     _sourceToken++;
+    _player.abortPendingLoad();
   }
 
   Future<bool> seek(Duration position) async {
@@ -634,6 +641,14 @@ class PlaybackCommandCoordinator {
                 initialPosition: desiredSource.progress.initialPosition,
               )
               .timeout(_sourceLoadTimeout);
+          if (_desiredSource?.token != desiredSource.token) {
+            _installedSourceToken = desiredSource.token;
+            _temporarySourceToken = null;
+            _activePlayCommandToken = null;
+            _lastPlayAttemptRevision = -1;
+            await _reconcile(_revision);
+            return;
+          }
           if (duration != null && duration < minimumResolvedAudioDuration) {
             throw ResolvedAudioTooShortException(duration);
           }
@@ -645,8 +660,9 @@ class PlaybackCommandCoordinator {
           if (_installedSourceToken == desiredSource.token) {
             _installedSourceToken = null;
           }
-          if (error is TimeoutException ||
-              error is ResolvedAudioTooShortException) {
+          if (_desiredSource?.token == desiredSource.token &&
+              (error is TimeoutException ||
+                  error is ResolvedAudioTooShortException)) {
             try {
               await _player.stop();
             } catch (error) {
@@ -655,7 +671,9 @@ class PlaybackCommandCoordinator {
           }
           if (_desiredSource?.token == desiredSource.token) {
             _onStateChanged?.call();
+            return;
           }
+          await _reconcile(_revision);
           return;
         }
         _installedSourceToken = desiredSource.token;
