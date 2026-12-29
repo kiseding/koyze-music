@@ -21,6 +21,7 @@ import 'home_quick_provider.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/motion/list_entrance.dart';
+import '../../../core/motion/motion_tokens.dart';
 import '../../../core/widgets/origo_chrome.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
@@ -29,12 +30,30 @@ bool _quickSettingsOpen = false;
 
 /// 首页：搜索入口 + 可切换的歌单大卡片 + 快捷功能。
 /// 竖屏单列、大屏居中并自适应列数，底部导航由 MainScaffold 提供。
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  /// 首屏挂载完成后置为 true：横竖屏切换重建布局时不再重播 ListEntrance 的
+  /// 淡入上移动画，消除旋转后整页先闪白再弹上来的割裂感。
+  bool _hasEntered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _hasEntered = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final quickSettings = ref.watch(homeQuickSettingsProvider);
+    final playEntrance = !_hasEntered;
 
     return Container(
       color: AppColors.scaffold(context),
@@ -66,6 +85,32 @@ class HomeScreen extends ConsumerWidget {
                 : FrostedTabHeader.extent(context);
             final obscured = RootShellLayout.obscuredBottomOf(context);
 
+            final Widget body = KeyedSubtree(
+              key: ValueKey<bool>(isLandscape),
+              child: isLandscape
+                  ? _buildLandscapeBody(
+                      context,
+                      ref,
+                      contentWidth: contentWidth,
+                      headerExtent: headerExtent,
+                      obscuredBottom: obscured,
+                      quickIds: quickIds,
+                      isUltraWide: isUltraWide,
+                      playEntrance: playEntrance,
+                    )
+                  : _buildPortraitBody(
+                      context,
+                      ref,
+                      contentWidth: contentWidth,
+                      headerExtent: headerExtent,
+                      obscuredBottom: obscured,
+                      isWide: isWide,
+                      columns: isWide ? 4 : 2,
+                      quickIds: quickIds,
+                      playEntrance: playEntrance,
+                    ),
+            );
+
             return Stack(
               children: [
                 Positioned.fill(
@@ -75,27 +120,24 @@ class HomeScreen extends ConsumerWidget {
                     child: const SizedBox.expand(),
                   ),
                 ),
-                if (isLandscape)
-                  _buildLandscapeBody(
+                AnimatedSwitcher(
+                  duration: motionDuration(
                     context,
-                    ref,
-                    contentWidth: contentWidth,
-                    headerExtent: headerExtent,
-                    obscuredBottom: obscured,
-                    quickIds: quickIds,
-                    isUltraWide: isUltraWide,
-                  )
-                else
-                  _buildPortraitBody(
-                    context,
-                    ref,
-                    contentWidth: contentWidth,
-                    headerExtent: headerExtent,
-                    obscuredBottom: obscured,
-                    isWide: isWide,
-                    columns: isWide ? 4 : 2,
-                    quickIds: quickIds,
+                    const Duration(milliseconds: 240),
                   ),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: 0.985, end: 1.0).animate(
+                        animation,
+                      ),
+                      child: child,
+                    ),
+                  ),
+                  child: body,
+                ),
                 // 竖屏和侧栏都只发布标题：顶栏由根壳层渲染，页面自己不画，
                 // 这样切 tab 时栏不会跟着页面横移。
                 RootHeaderPublisher(
@@ -128,6 +170,7 @@ class HomeScreen extends ConsumerWidget {
     required bool isWide,
     required int columns,
     required List<String> quickIds,
+    required bool playEntrance,
   }) {
     return Align(
       alignment: Alignment.topCenter,
@@ -145,12 +188,21 @@ class HomeScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ListEntrance(index: 0, child: _buildSearchBar(context)),
+              ListEntrance(
+                index: 0,
+                enabled: playEntrance,
+                child: _buildSearchBar(context),
+              ),
               const SizedBox(height: 20),
-              const ListEntrance(index: 1, child: HomeHeroCard()),
+              ListEntrance(
+                index: 1,
+                enabled: playEntrance,
+                child: const HomeHeroCard(),
+              ),
               const SizedBox(height: 24),
               ListEntrance(
                 index: 2,
+                enabled: playEntrance,
                 child: _buildQuickSectionTitle(
                   context,
                   S.of(context).shortcuts,
@@ -178,6 +230,7 @@ class HomeScreen extends ConsumerWidget {
     required double obscuredBottom,
     required List<String> quickIds,
     bool isUltraWide = false,
+    required bool playEntrance,
   }) {
     final screenH = MediaQuery.sizeOf(context).height;
     final tightCockpit = isUltraWide && screenH < 540;
@@ -224,11 +277,12 @@ class HomeScreen extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Expanded(
+                  Expanded(
                     flex: 4,
                     child: ListEntrance(
                       index: 0,
-                      child: HomeHeroCard(height: null),
+                      enabled: playEntrance,
+                      child: const HomeHeroCard(height: null),
                     ),
                   ),
                   SizedBox(width: spacious ? 20 : (narrowDual ? 12 : 14)),
@@ -239,6 +293,7 @@ class HomeScreen extends ConsumerWidget {
                       children: [
                         ListEntrance(
                           index: 0,
+                          enabled: playEntrance,
                           child: _buildSearchBar(context),
                         ),
                         SizedBox(
@@ -246,6 +301,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                         ListEntrance(
                           index: 1,
+                          enabled: playEntrance,
                           child: _buildQuickSectionTitle(
                             context,
                             S.of(context).shortcuts,

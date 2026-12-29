@@ -2,13 +2,35 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/glass_config.dart';
+import 'package:koyze/core/widgets/compact_high_resolution_scale.dart';
 import 'package:koyze/core/widgets/favorite_button.dart';
 import 'package:koyze/core/widgets/koyze_icon.dart';
 import 'package:koyze/core/widgets/koyze_song_tile.dart';
 import 'package:koyze/core/widgets/koyze_swipe_action_tile.dart';
 import 'package:koyze/core/widgets/pressable.dart';
 import 'package:koyze/core/widgets/route_entrance_gate.dart';
+import 'package:koyze/features/home/presentation/independent_side_rail.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
+
+class _StateIdentityProbe extends StatefulWidget {
+  const _StateIdentityProbe({required this.onInit});
+
+  final VoidCallback onInit;
+
+  @override
+  State<_StateIdentityProbe> createState() => _StateIdentityProbeState();
+}
+
+class _StateIdentityProbeState extends State<_StateIdentityProbe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
 
 void main() {
   final sampleSong = MusicItem(
@@ -233,5 +255,67 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  testWidgets('CompactHighResolutionFrame 切换缩放倍率时不卸载重建子树状态', (tester) async {
+    tester.view.physicalSize = const Size(1920, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    var initCount = 0;
+    Widget buildApp(LandscapeUiScale scale) => CupertinoApp(
+      home: CompactHighResolutionFrame(
+        landscapeScale: scale,
+        child: _StateIdentityProbe(onInit: () => initCount++),
+      ),
+    );
+
+    await tester.pumpWidget(buildApp(LandscapeUiScale.x10));
+    await tester.pump();
+    expect(initCount, 1);
+
+    await tester.pumpWidget(buildApp(LandscapeUiScale.x15));
+    await tester.pump();
+    expect(initCount, 1);
+
+    await tester.pumpWidget(buildApp(LandscapeUiScale.x10));
+    await tester.pump();
+    expect(initCount, 1);
+  });
+
+  testWidgets('IndependentSideRail 横竖屏旋转时保留内容子树状态并平滑过渡', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    var initCount = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: CupertinoApp(
+          builder: (context, child) =>
+              IndependentSideRail(child: child ?? const SizedBox.shrink()),
+          home: _StateIdentityProbe(onInit: () => initCount++),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(initCount, 1);
+    expect(find.text('Koyze'), findsNothing);
+
+    // 旋转到横屏：保留内容状态，并在过渡过程中平滑显示侧栏。
+    tester.view.physicalSize = const Size(844, 390);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(initCount, 1);
+    expect(find.text('Koyze'), findsOneWidget);
+
+    await tester.pumpAndSettle();
+    expect(initCount, 1);
+
+    // 旋转回竖屏：同样不重建内容子树。
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(initCount, 1);
   });
 }

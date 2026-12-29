@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/motion/motion_tokens.dart';
 import '../../../core/player_route_progress.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/origo_chrome.dart';
@@ -85,12 +86,22 @@ class IndependentSideRail extends ConsumerStatefulWidget {
       _IndependentSideRailState();
 }
 
-class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
+class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
+    with SingleTickerProviderStateMixin {
   String _path = '/';
   bool _playerOpen = false;
   bool _routeMounted = false;
   bool _progressActive = false;
   bool _listening = false;
+
+  /// 横竖屏模式切换的 GPU 过渡动画：仅在 `side` 发生翻转（非首次挂载）时触发，
+  /// 让侧栏平滑滑入/淡入，右侧内容柔和落位，避免单帧硬切突兀感。
+  late final AnimationController _modeController = AnimationController(
+    vsync: this,
+    value: 1.0,
+    duration: const Duration(milliseconds: 260),
+  );
+  bool? _lastSide;
 
   @override
   void initState() {
@@ -107,6 +118,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
 
   @override
   void dispose() {
+    _modeController.dispose();
     if (_listening) {
       appRouter.routerDelegate.removeListener(_onRoute);
       playerRouteMounted.removeListener(_onRouteMounted);
@@ -187,6 +199,19 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
       isWeb: kIsWeb,
       forceLandscape: ref.watch(landscapeShellProvider),
     );
+    if (_lastSide != null && _lastSide != side) {
+      final duration = motionDuration(
+        context,
+        const Duration(milliseconds: 260),
+      );
+      _modeController.duration = duration;
+      if (duration == Duration.zero) {
+        _modeController.value = 1.0;
+      } else {
+        _modeController.forward(from: 0.0);
+      }
+    }
+    _lastSide = side;
     final leadingInset = media.padding.left > media.viewPadding.left
         ? media.padding.left
         : media.viewPadding.left;
@@ -340,6 +365,47 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
     // 始终使用同一层 Stack 结构，确保 widget.child（整个 Navigator）在横竖屏
     // 与播放器切换时绝不被卸载重建；窄横屏播放器转场时仅靠 GPU Transform 平移
     // 侧栏，主壳由路由底层钉在右侧原位，实现 0 重排、0 布局跳变的 120fps 转场。
+    final Widget contentPane = SideRailTransitionScope(
+      fullRailWidth: fullRail,
+      trailingSafeInset: side ? trailingInset : 0.0,
+      chromeBottomGap: side ? railBottom : null,
+      active: playerEngaged,
+      child: UltraWideCockpitScope(
+        isUltraWide: isUltraWideCockpit,
+        child: MediaQuery(
+          data: media.copyWith(
+            size: Size(contentWidth, media.size.height),
+            padding: media.padding.copyWith(
+              left: paddingLeft,
+              right: paddingRight,
+            ),
+            viewPadding: media.viewPadding.copyWith(
+              left: viewPaddingLeft,
+              right: viewPaddingRight,
+            ),
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
+
+    final Widget animatedRailCard = AnimatedBuilder(
+      animation: _modeController,
+      child: railCard,
+      builder: (context, child) {
+        final raw = _modeController.value;
+        if (raw >= 0.999) return child!;
+        final t = Curves.easeOutCubic.transform(raw.clamp(0.0, 1.0));
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(-22.0 * (1 - t), 0),
+            child: child,
+          ),
+        );
+      },
+    );
+
     return ColoredBox(
       color: backdrop,
       child: Stack(
@@ -351,28 +417,22 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
             top: 0,
             right: contentRight,
             bottom: 0,
-            child: SideRailTransitionScope(
-              fullRailWidth: fullRail,
-              trailingSafeInset: side ? trailingInset : 0.0,
-              chromeBottomGap: side ? railBottom : null,
-              active: playerEngaged,
-              child: UltraWideCockpitScope(
-                isUltraWide: isUltraWideCockpit,
-                child: MediaQuery(
-                  data: media.copyWith(
-                    size: Size(contentWidth, media.size.height),
-                    padding: media.padding.copyWith(
-                      left: paddingLeft,
-                      right: paddingRight,
-                    ),
-                    viewPadding: media.viewPadding.copyWith(
-                      left: viewPaddingLeft,
-                      right: viewPaddingRight,
-                    ),
+            child: AnimatedBuilder(
+              animation: _modeController,
+              child: contentPane,
+              builder: (context, child) {
+                final raw = _modeController.value;
+                if (raw >= 0.999) return child!;
+                final t = Curves.easeOutCubic.transform(raw.clamp(0.0, 1.0));
+                final dx = (side ? -16.0 : 16.0) * (1 - t);
+                return Opacity(
+                  opacity: 0.88 + 0.12 * t,
+                  child: Transform.translate(
+                    offset: Offset(dx, 0),
+                    child: child,
                   ),
-                  child: widget.child,
-                ),
-              ),
+                );
+              },
             ),
           ),
           Positioned(
@@ -386,7 +446,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
                 : followsPlayer
                 ? AnimatedBuilder(
                     animation: playerRouteProgress,
-                    child: railCard,
+                    child: animatedRailCard,
                     builder: (context, child) {
                       final fraction = sideRailShownFraction(
                         side: true,
@@ -406,7 +466,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail> {
                       );
                     },
                   )
-                : railCard,
+                : animatedRailCard,
           ),
           // 模态弹窗（底部弹层 / 对话框）打开时，仅在右侧内容窗格未覆盖左侧区域
           // （contentLeft > 0，即侧栏处于停靠态而非全屏播放器接管全屏）时，

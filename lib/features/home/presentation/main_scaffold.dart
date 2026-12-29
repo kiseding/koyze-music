@@ -141,42 +141,67 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     //
     // 迷你条刻意留在这个 group 之外——它浮在页面之上，会压到页面玻璃，
     // 重叠的玻璃共用同一个捕获会丢掉一层模糊。
+    final chromeTransitionDuration = motionDuration(
+      context,
+      const Duration(milliseconds: 240),
+    );
     final chrome = BackdropGroup(
       backdropKey: _pageBackdropKey,
       child: Stack(
         fit: StackFit.expand,
         children: [
           shell,
-          if (!usesSideNavigation)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: ValueListenableBuilder<int>(
-                // 顶栏跟的是「视觉上的当前页」，不是路由索引：过渡一旦
-                // 决定去目标页就换过来，右上角的动作按钮和页面同一帧
-                // 到位，落地的瞬间就能点。
-                valueListenable: rootHeaderBranchIndex,
-                builder: (context, chromeIndex, _) {
-                  return ListenableBuilder(
-                    listenable: rootHeaderController,
-                    builder: (context, _) {
-                      final header = rootHeaderController.headerFor(
-                        chromeIndex,
-                      );
-                      return FrostedTabHeader(
-                        // 竖屏里标题不再渲染：选中的那个 tab 展开后就是
-                        // 这一页的名字，再写一遍大标题只是重复。title 仍
-                        // 传过去，回退标题栏（推送页）才用得到。
-                        title: header?.title ?? '',
-                        titleKey: header?.titleKey,
-                        actions: header?.actions ?? const [],
-                      );
-                    },
-                  );
-                },
-              ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: AnimatedSwitcher(
+              duration: chromeTransitionDuration,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, -0.22),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                );
+              },
+              child: usesSideNavigation
+                  ? const SizedBox.shrink(key: ValueKey('header-hidden'))
+                  : KeyedSubtree(
+                      key: const ValueKey('header-visible'),
+                      child: ValueListenableBuilder<int>(
+                        // 顶栏跟的是「视觉上的当前页」，不是路由索引：过渡一旦
+                        // 决定去目标页就换过来，右上角的动作按钮和页面同一帧
+                        // 到位，落地的瞬间就能点。
+                        valueListenable: rootHeaderBranchIndex,
+                        builder: (context, chromeIndex, _) {
+                          return ListenableBuilder(
+                            listenable: rootHeaderController,
+                            builder: (context, _) {
+                              final header = rootHeaderController.headerFor(
+                                chromeIndex,
+                              );
+                              return FrostedTabHeader(
+                                // 竖屏里标题不再渲染：选中的那个 tab 展开后就是
+                                // 这一页的名字，再写一遍大标题只是重复。title 仍
+                                // 传过去，回退标题栏（推送页）才用得到。
+                                title: header?.title ?? '',
+                                titleKey: header?.titleKey,
+                                actions: header?.actions ?? const [],
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
             ),
+          ),
         ],
       ),
     );
@@ -202,7 +227,9 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
           ),
         ),
         if (!hideMini)
-          Positioned(
+          AnimatedPositioned(
+            duration: chromeTransitionDuration,
+            curve: Curves.easeOutCubic,
             left: miniBar.sideMargin,
             right: contentRightInset + miniBar.sideMargin,
             bottom: miniBar.bottom,

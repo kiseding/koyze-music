@@ -248,24 +248,31 @@ class CompactHighResolutionFrame extends StatelessWidget {
       rawDevicePixelRatio: media.devicePixelRatio,
       child: child,
     );
-    if ((scale - 1.0).abs() < 0.005) return wrappedChild;
-    final size = Size(media.size.width / scale, media.size.height / scale);
+    // 保持 Widget 树层级在 1.0× 与缩放态之间恒定，避免横竖屏切换触发缩放倍率变化时
+    // 将整个 IndependentSideRail / Navigator 卸载重建造成黑闪与状态丢失。
+    final effectiveScale = (scale - 1.0).abs() < 0.005 ? 1.0 : scale;
+    final size = effectiveScale == 1.0
+        ? media.size
+        : Size(
+            media.size.width / effectiveScale,
+            media.size.height / effectiveScale,
+          );
+    final scaledMedia = effectiveScale == 1.0
+        ? media
+        : media.copyWith(
+            size: size,
+            devicePixelRatio: media.devicePixelRatio * effectiveScale,
+            padding: media.padding / effectiveScale,
+            viewPadding: media.viewPadding / effectiveScale,
+            viewInsets: media.viewInsets / effectiveScale,
+            systemGestureInsets: media.systemGestureInsets / effectiveScale,
+          );
     return FittedBox(
       fit: BoxFit.fill,
       child: SizedBox(
         width: size.width,
         height: size.height,
-        child: MediaQuery(
-          data: media.copyWith(
-            size: size,
-            devicePixelRatio: media.devicePixelRatio * scale,
-            padding: media.padding / scale,
-            viewPadding: media.viewPadding / scale,
-            viewInsets: media.viewInsets / scale,
-            systemGestureInsets: media.systemGestureInsets / scale,
-          ),
-          child: wrappedChild,
-        ),
+        child: MediaQuery(data: scaledMedia, child: wrappedChild),
       ),
     );
   }

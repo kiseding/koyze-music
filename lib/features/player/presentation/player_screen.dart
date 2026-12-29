@@ -1134,6 +1134,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Curve _settleCurve = MotionCurve.easeOut;
   VoidCallback? _settleComplete;
 
+  /// 横竖屏布局模式切换时的柔和落位动画（单挂载，避免 PageView 共享 controller 冲突）。
+  late final AnimationController _layoutModeController = AnimationController(
+    vsync: this,
+    value: 1.0,
+    duration: const Duration(milliseconds: 220),
+  );
+  String? _lastStageKey;
+
   double _dragDistance = 0;
 
   /// 平板/桌面横屏 Studio 双栏的右侧舞台页签：0 = 实时歌词，1 = 待播队列。
@@ -1478,6 +1486,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _routeSnapshot?.dispose();
     _scrubSession.dispose();
     _pageController.dispose();
+    _layoutModeController.dispose();
     _settleController.dispose();
     super.dispose();
   }
@@ -2179,119 +2188,174 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       ),
                     ),
                     Expanded(
-                      child:
-                          _isCockpitLandscape(
+                      child: Builder(
+                        builder: (context) {
+                          final isCockpit = _isCockpitLandscape(
                             context,
                             landscape: landscape,
                             screenW: screenW,
                             screenH: screenH,
-                          )
-                          ? _buildCockpitUltraWideBody(
-                              context,
-                              currentMusic: currentMusic,
-                              playerService: playerService,
-                              isPlaying: isPlaying,
-                              playMode: playMode,
-                              duration: duration,
-                              chromeFade: chromeFade,
-                            )
-                          : (landscape && screenW >= 780 && screenH >= 460)
-                          ? _buildStudioLandscapeBody(
-                              context,
-                              currentMusic: currentMusic,
-                              playerService: playerService,
-                              isPlaying: isPlaying,
-                              playMode: playMode,
-                              duration: duration,
-                              chromeFade: chromeFade,
-                            )
-                          : landscape
-                          ? Row(
-                              children: [
-                                Expanded(
-                                  flex: screenW < 640 ? 5 : 6,
-                                  child: PageView(
-                                    controller: _pageController,
-                                    onPageChanged: (index) {
-                                      setState(() => _currentPage = index);
-                                      setPlayerFlightArtworkActive(index == 0);
-                                    },
-                                    allowImplicitScrolling: false,
-                                    children: [
-                                      _buildArtwork(fill: true),
-                                      const Padding(
-                                        padding: EdgeInsets.fromLTRB(
-                                          8,
-                                          4,
-                                          12,
-                                          8,
-                                        ),
-                                        child: LyricView(isFullScreen: true),
+                          );
+                          final isStudio =
+                              !isCockpit &&
+                              landscape &&
+                              screenW >= 780 &&
+                              screenH >= 460;
+                          final stageKey = isCockpit
+                              ? 'cockpit'
+                              : isStudio
+                              ? 'studio'
+                              : landscape
+                              ? 'compact-landscape'
+                              : 'portrait';
+                          final Widget stage = isCockpit
+                              ? _buildCockpitUltraWideBody(
+                                  context,
+                                  currentMusic: currentMusic,
+                                  playerService: playerService,
+                                  isPlaying: isPlaying,
+                                  playMode: playMode,
+                                  duration: duration,
+                                  chromeFade: chromeFade,
+                                )
+                              : isStudio
+                              ? _buildStudioLandscapeBody(
+                                  context,
+                                  currentMusic: currentMusic,
+                                  playerService: playerService,
+                                  isPlaying: isPlaying,
+                                  playMode: playMode,
+                                  duration: duration,
+                                  chromeFade: chromeFade,
+                                )
+                              : landscape
+                              ? Row(
+                                  children: [
+                                    Expanded(
+                                      flex: screenW < 640 ? 5 : 6,
+                                      child: PageView(
+                                        controller: _pageController,
+                                        onPageChanged: (index) {
+                                          setState(() => _currentPage = index);
+                                          setPlayerFlightArtworkActive(
+                                            index == 0,
+                                          );
+                                        },
+                                        allowImplicitScrolling: false,
+                                        children: [
+                                          _buildArtwork(fill: true),
+                                          const Padding(
+                                            padding: EdgeInsets.fromLTRB(
+                                              8,
+                                              4,
+                                              12,
+                                              8,
+                                            ),
+                                            child: LyricView(
+                                              isFullScreen: true,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: screenW < 640 ? 6 : 5,
-                                  child: _buildNowPlayingDetails(
-                                    currentMusic: currentMusic,
-                                    playerService: playerService,
-                                    isPlaying: isPlaying,
-                                    playMode: playMode,
-                                    duration: duration,
-                                    chromeFade: chromeFade,
-                                    compact: true,
-                                    horizontalVolume: true,
-                                  ),
-                                ),
-                              ],
-                            )
-                          : PageView(
-                              controller: _pageController,
-                              onPageChanged: (index) {
-                                setState(() => _currentPage = index);
-                                setPlayerFlightArtworkActive(index == 0);
-                              },
-                              // 不缓存相邻页：封面/歌词互斥，页面切换无动画干扰。
-                              allowImplicitScrolling: false,
-                              children: [
-                                Column(
-                                  children: [
-                                    const SizedBox(height: 12),
-                                    Expanded(child: _buildArtwork()),
-                                    _buildNowPlayingDetails(
-                                      currentMusic: currentMusic,
-                                      playerService: playerService,
-                                      isPlaying: isPlaying,
-                                      playMode: playMode,
-                                      duration: duration,
-                                      chromeFade: chromeFade,
-                                      density: _portraitDensityFor(screenH),
                                     ),
-                                    const SizedBox(height: 12),
-                                  ],
-                                ),
-                                Column(
-                                  children: [
-                                    const Expanded(
-                                      child: LyricView(isFullScreen: true),
-                                    ),
-                                    Opacity(
-                                      opacity: chromeFade,
-                                      child: _StaggeredFade(
-                                        delay: 0.55,
-                                        progress: _staggerProgress,
-                                        child: _buildLyricMiniBar(
-                                          currentMusic,
-                                          playerService,
-                                          isPlaying,
-                                        ),
+                                    Expanded(
+                                      flex: screenW < 640 ? 6 : 5,
+                                      child: _buildNowPlayingDetails(
+                                        currentMusic: currentMusic,
+                                        playerService: playerService,
+                                        isPlaying: isPlaying,
+                                        playMode: playMode,
+                                        duration: duration,
+                                        chromeFade: chromeFade,
+                                        compact: true,
+                                        horizontalVolume: true,
                                       ),
                                     ),
                                   ],
-                                ),
-                              ],
+                                )
+                              : PageView(
+                                  controller: _pageController,
+                                  onPageChanged: (index) {
+                                    setState(() => _currentPage = index);
+                                    setPlayerFlightArtworkActive(index == 0);
+                                  },
+                                  // 不缓存相邻页：封面/歌词互斥，页面切换无动画干扰。
+                                  allowImplicitScrolling: false,
+                                  children: [
+                                    Column(
+                                      children: [
+                                        const SizedBox(height: 12),
+                                        Expanded(child: _buildArtwork()),
+                                        _buildNowPlayingDetails(
+                                          currentMusic: currentMusic,
+                                          playerService: playerService,
+                                          isPlaying: isPlaying,
+                                          playMode: playMode,
+                                          duration: duration,
+                                          chromeFade: chromeFade,
+                                          density: _portraitDensityFor(screenH),
+                                        ),
+                                        const SizedBox(height: 12),
+                                      ],
+                                    ),
+                                    Column(
+                                      children: [
+                                        const Expanded(
+                                          child: LyricView(isFullScreen: true),
+                                        ),
+                                        Opacity(
+                                          opacity: chromeFade,
+                                          child: _StaggeredFade(
+                                            delay: 0.55,
+                                            progress: _staggerProgress,
+                                            child: _buildLyricMiniBar(
+                                              currentMusic,
+                                              playerService,
+                                              isPlaying,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                );
+                          if (_lastStageKey != null &&
+                              _lastStageKey != stageKey) {
+                            final duration = motionDuration(
+                              context,
+                              const Duration(milliseconds: 220),
+                            );
+                            _layoutModeController.duration = duration;
+                            if (duration == Duration.zero) {
+                              _layoutModeController.value = 1.0;
+                            } else {
+                              _layoutModeController.forward(from: 0.0);
+                            }
+                          }
+                          _lastStageKey = stageKey;
+                          return AnimatedBuilder(
+                            animation: _layoutModeController,
+                            child: KeyedSubtree(
+                              key: ValueKey<String>(stageKey),
+                              child: stage,
                             ),
+                            builder: (context, child) {
+                              final raw = _layoutModeController.value;
+                              if (raw >= 0.999) return child!;
+                              final t = Curves.easeOutCubic.transform(
+                                raw.clamp(0.0, 1.0),
+                              );
+                              return Opacity(
+                                opacity: 0.35 + 0.65 * t,
+                                child: Transform.scale(
+                                  scale: 0.985 + 0.015 * t,
+                                  child: child,
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
                     ),
                   ],
                 ),

@@ -359,7 +359,9 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                 }
               }
             : null,
-        child: SizedBox(
+        child: AnimatedContainer(
+          duration: motionDuration(context, const Duration(milliseconds: 240)),
+          curve: Curves.easeOutCubic,
           height: barHeight,
           child: LiquidGlassSurface.controlBar(
             context,

@@ -14,17 +14,22 @@ class ListEntrance extends StatelessWidget {
     required this.child,
     this.index = 0,
     this.maxDelaySteps = 6,
+    this.enabled = true,
   });
 
   final Widget child;
   final int index;
   final int maxDelaySteps;
 
+  /// 为 false 时跳过首次挂载淡入上移（例如横竖屏旋转重建已有页面时，避免整页闪白重播入场）。
+  final bool enabled;
+
   static const Duration _base = MotionDuration.normal;
   static const double _staggerMs = 28;
 
   @override
   Widget build(BuildContext context) {
+    if (!enabled) return child;
     final duration = motionDuration(
       context,
       Duration(
