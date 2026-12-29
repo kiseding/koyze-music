@@ -10,6 +10,7 @@ import '../theme/app_tokens.dart';
 import 'cupertino_kit.dart';
 import 'fx_icon_button.dart';
 import 'koyze_icon.dart';
+import 'root_shell_layout.dart';
 
 /// 纯 Cupertino 菜单项抽象基类。
 abstract class PopupMenuEntry<T> {
@@ -182,6 +183,7 @@ Future<T?> showKoyzeMenu<T>({
   if (items.isEmpty) return null;
   final navigator = Navigator.of(context);
   final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
+  final isDesktop = DesktopShellScope.isDesktopOf(context);
   final route = _KoyzeMenuRoute<T>(
     anchor: anchor.shift(-overlay.localToGlobal(Offset.zero)),
     items: items,
@@ -192,6 +194,7 @@ Future<T?> showKoyzeMenu<T>({
     media: MediaQuery.of(context),
     themes: InheritedTheme.capture(from: context, to: navigator.context),
     barrierLabel: CupertinoLocalizations.of(context).modalBarrierDismissLabel,
+    isDesktop: isDesktop,
   );
   final result = await navigator.push<T>(route);
   await route.completed;
@@ -210,6 +213,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
     required this.media,
     required this.themes,
     required this.barrierLabel,
+    this.isDesktop = false,
   });
 
   final Rect anchor;
@@ -220,6 +224,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
   final double anchorRadius;
   final MediaQueryData media;
   final CapturedThemes themes;
+  final bool isDesktop;
   VoidCallback? selectedCallback;
 
   @override
@@ -234,12 +239,16 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
   @override
   Duration get transitionDuration => media.disableAnimations
       ? Duration.zero
-      : const Duration(milliseconds: 360);
+      : (isDesktop
+            ? const Duration(milliseconds: 180)
+            : const Duration(milliseconds: 360));
 
   @override
   Duration get reverseTransitionDuration => media.disableAnimations
       ? Duration.zero
-      : const Duration(milliseconds: 280);
+      : (isDesktop
+            ? const Duration(milliseconds: 140)
+            : const Duration(milliseconds: 280));
 
   @override
   Widget buildPage(
@@ -247,7 +256,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return themes.wrap(
+    final page = themes.wrap(
       MediaQuery(
         data: media,
         child: CallbackShortcuts(
@@ -271,11 +280,15 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
               );
               // 宽度跟着最长的菜单项走。触发按钮一般只有 44dp，按它定宽
               // 会让「重命名 / 删除」这类短标签右边空出一大片。
-              final maxWidth = math.min(safe.width, 336.0);
-              final minWidth = math.min(168.0, maxWidth);
+              final maxWidth = math.min(safe.width, isDesktop ? 260.0 : 336.0);
+              final minWidth = math.min(isDesktop ? 140.0 : 168.0, maxWidth);
               final measured = _measureContentWidth(context);
               final desired =
-                  measured ?? math.min(math.max(anchor.width, 200.0), maxWidth);
+                  measured ??
+                  math.min(
+                    math.max(anchor.width, isDesktop ? 168.0 : 200.0),
+                    maxWidth,
+                  );
               var width = desired.clamp(minWidth, maxWidth).toDouble();
               if (constraints != null) {
                 final upper = math.min(constraints!.maxWidth, maxWidth);
@@ -346,7 +359,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
                   },
                   child: FocusTraversalGroup(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(8),
+                      padding: EdgeInsets.all(isDesktop ? 5 : 8),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: _tiles(context),
@@ -360,6 +373,9 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
         ),
       ),
     );
+    return isDesktop
+        ? DesktopShellScope(isDesktopShell: true, child: page)
+        : page;
   }
 
   /// 估算菜单需要多宽：取最长一行文字的实际排版宽度，加上行内边距、
@@ -440,6 +456,7 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
     final accent = AppColors.accentOf(context);
     final primaryText = AppColors.onScaffold(context);
     final mutedText = AppColors.secondaryText(context);
@@ -454,18 +471,23 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
         child: AnimatedContainer(
           duration: motionDuration(context, MotionDuration.micro),
           curve: MotionCurve.easeOut,
-          constraints: BoxConstraints(minHeight: math.max(44, item.height)),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          constraints: BoxConstraints(
+            minHeight: isDesktop ? 32 : math.max(44, item.height),
+          ),
+          padding: isDesktop
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
+              : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: selected ? accent.withValues(alpha: 0.10) : null,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(isDesktop ? 9 : 14),
           ),
           child: Opacity(
             opacity: item.enabled ? 1 : 0.42,
             child: IconTheme.merge(
-              data: IconThemeData(color: mutedText, size: 21),
+              data: IconThemeData(color: mutedText, size: isDesktop ? 16 : 21),
               child: DefaultTextStyle.merge(
                 style: _menuLabelStyle.copyWith(
+                  fontSize: isDesktop ? 13 : null,
                   color: primaryText,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
@@ -484,7 +506,7 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
                       KoyzeIcon(
                         CupertinoIcons.checkmark,
                         color: accent,
-                        size: 19,
+                        size: isDesktop ? 15 : 19,
                       ),
                     ],
                   ],

@@ -103,6 +103,7 @@ const Set<String> _knownFieldKeys = {
 
 const Set<String> _listCallIds = {
   'search',
+  'artistSearch',
   'album',
   'rankSongs',
   'rankCategories',

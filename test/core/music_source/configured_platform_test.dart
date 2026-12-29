@@ -765,6 +765,99 @@ void main() {
 
       expect(items.single.name, '只有备选字段');
     });
+
+    test('artistSearch 优先精确匹配歌手名并套用 artworkTemplate', () async {
+      final adapter = _QueueAdapter([
+        const _FakeResponse(
+          '{"data":{"artists":['
+          '{"id":"1","name":"周杰伦战队","mid":"team_mid"},'
+          '{"id":"2","name":"周杰伦","mid":"jay_mid"}'
+          ']}}',
+        ),
+      ]);
+      final platform = _platformWith(
+        _queueApi([
+          _minimalSearchCall(),
+          {
+            'id': 'artistSearch',
+            'label': '搜索歌手头像',
+            'method': 'GET',
+            'url': '/artists',
+            'query': {'q': '{keyword}', 'limit': '{limit}'},
+            'response': {
+              'listPath': 'data.artists',
+              'fields': {'id': 'id', 'name': 'name', 'avatar': 'mid'},
+              'artworkTemplate': 'https://cdn.example.com/singer/{artwork}.jpg',
+            },
+          },
+        ]),
+        adapter,
+      );
+
+      expect(platform.supportsArtistAvatar, isTrue);
+      expect(
+        await platform.getArtistAvatar('周杰伦'),
+        'https://cdn.example.com/singer/jay_mid.jpg',
+      );
+    });
+
+    test('artistSearch 支持两步链式调用并替换尺寸占位符', () async {
+      final adapter = _QueueAdapter([
+        const _FakeResponse('{"data":[{"singerid":3520,"singername":"周杰伦"}]}'),
+        const _FakeResponse(
+          '{"data":{"singerid":3520,"singername":"周杰伦",'
+          '"imgurl":"http://singerimg.example.com/head/{size}/jay.jpg"}}',
+        ),
+      ]);
+      final api = parsePlatformApiJson(
+        jsonEncode({
+          'format': 'koyze-platform-api/1',
+          'platform': {
+            'platform': 'chain_artist',
+            'name': '链式平台',
+            'baseUrl': 'https://api.example.com',
+            'artwork': {
+              'hosts': ['example.com'],
+              'upgrades': [
+                {'pattern': r'\{size\}', 'replace': '480'},
+              ],
+            },
+            'calls': [
+              _minimalSearchCall(),
+              {
+                'id': 'artistSearch',
+                'label': '搜索歌手头像',
+                'method': 'GET',
+                'url': '/search/singer',
+                'query': {'keyword': '{keyword}'},
+                'extract': {'singerId': 'data[0].singerid'},
+                'then': {
+                  'method': 'GET',
+                  'url': '/singer/info',
+                  'query': {'singerid': '{singerId}'},
+                  'response': {
+                    'listPath': '',
+                    'fields': {
+                      'id': 'data.singerid',
+                      'name': 'data.singername',
+                      'avatar': 'data.imgurl',
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        }),
+      );
+      final platform = _platformWith(api, adapter);
+
+      expect(
+        await platform.getArtistAvatar('周杰伦'),
+        'https://singerimg.example.com/head/480/jay.jpg',
+      );
+      expect(adapter.requests.length, 2);
+      expect(adapter.requests.last.uri.queryParameters['singerid'], '3520');
+    });
   });
 
   group('业务失败判定', () {

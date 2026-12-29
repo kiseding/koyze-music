@@ -26,6 +26,7 @@ import '../../player/presentation/player_provider.dart'
     show currentMusicProvider;
 import '../../settings/presentation/settings_provider.dart'
     show miniPlayerSettingsProvider;
+import 'desktop/desktop_playback_bar.dart';
 import 'widgets/mini_bar.dart';
 
 class MainScaffold extends ConsumerStatefulWidget {
@@ -71,27 +72,30 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     // viewInsets 60-120Hz 变化触发整棵 MainScaffold 重建。
     final screenSize = MediaQuery.sizeOf(context);
     final orientation = MediaQuery.orientationOf(context);
-    final usesSideNavigation = shouldUseSideNavigation(
-      size: screenSize,
-      orientation: orientation,
-      platform: defaultTargetPlatform,
-      isWeb: kIsWeb,
-      forceLandscape: ref.watch(landscapeShellProvider),
-    );
+    final isDesktopShell = DesktopShellScope.isDesktopOf(context);
+    final usesSideNavigation =
+        isDesktopShell ||
+        shouldUseSideNavigation(
+          size: screenSize,
+          orientation: orientation,
+          platform: defaultTargetPlatform,
+          isWeb: kIsWeb,
+          forceLandscape: ref.watch(landscapeShellProvider),
+        );
     final miniBar = KoyzeMiniBarMetrics.of(
       context,
       floating: usesSideNavigation,
     );
-    final contentRightInset = miniBar.contentRightInset;
+    final contentRightInset = isDesktopShell ? 0.0 : miniBar.contentRightInset;
     // 竖屏顶部有一根毛玻璃标题栏，它自己吃掉状态栏高度；横屏/桌面走侧栏时
     // 那根栏不画，页面只按「没有标题栏」留十来点间距——于是右上角的搜索框
     // 直接顶到状态栏下沿，读起来像内容压在了系统栏上。这里把状态栏安全区
     // 补到壳层上，页面的间距就变成「状态栏下面再留一段」。
-    // 迷你播放条是另一个 Positioned 层，位置不受这段内边距影响。
+    // 桌面三栏壳层顶部已有固定 DesktopTopBar，不再额外补顶部呼吸间距。
     final paddingTop = MediaQuery.paddingOf(context).top;
     final viewPaddingTop = MediaQuery.viewPaddingOf(context).top;
     final topInset = paddingTop > viewPaddingTop ? paddingTop : viewPaddingTop;
-    final contentTopInset = usesSideNavigation
+    final contentTopInset = (usesSideNavigation && !isDesktopShell)
         ? landscapeTopBreathingGap(
             viewportHeight: screenSize.height,
             systemTopInset: topInset,
@@ -106,11 +110,12 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
       });
     }
     final hideMini =
-        ref.watch(miniPlayerSettingsProvider.select((s) => s.hideIdle)) &&
-        ref.watch(currentMusicProvider.select((song) => song == null));
-    final chromeBottom = hideMini
-        ? miniBar.bottomInset
-        : miniBar.contentObstruction;
+        isDesktopShell ||
+        (ref.watch(miniPlayerSettingsProvider.select((s) => s.hideIdle)) &&
+            ref.watch(currentMusicProvider.select((song) => song == null)));
+    final chromeBottom = isDesktopShell
+        ? DesktopPlaybackBar.floatingObstruction
+        : (hideMini ? miniBar.bottomInset : miniBar.contentObstruction);
 
     void onBranchTap(int index) {
       if (widget.onBranchTap != null) {
@@ -413,7 +418,7 @@ class SwipeBranchContainerState extends State<SwipeBranchContainer>
   /// 返回 false 表示这段补间被新手势打断了，调用方不要再提交切页结果。
   Future<bool> _settleTo(double end, double velocity) async {
     final epoch = ++_epoch;
-    if (reduceMotion(context)) {
+    if (reduceMotion(context) || DesktopShellScope.isDesktopOf(context)) {
       _anim.value = end;
       setState(() {
         _dragging = false;

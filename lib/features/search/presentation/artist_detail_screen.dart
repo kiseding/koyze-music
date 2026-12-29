@@ -109,15 +109,46 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
           final groups = _groupsFor(items);
           final selectedIndex = _selectedAlbumIndex.clamp(0, groups.length - 1);
           final topInset = koyzeAppBarExtent(context);
+          final avatarUrl = ref
+              .watch(
+                artistAvatarProvider((
+                  name: widget.artistName,
+                  platform: _platformId,
+                )),
+              )
+              .valueOrNull;
+          String? fallbackArtwork;
+          for (final item in items) {
+            final art = item.artwork?.trim();
+            if (art != null && art.isNotEmpty) {
+              fallbackArtwork = art;
+              break;
+            }
+          }
+          final resolvedAvatar = (avatarUrl != null && avatarUrl.isNotEmpty)
+              ? avatarUrl
+              : fallbackArtwork;
           final compactList = ListView.builder(
             padding: koyzeAppBarContentPadding(
               context,
               extra: 8,
               bottom: 16 + bottomInset,
             ),
-            itemCount: groups.length,
+            itemCount: groups.length + 1,
             itemBuilder: (context, index) {
-              final group = groups[index];
+              if (index == 0) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: _ArtistProfileBanner(
+                    artistName: widget.artistName,
+                    avatarUrl: resolvedAvatar,
+                    albumCount: groups.length,
+                    songCount: items.length,
+                    onPlayAll: () => _play(ref, items, 0),
+                  ),
+                );
+              }
+              final group = groups[index - 1];
               final key = _albumSectionKey(group);
               return _ArtistAlbumSection(
                 key: ValueKey<String>(key),
@@ -148,14 +179,25 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
                   0,
                   20 + bottomInset,
                 ),
-                itemCount: groups.length,
+                itemCount: groups.length + 1,
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
-                  final group = groups[index];
+                  if (index == 0) {
+                    return _ArtistProfileBanner(
+                      artistName: widget.artistName,
+                      avatarUrl: resolvedAvatar,
+                      albumCount: groups.length,
+                      songCount: items.length,
+                      compact: true,
+                      onPlayAll: () => _play(ref, items, 0),
+                    );
+                  }
+                  final albumIdx = index - 1;
+                  final group = groups[albumIdx];
                   return _ArtistMasterAlbumTile(
                     group: group,
-                    selected: index == selectedIndex,
-                    onTap: () => setState(() => _selectedAlbumIndex = index),
+                    selected: albumIdx == selectedIndex,
+                    onTap: () => setState(() => _selectedAlbumIndex = albumIdx),
                   );
                 },
               ),
@@ -201,6 +243,156 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
           startIndex: playableIndex < 0 ? 0 : playableIndex,
           manualPlayName: selected.name,
         );
+  }
+}
+
+/// 歌手详情页顶部头像与简介横幅（移动端竖屏与桌面端/横屏分栏共用）。
+class _ArtistProfileBanner extends StatelessWidget {
+  const _ArtistProfileBanner({
+    required this.artistName,
+    required this.avatarUrl,
+    required this.albumCount,
+    required this.songCount,
+    required this.onPlayAll,
+    this.compact = false,
+  });
+
+  final String artistName;
+  final String? avatarUrl;
+  final int albumCount;
+  final int songCount;
+  final VoidCallback onPlayAll;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppColors.accentOf(context);
+    final avatarSize = compact ? 52.0 : 68.0;
+    final initial = artistName.trim().isNotEmpty
+        ? artistName.trim().substring(0, 1)
+        : '♪';
+
+    return GlassSurface(
+      style: AppGlassStyle.regular,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: EdgeInsets.all(compact ? 12 : 16),
+        child: Row(
+          children: [
+            Container(
+              width: avatarSize,
+              height: avatarSize,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [accent.withValues(alpha: 0.72), accent.withValues(alpha: 0.25)],
+                ),
+                border: Border.all(
+                  color: AppColors.hairline(context),
+                  width: 0.8,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              alignment: Alignment.center,
+              child: avatarUrl != null
+                  ? ArtworkImage(
+                      avatarUrl!,
+                      width: avatarSize,
+                      height: avatarSize,
+                      fit: BoxFit.cover,
+                      placeholder: Center(
+                        child: Text(
+                          initial,
+                          style: TextStyle(
+                            fontSize: compact ? 18 : 24,
+                            fontWeight: FontWeight.w700,
+                            color: CupertinoColors.white,
+                          ),
+                        ),
+                      ),
+                    )
+                  : Text(
+                      initial,
+                      style: TextStyle(
+                        fontSize: compact ? 18 : 24,
+                        fontWeight: FontWeight.w700,
+                        color: CupertinoColors.white,
+                      ),
+                    ),
+            ),
+            SizedBox(width: compact ? 12 : 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    artistName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: compact ? 16 : 20,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                      color: AppColors.onScaffold(context),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$albumCount 张专辑 · $songCount 首歌曲',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: compact ? 12 : 13,
+                      color: AppColors.secondaryText(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (!compact) ...[
+              const SizedBox(width: 10),
+              Pressable(
+                scale: 0.94,
+                borderRadius: BorderRadius.circular(18),
+                onTap: onPlayAll,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      KoyzeIcon(
+                        CupertinoIcons.play_fill,
+                        size: 13,
+                        color: CupertinoColors.white,
+                      ),
+                      SizedBox(width: 5),
+                      Text(
+                        '播放',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: CupertinoColors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 

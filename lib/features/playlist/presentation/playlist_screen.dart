@@ -54,6 +54,12 @@ class PlaylistScreen extends ConsumerStatefulWidget {
 
   final bool standalone;
 
+  /// 供桌面端侧栏等外部入口直接唤起统一的「导入歌单」弹窗（链接导入 / M3U 文件导入）。
+  static Future<void> showImportPlaylistDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) => _PlaylistScreenState._showImportDialog(context, ref);
+
   @override
   ConsumerState<PlaylistScreen> createState() => _PlaylistScreenState();
 }
@@ -1401,7 +1407,10 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
   /// 支持 M3U / M3U8 / PLS / XSPF / WPL / ASX / TXT：这些都是「曲目清单」，
   /// 不是音频，解析后只匹配本地曲库里已有的歌。M3U 没有音源标识，硬去
   /// 在线搜索很容易把翻唱、现场版都搜进来，导入结果反而更差。
-  Future<bool> _importPlaylistFile(BuildContext context, WidgetRef ref) async {
+  static Future<bool> _importPlaylistFile(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     final s = S.of(context);
     try {
       final picked = await FilePicker.pickFiles(
@@ -1476,9 +1485,12 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     return path.substring(0, separator);
   }
 
-  bool _importDialogOpen = false;
+  static bool _importDialogOpen = false;
 
-  Future<void> _showImportDialog(BuildContext context, WidgetRef ref) async {
+  static Future<void> _showImportDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     if (_importDialogOpen) return;
     _importDialogOpen = true;
     final inputCtrl = TextEditingController();
@@ -2272,7 +2284,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
   }
 
   /// 解析出公开歌单后的确认步骤。
-  Future<bool> _confirmImport(
+  static Future<bool> _confirmImport(
     BuildContext context,
     ImportedPlaylist imported,
   ) async {

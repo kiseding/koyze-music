@@ -796,6 +796,11 @@ Rect fullArtworkRectForTesting(
   required double screenH,
 }) => _fullArtworkRect(context, screenW: screenW, screenH: screenH);
 
+double _playerLandscapeTopInset(BuildContext context) {
+  if (DesktopShellScope.isDesktopOf(context)) return 8.0;
+  return landscapeFramelessTopInset(context);
+}
+
 Rect _fullArtworkRect(
   BuildContext context, {
   required double screenW,
@@ -804,7 +809,7 @@ Rect _fullArtworkRect(
   final media = MediaQuery.of(context);
   final landscapeFrame = screenW > screenH;
   final safeTop = landscapeFrame
-      ? math.max(media.padding.top, landscapeFramelessTopInset(context))
+      ? math.max(media.padding.top, _playerLandscapeTopInset(context))
       : media.padding.top;
   final safeBottom = landscapeFrame
       ? math.max(media.padding.bottom, screenH >= 540 ? 16.0 : 4.0)
@@ -943,7 +948,7 @@ Rect _fullControlsPlayButtonRect(
   final media = MediaQuery.of(context);
   final landscapeFrame = screenW > screenH;
   final safeTop = landscapeFrame
-      ? math.max(media.padding.top, landscapeFramelessTopInset(context))
+      ? math.max(media.padding.top, _playerLandscapeTopInset(context))
       : media.padding.top;
   final safeBottom = landscapeFrame
       ? math.max(media.padding.bottom, screenH >= 540 ? 16.0 : 4.0)
@@ -2041,7 +2046,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             SafeArea(
               minimum: landscape
                   ? EdgeInsets.only(
-                      top: landscapeFramelessTopInset(context),
+                      top: _playerLandscapeTopInset(context),
                       bottom: screenH >= 540 ? 16.0 : 4.0,
                     )
                   : EdgeInsets.zero,
@@ -2559,10 +2564,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final size = MediaQuery.sizeOf(context);
       final largeCompactBar =
           compactStudioBar && size.width >= 1200 && size.height >= 540;
+      final desktopShell = DesktopShellScope.isDesktopOf(context);
       return Padding(
         padding: EdgeInsets.symmetric(
           horizontal: compactStudioBar ? (largeCompactBar ? 28 : 20) : 28,
-          vertical: compactStudioBar ? 4 : 8,
+          vertical: (compactStudioBar || desktopShell) ? 4 : 8,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3048,14 +3054,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               pinTimesToEnds: true,
                               horizontalInset: 16,
                             ),
+                            const SizedBox(height: 8),
                             FittedBox(
                               fit: BoxFit.scaleDown,
-                              child: _buildControls(
-                                playerService,
-                                isPlaying,
-                                playMode,
-                                compact: true,
-                                tightCompact: false,
+                              child: SizedBox(
+                                width: deckW.clamp(300.0, 356.0),
+                                child: _buildControls(
+                                  playerService,
+                                  isPlaying,
+                                  playMode,
+                                  compact: true,
+                                  tightCompact: false,
+                                  horizontalPadding: 8,
+                                ),
                               ),
                             ),
                             _buildSourceQualityBar(currentMusic),

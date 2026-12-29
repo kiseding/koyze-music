@@ -322,6 +322,7 @@ ExpandablePage expandablePage(
   ui.Image? expandSnapshot,
   bool fullWidthSwipe = false,
   bool expandFromCard = true,
+  bool applyDesktopDensity = true,
 }) {
   final style = _styleByPage.putIfAbsent(pageKey, () {
     final style = activePageTransitionStyle;
@@ -335,7 +336,9 @@ ExpandablePage expandablePage(
   });
   return ExpandablePage._(
     key: pageKey,
-    child: child,
+    child: applyDesktopDensity
+        ? DesktopSubpageDensityFrame(child: child)
+        : child,
     fullWidthSwipe: fullWidthSwipe,
     style: style,
     origin: _originByPage[pageKey],
@@ -380,12 +383,60 @@ class ExpandablePage extends Page<Object?> {
   });
 
   @override
-  PageRoute<Object?> createRoute(BuildContext context) => switch (style) {
-    PageTransitionStyle.anchorShrink => _AnchorRoute(this),
-    PageTransitionStyle.cardStack => _CardStackAppRoute(this),
-    PageTransitionStyle.island => _IslandAppRoute(this),
-    PageTransitionStyle.slidePush => _SlideRoute(this),
-  };
+  PageRoute<Object?> createRoute(BuildContext context) {
+    // 桌面端不需要移动端页面转场动画：直切响应更干脆（全屏播放器走独立路由不受影响）。
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return _DesktopInstantRoute(this);
+    }
+    return switch (style) {
+      PageTransitionStyle.anchorShrink => _AnchorRoute(this),
+      PageTransitionStyle.cardStack => _CardStackAppRoute(this),
+      PageTransitionStyle.island => _IslandAppRoute(this),
+      PageTransitionStyle.slidePush => _SlideRoute(this),
+    };
+  }
+}
+
+class _DesktopInstantRoute extends PageRoute<Object?> {
+  _DesktopInstantRoute(ExpandablePage page) : super(settings: page);
+
+  ExpandablePage get _page => settings as ExpandablePage;
+
+  @override
+  bool get opaque => true;
+
+  @override
+  bool get barrierDismissible => false;
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) => _page.child;
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
 }
 
 const double kClosingCornerRadius = kTransitionClosingRadius;

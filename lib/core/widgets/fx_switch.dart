@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../theme/app_colors.dart';
+import 'root_shell_layout.dart';
 
 /// 开关的视觉缩放系数（保持 iOS 26 宽胶囊比例，视觉约 59×26）。
 const double kSwitchVisualScale = 0.94;
@@ -26,13 +27,16 @@ class FxSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
+    final effectiveHeight = isDesktop && height == 48 ? 30.0 : height;
     return SizedBox(
-      height: height,
+      height: effectiveHeight,
       child: Center(
         child: buildScaledSwitch(
           value: value,
           onChanged: onChanged,
           accent: accent ?? AppColors.accentOf(context),
+          scale: isDesktop ? 0.74 : kSwitchVisualScale,
         ),
       ),
     );
@@ -44,9 +48,10 @@ Widget buildScaledSwitch({
   required bool value,
   required ValueChanged<bool>? onChanged,
   Color? accent,
+  double scale = kSwitchVisualScale,
 }) {
   return Transform.scale(
-    scale: kSwitchVisualScale,
+    scale: scale,
     child: LiquidGlassSwitch(
       value: value,
       onChanged: onChanged,

@@ -103,6 +103,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
     // 已经拿到了完整宽度（shellContentWidth 上限 900），仍按竖屏单列
     // 渲染会把主卡区撑得过大。
     final wideViewport = MediaQuery.sizeOf(context).width >= 720;
+    final isDesktopShell = DesktopShellScope.isDesktopOf(context);
     final isLandscapeShell =
         RootShellLayout.usesSideNavigationOf(context) ||
         (widget.standalone && wideViewport);
@@ -139,9 +140,14 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
                           padding: EdgeInsets.only(
                             top: widget.standalone
                                 ? koyzeAppBarExtent(context) + 12
-                                : (isLandscapeShell
-                                      ? landscapeFramelessTopInset(context)
-                                      : FrostedTabHeader.extent(context) + 12),
+                                : (isDesktopShell
+                                      ? 12.0
+                                      : (isLandscapeShell
+                                            ? landscapeFramelessTopInset(
+                                                context,
+                                              )
+                                            : FrostedTabHeader.extent(context) +
+                                                  12)),
                           ),
                           child: const SingleChildScrollView(
                             physics: NeverScrollableScrollPhysics(),
@@ -258,11 +264,13 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
     // 这时退回单列：左栏最窄也要 240，右栏再留 300 才装得下歌名。
     final useColumns = isLandscapeShell && contentWidth >= 480;
     if (useColumns) {
-      // 横屏 / 桌面无顶栏时与左侧栏共用统一顶部呼吸留白（1.0x 为 34dp）；
-      // 独立宽屏路由则按 KoyzePageAppBar 高度让位，避免与返回顶栏重叠。
+      // 桌面主壳上方已有固定 DesktopTopBar，不再叠加 34dp 无框横屏留白；
+      // 平板/车机无顶栏横屏保留统一顶部呼吸留白；独立宽屏路由按页头让位。
       final topPad = widget.standalone
           ? koyzeAppBarExtent(context) + 8
-          : landscapeFramelessTopInset(context);
+          : (DesktopShellScope.isDesktopOf(context)
+                ? 8.0
+                : landscapeFramelessTopInset(context));
       return _buildBrowseColumns(
         context,
         sections,
@@ -481,16 +489,25 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
       );
     }
     final screenH = MediaQuery.sizeOf(context).height;
-    final compactHeight = screenH < 430;
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
+    final compactHeight = !isDesktop && screenH < 430;
     final hPad = compactHeight ? 14.0 : 18.0;
     final platforms = _platformsOf(sections);
     final hasPlatformBar = platforms.length >= 2;
     final singleRow = compactHeight || contentWidth >= 600;
-    final stripPadding = EdgeInsets.fromLTRB(hPad, 6, hPad, 6);
+    final pillHeight = isDesktop ? 42.0 : null;
+    final denseTabs = !isDesktop;
+    final stripPadding = EdgeInsets.fromLTRB(
+      hPad,
+      isDesktop ? 4 : 6,
+      hPad,
+      isDesktop ? 10 : 6,
+    );
     final stripHeight = hasPlatformBar
         ? _PlatformTabsBar.heightFor(
             platforms.length,
-            dense: true,
+            dense: denseTabs,
+            tabHeightOverride: pillHeight,
             singleRow: singleRow,
             padding: stripPadding,
           )
@@ -578,9 +595,9 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
                   sliver: SliverGrid.builder(
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: columns,
-                      mainAxisExtent: spacious ? 92 : (compactCards ? 66 : 74),
+                      mainAxisExtent: spacious ? 72 : (compactCards ? 54 : 62),
                       crossAxisSpacing: spacious ? 14 : 10,
-                      mainAxisSpacing: spacious ? 14 : (compactCards ? 8 : 10),
+                      mainAxisSpacing: spacious ? 12 : (compactCards ? 8 : 10),
                     ),
                     itemCount: charts.length,
                     itemBuilder: (context, index) {
@@ -620,7 +637,8 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
             icons: icons,
             fullNames: fullNames,
             selected: _resolvePlatformFilter(platforms),
-            dense: true,
+            dense: denseTabs,
+            tabHeightOverride: pillHeight,
             singleRow: singleRow,
             padding: stripPadding,
             onSelect: (platform) {
@@ -1629,21 +1647,21 @@ class _LeaderboardChartCell extends ConsumerWidget {
       // 和竖屏卡、歌单卡同一层底色，只是按列内尺寸收了一档。
       child: Container(
         padding: EdgeInsets.symmetric(
-          horizontal: spacious ? 12 : 8,
-          vertical: spacious ? 10 : (compact ? 5 : 7),
+          horizontal: spacious ? 11 : 9,
+          vertical: spacious ? 9 : (compact ? 5 : 7),
         ),
         decoration: BoxDecoration(
           color: _leaderboardCardFill(context),
-          borderRadius: BorderRadius.circular(spacious ? 16 : 14),
+          borderRadius: BorderRadius.circular(spacious ? 14 : 12),
           border: Border.fromBorderSide(AppGlass.hairline(context)),
         ),
         child: Row(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(spacious ? 13 : 10),
+              borderRadius: BorderRadius.circular(spacious ? 11 : 10),
               child: SizedBox(
-                width: spacious ? 54 : (compact ? 40 : 44),
-                height: spacious ? 54 : (compact ? 40 : 44),
+                width: spacious ? 50 : (compact ? 40 : 44),
+                height: spacious ? 50 : (compact ? 40 : 44),
                 child: _leaderboardCover(
                   context,
                   song: songs == null || songs.isEmpty ? null : songs.first,
@@ -1657,40 +1675,38 @@ class _LeaderboardChartCell extends ConsumerWidget {
             ),
             const SizedBox(width: 11),
             Expanded(
-              child: SizedBox(
-                height: spacious ? 54 : (compact ? 40 : 44),
-                child: Column(
-                  mainAxisAlignment: songLine == null
-                      ? MainAxisAlignment.center
-                      : MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    category.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textHeightBehavior: koyzeFlushTextHeightBehavior,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.18,
+                      color: AppColors.onScaffold(context),
+                    ),
+                  ),
+                  if (songLine != null) ...[
+                    SizedBox(height: spacious ? 5 : 4),
                     Text(
-                      category.name,
+                      songLine,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textHeightBehavior: koyzeFlushTextHeightBehavior,
                       style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        height: 1.18,
-                        color: AppColors.onScaffold(context),
+                        fontSize: 11.5,
+                        height: 1.2,
+                        color: AppColors.mutedText(context),
                       ),
                     ),
-                    if (songLine != null)
-                      Text(
-                        songLine,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textHeightBehavior: koyzeFlushTextHeightBehavior,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          height: 1.2,
-                          color: AppColors.mutedText(context),
-                        ),
-                      ),
                   ],
-                ),
+                ],
               ),
             ),
             const SizedBox(width: 6),
@@ -1794,6 +1810,7 @@ Widget _platformTabsGrid(
   required String? selected,
   required ValueChanged<String> onSelect,
   bool dense = false,
+  double? tabHeightOverride,
   bool singleRow = false,
 }) {
   const maxPerRow = 4;
@@ -1814,6 +1831,7 @@ Widget _platformTabsGrid(
     count: counts[platform] ?? 0,
     selected: selected == platform,
     dense: dense,
+    heightOverride: tabHeightOverride,
     onTap: () => onSelect(platform),
   );
 
@@ -1894,6 +1912,7 @@ class _PlatformTab extends StatelessWidget {
     this.iconUrl = '',
     this.fullName = '',
     this.dense = false,
+    this.heightOverride,
   });
 
   final String platform;
@@ -1911,6 +1930,7 @@ class _PlatformTab extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final bool dense;
+  final double? heightOverride;
 
   static const double height = 34;
 
@@ -1941,7 +1961,7 @@ class _PlatformTab extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOut,
-        height: dense ? 30 : height,
+        height: heightOverride ?? (dense ? 30 : height),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
           // 选中时只变色，不改边框占位，避免切换时可用宽度和文字跟着跳。
@@ -1973,9 +1993,10 @@ class _PlatformTab extends StatelessWidget {
   }
 
   Widget _buildContent(BuildContext context, String name, Color onTint) {
-    final iconSize = dense ? 14.0 : 16.0;
+    final generous = (heightOverride ?? 0) >= 40;
+    final iconSize = generous ? 18.0 : (dense ? 14.0 : 16.0);
     final nameStyle = TextStyle(
-      fontSize: dense ? 11 : 12.5,
+      fontSize: generous ? 14.0 : (dense ? 11 : 12.5),
       fontWeight: FontWeight.w600,
       letterSpacing: -0.3,
       height: 1.2,
@@ -1983,7 +2004,7 @@ class _PlatformTab extends StatelessWidget {
     );
     final quantity = '($count)';
     final countStyle = TextStyle(
-      fontSize: dense ? 10 : 10.5,
+      fontSize: generous ? 12.0 : (dense ? 10 : 10.5),
       fontWeight: FontWeight.w500,
       height: 1.2,
       letterSpacing: 0,
@@ -2093,6 +2114,7 @@ class _PlatformTabsBar extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     this.dense = false,
+    this.tabHeightOverride,
     this.singleRow = false,
     this.padding = _stripPadding,
   });
@@ -2108,6 +2130,7 @@ class _PlatformTabsBar extends StatelessWidget {
   final String? selected;
   final ValueChanged<String> onSelect;
   final bool dense;
+  final double? tabHeightOverride;
   final bool singleRow;
   final EdgeInsets padding;
 
@@ -2118,11 +2141,12 @@ class _PlatformTabsBar extends StatelessWidget {
   static double heightFor(
     int platformCount, {
     bool dense = false,
+    double? tabHeightOverride,
     bool singleRow = false,
     EdgeInsets padding = _stripPadding,
   }) {
     final rowCount = singleRow ? 1 : (platformCount + 3) ~/ 4;
-    final tabHeight = dense ? 30.0 : _PlatformTab.height;
+    final tabHeight = tabHeightOverride ?? (dense ? 30.0 : _PlatformTab.height);
     final tabsHeight = rowCount * tabHeight + (rowCount - 1) * _rowSpacing;
     return tabsHeight + padding.vertical;
   }
@@ -2184,6 +2208,7 @@ class _PlatformTabsBar extends StatelessWidget {
                           fullNames: fullNames,
                           selected: selected,
                           dense: dense,
+                          tabHeightOverride: tabHeightOverride,
                           singleRow: singleRow,
                           onSelect: onSelect,
                         ),

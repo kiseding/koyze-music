@@ -489,6 +489,87 @@ class ConfiguredPlatform extends MusicPlatform {
   bool get supportsArtwork => _artworkCallIds.isNotEmpty;
 
   @override
+  bool get supportsArtistAvatar => api.call('artistSearch') != null;
+
+  @override
+  Future<String?> getArtistAvatar(String artistName) async {
+    final target = artistName.trim();
+    if (target.isEmpty || !supportsArtistAvatar) return null;
+    try {
+      final sent = await _send('artistSearch', {
+        ..._pagedValues(keyword: target, page: 1, limit: 5),
+        'name': target,
+        'artist': target,
+        'singer': target,
+      });
+      final mapping = sent?.responseMap;
+      if (sent == null || mapping == null) return null;
+      final payload = _decodePayload(sent.response.data, sent.call);
+      if (payload == null) return null;
+
+      final normalizedTarget = _normalizeArtistMatchKey(target);
+      String? extractAvatar(Map raw) {
+        final direct = _mapped(raw, mapping, 'avatar').isNotEmpty
+            ? _mapped(raw, mapping, 'avatar')
+            : _mapped(raw, mapping, 'artwork');
+        if (direct.isEmpty) return null;
+        final resolved =
+            normalizePlatformArtworkUrl(direct) ??
+            renderPlatformApiArtwork(mapping.artworkTemplate, {
+              for (final entry in mapping.fields.entries)
+                entry.key: readPlatformApiStringAny(raw, entry.value),
+              'artwork': direct,
+              'avatar': direct,
+            });
+        if (resolved == null || resolved.isEmpty) return null;
+        return upgradedArtworkUrl(resolved, api.artwork) ?? resolved;
+      }
+
+      if (mapping.listPath.isEmpty) {
+        if (payload is! Map) return null;
+        final rowName = _normalizeArtistMatchKey(
+          _mapped(payload, mapping, 'name'),
+        );
+        if (rowName.isNotEmpty &&
+            rowName != normalizedTarget &&
+            !rowName.contains(normalizedTarget) &&
+            !normalizedTarget.contains(rowName)) {
+          return null;
+        }
+        return extractAvatar(payload);
+      }
+
+      String? partialMatch;
+      String? unnamedFallback;
+      for (final row in readPlatformApiList(
+        payload,
+        mapping.listPath,
+      ).whereType<Map>().take(10)) {
+        final avatar = extractAvatar(row);
+        if (avatar == null) continue;
+        final rowName = _normalizeArtistMatchKey(_mapped(row, mapping, 'name'));
+        if (rowName.isEmpty) {
+          unnamedFallback ??= avatar;
+          continue;
+        }
+        if (rowName == normalizedTarget) return avatar;
+        if (partialMatch == null &&
+            (rowName.contains(normalizedTarget) ||
+                normalizedTarget.contains(rowName))) {
+          partialMatch = avatar;
+        }
+      }
+      return partialMatch ?? unnamedFallback;
+    } catch (error) {
+      noteFailure('artistSearch', error);
+      return null;
+    }
+  }
+
+  static String _normalizeArtistMatchKey(String value) =>
+      value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  @override
   String? upgradedArtwork(String? artwork) =>
       upgradedArtworkUrl(artwork, api.artwork);
 

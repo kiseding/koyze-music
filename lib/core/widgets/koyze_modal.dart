@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 
 import '../motion/motion_tokens.dart';
@@ -5,6 +7,7 @@ import '../performance/low_memory.dart';
 import '../player_route_progress.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
+import 'root_shell_layout.dart';
 
 /// Koyze 的模态语言：一层压暗 + 一块浮在上面的玻璃面板。
 ///
@@ -20,6 +23,7 @@ Future<T?> showKoyzeDialog<T>({
   String? barrierLabel,
 }) {
   final isDark = AppColors.isDark(context);
+  final isDesktop = DesktopShellScope.isDesktopOf(context);
   final reduce =
       (MediaQuery.maybeOf(context)?.disableAnimations ?? false) ||
       LowMemory.active;
@@ -37,11 +41,25 @@ Future<T?> showKoyzeDialog<T>({
           CupertinoLocalizations.of(context).modalBarrierDismissLabel,
       scrim: scrim,
       reduce: reduce,
+      isDesktop: isDesktop,
       // 这里必须自己补一层 Material。`RawDialogRoute` 不会给页面包
       // Material，而 `MaterialApp` 装在根部的是 debug 用的 `_errorTextStyle`
       // ——红色等宽字，外加一条黄色双下划线。弹窗内容只要没自带 Material，
       // 这套兜底样式就会 merge 到每一行文字上。
-      pageBuilder: (context, _, _) => capturedThemes.wrap(builder(context)),
+      pageBuilder: (dialogContext, _, _) {
+        Widget built = capturedThemes.wrap(builder(dialogContext));
+        if (isDesktop) {
+          final media = MediaQuery.of(dialogContext);
+          built = DesktopShellScope(
+            isDesktopShell: true,
+            child: MediaQuery(
+              data: media.copyWith(textScaler: const TextScaler.linear(0.88)),
+              child: built,
+            ),
+          );
+        }
+        return built;
+      },
     ),
   );
 }
@@ -55,21 +73,30 @@ class _KoyzeDialogRoute<T> extends RawDialogRoute<T> {
     required super.barrierLabel,
     required this.scrim,
     required this.reduce,
+    this.isDesktop = false,
   }) : super(
          barrierColor: const Color(0x00000000),
-         transitionDuration: reduce ? Duration.zero : MotionDuration.dialog,
+         transitionDuration: reduce
+             ? Duration.zero
+             : (isDesktop
+                   ? const Duration(milliseconds: 170)
+                   : MotionDuration.dialog),
        );
 
   final Color scrim;
   final bool reduce;
+  final bool isDesktop;
 
   Animation<double>? _cachedParent;
   CurvedAnimation? _pop;
   CurvedAnimation? _veil;
 
   @override
-  Duration get reverseTransitionDuration =>
-      reduce ? Duration.zero : MotionDuration.dialogReverse;
+  Duration get reverseTransitionDuration => reduce
+      ? Duration.zero
+      : (isDesktop
+            ? const Duration(milliseconds: 130)
+            : MotionDuration.dialogReverse);
 
   void _ensureCurves(Animation<double> parent) {
     if (identical(_cachedParent, parent) && _pop != null && _veil != null) {
@@ -225,7 +252,9 @@ class KoyzeDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = _radius(shape);
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
+    final radius = shape != null ? _radius(shape) : (isDesktop ? 15.0 : 26.0);
+    final effectiveMaxWidth = isDesktop ? math.min(maxWidth, 336.0) : maxWidth;
     final media = MediaQuery.sizeOf(context);
     // 键盘弹起时要把面板整体顶上去，否则带输入框的弹窗会被输入法盖住。
     final insets = insetPadding.resolve(Directionality.of(context));
@@ -237,10 +266,11 @@ class KoyzeDialog extends StatelessWidget {
         bottom: MediaQuery.viewInsetsOf(context).bottom,
       ),
     );
-    final maxHeight = (media.height - padding.vertical).clamp(
+    final rawMaxHeight = (media.height - padding.vertical).clamp(
       160.0,
       media.height,
     );
+    final maxHeight = isDesktop ? math.min(rawMaxHeight, 480.0) : rawMaxHeight;
     final body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -248,34 +278,35 @@ class KoyzeDialog extends StatelessWidget {
         if (icon != null) ...[
           Align(
             alignment: Alignment.centerLeft,
-            child: _IconBadge(icon: icon!),
+            child: _IconBadge(icon: icon!, compact: isDesktop),
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: isDesktop ? 10 : 14),
         ],
         if (title != null)
           DefaultTextStyle.merge(
             style: TextStyle(
               color: AppColors.onScaffold(context),
-              fontSize: 17,
+              fontSize: isDesktop ? 15.5 : 17,
               height: 1.25,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.2,
             ),
             child: title!,
           ),
-        if (title != null && content != null) const SizedBox(height: 8),
+        if (title != null && content != null)
+          SizedBox(height: isDesktop ? 6 : 8),
         if (content != null)
           DefaultTextStyle.merge(
             style: TextStyle(
               color: AppColors.mutedText(context),
-              fontSize: 13.5,
-              height: 1.45,
+              fontSize: isDesktop ? 13 : 13.5,
+              height: 1.4,
               fontWeight: FontWeight.w400,
             ),
             child: content!,
           ),
         if (actions != null && actions!.isNotEmpty) ...[
-          const SizedBox(height: 20),
+          SizedBox(height: isDesktop ? 14 : 20),
           KoyzeDialogActions(
             alignment: _wrapAlignment(actionsAlignment),
             padding: actionsPadding,
@@ -285,7 +316,11 @@ class KoyzeDialog extends StatelessWidget {
       ],
     );
     final padded = Padding(
-      padding: contentPadding ?? const EdgeInsets.fromLTRB(22, 22, 22, 18),
+      padding:
+          contentPadding ??
+          (isDesktop
+              ? const EdgeInsets.fromLTRB(16, 16, 16, 14)
+              : const EdgeInsets.fromLTRB(22, 22, 22, 18)),
       child: body,
     );
 
@@ -293,7 +328,7 @@ class KoyzeDialog extends StatelessWidget {
       padding: padding,
       child: Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth),
+          constraints: BoxConstraints(maxWidth: effectiveMaxWidth),
           child: SizedBox(
             width: double.infinity,
             child: Semantics(
@@ -313,7 +348,15 @@ class KoyzeDialog extends StatelessWidget {
                   color: AppGlass.hairline(context, emphasized: true).color,
                   width: 0.7,
                 ),
-                boxShadow: const <BoxShadow>[],
+                boxShadow: isDesktop
+                    ? const [
+                        BoxShadow(
+                          color: Color(0x36000000),
+                          blurRadius: 24,
+                          offset: Offset(0, 10),
+                        ),
+                      ]
+                    : const <BoxShadow>[],
                 child: scrollable
                     ? ConstrainedBox(
                         constraints: BoxConstraints(
@@ -393,26 +436,28 @@ WrapAlignment _wrapAlignment(MainAxisAlignment alignment) {
 }
 
 class _IconBadge extends StatelessWidget {
-  const _IconBadge({required this.icon});
+  const _IconBadge({required this.icon, this.compact = false});
 
   final Widget icon;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
+    final extent = compact ? 32.0 : 42.0;
     return Container(
-      width: 42,
-      height: 42,
+      width: extent,
+      height: extent,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: accent.withValues(
           alpha: AppColors.isDark(context) ? 0.16 : 0.11,
         ),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(compact ? 10 : 14),
         border: Border.all(color: accent.withValues(alpha: 0.22)),
       ),
       child: IconTheme.merge(
-        data: IconThemeData(color: accent, size: 22),
+        data: IconThemeData(color: accent, size: compact ? 17 : 22),
         child: icon,
       ),
     );

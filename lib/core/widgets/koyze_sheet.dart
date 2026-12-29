@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import 'artwork_image.dart';
 import 'cupertino_kit.dart';
+import 'root_shell_layout.dart';
 import 'sheet_scroll_behavior.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
@@ -37,9 +38,14 @@ Future<T?> showKoyzeSheet<T>({
   // 选项列表会直接底部溢出。这时改成内容多高就多高，放不下再滚动。
   final compactMenu = !isScrollControlled;
   final isDark = AppColors.isDark(context);
+  final isDesktop = DesktopShellScope.isDesktopOf(context);
   // 弹层不铺满左右：贴边的面板读起来像一次页面跳转，而不是浮在当前页
-  // 之上。手机留 12pt，宽屏由下面 constraints 的 640 上限自动居中留白。
-  final side = MediaQuery.sizeOf(context).width >= 700 ? 0.0 : _sideGap;
+  // 之上。手机留 12pt，桌面端改为紧凑居中玻璃弹窗（最大宽 356dp）。
+  final side = isDesktop
+      ? 24.0
+      : (MediaQuery.sizeOf(context).width >= 700 ? 0.0 : _sideGap);
+  final effectiveMaxHeight = isDesktop ? min(maxHeight, 460.0) : maxHeight;
+  final effectiveMaxWidth = isDesktop ? 356.0 : 640.0;
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final localizations = CupertinoLocalizations.of(context);
   final reduce =
@@ -52,10 +58,19 @@ Future<T?> showKoyzeSheet<T>({
       ),
       barrierLabel: localizations.modalBarrierDismissLabel,
       modalBarrierColor: koyzeModalScrimColor(isDark: isDark),
-      constraints: BoxConstraints(maxWidth: 640, maxHeight: maxHeight),
-      transitionDuration: reduce ? Duration.zero : MotionDuration.sheet,
-      reverseTransitionDuration:
-          reduce ? Duration.zero : MotionDuration.sheetReverse,
+      constraints: BoxConstraints(
+        maxWidth: effectiveMaxWidth,
+        maxHeight: effectiveMaxHeight,
+      ),
+      centeredDesktop: isDesktop,
+      transitionDuration: reduce
+          ? Duration.zero
+          : (isDesktop ? const Duration(milliseconds: 180) : MotionDuration.sheet),
+      reverseTransitionDuration: reduce
+          ? Duration.zero
+          : (isDesktop
+                ? const Duration(milliseconds: 140)
+                : MotionDuration.sheetReverse),
       builder: (context) {
         final built = builder(context);
         final content = compactMenu ? _CompactSheet(child: built) : built;
@@ -65,14 +80,22 @@ Future<T?> showKoyzeSheet<T>({
         );
         Widget panel = themed;
         if (useGlass) {
-          final radius = BorderRadius.circular(koyzeSheetRadius);
+          final radius = BorderRadius.circular(isDesktop ? 15 : koyzeSheetRadius);
           final foreground = ClipRRect(borderRadius: radius, child: themed);
           final surface = GlassSurface(
             style: AppGlassStyle.sheet,
             borderRadius: radius,
             color: backgroundColor,
             emphasized: true,
-            boxShadow: const <BoxShadow>[],
+            boxShadow: isDesktop
+                ? const [
+                    BoxShadow(
+                      color: Color(0x36000000),
+                      blurRadius: 24,
+                      offset: Offset(0, 10),
+                    ),
+                  ]
+                : const <BoxShadow>[],
             child: separateGlassBackdrop ? const SizedBox.expand() : foreground,
           );
           panel = separateGlassBackdrop
@@ -84,15 +107,29 @@ Future<T?> showKoyzeSheet<T>({
                 )
               : surface;
         }
-        return Padding(
-          padding: EdgeInsets.fromLTRB(side, 0, side, _bottomGap),
+        final wrapped = Padding(
+          padding: EdgeInsets.fromLTRB(
+            side,
+            isDesktop ? 24 : 0,
+            side,
+            isDesktop ? 24 : _bottomGap,
+          ),
           child: SizedBox(
             width: double.infinity,
             child: KoyzeDragToDismiss(
-              enabled: enableDrag,
+              enabled: !isDesktop && enableDrag,
               bottomGap: _bottomGap,
               child: panel,
             ),
+          ),
+        );
+        if (!isDesktop) return wrapped;
+        final media = MediaQuery.of(context);
+        return DesktopShellScope(
+          isDesktopShell: true,
+          child: MediaQuery(
+            data: media.copyWith(textScaler: const TextScaler.linear(0.86)),
+            child: wrapped,
           ),
         );
       },
@@ -110,6 +147,7 @@ class _KoyzeSheetRoute<T> extends PopupRoute<T> {
     required this.constraints,
     required this.transitionDuration,
     required this.reverseTransitionDuration,
+    this.centeredDesktop = false,
   });
 
   final WidgetBuilder builder;
@@ -122,6 +160,7 @@ class _KoyzeSheetRoute<T> extends PopupRoute<T> {
   final Duration transitionDuration;
   @override
   final Duration reverseTransitionDuration;
+  final bool centeredDesktop;
 
   bool dismissLocked = false;
 
@@ -167,7 +206,9 @@ class _KoyzeSheetRoute<T> extends PopupRoute<T> {
       SafeArea(
         bottom: false,
         child: Align(
-          alignment: Alignment.bottomCenter,
+          alignment: centeredDesktop
+              ? Alignment.center
+              : Alignment.bottomCenter,
           child: ConstrainedBox(
             constraints: constraints,
             child: builder(context),
@@ -184,6 +225,20 @@ class _KoyzeSheetRoute<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (centeredDesktop) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.95, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    }
     final curved = CurvedAnimation(
       parent: animation,
       curve: MotionCurve.sheetIn,
@@ -238,75 +293,129 @@ class KoyzeSheetAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
     final accent = danger
         ? AppColors.error
         : (tone ?? AppColors.accentOf(context));
     final primary = AppColors.onScaffold(context);
     final muted = AppColors.mutedText(context);
-    const radius = BorderRadius.all(Radius.circular(14));
+    final radius = BorderRadius.circular(isDesktop ? 8 : 14);
+    final iconBoxSize = isDesktop ? 24.0 : 36.0;
+    final iconSize = isDesktop ? 13.5 : 18.0;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ClipRRect(
-          borderRadius: radius,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
-            child: Row(
+    final row = Padding(
+      padding: isDesktop
+          ? const EdgeInsets.fromLTRB(8, 5, 10, 5)
+          : const EdgeInsets.fromLTRB(10, 7, 12, 7),
+      child: Row(
+        children: [
+          Container(
+            width: iconBoxSize,
+            height: iconBoxSize,
+            decoration: BoxDecoration(
+              color: accent.withValues(
+                alpha: AppColors.isDark(context) ? 0.18 : 0.12,
+              ),
+              borderRadius: BorderRadius.circular(isDesktop ? 7 : 11),
+            ),
+            child: KoyzeIcon(icon, size: iconSize, color: accent),
+          ),
+          SizedBox(width: isDesktop ? 10 : 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(
-                      alpha: AppColors.isDark(context) ? 0.18 : 0.12,
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: danger || selected ? accent : primary,
+                    fontSize: isDesktop ? 13 : 15,
+                    height: 1.25,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    letterSpacing: -0.1,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  SizedBox(height: isDesktop ? 1 : 2),
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: muted,
+                      fontSize: isDesktop ? 11.5 : 12,
+                      height: 1.25,
                     ),
-                    borderRadius: BorderRadius.circular(11),
                   ),
-                  child: KoyzeIcon(icon, size: 18, color: accent),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: danger || selected ? accent : primary,
-                          fontSize: 15,
-                          height: 1.25,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          letterSpacing: -0.1,
-                        ),
-                      ),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: muted,
-                            fontSize: 12,
-                            height: 1.25,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (trailing != null) trailing!,
+                ],
               ],
             ),
           ),
+          if (trailing != null) trailing!,
+        ],
+      ),
+    );
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 6 : 8,
+        vertical: 1,
+      ),
+      child: isDesktop
+          ? _DesktopSheetActionHover(
+              radius: radius,
+              onTap: onTap,
+              child: row,
+            )
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: ClipRRect(borderRadius: radius, child: row),
+            ),
+    );
+  }
+}
+
+class _DesktopSheetActionHover extends StatefulWidget {
+  const _DesktopSheetActionHover({
+    required this.radius,
+    required this.onTap,
+    required this.child,
+  });
+
+  final BorderRadius radius;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  State<_DesktopSheetActionHover> createState() =>
+      _DesktopSheetActionHoverState();
+}
+
+class _DesktopSheetActionHoverState extends State<_DesktopSheetActionHover> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null;
+    return MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: _hover && enabled
+                ? AppColors.fill(context)
+                : const Color(0x00000000),
+            borderRadius: widget.radius,
+          ),
+          child: widget.child,
         ),
       ),
     );
@@ -351,9 +460,12 @@ class KoyzeSheetTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
     final muted = AppColors.mutedText(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 12, 12, 8),
+      padding: isDesktop
+          ? const EdgeInsets.fromLTRB(16, 12, 10, 6)
+          : const EdgeInsets.fromLTRB(22, 12, 12, 8),
       child: Row(
         children: [
           Expanded(
@@ -370,10 +482,10 @@ class KoyzeSheetTitle extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.onScaffold(context),
-                          fontSize: 21,
+                          fontSize: isDesktop ? 16 : 21,
                           height: 1.15,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: -0.5,
+                          letterSpacing: isDesktop ? -0.25 : -0.5,
                         ),
                       ),
                     ),
@@ -384,17 +496,17 @@ class KoyzeSheetTitle extends StatelessWidget {
                   ],
                 ),
                 if (subtitleWidget != null) ...[
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   subtitleWidget!,
                 ] else if (subtitle != null) ...[
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: muted,
-                      fontSize: 12.5,
+                      fontSize: isDesktop ? 11.5 : 12.5,
                       height: 1.25,
                     ),
                   ),
@@ -427,13 +539,15 @@ class KoyzeSheetClose extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
     final error = AppColors.error;
+    final extent = isDesktop ? 28.0 : 36.0;
     final button = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        width: 36,
-        height: 36,
+        width: extent,
+        height: extent,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: error.withValues(alpha: 0.12),
@@ -443,7 +557,11 @@ class KoyzeSheetClose extends StatelessWidget {
             width: 0.8,
           ),
         ),
-        child: KoyzeIcon(CupertinoIcons.xmark, size: 19, color: error),
+        child: KoyzeIcon(
+          CupertinoIcons.xmark,
+          size: isDesktop ? 14.5 : 19,
+          color: error,
+        ),
       ),
     );
     if (tooltip == null) return button;
@@ -462,8 +580,9 @@ class KoyzeSheetGrabber extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
     return SizedBox(
-      height: 12,
+      height: isDesktop ? 4 : 12,
       child: Padding(
         padding: margin ?? EdgeInsets.zero,
         child: const SizedBox.expand(),
@@ -491,45 +610,49 @@ class KoyzeSheetHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
     final primary = AppColors.onScaffold(context);
     final muted = AppColors.mutedText(context);
     final hasCover = artwork != null && artwork!.isNotEmpty;
+    final coverSize = isDesktop ? 34.0 : 40.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 10, 8),
+          padding: isDesktop
+              ? const EdgeInsets.fromLTRB(14, 10, 10, 6)
+              : const EdgeInsets.fromLTRB(18, 14, 10, 8),
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(isDesktop ? 8 : 10),
                 child: Container(
-                  width: 40,
-                  height: 40,
+                  width: coverSize,
+                  height: coverSize,
                   color: AppColors.accentOf(context).withValues(alpha: 0.16),
                   child: hasCover
                       ? ArtworkImage(
                           artwork!,
-                          width: 40,
-                          height: 40,
+                          width: coverSize,
+                          height: coverSize,
                           cacheWidth: 120,
                           fit: BoxFit.cover,
                           deferDuringEntrance: false,
                           errorBuilder: (_, _, _) => KoyzeIcon(
                             icon ?? CupertinoIcons.music_note,
-                            size: 19,
+                            size: isDesktop ? 16 : 19,
                             color: primary,
                           ),
                         )
                       : KoyzeIcon(
                           icon ?? CupertinoIcons.music_note,
-                          size: 19,
+                          size: isDesktop ? 16 : 19,
                           color: primary,
                         ),
                 ),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: isDesktop ? 10 : 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -541,7 +664,7 @@ class KoyzeSheetHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: primary,
-                        fontSize: 15,
+                        fontSize: isDesktop ? 14 : 15,
                         height: 1.25,
                         fontWeight: FontWeight.w600,
                         letterSpacing: -0.2,
@@ -555,7 +678,7 @@ class KoyzeSheetHeader extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: muted,
-                          fontSize: 12,
+                          fontSize: isDesktop ? 11.5 : 12,
                           height: 1.25,
                         ),
                       ),

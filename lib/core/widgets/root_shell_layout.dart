@@ -20,6 +20,118 @@ bool shouldUseSideNavigation({
   return isDesktop || orientation == Orientation.landscape;
 }
 
+/// 是否启用专属桌面端三栏主壳（macOS / Windows / Linux 始终保持桌面形态，
+/// 不因拖拽缩小窗口而突然跳回移动端界面）。
+bool shouldUseDesktopShell({
+  required Size size,
+  required TargetPlatform platform,
+  required bool isWeb,
+}) {
+  if (isWeb) return false;
+  return platform == TargetPlatform.macOS ||
+      platform == TargetPlatform.windows ||
+      platform == TargetPlatform.linux;
+}
+
+/// 向下声明当前是否处于桌面三栏主壳内。
+///
+/// 供 [MainScaffold]、[HomeScreen] 与 [ShellContentFrame] 判断：
+/// - 主壳隐藏手机悬浮迷你条、改由外层通栏桌面播控条接管；
+/// - 首页切到桌面发现页；
+/// - 复用业务页在中间画布自然舒展。
+class DesktopShellScope extends InheritedWidget {
+  const DesktopShellScope({
+    super.key,
+    required this.isDesktopShell,
+    required super.child,
+  });
+
+  final bool isDesktopShell;
+
+  static bool isDesktopOf(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<DesktopShellScope>()
+            ?.isDesktopShell ??
+        false;
+  }
+
+  @override
+  bool updateShouldNotify(DesktopShellScope oldWidget) =>
+      isDesktopShell != oldWidget.isDesktopShell;
+}
+
+/// 桌面端复用子页面的紧凑视觉密度缩放系数（约 0.84×）。
+///
+/// 复用自移动端的独立子页面（歌单详情、榜单、搜索、本地/NAS、下载、音源管理、
+/// 平台配置、均衡器、AI 助手等）默认按手指触控尺度设计；在桌面鼠标环境下按
+/// 矢量比例统一收紧到 `0.84×`，使字号、图标、行高与卡片圆角自然对齐 macOS /
+/// Windows 桌面精致度，同时保留高分屏物理像素清晰度与 100% 原始业务布局。
+const double kDesktopSubpageScale = 0.84;
+
+/// 在桌面三栏主壳内为复用子页面提供精致鼠标尺度；非桌面端零开销直透。
+class DesktopSubpageDensityFrame extends StatelessWidget {
+  const DesktopSubpageDensityFrame({
+    super.key,
+    required this.child,
+    this.scale = kDesktopSubpageScale,
+    this.reserveFloatingBarBottom = true,
+  });
+
+  final Widget child;
+  final double scale;
+  final bool reserveFloatingBarBottom;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!DesktopShellScope.isDesktopOf(context) || scale >= 0.999) {
+      return child;
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final h = constraints.maxHeight;
+        if (!w.isFinite || !h.isFinite || w <= 0 || h <= 0) {
+          return child;
+        }
+        final logicalW = w / scale;
+        final logicalH = h / scale;
+        final media = MediaQuery.of(context);
+        final extraBottom = reserveFloatingBarBottom ? 102.0 : 0.0;
+        final scaledBottom = max(media.padding.bottom, extraBottom) / scale;
+        final scaledViewBottom =
+            max(media.viewPadding.bottom, extraBottom) / scale;
+        return FittedBox(
+          fit: BoxFit.fill,
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: logicalW,
+            height: logicalH,
+            child: MediaQuery(
+              data: media.copyWith(
+                size: Size(logicalW, logicalH),
+                padding: media.padding.copyWith(
+                  left: media.padding.left / scale,
+                  top: media.padding.top / scale,
+                  right: media.padding.right / scale,
+                  bottom: scaledBottom,
+                ),
+                viewPadding: media.viewPadding.copyWith(
+                  left: media.viewPadding.left / scale,
+                  top: media.viewPadding.top / scale,
+                  right: media.viewPadding.right / scale,
+                  bottom: scaledViewBottom,
+                ),
+                viewInsets: media.viewInsets / scale,
+              ),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// Side-rail content width for the current window.
 ///
 /// It grows with the screen instead of staying on one constant, and it keeps
@@ -101,6 +213,8 @@ class SideRailTransitionScope extends InheritedModel<SideRailScopeAspect> {
     super.key,
     required this.fullRailWidth,
     this.trailingSafeInset = 0,
+    this.desktopTopInset = 0,
+    this.desktopRightInset = 0,
     this.chromeBottomGap,
     required this.active,
     required super.child,
@@ -108,6 +222,8 @@ class SideRailTransitionScope extends InheritedModel<SideRailScopeAspect> {
 
   final double fullRailWidth;
   final double trailingSafeInset;
+  final double desktopTopInset;
+  final double desktopRightInset;
 
   /// 左侧独立 Tab 栏卡片实际使用的底边距。供悬浮迷你播放条与页码胶囊直接读取，
   /// 避免 `CupertinoPageScaffold` 将导航栏高度叠加到 `MediaQuery.padding.top`
@@ -131,6 +247,8 @@ class SideRailTransitionScope extends InheritedModel<SideRailScopeAspect> {
   bool updateShouldNotify(SideRailTransitionScope oldWidget) =>
       fullRailWidth != oldWidget.fullRailWidth ||
       trailingSafeInset != oldWidget.trailingSafeInset ||
+      desktopTopInset != oldWidget.desktopTopInset ||
+      desktopRightInset != oldWidget.desktopRightInset ||
       chromeBottomGap != oldWidget.chromeBottomGap ||
       active != oldWidget.active;
 
@@ -142,6 +260,8 @@ class SideRailTransitionScope extends InheritedModel<SideRailScopeAspect> {
     if (dependencies.contains(SideRailScopeAspect.chrome) &&
         (fullRailWidth != oldWidget.fullRailWidth ||
             trailingSafeInset != oldWidget.trailingSafeInset ||
+            desktopTopInset != oldWidget.desktopTopInset ||
+            desktopRightInset != oldWidget.desktopRightInset ||
             chromeBottomGap != oldWidget.chromeBottomGap)) {
       return true;
     }
@@ -250,11 +370,12 @@ class ShellContentFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ultraWide = isUltraWideCockpitOf(context);
+    final isDesktopShell = DesktopShellScope.isDesktopOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final limit = maxWidth;
         final effectiveLimit = limit == null
-            ? null
+            ? (isDesktopShell ? 1160.0 : null)
             : (ultraWide ? max(limit, 1520.0) : limit);
         final width = effectiveLimit == null
             ? shellContentWidth(constraints.maxWidth)

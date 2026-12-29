@@ -16,6 +16,7 @@ import '../../download/presentation/download_provider.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlist/presentation/smart_playlists_sheet.dart';
 import '../../settings/presentation/settings_provider.dart';
+import 'desktop/desktop_home_view.dart';
 import 'home_hero_card.dart';
 import 'home_quick_provider.dart';
 import '../../../core/widgets/koyze_sheet.dart';
@@ -52,6 +53,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktopShell = DesktopShellScope.isDesktopOf(context);
+    if (isDesktopShell) {
+      return Container(
+        color: AppColors.scaffold(context),
+        child: CupertinoPageScaffold(
+          backgroundColor: const Color(0x00000000),
+          resizeToAvoidBottomInset: false,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: OrigoAmbientBackdrop(
+                  leadingColor: AppColors.accentOf(context),
+                  trailingColor: AppColors.accentOf(context),
+                  child: const SizedBox.expand(),
+                ),
+              ),
+              const DesktopHomeView(),
+              const RootHeaderPublisher(index: 0, title: 'Koyze'),
+            ],
+          ),
+        ),
+      );
+    }
+
     final quickSettings = ref.watch(homeQuickSettingsProvider);
     final playEntrance = !_hasEntered;
 

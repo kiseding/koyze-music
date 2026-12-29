@@ -188,6 +188,15 @@ abstract class MusicPlatform {
   /// 判断依据是平台声明了 `artwork` 接口，不看平台 id。
   bool get supportsArtwork => false;
 
+  /// 按歌手名查询歌手头像（可选实现）。
+  ///
+  /// 平台声明了 `artistSearch` 接口时由 [ConfiguredPlatform] 返回真实歌手头像；
+  /// 未声明或未命中时返回 null，由界面回退到歌曲封面或首字占位。
+  Future<String?> getArtistAvatar(String artistName) async => null;
+
+  /// 平台是否声明了歌手头像查询接口。
+  bool get supportsArtistAvatar => false;
+
   /// 按平台配置改写封面地址（升级到更大尺寸）。没有规则时返回 null。
   String? upgradedArtwork(String? artwork) => null;
 

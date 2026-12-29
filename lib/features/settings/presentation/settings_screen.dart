@@ -66,6 +66,7 @@ import '../../custom_source/presentation/custom_source_provider.dart';
 import '../../lyric/presentation/lyric_font_provider.dart';
 import '../../local_music/presentation/local_music_provider.dart';
 import '../domain/settings_reset.dart';
+import 'desktop_settings_view.dart';
 import 'settings_entry.dart';
 import 'settings_search_layer.dart';
 import 'settings_section_card.dart';
@@ -180,9 +181,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final isDesktopShell = DesktopShellScope.isDesktopOf(context);
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     final isLandscapeShell = RootShellLayout.usesSideNavigationOf(context);
     final sections = _buildSections(context, ref, s);
+
+    if (isDesktopShell) {
+      return Container(
+        color: AppColors.scaffold(context),
+        child: CupertinoPageScaffold(
+          backgroundColor: kTransparent,
+          resizeToAvoidBottomInset: false,
+          child: Stack(
+            children: [
+              DesktopSettingsView(
+                sections: sections,
+                bottomPadding: RootShellLayout.obscuredBottomOf(context) + 20,
+              ),
+              if (!widget.standalone)
+                RootHeaderPublisher(index: 3, title: s.settings),
+            ],
+          ),
+        ),
+      );
+    }
     // 账号卡固定在分栏之前，宽屏也不会被分到某一列里。
     final account = sections.first;
     final groups = sections.skip(1);
@@ -856,26 +878,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
             onTap: () => showGlassEffectSheet(context),
           ),
-          SettingsEntry(
-            title: s.pageTransition,
-            subtitle: _pageTransitionStyleLabel(s, pageTransitionStyle),
-            icon: CupertinoIcons.square_stack_3d_up,
-            iconTone: toneAppearance,
-            keywords: const [
-              '转场',
-              '过渡',
-              '动画',
-              '退出',
-              '关闭',
-              '缩放',
-              '滑出',
-              'transition',
-              'animation',
-              'morph',
-              'slide',
-            ],
-            onTap: () => _showPageTransitionDialog(context),
-          ),
+          if (!DesktopShellScope.isDesktopOf(context))
+            SettingsEntry(
+              title: s.pageTransition,
+              subtitle: _pageTransitionStyleLabel(s, pageTransitionStyle),
+              icon: CupertinoIcons.square_stack_3d_up,
+              iconTone: toneAppearance,
+              keywords: const [
+                '转场',
+                '过渡',
+                '动画',
+                '退出',
+                '关闭',
+                '缩放',
+                '滑出',
+                'transition',
+                'animation',
+                'morph',
+                'slide',
+              ],
+              onTap: () => _showPageTransitionDialog(context),
+            ),
           group(
             title: s.miniPlayer,
             subtitle: s.miniPlayerSummary,

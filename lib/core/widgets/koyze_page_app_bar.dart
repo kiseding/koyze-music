@@ -56,6 +56,9 @@ class KoyzePageAppBar extends StatelessWidget
   @override
   Widget build(BuildContext context) {
     final color = AppColors.onScaffold(context);
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return _buildDesktopHeader(context, color);
+    }
     final baseStyle = TextStyle(
       fontSize: titleSize,
       fontWeight: titleWeight,
@@ -333,6 +336,168 @@ class KoyzePageAppBar extends StatelessWidget
           child: floatingLeading,
         ),
       ],
+    );
+  }
+
+  /// 桌面端独立子页顶栏：去掉移动端悬浮胶囊，改为左对齐大号标题 + 轻量原生
+  /// 返回键（可弹出时自动显示，防止从全屏播放器或深层子页进入后无路可退）+
+  /// 右侧操作按钮的桌面页头风格。
+  Widget _buildDesktopHeader(BuildContext context, Color color) {
+    final scaffoldBg = AppColors.scaffold(context);
+    final topPadding = MediaQuery.paddingOf(context).top;
+    final bottomHeight = bottom?.preferredSize.height ?? 0;
+    final totalHeight = topPadding + koyzeToolbarHeight + bottomHeight;
+    // 保留非移动端玻璃胶囊的自定义 leading（例如多选态下的「取消」按钮）。
+    final hasCustomLeading = leading != null && leading is! GlassButton;
+    final canPop = Navigator.maybeOf(context)?.canPop() ?? false;
+    final showBackButton = !hasCustomLeading && automaticallyImplyLeading && canPop;
+    final Widget titleContent =
+        customTitle ??
+        (subtitle == null
+            ? Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.35,
+                  color: color,
+                ),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.35,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  subtitle!,
+                ],
+              ));
+
+    final Widget headerRow = SizedBox(
+      height: koyzeToolbarHeight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Row(
+          children: [
+            if (hasCustomLeading) ...[
+              leading!,
+              const SizedBox(width: 12),
+            ] else if (showBackButton) ...[
+              _DesktopHeaderBackButton(
+                onTap: () => Navigator.maybePop(context),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: titleContent,
+              ),
+            ),
+            if (actions != null && actions!.isNotEmpty) ...[
+              const SizedBox(width: 12),
+              KoyzeAppBarActionScope(
+                iconSize: 17,
+                fontWeight: FontWeight.w500,
+                buttonExtent: 34,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: actions!,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    return SizedBox(
+      height: totalHeight,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scaffoldBg.withValues(alpha: 0.94),
+          border: Border(
+            bottom: BorderSide(
+              color: AppColors.hairline(context).withValues(alpha: 0.6),
+              width: 0.5,
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: EdgeInsets.only(top: topPadding),
+          child: bottom == null
+              ? headerRow
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [headerRow, bottom!],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopHeaderBackButton extends StatefulWidget {
+  const _DesktopHeaderBackButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  State<_DesktopHeaderBackButton> createState() =>
+      _DesktopHeaderBackButtonState();
+}
+
+class _DesktopHeaderBackButtonState extends State<_DesktopHeaderBackButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoTooltip(
+      message: '返回',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: _hover ? AppColors.fill(context) : const Color(0x00000000),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            alignment: Alignment.center,
+            child: KoyzeIcon(
+              CupertinoIcons.chevron_left,
+              size: 16,
+              fontWeight: FontWeight.w600,
+              color: _hover
+                  ? AppColors.onScaffold(context)
+                  : AppColors.secondaryText(context),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

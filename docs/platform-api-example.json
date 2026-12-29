@@ -57,6 +57,28 @@
           }
         },
         {
+          "id": "artistSearch",
+          "label": "搜索歌手头像",
+          "description": "按歌手名查询歌手列表并提取真实歌手头像，供桌面端常听歌手与歌手详情页使用。",
+          "method": "GET",
+          "url": "/v1/artists/search",
+          "query": {
+            "q": "{keyword}",
+            "limit": "{limit}"
+          },
+          "responseType": "json",
+          "timeoutSeconds": 8,
+          "response": {
+            "listPath": "data.artists",
+            "fields": {
+              "id": "id",
+              "name": "name",
+              "avatar": "avatarUrl"
+            },
+            "durationUnit": "seconds"
+          }
+        },
+        {
           "id": "album",
           "label": "专辑曲目",
           "description": "按 albumId 取整张专辑的曲目。",

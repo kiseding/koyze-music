@@ -11,6 +11,23 @@ import 'search_provider.dart';
 
 typedef ArtistQuery = ({String name, String platform, String source});
 
+typedef ArtistAvatarQuery = ({String name, String platform});
+
+/// 按歌手名向已导入平台的 `artistSearch` 接口拉取真实歌手头像。
+///
+/// 保留在当前会话缓存中（并在平台配置变更重建 [musicSourceServiceProvider] 时
+/// 自动失效刷新），供桌面端「常听歌手」与移动端/桌面端歌手详情页共用。
+final artistAvatarProvider =
+    FutureProvider.family<String?, ArtistAvatarQuery>((ref, query) async {
+      final name = query.name.trim();
+      if (name.isEmpty) return null;
+      final service = ref.watch(musicSourceServiceProvider);
+      return service.platformManager.getArtistAvatar(
+        name,
+        preferredPlatformId: query.platform.isEmpty ? null : query.platform,
+      );
+    });
+
 final artistSongsProvider = FutureProvider.autoDispose
     .family<List<MusicItem>, ArtistQuery>((ref, query) async {
       final name = query.name.trim();

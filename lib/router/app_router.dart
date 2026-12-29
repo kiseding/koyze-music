@@ -269,7 +269,10 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/leaderboard',
-              builder: (context, state) => const LeaderboardScreen(),
+              builder: (context, state) => const DesktopSubpageDensityFrame(
+                reserveFloatingBarBottom: false,
+                child: LeaderboardScreen(),
+              ),
             ),
           ],
         ),
@@ -317,6 +320,7 @@ final appRouter = GoRouter(
         SearchScreen(
           fromHomeSearchBar: state.uri.queryParameters['entry'] == 'home',
         ),
+        applyDesktopDensity: false,
       ),
     ),
     GoRoute(
@@ -787,24 +791,35 @@ class _PlayerTransitionRoute extends PageRoute<void> {
     final pinRightPane =
         railScope != null && railScope.active && railScope.fullRailWidth > 0;
     final media = MediaQuery.of(context);
-    // 窄横屏全屏播放器覆盖侧栏时，底层主壳仍锁定在右侧原宽度与安全区，
-    // 打开/关闭全程尺寸零变化，避免主壳页面与迷你栏被重排卡顿。
+    final pinLeft = pinRightPane ? railScope.fullRailWidth : 0.0;
+    final pinTop = pinRightPane ? railScope.desktopTopInset : 0.0;
+    final pinRight = pinRightPane ? railScope.desktopRightInset : 0.0;
+    // 窄横屏或桌面三栏壳下全屏播放器接管整窗时，底层主壳仍锁定在原有中间窗格
+    // 的 (left, top, right) 尺寸与安全区，打开/关闭全程零跳变、零重排。
     final Widget pinnedChild = pinRightPane
         ? ColoredBox(
             color: AppColors.scaffold(context),
             child: Padding(
-              padding: EdgeInsets.only(left: railScope.fullRailWidth),
+              padding: EdgeInsets.fromLTRB(pinLeft, pinTop, pinRight, 0),
               child: MediaQuery(
                 data: media.copyWith(
                   size: Size(
-                    (media.size.width - railScope.fullRailWidth).clamp(
+                    (media.size.width - pinLeft - pinRight).clamp(
                       0.0,
                       media.size.width,
                     ),
-                    media.size.height,
+                    (media.size.height - pinTop).clamp(0.0, media.size.height),
                   ),
-                  padding: media.padding.copyWith(left: 0),
-                  viewPadding: media.viewPadding.copyWith(left: 0),
+                  padding: media.padding.copyWith(
+                    left: 0,
+                    top: pinTop > 0 ? 0 : media.padding.top,
+                    right: pinRight > 0 ? 0 : media.padding.right,
+                  ),
+                  viewPadding: media.viewPadding.copyWith(
+                    left: 0,
+                    top: pinTop > 0 ? 0 : media.viewPadding.top,
+                    right: pinRight > 0 ? 0 : media.viewPadding.right,
+                  ),
                 ),
                 child: child,
               ),
@@ -889,10 +904,17 @@ class _PlayerTransitionRoute extends PageRoute<void> {
   @override
   void dispose() {
     setPlayerRouteMounted(false);
-    if (!playerRouteDismissLocked &&
-        SchedulerBinding.instance.schedulerPhase !=
-            SchedulerPhase.persistentCallbacks) {
-      playerRouteProgress.value = 0;
+    if (!playerRouteDismissLocked) {
+      if (SchedulerBinding.instance.schedulerPhase !=
+          SchedulerPhase.persistentCallbacks) {
+        playerRouteProgress.value = 0;
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!playerRouteMounted.value && !playerRouteDismissLocked) {
+            playerRouteProgress.value = 0;
+          }
+        });
+      }
     }
     _cachedCurved?.dispose();
     _cachedCurved = null;

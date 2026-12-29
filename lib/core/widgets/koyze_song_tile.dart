@@ -8,6 +8,8 @@ import '../motion/motion_tokens.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import 'artwork_image.dart';
+import 'desktop_song_context_menu.dart';
+import 'root_shell_layout.dart';
 import 'song_artwork.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
@@ -170,12 +172,14 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
     with SingleTickerProviderStateMixin {
   AnimationController? _playPulse;
   final ValueNotifier<bool> _pressed = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _hovered = ValueNotifier<bool>(false);
   Offset? _downPosition;
 
   @override
   void dispose() {
     _playPulse?.dispose();
     _pressed.dispose();
+    _hovered.dispose();
     super.dispose();
   }
 
@@ -293,12 +297,22 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
             ],
           );
 
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
     final tile = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: widget.onTap == null ? null : _handleTap,
       onLongPress: widget.onLongPress,
+      onSecondaryTapUp: isDesktop && widget.song.isPlayable
+          ? (details) => showDesktopSongContextMenu(
+              context: context,
+              ref: ref,
+              globalPosition: details.globalPosition,
+              song: widget.song,
+              onPlay: widget.onTap,
+            )
+          : null,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 62),
+        constraints: BoxConstraints(minHeight: isDesktop ? 50 : 62),
         child: Padding(
           padding: padding,
           child: Row(
@@ -350,6 +364,23 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
                   color: stateFill,
                   borderRadius: radius,
                 ),
+              ),
+            ),
+          ),
+        if (isDesktop)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _hovered,
+                builder: (context, hovered, _) {
+                  if (!hovered) return const SizedBox.shrink();
+                  return DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.fill(context).withValues(alpha: 0.55),
+                      borderRadius: radius,
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -465,6 +496,21 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
             child: child,
           ),
         ),
+      );
+    }
+
+    if (isDesktop) {
+      wrapped = MouseRegion(
+        cursor: interactive
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        onEnter: (_) {
+          if (!_hovered.value) _hovered.value = true;
+        },
+        onExit: (_) {
+          if (_hovered.value) _hovered.value = false;
+        },
+        child: wrapped,
       );
     }
 

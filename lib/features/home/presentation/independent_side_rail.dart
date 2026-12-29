@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/motion/motion_tokens.dart';
@@ -12,7 +13,14 @@ import '../../../core/widgets/origo_chrome.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../car_mode/presentation/car_mode_provider.dart';
 import '../../../router/app_router.dart';
+import '../../../router/app_routes.dart';
+import '../../player/presentation/player_provider.dart';
 import '../../settings/presentation/settings_provider.dart';
+import 'desktop/desktop_playback_bar.dart';
+import 'desktop/desktop_right_drawer.dart';
+import 'desktop/desktop_shell_state.dart';
+import 'desktop/desktop_sidebar.dart';
+import 'desktop/desktop_top_bar.dart';
 import 'main_scaffold.dart';
 
 /// Below this long-side / short-side ratio, the landscape player takes the
@@ -93,6 +101,8 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
   bool _routeMounted = false;
   bool _progressActive = false;
   bool _listening = false;
+  bool _isDesktopShellActive = false;
+  final DesktopNavHistory _desktopHistory = DesktopNavHistory();
 
   /// 横竖屏模式切换的 GPU 过渡动画：仅在 `side` 发生翻转（非首次挂载）时触发，
   /// 让侧栏平滑滑入/淡入，右侧内容柔和落位，避免单帧硬切突兀感。
@@ -109,8 +119,10 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
     appRouter.routerDelegate.addListener(_onRoute);
     playerRouteMounted.addListener(_onRouteMounted);
     playerRouteProgress.addListener(_onProgress);
+    HardwareKeyboard.instance.addHandler(_handleDesktopKeyEvent);
     _listening = true;
     _path = _currentPath();
+    _desktopHistory.record(_path);
     _playerOpen = routerHasFullscreenPlayer();
     _routeMounted = playerRouteMounted.value;
     _progressActive = playerRouteProgress.value > 0.001;
@@ -119,12 +131,121 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
   @override
   void dispose() {
     _modeController.dispose();
+    _desktopHistory.dispose();
+    HardwareKeyboard.instance.removeHandler(_handleDesktopKeyEvent);
     if (_listening) {
       appRouter.routerDelegate.removeListener(_onRoute);
       playerRouteMounted.removeListener(_onRouteMounted);
       playerRouteProgress.removeListener(_onProgress);
     }
     super.dispose();
+  }
+
+  bool _isEditingText() {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null) return false;
+    if (focusContext.widget is EditableText) return true;
+    return focusContext.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  bool _handleDesktopKeyEvent(KeyEvent event) {
+    if (!mounted || !_isDesktopShellActive) return false;
+    if (event is! KeyDownEvent) return false;
+    final key = event.logicalKey;
+    final isMac = defaultTargetPlatform == TargetPlatform.macOS;
+    final primaryModifier = isMac
+        ? HardwareKeyboard.instance.isMetaPressed
+        : HardwareKeyboard.instance.isControlPressed;
+
+    // ⌘K / Ctrl+K：任意时刻聚焦顶部全局搜索框
+    if (primaryModifier && key == LogicalKeyboardKey.keyK) {
+      ref.read(desktopSearchFocusRequestProvider.notifier).state++;
+      return true;
+    }
+
+    // 正在输入文字时不拦截空格与方向键
+    if (_isEditingText()) return false;
+
+    if (key == LogicalKeyboardKey.space &&
+        !primaryModifier &&
+        !HardwareKeyboard.instance.isAltPressed &&
+        !HardwareKeyboard.instance.isShiftPressed) {
+      try {
+        unawaited(ref.read(playerServiceProvider).togglePlay());
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    if (primaryModifier && key == LogicalKeyboardKey.arrowUp) {
+      final current = ref.read(playbackVolumeProvider);
+      ref.read(playbackVolumeProvider.notifier).setVolume(current + 0.05);
+      return true;
+    }
+    if (primaryModifier && key == LogicalKeyboardKey.arrowDown) {
+      final current = ref.read(playbackVolumeProvider);
+      ref.read(playbackVolumeProvider.notifier).setVolume(current - 0.05);
+      return true;
+    }
+
+    final backShortcut =
+        (isMac &&
+            HardwareKeyboard.instance.isMetaPressed &&
+            key == LogicalKeyboardKey.bracketLeft) ||
+        (!isMac &&
+            HardwareKeyboard.instance.isAltPressed &&
+            key == LogicalKeyboardKey.arrowLeft);
+    if (backShortcut) {
+      if ((_playerOpen || _routeMounted || _progressActive) &&
+          (rootNavigatorKey.currentState?.canPop() ?? false)) {
+        unawaited(rootNavigatorKey.currentState!.maybePop());
+        return true;
+      }
+      final target = _desktopHistory.stepBack();
+      if (target != null) {
+        _navigateDesktopLocation(target);
+        return true;
+      }
+    }
+
+    final fwdShortcut =
+        (isMac &&
+            HardwareKeyboard.instance.isMetaPressed &&
+            key == LogicalKeyboardKey.bracketRight) ||
+        (!isMac &&
+            HardwareKeyboard.instance.isAltPressed &&
+            key == LogicalKeyboardKey.arrowRight);
+    if (fwdShortcut) {
+      final target = _desktopHistory.stepForward();
+      if (target != null) {
+        _navigateDesktopLocation(target);
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  void _navigateDesktopLocation(String location) {
+    final branchIndex = AppRoutes.rootBranchLocations.indexOf(location);
+    if (branchIndex >= 0) {
+      selectRootBranch(branchIndex);
+      return;
+    }
+    if (rootPopupRouteCount.value > 0) {
+      rootNavigatorKey.currentState?.popUntil((route) => route is! PopupRoute);
+    }
+    if (currentRouterUri().toString() == location) return;
+    if (location.startsWith('${AppRoutes.playlist}/detail/')) {
+      appRouter.go(location);
+      return;
+    }
+    if (routerHasImperativeOverlay()) {
+      appRouter.pushReplacement(location);
+    } else {
+      unawaited(appRouter.push(location));
+    }
   }
 
   String _currentPath() {
@@ -178,8 +299,10 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
   /// The router notifies while it is still building. Refreshing the rail in
   /// that moment marks an ancestor dirty and takes down the page.
   void _onRoute() {
-    final path = _currentPath();
+    final uri = currentRouterUri();
+    final path = uri.path;
     final playerOpen = routerHasFullscreenPlayer();
+    _desktopHistory.record(uri.toString());
     if (_path == path && _playerOpen == playerOpen) return;
     _syncStateNowOrPostFrame(() {
       _path = _currentPath();
@@ -199,6 +322,44 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
       isWeb: kIsWeb,
       forceLandscape: ref.watch(landscapeShellProvider),
     );
+    final desktopShell = shouldUseDesktopShell(
+      size: media.size,
+      platform: defaultTargetPlatform,
+      isWeb: kIsWeb,
+    );
+    _isDesktopShellActive = desktopShell;
+    final desktopDrawerOverride = desktopShell
+        ? ref.watch(desktopRightDrawerOverrideProvider)
+        : null;
+    // 窗口缩得很窄（< 920dp）时自动收起右侧抽屉，把空间让给中间内容画布，
+    // 始终保持桌面主壳而不跌回移动端。
+    final desktopDrawerOpen =
+        desktopShell &&
+        media.size.width >= 920 &&
+        isDesktopRightDrawerOpen(
+          windowWidth: media.size.width,
+          userOverride: desktopDrawerOverride,
+        );
+    final desktopSidebarCollapsedOverride = desktopShell
+        ? ref.watch(desktopSidebarCollapsedOverrideProvider)
+        : null;
+    final desktopSidebarCollapsed =
+        desktopShell &&
+        isDesktopSidebarCollapsed(
+          windowWidth: media.size.width,
+          userOverride: desktopSidebarCollapsedOverride,
+        );
+    final desktopExpandedSidebarWidth = media.size.width < 920
+        ? DesktopSidebar.compactExpandedWidth
+        : DesktopSidebar.expandedWidth;
+    final desktopSidebarWidth = desktopShell
+        ? (desktopSidebarCollapsed
+              ? DesktopSidebar.collapsedWidth
+              : desktopExpandedSidebarWidth)
+        : 0.0;
+    final desktopDrawerTab = desktopShell
+        ? ref.watch(desktopRightDrawerTabProvider)
+        : DesktopRightDrawerTab.lyrics;
     if (_lastSide != null && _lastSide != side) {
       final duration = motionDuration(
         context,
@@ -232,33 +393,56 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
         media.size.height >= 300;
     final followsPlayer =
         side && aspect < fullscreenPlayerSideRailAspectRatio;
-    final playerEngaged =
-        followsPlayer && (_playerOpen || _routeMounted || _progressActive);
+    final playerEngaged = desktopShell
+        ? (_playerOpen || _routeMounted || _progressActive)
+        : (followsPlayer && (_playerOpen || _routeMounted || _progressActive));
 
-    final fullRail = side
-        ? leadingInset +
-              sideRailContentWidth(
-                media.size.width,
-                screenHeight: media.size.height,
-              )
+    final fullRail = desktopShell
+        ? desktopSidebarWidth
+        : (side
+              ? leadingInset +
+                    sideRailContentWidth(
+                      media.size.width,
+                      screenHeight: media.size.height,
+                    )
+              : 0.0);
+    final desktopFullTop = desktopShell
+        ? topInset + DesktopTopBar.barHeight
         : 0.0;
-    final contentLeft = (!side || playerEngaged) ? 0.0 : fullRail;
-    // 右侧窗格延伸到屏幕物理右缘（contentRight = 0）：让弹窗遮罩和页面转场底幕
-    // 完整铺满右侧灵动岛区域，消除浅色模式下右缘 62dp 永不被压暗的白带割裂感；
-    // 根壳层由 MainScaffold 通过 MediaQuery.padding.right 避让，推送子页由
-    // ExpandablePage 内层消费 trailingSafeInset，保证卡片仍不被灵动岛裁切。
-    const contentRight = 0.0;
-    final contentWidth = (media.size.width - contentLeft).clamp(
-      0.0,
-      media.size.width,
-    );
+    final desktopFullRight = desktopShell && desktopDrawerOpen
+        ? DesktopRightDrawer.drawerWidth
+        : 0.0;
+    final desktopTopExtent = desktopShell && !playerEngaged
+        ? desktopFullTop
+        : 0.0;
+    // 桌面播控条改回 Koyze 标志性的悬浮液态玻璃胶囊，浮在中间内容画布底缘上方；
+    // 左右侧栏贯穿到底部，滚动内容从玻璃条后方柔和透出。
+    const desktopBottomExtent = 0.0;
+    final desktopRightExtent =
+        desktopShell && !playerEngaged && desktopDrawerOpen
+        ? desktopFullRight
+        : 0.0;
+
+    final contentTop = desktopTopExtent;
+    final contentRight = desktopRightExtent;
+    final contentBottom = desktopBottomExtent;
+    final contentHeight = (media.size.height - contentTop - contentBottom)
+        .clamp(0.0, media.size.height);
     // 栏在时左侧安全区由外层承接，右侧安全区交由右侧窗格与子页消费。
     final paddingLeft = (side && !playerEngaged) ? 0.0 : media.padding.left;
     final viewPaddingLeft = (side && !playerEngaged)
         ? 0.0
         : media.viewPadding.left;
-    final paddingRight = media.padding.right;
-    final viewPaddingRight = media.viewPadding.right;
+    final paddingTop = desktopTopExtent > 0 ? 0.0 : media.padding.top;
+    final viewPaddingTop = desktopTopExtent > 0 ? 0.0 : media.viewPadding.top;
+    final paddingRight = desktopRightExtent > 0 ? 0.0 : media.padding.right;
+    final viewPaddingRight = desktopRightExtent > 0
+        ? 0.0
+        : media.viewPadding.right;
+    final paddingBottom = desktopBottomExtent > 0 ? 0.0 : media.padding.bottom;
+    final viewPaddingBottom = desktopBottomExtent > 0
+        ? 0.0
+        : media.viewPadding.bottom;
 
     // 栏这一列在页面导航器之外，底下没有任何东西——不铺色就是窗口默认的
     // 黑，浅色主题下白卡片会被套一圈黑框，连状态栏那一段也是黑的。
@@ -362,33 +546,6 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
           )
         : const SizedBox.shrink();
 
-    // 始终使用同一层 Stack 结构，确保 widget.child（整个 Navigator）在横竖屏
-    // 与播放器切换时绝不被卸载重建；窄横屏播放器转场时仅靠 GPU Transform 平移
-    // 侧栏，主壳由路由底层钉在右侧原位，实现 0 重排、0 布局跳变的 120fps 转场。
-    final Widget contentPane = SideRailTransitionScope(
-      fullRailWidth: fullRail,
-      trailingSafeInset: side ? trailingInset : 0.0,
-      chromeBottomGap: side ? railBottom : null,
-      active: playerEngaged,
-      child: UltraWideCockpitScope(
-        isUltraWide: isUltraWideCockpit,
-        child: MediaQuery(
-          data: media.copyWith(
-            size: Size(contentWidth, media.size.height),
-            padding: media.padding.copyWith(
-              left: paddingLeft,
-              right: paddingRight,
-            ),
-            viewPadding: media.viewPadding.copyWith(
-              left: viewPaddingLeft,
-              right: viewPaddingRight,
-            ),
-          ),
-          child: widget.child,
-        ),
-      ),
-    );
-
     final Widget animatedRailCard = AnimatedBuilder(
       animation: _modeController,
       child: railCard,
@@ -406,99 +563,415 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
       },
     );
 
-    return ColoredBox(
-      color: backdrop,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(
-            key: const ValueKey('side-content'),
-            left: contentLeft,
-            top: 0,
-            right: contentRight,
-            bottom: 0,
-            child: AnimatedBuilder(
-              animation: _modeController,
-              child: contentPane,
-              builder: (context, child) {
-                final raw = _modeController.value;
-                if (raw >= 0.999) return child!;
-                final t = Curves.easeOutCubic.transform(raw.clamp(0.0, 1.0));
-                final dx = (side ? -16.0 : 16.0) * (1 - t);
-                return Opacity(
-                  opacity: 0.88 + 0.12 * t,
-                  child: Transform.translate(
-                    offset: Offset(dx, 0),
-                    child: child,
-                  ),
-                );
-              },
+    Widget buildShell(double activeDesktopSidebarWidth) {
+      final effectiveFullRail = desktopShell
+          ? activeDesktopSidebarWidth
+          : fullRail;
+      final activeContentLeft = (!side || playerEngaged)
+          ? 0.0
+          : effectiveFullRail;
+      final activeContentWidth =
+          (media.size.width - activeContentLeft - contentRight).clamp(
+            0.0,
+            media.size.width,
+          );
+      final Widget activeContentPane = DesktopShellScope(
+        isDesktopShell: desktopShell,
+        child: SideRailTransitionScope(
+          fullRailWidth: effectiveFullRail,
+          trailingSafeInset: side && !desktopShell ? trailingInset : 0.0,
+          desktopTopInset: desktopFullTop,
+          desktopRightInset: desktopFullRight,
+          chromeBottomGap: side && !desktopShell ? railBottom : null,
+          active: playerEngaged,
+          child: UltraWideCockpitScope(
+            isUltraWide: !desktopShell && isUltraWideCockpit,
+            child: MediaQuery(
+              data: media.copyWith(
+                size: Size(activeContentWidth, contentHeight),
+                padding: media.padding.copyWith(
+                  left: paddingLeft,
+                  top: paddingTop,
+                  right: paddingRight,
+                  bottom: paddingBottom,
+                ),
+                viewPadding: media.viewPadding.copyWith(
+                  left: viewPaddingLeft,
+                  top: viewPaddingTop,
+                  right: viewPaddingRight,
+                  bottom: viewPaddingBottom,
+                ),
+              ),
+              child: widget.child,
             ),
           ),
-          Positioned(
-            key: const ValueKey('side-rail'),
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: fullRail,
-            child: !side
-                ? const SizedBox.shrink()
-                : followsPlayer
-                ? AnimatedBuilder(
-                    animation: playerRouteProgress,
-                    child: animatedRailCard,
-                    builder: (context, child) {
-                      final fraction = sideRailShownFraction(
-                        side: true,
-                        aspectRatio: aspect,
-                        playerProgress: playerRouteProgress.value,
-                      );
-                      if (fraction <= 0.001) return const SizedBox.shrink();
-                      final dx = -fullRail * (1 - fraction);
-                      return IgnorePointer(
-                        ignoring: fraction < 0.999,
-                        child: ClipRect(
-                          child: Transform.translate(
-                            offset: Offset(dx, 0),
-                            child: child,
-                          ),
-                        ),
-                      );
-                    },
-                  )
-                : animatedRailCard,
-          ),
-          // 模态弹窗（底部弹层 / 对话框）打开时，仅在右侧内容窗格未覆盖左侧区域
-          // （contentLeft > 0，即侧栏处于停靠态而非全屏播放器接管全屏）时，
-          // 以完全相同的颜色和动画进度同步压暗左侧独立侧栏；全屏播放器展开时
-          // Navigator 自身已铺满 [0, width]，绝不可再叠加一层左侧遮罩，否则会在
-          // 弹窗左半边叠出明显的垂直阴阳色分界线并截获左侧点击。
-          if (contentLeft > 0)
+        ),
+      );
+
+      return ColoredBox(
+        color: backdrop,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
             Positioned(
-              key: const ValueKey('side-rail-modal-scrim'),
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: contentLeft,
-              child: ValueListenableBuilder<double>(
-                valueListenable: RootModalScrimController.instance.progress,
-                builder: (context, scrimProgress, _) {
-                  if (scrimProgress <= 0.001) return const SizedBox.shrink();
-                  final scrim = koyzeModalScrimColor(
-                    isDark: brightness == Brightness.dark,
-                  );
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => rootNavigatorKey.currentState?.maybePop(),
-                    child: ColoredBox(
-                      color: scrim.withValues(alpha: scrim.a * scrimProgress),
+              key: const ValueKey('side-content'),
+              left: activeContentLeft,
+              top: contentTop,
+              right: contentRight,
+              bottom: contentBottom,
+              child: AnimatedBuilder(
+                animation: _modeController,
+                child: activeContentPane,
+                builder: (context, child) {
+                  final raw = _modeController.value;
+                  if (raw >= 0.999) return child!;
+                  final t = Curves.easeOutCubic.transform(raw.clamp(0.0, 1.0));
+                  final dx = (side ? -16.0 : 16.0) * (1 - t);
+                  return Opacity(
+                    opacity: 0.88 + 0.12 * t,
+                    child: Transform.translate(
+                      offset: Offset(dx, 0),
+                      child: child,
                     ),
                   );
                 },
               ),
             ),
-        ],
-      ),
+            if (desktopShell) ...[
+              // 全屏播放器展开/收拢期间保持桌面四边壳层挂载，并随 playerRouteProgress
+              // 同步平滑动效退让；既避免首帧卸载导致 miniPlayerCoverKey 丢失，
+              // 又让封面飞行与底幕缩放全程零跳变、丝滑衔接。
+              // 桌面顶部历史与全局搜索栏（从左侧栏右缘起铺满右侧，让左侧栏直通顶部）
+              Positioned(
+                key: const ValueKey('desktop-top-bar'),
+                left: activeDesktopSidebarWidth,
+                top: topInset,
+                right: 0,
+                height: DesktopTopBar.barHeight,
+                child: AnimatedBuilder(
+                  animation: playerRouteProgress,
+                  child: _RailOverlay(
+                    key: ValueKey('desktop-top-bar-$brightness'),
+                    child: ListenableBuilder(
+                      listenable: rootHeaderBranchIndex,
+                      builder: (context, _) => DesktopTopBar(
+                        history: _desktopHistory,
+                        onNavigateToLocation: _navigateDesktopLocation,
+                        currentPath: _path,
+                        selectedBranch: rootHeaderBranchIndex.value,
+                      ),
+                    ),
+                  ),
+                  builder: (context, child) {
+                    final p = playerRouteProgress.value.clamp(0.0, 1.0);
+                    final opacity = (1 - p * 1.4).clamp(0.0, 1.0);
+                    if (opacity <= 0.001) return const SizedBox.shrink();
+                    return IgnorePointer(
+                      ignoring: p > 0.01,
+                      child: Opacity(
+                        opacity: opacity,
+                        child: Transform.translate(
+                          offset: Offset(0, -DesktopTopBar.barHeight * 0.45 * p),
+                          child: child,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              // 桌面左侧常驻导航与歌单树（直通窗口顶部，支持丝滑展开/缩成图标栏）
+              Positioned(
+                key: const ValueKey('desktop-sidebar'),
+                left: 0,
+                top: topInset,
+                bottom: desktopBottomExtent,
+                width: activeDesktopSidebarWidth,
+                child: AnimatedBuilder(
+                  animation: playerRouteProgress,
+                  child: _RailOverlay(
+                    key: ValueKey('desktop-sidebar-$brightness'),
+                    child: ListenableBuilder(
+                      listenable: rootHeaderBranchIndex,
+                      builder: (context, _) => DesktopSidebar(
+                        selectedBranch: rootHeaderBranchIndex.value,
+                        currentPath: _path,
+                        collapsed: desktopSidebarCollapsed,
+                        expandedLayoutWidth: desktopExpandedSidebarWidth,
+                        onToggleCollapse: () {
+                          ref
+                                  .read(
+                                    desktopSidebarCollapsedOverrideProvider
+                                        .notifier,
+                                  )
+                                  .state =
+                              !desktopSidebarCollapsed;
+                        },
+                        onSelectBranch: selectRootBranch,
+                        onPushLocation: _navigateDesktopLocation,
+                      ),
+                    ),
+                  ),
+                  builder: (context, child) {
+                    final p = playerRouteProgress.value.clamp(0.0, 1.0);
+                    final opacity = (1 - p * 1.4).clamp(0.0, 1.0);
+                    if (opacity <= 0.001) return const SizedBox.shrink();
+                    return IgnorePointer(
+                      ignoring: p > 0.01,
+                      child: Opacity(
+                        opacity: opacity,
+                        child: Transform.translate(
+                          offset: Offset(-activeDesktopSidebarWidth * 0.35 * p, 0),
+                          child: child,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              // 桌面右侧可折叠歌词/队列抽屉
+              if (desktopDrawerOpen)
+                Positioned(
+                  key: const ValueKey('desktop-right-drawer'),
+                  right: 0,
+                  top: desktopFullTop,
+                  bottom: desktopBottomExtent,
+                  width: DesktopRightDrawer.drawerWidth,
+                  child: AnimatedBuilder(
+                    animation: playerRouteProgress,
+                    child: _RailOverlay(
+                      key: ValueKey('desktop-right-drawer-$brightness'),
+                      child: DesktopRightDrawer(
+                        activeTab: desktopDrawerTab,
+                        onSelectTab: (tab) =>
+                            ref
+                                    .read(desktopRightDrawerTabProvider.notifier)
+                                    .state =
+                                tab,
+                        onClose: () =>
+                            ref
+                                    .read(
+                                      desktopRightDrawerOverrideProvider
+                                          .notifier,
+                                    )
+                                    .state =
+                                false,
+                      ),
+                    ),
+                    builder: (context, child) {
+                      final p = playerRouteProgress.value.clamp(0.0, 1.0);
+                      final opacity = (1 - p * 1.4).clamp(0.0, 1.0);
+                      if (opacity <= 0.001) return const SizedBox.shrink();
+                      return IgnorePointer(
+                        ignoring: p > 0.01,
+                        child: Opacity(
+                          opacity: opacity,
+                          child: Transform.translate(
+                            offset: Offset(
+                              DesktopRightDrawer.drawerWidth * 0.35 * p,
+                              0,
+                            ),
+                            child: child,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              // 桌面底部悬浮液态玻璃播控胶囊：保持挂载让全屏播放器首尾帧都能
+              // 精确测量 miniPlayerCoverKey 的真实落点，并在飞行期间平滑淡出。
+              Positioned(
+                key: const ValueKey('desktop-playback-bar'),
+                left:
+                    activeDesktopSidebarWidth +
+                    DesktopPlaybackBar.horizontalMargin,
+                right: desktopFullRight + DesktopPlaybackBar.horizontalMargin,
+                bottom: DesktopPlaybackBar.bottomMargin,
+                height: DesktopPlaybackBar.barHeight,
+                child: AnimatedBuilder(
+                  animation: playerRouteProgress,
+                  child: _RailOverlay(
+                    key: ValueKey('desktop-playback-bar-$brightness'),
+                    child: DesktopPlaybackBar(
+                      drawerOpen: desktopDrawerOpen,
+                      drawerTab: desktopDrawerTab,
+                      onToggleDrawerTab: (tab) {
+                        if (desktopDrawerOpen && desktopDrawerTab == tab) {
+                          ref
+                                  .read(
+                                    desktopRightDrawerOverrideProvider.notifier,
+                                  )
+                                  .state =
+                              false;
+                        } else {
+                          ref
+                                  .read(desktopRightDrawerTabProvider.notifier)
+                                  .state =
+                              tab;
+                          ref
+                                  .read(
+                                    desktopRightDrawerOverrideProvider.notifier,
+                                  )
+                                  .state =
+                              true;
+                        }
+                      },
+                    ),
+                  ),
+                  builder: (context, child) {
+                    final p = playerRouteProgress.value.clamp(0.0, 1.0);
+                    final opacity = (1 - p * 3.6).clamp(0.0, 1.0);
+                    return IgnorePointer(
+                      ignoring: p > 0.01,
+                      child: Opacity(
+                        opacity: opacity,
+                        child: child,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+            if (!desktopShell)
+              Positioned(
+                key: const ValueKey('side-rail'),
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: fullRail,
+                child: !side
+                    ? const SizedBox.shrink()
+                    : followsPlayer
+                    ? AnimatedBuilder(
+                        animation: playerRouteProgress,
+                        child: animatedRailCard,
+                        builder: (context, child) {
+                          final fraction = sideRailShownFraction(
+                            side: true,
+                            aspectRatio: aspect,
+                            playerProgress: playerRouteProgress.value,
+                          );
+                          if (fraction <= 0.001) return const SizedBox.shrink();
+                          final dx = -fullRail * (1 - fraction);
+                          return IgnorePointer(
+                            ignoring: fraction < 0.999,
+                            child: ClipRect(
+                              child: Transform.translate(
+                                offset: Offset(dx, 0),
+                                child: child,
+                              ),
+                            ),
+                          );
+                        },
+                      )
+                    : animatedRailCard,
+              ),
+            // 模态弹窗（底部弹层 / 对话框）打开时同步压暗侧栏区域；
+            // 桌面壳层下同步压暗四周外壳，避免中间窗格与外框之间出现割裂感。
+            if (!desktopShell && activeContentLeft > 0)
+              Positioned(
+                key: const ValueKey('side-rail-modal-scrim'),
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: activeContentLeft,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: RootModalScrimController.instance.progress,
+                  builder: (context, scrimProgress, _) {
+                    if (scrimProgress <= 0.001) return const SizedBox.shrink();
+                    final scrim = koyzeModalScrimColor(
+                      isDark: brightness == Brightness.dark,
+                    );
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => rootNavigatorKey.currentState?.maybePop(),
+                      child: ColoredBox(
+                        color: scrim.withValues(alpha: scrim.a * scrimProgress),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            if (desktopShell && !playerEngaged)
+              Positioned.fill(
+                child: ValueListenableBuilder<double>(
+                  valueListenable: RootModalScrimController.instance.progress,
+                  builder: (context, scrimProgress, _) {
+                    if (scrimProgress <= 0.001) return const SizedBox.shrink();
+                    final scrim = koyzeModalScrimColor(
+                      isDark: brightness == Brightness.dark,
+                    );
+                    final dim = ColoredBox(
+                      color: scrim.withValues(alpha: scrim.a * scrimProgress),
+                    );
+                    return Stack(
+                      children: [
+                        if (contentTop > 0)
+                          Positioned(
+                            left: 0,
+                            top: 0,
+                            right: 0,
+                            height: contentTop,
+                            child: GestureDetector(
+                              onTap: () =>
+                                  rootNavigatorKey.currentState?.maybePop(),
+                              child: dim,
+                            ),
+                          ),
+                        if (activeContentLeft > 0)
+                          Positioned(
+                            left: 0,
+                            top: contentTop,
+                            bottom: contentBottom,
+                            width: activeContentLeft,
+                            child: GestureDetector(
+                              onTap: () =>
+                                  rootNavigatorKey.currentState?.maybePop(),
+                              child: dim,
+                            ),
+                          ),
+                        if (contentRight > 0)
+                          Positioned(
+                            right: 0,
+                            top: contentTop,
+                            bottom: contentBottom,
+                            width: contentRight,
+                            child: GestureDetector(
+                              onTap: () =>
+                                  rootNavigatorKey.currentState?.maybePop(),
+                              child: dim,
+                            ),
+                          ),
+                        if (contentBottom > 0)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: contentBottom,
+                            child: GestureDetector(
+                              onTap: () =>
+                                  rootNavigatorKey.currentState?.maybePop(),
+                              child: dim,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    if (!desktopShell) {
+      return buildShell(desktopSidebarWidth);
+    }
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: desktopSidebarWidth),
+      duration: motionDuration(context, const Duration(milliseconds: 220)),
+      curve: Curves.easeOutCubic,
+      builder: (context, animatedWidth, _) => buildShell(animatedWidth),
     );
   }
 }

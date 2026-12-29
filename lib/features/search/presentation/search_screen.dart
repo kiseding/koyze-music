@@ -19,6 +19,7 @@ import '../../player/presentation/player_provider.dart';
 import '../../playlist/presentation/playlist_provider.dart';
 import '../../playlist/presentation/playlist_picker.dart';
 import '../../download/presentation/download_provider.dart';
+import 'desktop_search_view.dart';
 import 'search_chrome.dart';
 import 'search_controls.dart';
 import 'search_playlist_provider.dart';
@@ -179,6 +180,25 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return PopScope<Object?>(
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) return;
+          _searchDebounce?.cancel();
+          _searchFocus.unfocus();
+        },
+        child: DesktopSearchView(
+          controller: _searchController,
+          focusNode: _searchFocus,
+          onSearch: _onSearch,
+          onQueryChanged: _onQueryChanged,
+          onSourceSelected: _onSourceSelected,
+          onLoadMore: _loadMore,
+          onLoadPlaylistMore: _loadPlaylistMore,
+        ),
+      );
+    }
+
     final searchState = ref.watch(searchStateProvider);
     final selectedSourceId = ref.watch(selectedSourceIdProvider);
     final allSources = ref.watch(allSearchSourcesProvider);

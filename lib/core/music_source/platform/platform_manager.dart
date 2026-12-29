@@ -80,6 +80,42 @@ class PlatformManager {
     return platform.getArtwork(music);
   }
 
+  /// 按歌手名向已导入的平台查询真实歌手头像。
+  ///
+  /// 优先询问 [preferredPlatformId]（如果已导入且声明了 `artistSearch`），
+  /// 未命中再依次回退到其余声明了 `artistSearch` 的已导入平台；不认识具体平台。
+  Future<String?> getArtistAvatar(
+    String artistName, {
+    String? preferredPlatformId,
+  }) async {
+    final name = artistName.trim();
+    if (name.isEmpty) return null;
+    final candidates = <MusicPlatform>[];
+    final seen = <String>{};
+    void add(MusicPlatform? platform) {
+      if (platform == null || !platform.supportsArtistAvatar) return;
+      if (seen.add(platform.id)) candidates.add(platform);
+    }
+
+    if (preferredPlatformId != null && preferredPlatformId.isNotEmpty) {
+      add(_platforms[preferredPlatformId]);
+    }
+    for (final platform in _platforms.values) {
+      add(platform);
+    }
+    for (final platform in candidates) {
+      try {
+        final url = await platform
+            .getArtistAvatar(name)
+            .timeout(const Duration(seconds: 6));
+        if (url != null && url.isNotEmpty) return url;
+      } catch (_) {
+        // 单个平台异常时继续尝试下一个已导入平台
+      }
+    }
+    return null;
+  }
+
   /// 平台能否单独补一次高清封面请求（声明了 `artwork` 接口）。
   bool supportsArtwork(String platformId) =>
       _platforms[platformId]?.supportsArtwork ?? false;
