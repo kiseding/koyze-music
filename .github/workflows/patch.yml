@@ -85,6 +85,7 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
           SHOREBIRD_APP_ID: ${{ vars.SHOREBIRD_APP_ID }}
+          SHOREBIRD_BASE_URL: ${{ vars.SHOREBIRD_BASE_URL }}
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
           BASE_VERSION: ${{ inputs.base_version }}
           TRACK: ${{ inputs.track }}

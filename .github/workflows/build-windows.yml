@@ -86,6 +86,7 @@ jobs:
         with:
           platform: windows
           app-id: ${{ vars.SHOREBIRD_APP_ID }}
+          base-url: ${{ vars.SHOREBIRD_BASE_URL }}
           token: ${{ secrets.SHOREBIRD_TOKEN }}
 
       - name: Package portable application

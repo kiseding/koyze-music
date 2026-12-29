@@ -7,6 +7,10 @@ inputs:
   app-id:
     description: Shorebird app ID
     required: true
+  base-url:
+    description: Optional Shorebird reverse proxy base URL baked into client shorebird.yaml
+    required: false
+    default: ''
   token:
     description: Shorebird publishing token
     required: true
@@ -20,5 +24,6 @@ runs:
       env:
         PLATFORM: ${{ inputs.platform }}
         SHOREBIRD_APP_ID: ${{ inputs.app-id }}
+        SHOREBIRD_BASE_URL: ${{ inputs.base-url }}
         SHOREBIRD_TOKEN: ${{ inputs.token }}
       run: bash .github/scripts/shorebird.sh release "$PLATFORM"

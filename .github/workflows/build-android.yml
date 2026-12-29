@@ -102,6 +102,7 @@ jobs:
         with:
           platform: android
           app-id: ${{ vars.SHOREBIRD_APP_ID }}
+          base-url: ${{ vars.SHOREBIRD_BASE_URL }}
           token: ${{ secrets.SHOREBIRD_TOKEN }}
 
       - name: Clean up Android release signing material

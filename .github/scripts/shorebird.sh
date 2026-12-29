@@ -38,6 +38,17 @@ fi
   echo '::error::Expected the app ID from shorebird apps list in SHOREBIRD_APP_ID' >&2
   exit 1
 }
+SHOREBIRD_BASE_URL="${SHOREBIRD_BASE_URL:-}"
+if [[ -n "$SHOREBIRD_BASE_URL" ]]; then
+  if [[ "$SHOREBIRD_BASE_URL" == */ ]] ||
+     [[ ! "$SHOREBIRD_BASE_URL" =~ ^https://[A-Za-z0-9._-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$ ]]; then
+    echo '::error::SHOREBIRD_BASE_URL must be an https:// URL without a trailing slash' >&2
+    exit 1
+  fi
+  # 客户端打包写入自定义反代域名，但 CI 里的 shorebird CLI 发布仍直连官方接口，
+  # 避免反代需要暴露发布端管理接口。
+  export SHOREBIRD_HOSTED_URL="${SHOREBIRD_HOSTED_URL:-https://api.shorebird.dev}"
+fi
 
 # 只为这次 CI 构建添加资源。普通 Flutter 包、Web 构建副本不依赖账号或占位 ID。
 [[ ! -e shorebird.yaml ]] || { echo 'shorebird.yaml already exists' >&2; exit 1; }
@@ -57,6 +68,9 @@ app_id: $SHOREBIRD_APP_ID
 auto_update: false
 patch_verification: strict
 EOF
+if [[ -n "$SHOREBIRD_BASE_URL" ]]; then
+  printf 'base_url: %s\n' "$SHOREBIRD_BASE_URL" >> shorebird.yaml
+fi
 # 只改顶层 flutter 段。兼容 macOS 的 BSD 工具和已声明其他资源的项目。
 awk '
   /^flutter:$/ { section=1; found=1 }
@@ -78,6 +92,15 @@ verify_config() {
      ! grep -Eq '^patch_public_key: *[A-Za-z0-9+/]+={0,2}[[:space:]]*$' <<< "$config" ||
      grep -Eq '^channel:' <<< "$config"; then
     echo "::error::Invalid Shorebird settings or missing signing key in $platform package" >&2
+    exit 1
+  fi
+  if [[ -n "$SHOREBIRD_BASE_URL" ]]; then
+    if ! grep -Fqx "base_url: $SHOREBIRD_BASE_URL" <<< "$config"; then
+      echo "::error::Missing expected base_url in $platform package" >&2
+      exit 1
+    fi
+  elif grep -Eq '^base_url:' <<< "$config"; then
+    echo "::error::Unexpected base_url in $platform package" >&2
     exit 1
   fi
 }

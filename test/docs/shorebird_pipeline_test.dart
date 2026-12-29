@@ -39,6 +39,7 @@ void main() {
       String base = '2.3.4+17',
       String track = 'staging',
       String appId = '00000000-0000-0000-0000-000000000001',
+      String baseUrl = '',
       bool wrongAbi = false,
       bool wrongCode = false,
       bool missingKey = false,
@@ -85,6 +86,12 @@ shorebird() {
   grep -qx "app_id: $SHOREBIRD_APP_ID" shorebird.yaml
   grep -qx 'auto_update: false' shorebird.yaml
   grep -qx 'patch_verification: strict' shorebird.yaml
+  if [[ -n "${SHOREBIRD_BASE_URL:-}" ]]; then
+    grep -Fqx "base_url: $SHOREBIRD_BASE_URL" shorebird.yaml
+    [[ "${SHOREBIRD_HOSTED_URL:-}" == 'https://api.shorebird.dev' ]]
+  else
+    ! grep -Eq '^base_url:' shorebird.yaml
+  fi
   if [[ "$2" == macos ]]; then grep -q enabled macos/Runner/Release.entitlements; fi
   if [[ "$2" != android ]]; then
     echo "$*" >> calls
@@ -139,6 +146,7 @@ source ./build.sh "$1" "$2"
         workingDirectory: project.path,
         environment: {
           'SHOREBIRD_APP_ID': appId,
+          'SHOREBIRD_BASE_URL': baseUrl,
           'SHOREBIRD_TOKEN': 'test',
           'GITHUB_REF_NAME': 'v2.3.4',
           'TRACK': track,
@@ -295,6 +303,38 @@ source ./build.sh "$1" "$2"
       expect(
         file('build/android-release/Koyze-2.3.4-armeabi-v7a.apk').existsSync(),
         isFalse,
+      );
+    });
+
+    test('配置自定义反代 base_url 时写入 shorebird.yaml，CLI 仍直连官方接口', () {
+      final ok = run(
+        'release',
+        platform: 'ios',
+        baseUrl: 'https://koyze-update.kiseding.top',
+      );
+      expect(ok.exitCode, 0, reason: '${ok.stdout}${ok.stderr}');
+      final patch = run(
+        'patch',
+        platform: 'ios',
+        track: 'stable',
+        baseUrl: 'https://koyze-update.kiseding.top',
+      );
+      expect(patch.exitCode, 0, reason: '${patch.stdout}${patch.stderr}');
+      expect(
+        run(
+          'release',
+          platform: 'ios',
+          baseUrl: 'http://koyze-update.kiseding.top',
+        ).exitCode,
+        isNot(0),
+      );
+      expect(
+        run(
+          'release',
+          platform: 'ios',
+          baseUrl: 'https://koyze-update.kiseding.top/',
+        ).exitCode,
+        isNot(0),
       );
     });
   }, skip: !hasBash);
