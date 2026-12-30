@@ -134,4 +134,35 @@ void main() {
       expectLandscapeRatio(source, entry.value.$2, entry.key);
     }
   });
+
+  test('PC 端三平台统一限制最小窗口尺寸，禁止无限拉小', () {
+    final widths = <String, int>{};
+    final heights = <String, int>{};
+    for (final entry in nativeHeights.entries) {
+      final source = File(entry.value.$1).readAsStringSync();
+      final widthName = entry.key == 'macOS'
+          ? 'minWindowWidth'
+          : 'kMinWindowWidth';
+      final heightName = entry.key == 'macOS'
+          ? 'minWindowHeight'
+          : 'kMinWindowHeight';
+      widths[entry.key] = _intConst(source, widthName);
+      heights[entry.key] = _intConst(source, heightName);
+    }
+    expect(widths.values.toSet(), {900}, reason: '$widths');
+    expect(heights.values.toSet(), {600}, reason: '$heights');
+
+    expect(
+      File('macos/Runner/MainFlutterWindow.swift').readAsStringSync(),
+      contains('contentMinSize'),
+    );
+    expect(
+      File('windows/runner/win32_window.cpp').readAsStringSync(),
+      contains('WM_GETMINMAXINFO'),
+    );
+    expect(
+      File('linux/runner/my_application.cc').readAsStringSync(),
+      contains('GDK_HINT_MIN_SIZE'),
+    );
+  });
 }

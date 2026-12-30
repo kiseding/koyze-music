@@ -53,6 +53,48 @@ class DesktopSongSort {
   int get hashCode => Object.hash(column, ascending);
 }
 
+/// 按 [DesktopSongSort] 对桌面端曲目表做非破坏性视图排序；`sort == null` 时返回原顺序。
+List<MusicItem> applyDesktopSongSort(
+  List<MusicItem> songs,
+  DesktopSongSort? sort, {
+  Map<String, String> platformNames = const <String, String>{},
+}) {
+  if (sort == null || songs.length <= 1) return songs;
+  final sorted = List<MusicItem>.of(songs);
+  sorted.sort((a, b) {
+    int cmp;
+    switch (sort.column) {
+      case DesktopSongSortColumn.title:
+        cmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      case DesktopSongSortColumn.artist:
+        cmp = a.singer.toLowerCase().compareTo(b.singer.toLowerCase());
+      case DesktopSongSortColumn.album:
+        cmp = a.album.toLowerCase().compareTo(b.album.toLowerCase());
+      case DesktopSongSortColumn.source:
+        final sa = (platformNames[a.platform] ?? a.platform).toLowerCase();
+        final sb = (platformNames[b.platform] ?? b.platform).toLowerCase();
+        cmp = sa.compareTo(sb);
+      case DesktopSongSortColumn.duration:
+        final da = a.effectiveDuration.inMilliseconds;
+        final db = b.effectiveDuration.inMilliseconds;
+        if (da <= 0 && db <= 0) {
+          cmp = 0;
+        } else if (da <= 0) {
+          return 1;
+        } else if (db <= 0) {
+          return -1;
+        } else {
+          cmp = da.compareTo(db);
+        }
+    }
+    if (cmp == 0) {
+      cmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    }
+    return sort.ascending ? cmp : -cmp;
+  });
+  return sorted;
+}
+
 /// 桌面端歌单 / 榜单 / 专辑详情页统一使用的原生单列曲目表格：
 /// 对齐表头与列宽（# / 歌曲 / 歌手 / 专辑 / 来源 / 操作·时长），
 /// 舒适字号（歌名 14.5、歌手 13.5、专辑/时长 13、表头 12.5、封面 40×40、行高 58dp），

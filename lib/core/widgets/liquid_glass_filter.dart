@@ -10,6 +10,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 
 import '../logging/ohos_hilog.dart';
+import 'compact_high_resolution_scale.dart';
 
 /// 液态玻璃着色器。
 ///
@@ -95,12 +96,21 @@ class LiquidGlassBackdrop extends SingleChildRenderObjectWidget {
   /// Whether this surface can share an ancestor's backdrop capture.
   final bool shareBackdrop;
 
+  static double _physicalDprOf(BuildContext context) {
+    // CompactHighResolutionFrame 会在横屏 1.5× / 2.0× 缩放时把 MediaQuery DPR
+    // 乘上缩放倍率并在外层套一层 FittedBox TransformLayer；_LiquidGlassLayer 已沿
+    // 图层树累加该 TransformLayer 的缩放，此处必须使用真实窗口 DPR，避免 uOrigin /
+    // uShape / uRadius / uDpr 被二次放大导致玻璃折射错位或越界消失。
+    return AppFrameRawViewportScope.maybeOf(context)?.rawDevicePixelRatio ??
+        MediaQuery.devicePixelRatioOf(context);
+  }
+
   @override
   RenderObject createRenderObject(BuildContext context) {
     return RenderLiquidGlass(
       radius,
       frost,
-      MediaQuery.devicePixelRatioOf(context),
+      _physicalDprOf(context),
       (shareBackdrop ? BackdropGroup.of(context)?.backdropKey : null),
       legible,
       tint,
@@ -117,7 +127,7 @@ class LiquidGlassBackdrop extends SingleChildRenderObjectWidget {
     renderObject
       ..radius = radius
       ..frost = frost
-      ..dpr = MediaQuery.devicePixelRatioOf(context)
+      ..dpr = _physicalDprOf(context)
       ..backdropKey = (shareBackdrop
           ? BackdropGroup.of(context)?.backdropKey
           : null)
@@ -161,6 +171,9 @@ class RenderLiquidGlass extends RenderProxyBox {
 
   @visibleForTesting
   Rect? get debugShaderBounds => _glass.layer?._bounds;
+
+  @visibleForTesting
+  double get debugDpr => _dpr;
 
   ui.FragmentShader? _shader;
   final _clip = LayerHandle<ClipRectLayer>();

@@ -331,6 +331,7 @@ final appRouter = GoRouter(
           platform: state.uri.queryParameters['platform'] ?? '',
           source: state.uri.queryParameters['source'] ?? '',
         ),
+        applyDesktopDensity: false,
       ),
     ),
     GoRoute(

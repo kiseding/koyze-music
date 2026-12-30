@@ -86,16 +86,17 @@ class _KoyzeBrandIconPainter extends CustomPainter {
 
     canvas.drawPath(path, bgPaint);
 
-    // 内部 4 道等宽等距白色圆角声波胶囊（实测宽 0.0625，中心间距 0.0957）
+    // 内部 4 道等宽等距白色圆角声波胶囊（宽 0.0625，中心间距 0.0957；
+    // 相对外框几何中线略向左视觉校准 0.042，贴合右指三角形的重心）。
     final barPaint = Paint()
       ..isAntiAlias = true
       ..color = const Color(0xFFFFFFFF);
     final barWidth = _mapLen(0.0625, w);
     const barSpecs = <(double cx, double height)>[
-      (0.3311, 0.2012),
-      (0.4268, 0.3350),
-      (0.5225, 0.2314),
-      (0.6182, 0.1260),
+      (0.2891, 0.2012),
+      (0.3848, 0.3350),
+      (0.4805, 0.2314),
+      (0.5762, 0.1260),
     ];
     final centerY = _mapCoord(0.5000, h);
     for (final (cx, bh) in barSpecs) {

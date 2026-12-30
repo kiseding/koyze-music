@@ -19,6 +19,8 @@ import '../../../core/widgets/tv_focusable.dart';
 import '../../../l10n/app_strings.dart';
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
+import '../../playlist/presentation/playlist_provider.dart'
+    show favoriteSongsProvider, isFavoriteMusic;
 import 'leaderboard_provider.dart';
 
 /// 桌面端排行榜专属视图（方案 A · 焦点杂志风 Bento + 封面方卡墙）：
@@ -1647,6 +1649,12 @@ class _BentoRankSongRowState extends ConsumerState<_BentoRankSongRow> {
   @override
   Widget build(BuildContext context) {
     final isPlaying = watchIsCurrentSong(ref, widget.song);
+    final isFavorite = ref.watch(
+      favoriteSongsProvider.select(
+        (async) =>
+            isFavoriteMusic(widget.song, async.valueOrNull ?? const []),
+      ),
+    );
     final accent = AppColors.accentOf(context);
     final duration = formatSongDuration(widget.song.effectiveDuration);
     final rankColor = switch (widget.rank) {
@@ -1661,7 +1669,7 @@ class _BentoRankSongRowState extends ConsumerState<_BentoRankSongRow> {
       borderRadius: BorderRadius.circular(9),
       builder: (context, focused, hovered) {
         final active = hovered || focused;
-        final showFav = active || isPlaying;
+        final showFav = active || isPlaying || isFavorite;
         return Container(
           margin: const EdgeInsets.only(bottom: 1),
           padding: EdgeInsets.symmetric(
@@ -1809,6 +1817,7 @@ class _BentoRankSongRowState extends ConsumerState<_BentoRankSongRow> {
                   opacity: showFav ? 1.0 : 0.0,
                   child: FavoriteButton(
                     song: widget.song,
+                    isFavorite: isFavorite,
                     iconSize: 15,
                     buttonExtent: 24,
                   ),

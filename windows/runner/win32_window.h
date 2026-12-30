@@ -53,6 +53,10 @@ class Win32Window {
   // If true, closing this window will quit the application.
   void SetQuitOnClose(bool quit_on_close);
 
+  // Sets the minimum allowed outer window size in logical units (DIPs).
+  // Pass 0 for a dimension to leave it unconstrained.
+  void SetMinSize(const Size& min_size);
+
   // Return a RECT representing the bounds of the current client area.
   RECT GetClientArea();
 
@@ -103,6 +107,7 @@ class Win32Window {
   void ShowTrayMenu();
 
   bool quit_on_close_ = false;
+  Size min_size_{0, 0};
   bool tray_icon_added_ = false;
   bool hidden_to_tray_ = false;
   bool exiting_ = false;

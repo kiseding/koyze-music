@@ -17,15 +17,12 @@ const Map<ShortcutActivator, Intent> kTvActivateShortcuts =
       SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
     };
 
-/// 是否应当在当前交互模式下绘制显式键盘/遥控器焦点外环。
+/// 是否应当在当前交互模式下绘制显式遥控器焦点外环。
 ///
-/// - Android TV 模式下始终展示清晰的高可见度焦点外环；
-/// - 桌面端仅在键盘导航态（[FocusHighlightMode.traditional]）下展示，
-///   避免鼠标点选后在按钮上留下粘滞焦点框。
+/// 仅在 Android TV 遥控器模式下展示焦点外环，避免桌面端鼠标/触控点击串入
+/// TV 焦点框或触发不必要的视觉跳动。
 bool shouldShowFocusRing(BuildContext context, {bool showHighlight = false}) {
-  return DesktopShellScope.isTvOf(context) ||
-      showHighlight ||
-      FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+  return DesktopShellScope.isTvOf(context);
 }
 
 /// 遥控器菜单键触发上下文菜单的意图。
@@ -86,7 +83,6 @@ class TvFocusable extends StatefulWidget {
 
 class _TvFocusableState extends State<TvFocusable> {
   bool _focused = false;
-  bool _showFocusHighlight = false;
   bool _hovered = false;
 
   void _triggerContextMenu() {
@@ -138,38 +134,32 @@ class _TvFocusableState extends State<TvFocusable> {
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic);
 
-    final showRing =
-        widget.showFocusRing &&
-        _focused &&
-        (isTv || _showFocusHighlight);
-    final visualFocused = isTv ? _focused : (_focused && _showFocusHighlight);
+    final showRing = widget.showFocusRing && isTv && _focused;
+    final visualFocused = isTv && _focused;
 
     Widget content = widget.builder != null
         ? widget.builder!(context, visualFocused, _hovered)
         : widget.child!;
 
-    if (showRing) {
-      final borderWidth = isTv ? 2.2 : 1.5;
-      final ringColor = isTv ? accent : accent.withValues(alpha: 0.78);
-      content = DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          shape: widget.isCircle ? BoxShape.circle : BoxShape.rectangle,
-          borderRadius: widget.isCircle ? null : widget.borderRadius,
-          border: Border.all(color: ringColor, width: borderWidth),
-          boxShadow: isTv
-              ? [
-                  BoxShadow(
-                    color: accent.withValues(alpha: 0.34),
-                    blurRadius: 12,
-                    spreadRadius: 0.5,
-                  ),
-                ]
-              : null,
-        ),
-        child: content,
-      );
-    }
+    // 始终保持 DecoratedBox 层级稳定，避免聚焦态变化时重挂子树。
+    content = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: showRing
+          ? BoxDecoration(
+              shape: widget.isCircle ? BoxShape.circle : BoxShape.rectangle,
+              borderRadius: widget.isCircle ? null : widget.borderRadius,
+              border: Border.all(color: accent, width: 2.2),
+              boxShadow: [
+                BoxShadow(
+                  color: accent.withValues(alpha: 0.34),
+                  blurRadius: 12,
+                  spreadRadius: 0.5,
+                ),
+              ],
+            )
+          : const BoxDecoration(),
+      child: content,
+    );
 
     if (isTv && widget.focusScale != 1.0) {
       content = AnimatedScale(
@@ -213,11 +203,6 @@ class _TvFocusableState extends State<TvFocusable> {
       onShowHoverHighlight: (hovered) {
         if (_hovered != hovered && mounted) {
           setState(() => _hovered = hovered);
-        }
-      },
-      onShowFocusHighlight: (show) {
-        if (_showFocusHighlight != show && mounted) {
-          setState(() => _showFocusHighlight = show);
         }
       },
       onFocusChange: _handleFocusChange,

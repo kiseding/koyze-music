@@ -16,8 +16,9 @@ class MainFlutterWindow: NSWindow {
   private static let maxVisibleFrameFraction: CGFloat = 0.85
   // 屏幕实在放不下时的保底高度；再矮就交给首页自身滚动。
   private static let minContentHeight: CGFloat = 560
-  // 宽度下限（逻辑点），防止极小工作区把快捷功能卡片压得过窄。
-  private static let minLandscapeWidth: CGFloat = 420
+  // 窗口可拖拽缩小的最小内容尺寸（逻辑点），防止侧栏、歌单表与底栏被压坏。
+  private static let minWindowWidth: CGFloat = 900
+  private static let minWindowHeight: CGFloat = 600
   // 标题栏 + 居中后上下留出的空隙。
   private static let verticalChrome: CGFloat = 80
   // PC 端默认窗口使用 4:3 横屏比例。
@@ -58,23 +59,32 @@ class MainFlutterWindow: NSWindow {
   }
 
   /// 默认高度按首页内容定（见上方常数），窗口放不下时再按屏幕可用高度收缩。
-  /// setContentSize 收的就是内容区尺寸，所以这里不需要补偿标题栏。
+  /// setContentSize / contentMinSize 收的都是内容区尺寸，所以这里不需要补偿标题栏。
   private func applyLandscapeDefaultSize() {
     var height = MainFlutterWindow.comfortableContentHeight
+    var minWidth = MainFlutterWindow.minWindowWidth
+    var minHeight = MainFlutterWindow.minWindowHeight
 
     if let visibleFrame = (self.screen ?? NSScreen.main)?.visibleFrame {
+      // 小屏显示器下防止最小尺寸超出屏幕可用区。
+      minWidth = min(minWidth, visibleFrame.width)
+      let maxHeight = visibleFrame.height - MainFlutterWindow.verticalChrome
+      if maxHeight > 0 {
+        minHeight = min(minHeight, maxHeight)
+      }
       // 三重约束取最小：舒适高度 / 屏幕可用高度占比上限 / 实际能放下的高度。
       let proportional =
         (visibleFrame.height * MainFlutterWindow.maxVisibleFrameFraction).rounded()
-      let maxHeight = visibleFrame.height - MainFlutterWindow.verticalChrome
       height = min(height, proportional)
       height = min(height, maxHeight)
       height = max(height, MainFlutterWindow.minContentHeight)
     }
 
+    height = max(height, minHeight)
     let scaledWidth =
       (height * MainFlutterWindow.landscapeWidthPerHeight).rounded()
-    let width = max(scaledWidth, MainFlutterWindow.minLandscapeWidth)
+    let width = max(scaledWidth, minWidth)
+    self.contentMinSize = NSSize(width: minWidth, height: minHeight)
     self.setContentSize(NSSize(width: width, height: height))
     self.center()
   }

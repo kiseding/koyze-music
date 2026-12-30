@@ -33,23 +33,26 @@ constexpr int kComfortableContentHeight = kHomeContentHeight + kBreathingRoom;
 constexpr double kMaxWorkAreaFraction = 0.85;
 // 屏幕实在放不下时的保底高度；再矮就交给首页自身滚动。
 constexpr int kMinContentHeight = 560;
-// 宽度下限（逻辑单位），防止极小工作区把快捷功能卡片压得过窄。
-constexpr int kMinLandscapeWidth = 420;
+// 窗口可拖拽缩小的最小内容尺寸（逻辑单位），防止侧栏、歌单表与底栏被压坏。
+constexpr int kMinWindowWidth = 900;
+constexpr int kMinWindowHeight = 600;
 // 上下留出的空隙，避免窗口贴死工作区边缘（标题栏由窗口管理器额外占用）。
 constexpr int kVerticalClearance = 80;
 // PC 端默认窗口使用 4:3 横屏比例。
 constexpr double kLandscapeWidthPerHeight = 4.0 / 3.0;
 
-// 宽度取 4:3 比例，但不低于 kMinLandscapeWidth。
-static int landscape_width_for(int height) {
+// 宽度取 4:3 比例，但不低于最小窗口宽度。
+static int landscape_width_for(int height, int min_width) {
   const int scaled_width = static_cast<int>(height * kLandscapeWidthPerHeight);
-  return scaled_width < kMinLandscapeWidth ? kMinLandscapeWidth : scaled_width;
+  return scaled_width < min_width ? min_width : scaled_width;
 }
 
 // 默认高度按首页内容定（见上方常数），窗口放不下时再按显示器工作区收缩。
 // gtk_window_set_default_size 收的是内容区尺寸，所以这里不需要补偿标题栏。
 static void set_default_window_size(GtkWindow* window) {
   int height = kComfortableContentHeight;
+  int min_width = kMinWindowWidth;
+  int min_height = kMinWindowHeight;
 
   GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
   if (display == nullptr) {
@@ -61,9 +64,15 @@ static void set_default_window_size(GtkWindow* window) {
     if (monitor != nullptr) {
       GdkRectangle workarea = {0, 0, 0, 0};
       gdk_monitor_get_workarea(monitor, &workarea);
+      if (workarea.width > 0 && workarea.width < min_width) {
+        min_width = workarea.width;
+      }
       if (workarea.height > 0) {
         // 三重约束取最小：舒适高度 / 工作区占比上限 / 实际能放下的高度。
         const int max_height = workarea.height - kVerticalClearance;
+        if (max_height > 0 && max_height < min_height) {
+          min_height = max_height;
+        }
         height = static_cast<int>(workarea.height * kMaxWorkAreaFraction);
         if (height > kComfortableContentHeight) {
           height = kComfortableContentHeight;
@@ -78,8 +87,16 @@ static void set_default_window_size(GtkWindow* window) {
   if (height < kMinContentHeight) {
     height = kMinContentHeight;
   }
+  if (height < min_height) {
+    height = min_height;
+  }
 
-  gtk_window_set_default_size(window, landscape_width_for(height), height);
+  GdkGeometry hints{};
+  hints.min_width = min_width;
+  hints.min_height = min_height;
+  gtk_window_set_geometry_hints(window, nullptr, &hints, GDK_HINT_MIN_SIZE);
+  gtk_window_set_default_size(window, landscape_width_for(height, min_width),
+                              height);
 }
 
 // Called when first Flutter frame received.

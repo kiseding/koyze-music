@@ -1143,14 +1143,17 @@ class _ChartRankRow extends ConsumerStatefulWidget {
 }
 
 class _ChartRankRowState extends ConsumerState<_ChartRankRow> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
     final isPlaying = watchIsCurrentSong(ref, widget.song);
+    final isFavorite = ref.watch(
+      favoriteSongsProvider.select(
+        (async) =>
+            isFavoriteMusic(widget.song, async.valueOrNull ?? const []),
+      ),
+    );
     final accent = AppColors.accentOf(context);
     final duration = formatSongDuration(widget.song.effectiveDuration);
-    final showFav = _hover || isPlaying;
     final rankColor = switch (widget.rank) {
       1 => widget.accentColor,
       2 || 3 => AppColors.onScaffold(context).withValues(alpha: 0.85),
@@ -1161,11 +1164,9 @@ class _ChartRankRowState extends ConsumerState<_ChartRankRow> {
       onTap: widget.onTap,
       onContextMenu: widget.onContextMenu,
       borderRadius: BorderRadius.circular(9),
-      onFocusChange: (focused) {
-        if (_hover != focused && mounted) setState(() => _hover = focused);
-      },
       builder: (context, focused, hovered) {
-        final active = _hover || focused || hovered;
+        final active = focused || hovered;
+        final showFav = active || isPlaying || isFavorite;
         return Container(
           margin: const EdgeInsets.only(bottom: 2),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -1186,7 +1187,7 @@ class _ChartRankRowState extends ConsumerState<_ChartRankRow> {
                           size: 13.5,
                           color: accent,
                         )
-                      : (_hover
+                      : (active
                             ? KoyzeIcon(
                                 CupertinoIcons.play_fill,
                                 size: 12.5,
@@ -1242,6 +1243,7 @@ class _ChartRankRowState extends ConsumerState<_ChartRankRow> {
                   opacity: showFav ? 1.0 : 0.0,
                   child: FavoriteButton(
                     song: widget.song,
+                    isFavorite: isFavorite,
                     iconSize: 15.5,
                     buttonExtent: 26,
                   ),
@@ -1352,8 +1354,6 @@ class _DesktopCleanSongRow extends ConsumerStatefulWidget {
 }
 
 class _DesktopCleanSongRowState extends ConsumerState<_DesktopCleanSongRow> {
-  bool _hover = false;
-
   void _play() {
     unawaited(
       ref.read(playerServiceProvider).playPlaylist(
@@ -1366,6 +1366,12 @@ class _DesktopCleanSongRowState extends ConsumerState<_DesktopCleanSongRow> {
   @override
   Widget build(BuildContext context) {
     final isPlaying = watchIsCurrentSong(ref, widget.song);
+    final isFavorite = ref.watch(
+      favoriteSongsProvider.select(
+        (async) =>
+            isFavoriteMusic(widget.song, async.valueOrNull ?? const []),
+      ),
+    );
     final accent = AppColors.accentOf(context);
     final subtitle = formatSongSubtitle(widget.song, includeAlbum: true);
     final duration = formatSongDuration(widget.song.effectiveDuration);
@@ -1380,15 +1386,15 @@ class _DesktopCleanSongRowState extends ConsumerState<_DesktopCleanSongRow> {
         onPlay: _play,
       ),
       borderRadius: BorderRadius.circular(10),
-      onFocusChange: (focused) {
-        if (_hover != focused && mounted) setState(() => _hover = focused);
-      },
-      builder: (context, focused, hovered) => Container(
+      builder: (context, focused, hovered) {
+        final active = focused || hovered;
+        final showFav = active || isPlaying || isFavorite;
+        return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: isPlaying
                 ? AppColors.card(context)
-                : (_hover
+                : (active
                       ? AppColors.card(context).withValues(alpha: 0.72)
                       : const Color(0x00000000)),
             borderRadius: BorderRadius.circular(12),
@@ -1424,7 +1430,7 @@ class _DesktopCleanSongRowState extends ConsumerState<_DesktopCleanSongRow> {
                       deferDuringEntrance: false,
                     ),
                   ),
-                  if (_hover || isPlaying)
+                  if (active || isPlaying)
                     Positioned.fill(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
@@ -1478,11 +1484,12 @@ class _DesktopCleanSongRowState extends ConsumerState<_DesktopCleanSongRow> {
               ),
               const SizedBox(width: 6),
               IgnorePointer(
-                ignoring: !(_hover || isPlaying),
+                ignoring: !showFav,
                 child: Opacity(
-                  opacity: _hover || isPlaying ? 1.0 : 0.0,
+                  opacity: showFav ? 1.0 : 0.0,
                   child: FavoriteButton(
                     song: widget.song,
+                    isFavorite: isFavorite,
                     iconSize: 16.5,
                     buttonExtent: 28,
                   ),
@@ -1501,7 +1508,8 @@ class _DesktopCleanSongRowState extends ConsumerState<_DesktopCleanSongRow> {
               ],
             ],
           ),
-      ),
+        );
+      },
     );
   }
 }

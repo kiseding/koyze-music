@@ -440,6 +440,30 @@ Win32Window::MessageHandler(HWND hwnd,
       UpdateTheme(hwnd);
       return 0;
 
+    case WM_GETMINMAXINFO: {
+      const LRESULT result = DefWindowProc(hwnd, message, wparam, lparam);
+      if (min_size_.width > 0 || min_size_.height > 0) {
+        auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
+        const UINT dpi = GetDpiForWindow(hwnd);
+        const double scale_factor = (dpi > 0 ? dpi : 96) / 96.0;
+        if (min_size_.width > 0) {
+          const LONG min_width =
+              Scale(static_cast<int>(min_size_.width), scale_factor);
+          if (info->ptMinTrackSize.x < min_width) {
+            info->ptMinTrackSize.x = min_width;
+          }
+        }
+        if (min_size_.height > 0) {
+          const LONG min_height =
+              Scale(static_cast<int>(min_size_.height), scale_factor);
+          if (info->ptMinTrackSize.y < min_height) {
+            info->ptMinTrackSize.y = min_height;
+          }
+        }
+      }
+      return result;
+    }
+
     case WM_NCCALCSIZE: {
       if (wparam != TRUE) {
         break;
@@ -523,6 +547,10 @@ HWND Win32Window::GetHandle() {
 
 void Win32Window::SetQuitOnClose(bool quit_on_close) {
   quit_on_close_ = quit_on_close;
+}
+
+void Win32Window::SetMinSize(const Size& min_size) {
+  min_size_ = min_size;
 }
 
 bool Win32Window::OnCreate() {

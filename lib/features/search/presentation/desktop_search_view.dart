@@ -24,6 +24,8 @@ import '../../leaderboard/presentation/leaderboard_provider.dart'
     show platformDisplayNamesProvider;
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
+import '../../playlist/presentation/playlist_provider.dart'
+    show favoriteSongsProvider, isFavoriteMusic;
 import '../../recommend/domain/recommendation_engine.dart' show RecommendedSong;
 import '../../recommend/presentation/recommendation_provider.dart';
 import 'artist_detail_provider.dart';
@@ -872,11 +874,11 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
             ),
             const SizedBox(height: 12),
             SizedBox(
-              height: 76,
+              height: 198,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: math.min(albums.length, 10),
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemCount: math.min(albums.length, 12),
+                separatorBuilder: (_, _) => const SizedBox(width: 14),
                 itemBuilder: (context, i) => _DesktopSearchAlbumStripCard(
                   group: albums[i],
                   onTap: () => _openAlbum(albums[i]),
@@ -1173,7 +1175,9 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
         title: '暂无相关专辑',
       );
     }
-    final cols = maxW >= 980 ? 5 : (maxW >= 720 ? 4 : (maxW >= 480 ? 3 : 2));
+    final cols = maxW >= 1120
+        ? 6
+        : (maxW >= 880 ? 5 : (maxW >= 660 ? 4 : (maxW >= 460 ? 3 : 2)));
     final rows = (albums.length / cols).ceil();
     return Column(
       children: [
@@ -1943,79 +1947,92 @@ class _DesktopSearchAlbumStripCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lead = group.leadSong;
-    return TvFocusable(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      builder: (context, focused, hovered) {
-        final active = hovered || focused;
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          width: 220,
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: active ? AppColors.fill(context) : AppColors.card(context),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: AppColors.hairline(context).withValues(alpha: 0.7),
-              width: 0.6,
-            ),
-          ),
-          child: Row(
+    final isDark = AppColors.isDark(context);
+    final subtitle = group.songs.length > 1
+        ? '${group.artist} · ${group.songs.length} 首'
+        : group.artist;
+    return SizedBox(
+      width: 142,
+      child: TvFocusable(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        focusScale: 1.03,
+        builder: (context, focused, hovered) {
+          final active = hovered || focused;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                width: 142,
+                height: 142,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: active
+                        ? AppColors.accentOf(context).withValues(alpha: 0.45)
+                        : AppColors.hairline(context).withValues(alpha: 0.65),
+                    width: active ? 1.0 : 0.6,
+                  ),
+                  boxShadow: active
+                      ? [
+                          BoxShadow(
+                            color: CupertinoColors.black.withValues(
+                              alpha: isDark ? 0.38 : 0.16,
+                            ),
+                            blurRadius: 14,
+                            offset: const Offset(0, 6),
+                          ),
+                        ]
+                      : null,
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: lead != null
                     ? SongArtwork(
                         lead,
-                        width: 54,
-                        height: 54,
+                        width: 142,
+                        height: 142,
+                        cacheWidth: 320,
+                        fit: BoxFit.cover,
                         deferDuringEntrance: false,
                       )
                     : Container(
-                        width: 54,
-                        height: 54,
-                        color: AppColors.fill(context),
+                        color: AppColors.card(context),
                         alignment: Alignment.center,
                         child: KoyzeIcon(
                           CupertinoIcons.music_albums,
-                          size: 20,
+                          size: 32,
                           color: AppColors.mutedText(context),
                         ),
                       ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      group.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.onScaffold(context),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      group.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.mutedText(context),
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 8),
+              Text(
+                group.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: active
+                      ? AppColors.accentOf(context)
+                      : AppColors.onScaffold(context),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.mutedText(context),
                 ),
               ),
             ],
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -2218,6 +2235,14 @@ class _DesktopSearchSongRowState extends ConsumerState<_DesktopSearchSongRow> {
     final accent = AppColors.accentOf(context);
     final duration = formatSongDuration(widget.song.effectiveDuration);
 
+    final isFavorite = !widget.isLocal &&
+        ref.watch(
+          favoriteSongsProvider.select(
+            (async) =>
+                isFavoriteMusic(widget.song, async.valueOrNull ?? const []),
+          ),
+        );
+
     return TvFocusable(
       onTap: widget.onPlay,
       onContextMenu: (pos) => showDesktopSongContextMenu(
@@ -2231,6 +2256,7 @@ class _DesktopSearchSongRowState extends ConsumerState<_DesktopSearchSongRow> {
       builder: (context, focused, hovered) {
         final active = hovered || focused;
         final showActions = active || isPlaying;
+        final showFav = showActions || isFavorite;
         return Container(
           height: 50,
           padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -2376,24 +2402,31 @@ class _DesktopSearchSongRowState extends ConsumerState<_DesktopSearchSongRow> {
                   ),
                 ),
               ],
-              // 悬停收藏 + 更多菜单
+              // 悬停收藏（已收藏常显）+ 更多菜单
               const SizedBox(width: 8),
               SizedBox(
                 width: 64,
-                child: IgnorePointer(
-                  ignoring: !showActions,
-                  child: Opacity(
-                    opacity: showActions ? 1.0 : 0.0,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        if (!widget.isLocal)
-                          FavoriteButton(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (!widget.isLocal)
+                      IgnorePointer(
+                        ignoring: !showFav,
+                        child: Opacity(
+                          opacity: showFav ? 1.0 : 0.0,
+                          child: FavoriteButton(
                             song: widget.song,
+                            isFavorite: isFavorite,
                             iconSize: 16,
                             buttonExtent: 28,
                           ),
-                        GestureDetector(
+                        ),
+                      ),
+                    IgnorePointer(
+                      ignoring: !showActions,
+                      child: Opacity(
+                        opacity: showActions ? 1.0 : 0.0,
+                        child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTapUp: (d) => showDesktopSongContextMenu(
                             context: context,
@@ -2414,9 +2447,9 @@ class _DesktopSearchSongRowState extends ConsumerState<_DesktopSearchSongRow> {
                             ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
               // 时长

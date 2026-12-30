@@ -47,7 +47,6 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
   bool _reducedMotion = false;
   final FocusNode _focusNode = FocusNode();
   bool _focused = false;
-  bool _showFocusHighlight = false;
 
   @override
   void didChangeDependencies() {
@@ -207,10 +206,10 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
           decoration: BoxDecoration(
             color: bg,
             shape: BoxShape.circle,
-            border: (_focused && (DesktopShellScope.isTvOf(context) || _showFocusHighlight))
+            border: (_focused && DesktopShellScope.isTvOf(context))
                 ? Border.all(
                     color: CupertinoColors.white,
-                    width: DesktopShellScope.isTvOf(context) ? 2.4 : 1.6,
+                    width: 2.4,
                   )
                 : null,
             boxShadow: [
@@ -279,11 +278,6 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
         mouseCursor: onActivate == null
             ? SystemMouseCursors.basic
             : SystemMouseCursors.click,
-        onShowFocusHighlight: (show) {
-          if (_showFocusHighlight != show && mounted) {
-            setState(() => _showFocusHighlight = show);
-          }
-        },
         onFocusChange: (focused) {
           if (_focused != focused && mounted) {
             setState(() => _focused = focused);

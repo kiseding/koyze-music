@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/scheduler.dart';
 import '../theme/app_colors.dart';
 import 'root_shell_layout.dart';
 import 'tv_focusable.dart';
@@ -39,12 +40,16 @@ class _PressableState extends State<Pressable> {
       ValueNotifier<(bool, bool)>((false, false));
   final FocusNode _focusNode = FocusNode();
   bool _focused = false;
-  bool _showFocusHighlight = false;
   GlobalKey? _expandAnchorKey;
 
   GlobalKey _ensureExpandAnchorKey() => _expandAnchorKey ??= GlobalKey();
 
   void _setPressed(bool value) {
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      return;
+    }
     final (pressed, releasing) = _pressState.value;
     if (pressed == value && (!value || !releasing)) return;
     _pressState.value = (value, (value || releasing) ? false : releasing);
@@ -71,12 +76,7 @@ class _PressableState extends State<Pressable> {
 
     final interactiveChild = GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: onActivate == null
-          ? null
-          : (_) {
-              _focusNode.requestFocus();
-              _setPressed(true);
-            },
+      onTapDown: onActivate == null ? null : (_) => _setPressed(true),
       onTapUp: onActivate == null
           ? null
           : (_) {
@@ -131,28 +131,25 @@ class _PressableState extends State<Pressable> {
         : interactiveChild;
     final isTv = DesktopShellScope.isTvOf(context);
     final accent = AppColors.accentOf(context);
-    final showRing = _focused && (isTv || _showFocusHighlight);
-    final visibleChild = showRing
-        ? DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
+    final showRing = isTv && _focused;
+    // 始终保持 DecoratedBox 在树中，禁止在聚焦瞬间动态增减父层级导致内部
+    // GestureDetector 被卸载、吞掉首下点击。
+    final visibleChild = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: showRing
+          ? BoxDecoration(
               borderRadius: widget.borderRadius ?? BorderRadius.circular(10),
-              border: Border.all(
-                color: isTv ? accent : accent.withValues(alpha: 0.75),
-                width: isTv ? 2.2 : 1.5,
-              ),
-              boxShadow: isTv
-                  ? [
-                      BoxShadow(
-                        color: accent.withValues(alpha: 0.34),
-                        blurRadius: 12,
-                      ),
-                    ]
-                  : null,
-            ),
-            child: baseVisibleChild,
-          )
-        : baseVisibleChild;
+              border: Border.all(color: accent, width: 2.2),
+              boxShadow: [
+                BoxShadow(
+                  color: accent.withValues(alpha: 0.34),
+                  blurRadius: 12,
+                ),
+              ],
+            )
+          : const BoxDecoration(),
+      child: baseVisibleChild,
+    );
 
     return Semantics(
       label: widget.semanticLabel,
@@ -167,11 +164,6 @@ class _PressableState extends State<Pressable> {
         mouseCursor: onActivate == null
             ? SystemMouseCursors.basic
             : SystemMouseCursors.click,
-        onShowFocusHighlight: (show) {
-          if (_showFocusHighlight != show && mounted) {
-            setState(() => _showFocusHighlight = show);
-          }
-        },
         onFocusChange: (focused) {
           if (_focused != focused && mounted) {
             setState(() => _focused = focused);

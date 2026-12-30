@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/music_source/platform/music_platform.dart';
 import 'package:koyze/core/widgets/cupertino_kit.dart';
 import 'package:koyze/core/widgets/root_shell_layout.dart';
+import 'package:koyze/features/cloud/presentation/cloud_provider.dart';
 import 'package:koyze/features/download/presentation/download_provider.dart';
 import 'package:koyze/features/home/presentation/desktop/desktop_home_view.dart';
 import 'package:koyze/features/home/presentation/desktop/desktop_shell_state.dart';
@@ -205,7 +206,7 @@ void main() {
     ) async {
       final now = DateTime(2026);
       final playlists = [
-        Playlist(id: 'favorites', name: '我喜欢的音乐', songCount: 88, createdAt: now, updatedAt: now),
+        Playlist(id: 'favorites', name: '收藏列表', songCount: 88, createdAt: now, updatedAt: now),
         Playlist(id: 'recent', name: '最近播放', songCount: 12, createdAt: now, updatedAt: now),
         Playlist(id: 'local', name: '本地音乐', songCount: 5, createdAt: now, updatedAt: now),
         Playlist(id: 'custom_1', name: '周杰伦精选', songCount: 64, createdAt: now, updatedAt: now),
@@ -218,6 +219,9 @@ void main() {
             downloadCountProvider.overrideWithValue(3),
             cloudSyncProvider.overrideWith(
               () => CloudSyncNotifier(loggedIn: () => false),
+            ),
+            cloudSessionProvider.overrideWith(
+              () => CloudSessionNotifier(autoRefresh: false),
             ),
           ],
           child: CupertinoApp(
@@ -254,6 +258,9 @@ void main() {
             cloudSyncProvider.overrideWith(
               () => CloudSyncNotifier(loggedIn: () => false),
             ),
+            cloudSessionProvider.overrideWith(
+              () => CloudSessionNotifier(autoRefresh: false),
+            ),
           ],
           child: CupertinoApp(
             home: CupertinoPageScaffold(
@@ -285,7 +292,7 @@ void main() {
       );
       expect(
         find.byWidgetPredicate(
-          (w) => w is CupertinoTooltip && w.message == '云同步',
+          (w) => w is CupertinoTooltip && w.message.startsWith('云同步'),
         ),
         findsOneWidget,
       );
@@ -300,7 +307,7 @@ void main() {
 
   group('DesktopHomeView', () {
     testWidgets(
-      'orders sections as 热门榜单 -> 新歌榜 -> 猜你喜欢 -> 常听歌手 without library duplicates',
+      'orders sections as 猜你喜欢 -> 热门榜单 -> 常听歌手 -> 新歌榜 without library duplicates',
       (tester) async {
         final categories = [
           const LeaderboardCategory(id: 'srcA:hot', name: '热歌榜', platform: 'srcA'),
@@ -365,15 +372,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 四个区块全部出现且按既定纵向顺序排布
-        final hotY = tester.getTopLeft(find.text('热门榜单')).dy;
-        final newY = tester.getTopLeft(find.text('新歌榜').first).dy;
+        // 四个区块全部出现且按既定纵向顺序排布（猜你喜欢 -> 热门榜单 -> 常听歌手 -> 新歌速递）
         final recY = tester.getTopLeft(find.text('猜你喜欢')).dy;
+        final hotY = tester.getTopLeft(find.text('热门榜单')).dy;
         final artistY = tester.getTopLeft(find.text('常听歌手')).dy;
+        final newY = tester.getTopLeft(find.text('新歌速递')).dy;
 
-        expect(hotY, lessThan(newY));
-        expect(newY, lessThan(recY));
-        expect(recY, lessThan(artistY));
+        expect(recY, lessThan(hotY));
+        expect(hotY, lessThan(artistY));
+        expect(artistY, lessThan(newY));
 
         // 热门榜单不做聚合，直接展示平台分签
         expect(find.text('聚合'), findsNothing);
@@ -381,9 +388,9 @@ void main() {
         expect(find.text('源B'), findsOneWidget);
 
         // 首页不重复出现「库」中条目
-        expect(find.text('我喜欢的音乐'), findsNothing);
+        expect(find.text('收藏列表'), findsNothing);
         expect(find.text('最近播放'), findsNothing);
-        expect(find.text('本地与 NAS'), findsNothing);
+        expect(find.text('本地音乐'), findsNothing);
         expect(find.text('下载管理'), findsNothing);
       },
     );

@@ -8,6 +8,8 @@ import '../../player/domain/music_item.dart';
 import 'playlist_provider.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/koyze_swipe_action_tile.dart';
+import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
 class PlaylistSwipeList extends StatefulWidget {
@@ -58,7 +60,7 @@ Widget swipeToAddSong({
   actionColor: AppColors.accentOf(context),
   onAction: () => showKoyzeSheet(
     context: context,
-    builder: (_) => _PlaylistPickerContent(song: song, customOnly: true),
+    builder: (_) => _PlaylistPickerContent(song: song),
   ),
   child: child,
 );
@@ -78,8 +80,7 @@ Future<void> showPlaylistPicker({
 
 class _PlaylistPickerContent extends ConsumerStatefulWidget {
   final MusicItem song;
-  final bool customOnly;
-  const _PlaylistPickerContent({required this.song, this.customOnly = false});
+  const _PlaylistPickerContent({required this.song});
 
   @override
   ConsumerState<_PlaylistPickerContent> createState() =>
@@ -144,9 +145,7 @@ class _PlaylistPickerContentState
     final playlists = ref.watch(playlistsProvider);
     final userPlaylists = playlists
         .where(
-          (p) =>
-              p.id != 'recent' &&
-              (!widget.customOnly || (p.id != 'favorites' && p.id != 'local')),
+          (p) => p.id != 'recent' && p.id != 'local' && p.id != 'favorites',
         )
         .toList();
 
@@ -223,60 +222,73 @@ class _PlaylistPickerContentState
                 )
               : const SizedBox(width: double.infinity),
         ),
-        ...userPlaylists.map(
-          (playlist) => KoyzeSheetAction(
-            icon: playlist.id == 'favorites'
-                ? CupertinoIcons.heart_fill
-                : CupertinoIcons.list_bullet,
-            label: S
-                .of(context)
-                .builtinPlaylistName(playlist.id, playlist.name),
-            subtitle: S.of(context).playlistSongCount(playlist.songCount),
-            tone: playlist.id == 'favorites' ? AppColors.error : null,
-            onTap: () async => _addToPlaylist(playlist.id),
+        if (userPlaylists.isEmpty && !_showCreateField)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+            child: Text(
+              '暂无自建歌单，可点击右上角 + 新建并添加',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.mutedText(context),
+              ),
+            ),
+          )
+        else
+          ...userPlaylists.map(
+            (playlist) => KoyzeSheetAction(
+              icon: CupertinoIcons.list_bullet,
+              label: S
+                  .of(context)
+                  .builtinPlaylistName(playlist.id, playlist.name),
+              subtitle: S.of(context).playlistSongCount(playlist.songCount),
+              onTap: () async => _addToPlaylist(playlist.id),
+            ),
           ),
-        ),
         const SizedBox(height: 6),
       ],
     );
   }
 
-  /// 标题右侧的"新建歌单"圆钮：展开时变成收起。
+  /// 标题右侧的"新建歌单"圆钮：与关闭按钮尺寸严格对齐，展开时变成收起。
   Widget _buildCreateToggle(BuildContext context) {
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
     final accent = AppColors.accentOf(context);
-    return Semantics(
-      button: true,
-      label: _showCreateField
+    final extent = isDesktop ? 28.0 : 36.0;
+    return TvFocusable(
+      isCircle: true,
+      semanticLabel: _showCreateField
           ? S.of(context).collapseNewPlaylist
           : S.of(context).newPlaylist,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          final shouldShow = !_showCreateField;
-          setState(() => _showCreateField = shouldShow);
-          if (shouldShow) {
-            requestTextInput(
-              _newPlaylistFocus,
-              initialDelay: const Duration(milliseconds: 220),
-              retryDelay: const Duration(milliseconds: 180),
-            );
-          }
-        },
-        child: Container(
-          width: 36,
-          height: 36,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: accent.withValues(
-              alpha: AppColors.isDark(context) ? 0.20 : 0.13,
-            ),
-            shape: BoxShape.circle,
+      onTap: () {
+        final shouldShow = !_showCreateField;
+        setState(() => _showCreateField = shouldShow);
+        if (shouldShow) {
+          requestTextInput(
+            _newPlaylistFocus,
+            initialDelay: const Duration(milliseconds: 220),
+            retryDelay: const Duration(milliseconds: 180),
+          );
+        }
+      },
+      child: Container(
+        width: extent,
+        height: extent,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: accent.withValues(
+            alpha: AppColors.isDark(context) ? 0.20 : 0.13,
           ),
-          child: KoyzeIcon(
-            _showCreateField ? CupertinoIcons.xmark : CupertinoIcons.add,
-            size: 20,
-            color: accent,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: accent.withValues(alpha: 0.24),
+            width: 0.8,
           ),
+        ),
+        child: KoyzeIcon(
+          _showCreateField ? CupertinoIcons.xmark : CupertinoIcons.add,
+          size: isDesktop ? 15.0 : 20.0,
+          color: accent,
         ),
       ),
     );

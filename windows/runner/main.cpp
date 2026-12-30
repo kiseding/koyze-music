@@ -22,8 +22,9 @@ constexpr int kComfortableContentHeight = kHomeContentHeight + kBreathingRoom;
 constexpr double kMaxWorkAreaFraction = 0.85;
 // 屏幕实在放不下时的保底高度；再矮就交给首页自身滚动。
 constexpr int kMinContentHeight = 560;
-// 宽度下限（逻辑单位），防止极小工作区把快捷功能卡片压得过窄。
-constexpr int kMinLandscapeWidth = 420;
+// 窗口可拖拽缩小的最小尺寸（逻辑单位），防止侧栏、歌单表与底栏被压坏。
+constexpr int kMinWindowWidth = 900;
+constexpr int kMinWindowHeight = 600;
 // 窗口距屏幕上边缘的距离，以及底部至少留出的桌面高度，避免贴死任务栏。
 constexpr int kWindowOrigin = 10;
 constexpr int kBottomClearance = 20;
@@ -40,32 +41,64 @@ constexpr double kLandscapeWidthPerHeight = 4.0 / 3.0;
 
 // 计算整个 Flutter 客户区的宽度。Windows 标题栏是 Flutter 自绘的，
 // 因此比例计算要把它占用的高度也包含进去。
-int ContentWidthFor(int content_height) {
+int ContentWidthFor(int content_height, int min_width) {
   const int client_height = content_height + kImmersiveCaptionHeight;
   const int scaled_width =
       static_cast<int>(client_height * kLandscapeWidthPerHeight);
-  return scaled_width < kMinLandscapeWidth ? kMinLandscapeWidth : scaled_width;
+  return scaled_width < min_width ? min_width : scaled_width;
 }
 
 // 把「想要的内容区高度」换算成 Create 需要的外框尺寸。Win32Window::Create 会把
 // 这里返回的值乘上 DPI 缩放系数，所以用的是逻辑单位（Win32Window::Size 的字段是
 // 无符号整数，转换一律显式写出——runner 带 /W4 /WX 编译）。
-Win32Window::Size OuterSizeFor(int content_height) {
+Win32Window::Size OuterSizeFor(int content_height, int min_width) {
   return Win32Window::Size(
-      static_cast<unsigned int>(ContentWidthFor(content_height) +
+      static_cast<unsigned int>(ContentWidthFor(content_height, min_width) +
                                 kNonClientWidth),
       static_cast<unsigned int>(content_height + kImmersiveCaptionHeight +
                                 kNonClientHeight));
 }
 
-Win32Window::Size DefaultWindowSize() {
+Win32Window::Size MinimumWindowSize() {
+  const POINT origin = {kWindowOrigin, kWindowOrigin};
+  HMONITOR monitor = ::MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
+  int min_width = kMinWindowWidth;
+  int min_height = kMinWindowHeight;
+
+  MONITORINFO monitor_info{};
+  monitor_info.cbSize = static_cast<DWORD>(sizeof(monitor_info));
+  if (monitor != nullptr && ::GetMonitorInfoW(monitor, &monitor_info)) {
+    const RECT work_area = monitor_info.rcWork;
+    const double scale_factor = ::FlutterDesktopGetDpiForMonitor(monitor) / 96.0;
+    const int work_width =
+        static_cast<int>((work_area.right - work_area.left) / scale_factor);
+    const int work_height =
+        static_cast<int>((work_area.bottom - work_area.top) / scale_factor);
+    if (work_width > 0 && work_width < min_width) {
+      min_width = work_width;
+    }
+    const int max_outer_height = work_height - kWindowOrigin - kBottomClearance;
+    if (max_outer_height > 0 && max_outer_height < min_height) {
+      min_height = max_outer_height;
+    }
+  }
+
+  return Win32Window::Size(static_cast<unsigned int>(min_width),
+                           static_cast<unsigned int>(min_height));
+}
+
+Win32Window::Size DefaultWindowSize(const Win32Window::Size& min_size) {
+  const int min_width = static_cast<int>(min_size.width);
+  const int min_content_height =
+      static_cast<int>(min_size.height) - kImmersiveCaptionHeight -
+      kNonClientHeight;
   const POINT origin = {kWindowOrigin, kWindowOrigin};
   HMONITOR monitor = ::MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
 
   MONITORINFO monitor_info{};
   monitor_info.cbSize = static_cast<DWORD>(sizeof(monitor_info));
   if (monitor == nullptr || !::GetMonitorInfoW(monitor, &monitor_info)) {
-    return OuterSizeFor(kComfortableContentHeight);
+    return OuterSizeFor(kComfortableContentHeight, min_width);
   }
 
   const RECT work_area = monitor_info.rcWork;
@@ -91,8 +124,11 @@ Win32Window::Size DefaultWindowSize() {
   if (content_height < kMinContentHeight) {
     content_height = kMinContentHeight;
   }
+  if (content_height < min_content_height) {
+    content_height = min_content_height;
+  }
 
-  return OuterSizeFor(content_height);
+  return OuterSizeFor(content_height, min_width);
 }
 
 }  // namespace
@@ -131,7 +167,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(static_cast<unsigned int>(kWindowOrigin),
                             static_cast<unsigned int>(kWindowOrigin));
-  Win32Window::Size size = DefaultWindowSize();
+  Win32Window::Size min_size = MinimumWindowSize();
+  Win32Window::Size size = DefaultWindowSize(min_size);
+  window.SetMinSize(min_size);
   if (!window.Create(L"Koyze", origin, size)) {
     if (instance_mutex) {
       CloseHandle(instance_mutex);

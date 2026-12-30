@@ -142,13 +142,18 @@ class PlayerRouteProgressBridge extends StatefulWidget {
 }
 
 class _PlayerRouteProgressBridgeState extends State<PlayerRouteProgressBridge> {
+  static int _activeBridges = 0;
+
   ModalRoute<dynamic>? _route;
   bool _syncScheduled = false;
 
   @override
   void initState() {
     super.initState();
-    playerRouteDismissLocked = false;
+    _activeBridges++;
+    if (_activeBridges == 1) {
+      playerRouteDismissLocked = false;
+    }
     widget.animation.addListener(_sync);
   }
 
@@ -165,6 +170,10 @@ class _PlayerRouteProgressBridgeState extends State<PlayerRouteProgressBridge> {
     if (oldWidget.animation != widget.animation) {
       oldWidget.animation.removeListener(_sync);
       widget.animation.addListener(_sync);
+      _scheduleSync();
+    } else if (!playerRouteDismissLocked &&
+        !(_route?.offstage ?? false) &&
+        playerRouteProgress.value != widget.animation.value) {
       _scheduleSync();
     }
   }
@@ -195,12 +204,25 @@ class _PlayerRouteProgressBridgeState extends State<PlayerRouteProgressBridge> {
   @override
   void dispose() {
     widget.animation.removeListener(_sync);
-    playerRouteDismissLocked = false;
-    // 最终反向 tick 通常已写入 0。手势锁定、移除路由等路径也要复位，
-    // 在帧末通知主壳，避免它在 Navigator 正拆除路由时被标脏。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!playerRouteDismissLocked) playerRouteProgress.value = 0;
-    });
+    _activeBridges = _activeBridges > 0 ? _activeBridges - 1 : 0;
+    final route = _route;
+    // 上层子页（如从全屏播放器进入的歌手详情页）通过 delegatedTransition 包裹或
+    // 解包底层播放器路由时，会临时销毁并重建桥接组件；此时播放器路由仍活跃在栈上
+    // （或已有新桥接实例接管），绝不能把 playerRouteProgress 清零，否则退出子页后
+    // 播放器会透明化并露出底层主壳。
+    final routeStillActive = route != null && route.isActive;
+    if (!routeStillActive && _activeBridges == 0) {
+      playerRouteDismissLocked = false;
+      // 最终反向 tick 通常已写入 0。手势锁定、移除路由等路径也要复位，
+      // 在帧末通知主壳，避免它在 Navigator 正拆除路由时被标脏。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!playerRouteDismissLocked &&
+            _activeBridges == 0 &&
+            !(route?.isActive ?? false)) {
+          playerRouteProgress.value = 0;
+        }
+      });
+    }
     super.dispose();
   }
 

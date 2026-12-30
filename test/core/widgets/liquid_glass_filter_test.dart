@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/storage/storage_service.dart';
 import 'package:koyze/core/theme/effect_policy.dart';
 import 'package:koyze/core/theme/glass_config.dart';
+import 'package:koyze/core/widgets/compact_high_resolution_scale.dart';
 import 'package:koyze/core/widgets/glass_backdrop.dart';
 import 'package:koyze/core/widgets/gradient_bar_backgrounds.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
@@ -1130,5 +1131,38 @@ void main() {
       expect(storage.getBool('liquid_glass_enabled'), isFalse);
       expect(notifier.value, isFalse);
     });
+  });
+
+  testWidgets('横屏 1.5× / 2.0× 缩放下液态玻璃不二次乘以缩放倍率', (tester) async {
+    tester.view.devicePixelRatio = 2.0;
+    tester.view.physicalSize = const Size(2400, 1440);
+    addTearDown(tester.view.reset);
+
+    const glassKey = ValueKey('scaled-liquid-glass');
+    for (final scale in [LandscapeUiScale.x15, LandscapeUiScale.x20]) {
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: CompactHighResolutionFrame(
+            landscapeScale: scale,
+            child: const Center(
+              child: LiquidGlassBackdrop(
+                key: glassKey,
+                radius: 24,
+                frost: 0,
+                child: SizedBox(width: 240, height: 64),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final render = tester.renderObject<RenderLiquidGlass>(
+        find.byKey(glassKey),
+      );
+      // FittedBox 的 TransformLayer 已将 bounds 放大为真实逻辑坐标，
+      // RenderLiquidGlass._dpr 必须保持原始窗口 DPR（2.0），不能叠加缩放倍率。
+      expect(render.debugDpr, 2.0, reason: 'scale=$scale');
+    }
   });
 }

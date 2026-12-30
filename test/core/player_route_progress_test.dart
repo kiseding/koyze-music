@@ -3,7 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:koyze/core/card_expand.dart';
+import 'package:koyze/core/page_transition_style.dart';
 import 'package:koyze/core/player_route_progress.dart';
+import 'package:koyze/core/widgets/root_shell_layout.dart';
 
 /// 打开全屏播放器时，进度桥不允许被"提前宣布已经全屏"。
 ///
@@ -72,6 +76,164 @@ void main() {
     );
     expect(source, isNot(contains('tabPush')), reason: '主壳仍在按进度上移 Tab 栏');
   });
+
+  for (final style in PageTransitionStyle.values) {
+    testWidgets(
+      'pushing and popping a subpage ($style) above player keeps playerRouteProgress at 1.0',
+      (tester) async {
+        final previousStyle = activePageTransitionStyle;
+        activePageTransitionStyle = style;
+        addTearDown(() {
+          activePageTransitionStyle = previousStyle;
+          debugResetCardExpandOrigins();
+        });
+
+        final navKey = GlobalKey<NavigatorState>();
+        final router = GoRouter(
+          navigatorKey: navKey,
+          initialLocation: '/',
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, state) => CupertinoPageScaffold(
+                child: Center(
+                  child: CupertinoButton(
+                    onPressed: () => context.push('/player'),
+                    child: const Text('OPEN_PLAYER'),
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/player',
+              parentNavigatorKey: navKey,
+              pageBuilder: (context, state) => _PlayerTestPage(
+                key: state.pageKey,
+                child: Builder(
+                  builder: (context) => CupertinoPageScaffold(
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('PLAYER_SCREEN'),
+                          CupertinoButton(
+                            onPressed: () => context.push('/artist?name=Jay'),
+                            child: const Text('OPEN_ARTIST'),
+                          ),
+                          CupertinoButton(
+                            onPressed: () => Navigator.maybePop(context),
+                            child: const Text('CLOSE_PLAYER'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/artist',
+              parentNavigatorKey: navKey,
+              pageBuilder: (context, state) => expandablePage(
+                state.pageKey,
+                Builder(
+                  builder: (context) => CupertinoPageScaffold(
+                    child: Center(
+                      child: CupertinoButton(
+                        onPressed: () => Navigator.maybePop(context),
+                        child: const Text('BACK_FROM_ARTIST'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          CupertinoApp.router(
+            routerConfig: router,
+            builder: (context, child) =>
+                DesktopShellScope(isDesktopShell: false, child: child!),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('OPEN_PLAYER'));
+        await tester.pumpAndSettle();
+        expect(playerRouteProgress.value, 1.0);
+
+        await tester.tap(find.text('OPEN_ARTIST'));
+        await tester.pumpAndSettle();
+        expect(playerRouteProgress.value, 1.0);
+        expect(find.text('BACK_FROM_ARTIST'), findsOneWidget);
+
+        await tester.tap(find.text('BACK_FROM_ARTIST'));
+        await tester.pumpAndSettle();
+        expect(playerRouteProgress.value, 1.0);
+        expect(find.text('PLAYER_SCREEN'), findsOneWidget);
+
+        await tester.tap(find.text('CLOSE_PLAYER'));
+        await tester.pumpAndSettle();
+        expect(playerRouteProgress.value, 0.0);
+        expect(find.text('OPEN_PLAYER'), findsOneWidget);
+      },
+    );
+  }
+}
+
+class _PlayerTestPage extends Page<void> {
+  const _PlayerTestPage({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Route<void> createRoute(BuildContext context) => _PlayerTestRoute(this);
+}
+
+class _PlayerTestRoute extends PageRoute<void> {
+  _PlayerTestRoute(_PlayerTestPage page) : super(settings: page);
+
+  @override
+  bool get opaque => false;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  Color? get barrierColor => const Color(0x00000000);
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  bool get allowSnapshotting => false;
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 220);
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    return (settings as _PlayerTestPage).child;
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return PlayerRouteProgressBridge(animation: animation, child: child);
+  }
 }
 
 /// 复刻 app_router 里的播放器路由：透明、不 snapshot、220ms。

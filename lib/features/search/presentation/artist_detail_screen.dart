@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/artwork_image.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_song_table.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/fx_icon_button.dart';
@@ -17,6 +18,8 @@ import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/tv_focusable.dart';
 import '../../../l10n/app_strings.dart';
+import '../../leaderboard/presentation/leaderboard_provider.dart'
+    show platformDisplayNamesProvider;
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlist/presentation/playlist_provider.dart';
@@ -49,6 +52,9 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
   List<ArtistAlbumGroup> _albumGroups = const [];
   final Map<String, bool> _expandedAlbums = <String, bool>{};
   int _selectedAlbumIndex = 0;
+  /// 桌面端选中的左栏项：`-1` 表示「全部歌曲」，`>= 0` 表示对应专辑下标。
+  int _desktopSelectedAlbum = -1;
+  DesktopSongSort? _desktopSort;
 
   List<ArtistAlbumGroup> _groupsFor(List<MusicItem> songs) {
     if (!identical(_groupSource, songs)) {
@@ -131,6 +137,16 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
           final resolvedAvatar = (avatarUrl != null && avatarUrl.isNotEmpty)
               ? avatarUrl
               : fallbackArtwork;
+          if (DesktopShellScope.isDesktopOf(context)) {
+            return _buildDesktopBody(
+              context,
+              items: items,
+              groups: groups,
+              avatarUrl: resolvedAvatar,
+              topInset: topInset,
+              bottomInset: bottomInset,
+            );
+          }
           final compactList = ListView.builder(
             padding: koyzeAppBarContentPadding(
               context,
@@ -229,6 +245,213 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
           );
         },
       ),
+    );
+  }
+
+  Widget _buildDesktopBody(
+    BuildContext context, {
+    required List<MusicItem> items,
+    required List<ArtistAlbumGroup> groups,
+    required String? avatarUrl,
+    required double topInset,
+    required double bottomInset,
+  }) {
+    final platformNames = ref.watch(platformDisplayNamesProvider);
+    final favoriteSongs =
+        ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
+    final selectedAlbum =
+        (_desktopSelectedAlbum >= 0 && _desktopSelectedAlbum < groups.length)
+        ? _desktopSelectedAlbum
+        : -1;
+    final sortedAll = applyDesktopSongSort(
+      items,
+      _desktopSort,
+      platformNames: platformNames,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 960;
+        final railWidth = wide ? 286.0 : 244.0;
+        final outerPad = wide ? 26.0 : 18.0;
+        final showSplit = constraints.maxWidth >= 660;
+
+        final railContent = ListView.separated(
+          padding: EdgeInsets.fromLTRB(
+            outerPad,
+            topInset + 14,
+            16,
+            24 + bottomInset,
+          ),
+          itemCount: groups.length + 3,
+          separatorBuilder: (_, index) => SizedBox(
+            height: index == 0 ? 12 : (index == 1 ? 14 : 6),
+          ),
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return _DesktopArtistProfileCard(
+                artistName: widget.artistName,
+                avatarUrl: avatarUrl,
+                albumCount: groups.length,
+                songCount: items.length,
+                onPlayAll: () => _play(ref, items, 0),
+              );
+            }
+            if (index == 1) {
+              return _DesktopAllSongsTile(
+                songCount: items.length,
+                selected: selectedAlbum == -1,
+                onTap: () => setState(() {
+                  _desktopSelectedAlbum = -1;
+                  _desktopSort = null;
+                }),
+              );
+            }
+            if (index == 2) {
+              return Padding(
+                padding: const EdgeInsets.only(left: 4, top: 2),
+                child: Text(
+                  '专辑 (${groups.length})',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.mutedText(context),
+                  ),
+                ),
+              );
+            }
+            final albumIdx = index - 3;
+            final group = groups[albumIdx];
+            return _ArtistMasterAlbumTile(
+              group: group,
+              selected: albumIdx == selectedAlbum,
+              onTap: () => setState(() {
+                _desktopSelectedAlbum = albumIdx;
+                _desktopSort = null;
+              }),
+            );
+          },
+        );
+
+        final rightPane = selectedAlbum == -1
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      wide ? 28 : 18,
+                      topInset + 16,
+                      wide ? 28 : 18,
+                      6,
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          '全部歌曲',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.25,
+                            color: AppColors.onScaffold(context),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${items.length} 首',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontFeatures: AppText.tabular,
+                            color: AppColors.mutedText(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: DesktopSongTable(
+                      songs: sortedAll,
+                      topInset: 0,
+                      bottomPadding: 24 + bottomInset,
+                      favoriteSongs: favoriteSongs,
+                      sort: _desktopSort,
+                      onSortChanged: (next) =>
+                          setState(() => _desktopSort = next),
+                      onTapSong: (index) => _play(ref, sortedAll, index),
+                      onPlayFromContextMenu: (index) =>
+                          _play(ref, sortedAll, index),
+                    ),
+                  ),
+                ],
+              )
+            : _DesktopArtistAlbumPane(
+                key: ValueKey<String>(
+                  'desktop-album-${_albumSectionKey(groups[selectedAlbum])}',
+                ),
+                group: groups[selectedAlbum],
+                artistName: widget.artistName,
+                platformId: _platformId,
+                topInset: topInset,
+                bottomInset: bottomInset,
+                horizontalPad: wide ? 28 : 18,
+                sort: _desktopSort,
+                onSortChanged: (next) => setState(() => _desktopSort = next),
+                onPlay: (songs, index) => _play(ref, songs, index),
+              );
+
+        if (!showSplit) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  topInset + 12,
+                  18,
+                  8,
+                ),
+                child: _ArtistProfileBanner(
+                  artistName: widget.artistName,
+                  avatarUrl: avatarUrl,
+                  albumCount: groups.length,
+                  songCount: items.length,
+                  onPlayAll: () => _play(ref, items, 0),
+                ),
+              ),
+              Expanded(
+                child: DesktopSongTable(
+                  songs: sortedAll,
+                  topInset: 0,
+                  bottomPadding: 24 + bottomInset,
+                  favoriteSongs: favoriteSongs,
+                  sort: _desktopSort,
+                  onSortChanged: (next) => setState(() => _desktopSort = next),
+                  onTapSong: (index) => _play(ref, sortedAll, index),
+                  onPlayFromContextMenu: (index) =>
+                      _play(ref, sortedAll, index),
+                ),
+              ),
+            ],
+          );
+        }
+
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1380),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(width: railWidth, child: railContent),
+                Container(
+                  width: 0.6,
+                  margin: EdgeInsets.only(top: topInset + 12, bottom: 20),
+                  color: AppColors.hairline(context).withValues(alpha: 0.7),
+                ),
+                Expanded(child: rightPane),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -864,6 +1087,548 @@ class _ArtistSongRow extends StatelessWidget {
       showDuration: true,
       onTap: onTap,
       trailing: FavoriteButton(song: song, isFavorite: isFavorite),
+    );
+  }
+}
+
+/// 桌面端歌手页左侧头像卡片（带播放全部主按钮）。
+class _DesktopArtistProfileCard extends StatelessWidget {
+  const _DesktopArtistProfileCard({
+    required this.artistName,
+    required this.avatarUrl,
+    required this.albumCount,
+    required this.songCount,
+    required this.onPlayAll,
+  });
+
+  final String artistName;
+  final String? avatarUrl;
+  final int albumCount;
+  final int songCount;
+  final VoidCallback onPlayAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppColors.accentOf(context);
+    final isDark = AppColors.isDark(context);
+    final initial = artistName.trim().isNotEmpty
+        ? artistName.trim().substring(0, 1)
+        : '♪';
+
+    final fallbackBadge = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            accent.withValues(alpha: 0.72),
+            accent.withValues(alpha: 0.25),
+          ],
+        ),
+      ),
+      child: Center(
+        child: Text(
+          initial,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: CupertinoColors.white,
+          ),
+        ),
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.card(context).withValues(alpha: isDark ? 0.78 : 0.94),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.hairline(context).withValues(alpha: 0.75),
+          width: 0.7,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                foregroundDecoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.hairline(context),
+                    width: 0.8,
+                  ),
+                ),
+                child: ClipOval(
+                  child: avatarUrl != null
+                      ? ArtworkImage(
+                          avatarUrl!,
+                          width: 56,
+                          height: 56,
+                          fit: BoxFit.cover,
+                          deferDuringEntrance: false,
+                          placeholder: fallbackBadge,
+                          errorBuilder: (_, _, _) => fallbackBadge,
+                        )
+                      : fallbackBadge,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      artistName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                        color: AppColors.onScaffold(context),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$albumCount 张专辑 · $songCount 首歌曲',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontFeatures: AppText.tabular,
+                        color: AppColors.secondaryText(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TvFocusable(
+            onTap: onPlayAll,
+            borderRadius: BorderRadius.circular(11),
+            builder: (context, focused, hovered) {
+              return Container(
+                height: 36,
+                decoration: BoxDecoration(
+                  color: (focused || hovered)
+                      ? accent.withValues(alpha: 0.90)
+                      : accent,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    KoyzeIcon(
+                      CupertinoIcons.play_fill,
+                      size: 13.5,
+                      color: CupertinoColors.white,
+                    ),
+                    SizedBox(width: 6),
+                    Text(
+                      '播放全部',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: CupertinoColors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 桌面端左栏顶部的「全部歌曲」入口行。
+class _DesktopAllSongsTile extends StatelessWidget {
+  const _DesktopAllSongsTile({
+    required this.songCount,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final int songCount;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppColors.accentOf(context);
+    final isDark = AppColors.isDark(context);
+    return TvFocusable(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      builder: (context, focused, hovered) {
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? accent.withValues(alpha: isDark ? 0.18 : 0.11)
+                : ((focused || hovered)
+                      ? AppColors.fill(context)
+                      : AppColors.card(context).withValues(
+                          alpha: isDark ? 0.68 : 0.86,
+                        )),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected
+                  ? accent.withValues(alpha: isDark ? 0.50 : 0.42)
+                  : AppColors.hairline(context),
+              width: selected ? 1.0 : 0.6,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: selected ? 0.22 : 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                alignment: Alignment.center,
+                child: KoyzeIcon(
+                  CupertinoIcons.music_note_2,
+                  size: 15,
+                  color: accent,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '全部歌曲',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: AppColors.onScaffold(context),
+                  ),
+                ),
+              ),
+              Text(
+                '$songCount',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: AppText.tabular,
+                  color: selected
+                      ? AppColors.accentTextOf(context)
+                      : AppColors.mutedText(context),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 桌面端歌手页右侧单张专辑视图：精致专辑头 + 统一 [DesktopSongTable] 曲目表。
+class _DesktopArtistAlbumPane extends ConsumerStatefulWidget {
+  const _DesktopArtistAlbumPane({
+    super.key,
+    required this.group,
+    required this.artistName,
+    required this.platformId,
+    required this.topInset,
+    required this.bottomInset,
+    required this.horizontalPad,
+    required this.sort,
+    required this.onSortChanged,
+    required this.onPlay,
+  });
+
+  final ArtistAlbumGroup group;
+  final String artistName;
+  final String platformId;
+  final double topInset;
+  final double bottomInset;
+  final double horizontalPad;
+  final DesktopSongSort? sort;
+  final ValueChanged<DesktopSongSort?> onSortChanged;
+  final void Function(List<MusicItem> songs, int index) onPlay;
+
+  @override
+  ConsumerState<_DesktopArtistAlbumPane> createState() =>
+      _DesktopArtistAlbumPaneState();
+}
+
+class _DesktopArtistAlbumPaneState
+    extends ConsumerState<_DesktopArtistAlbumPane> {
+  String get _albumId {
+    for (final song in widget.group.songs) {
+      final id = albumIdOf(song);
+      if (id.isNotEmpty) return id;
+    }
+    return '';
+  }
+
+  Future<void> _playTrack(
+    BuildContext context,
+    List<MusicItem> songs,
+    int index,
+  ) async {
+    final song = songs[index];
+    if (song.isPlayable) {
+      widget.onPlay(songs, index);
+      return;
+    }
+    final service = ref.read(musicSourceServiceProvider);
+    final match = await resolveAlbumTrack(
+      service,
+      track: song,
+      artistName: widget.artistName,
+      platformId: widget.platformId,
+    );
+    if (!context.mounted || match == null) return;
+    widget.onPlay([match], 0);
+  }
+
+  Future<void> _toggleAlbumFavorite(List<MusicItem> songs) async {
+    final favorites =
+        ref.read(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
+    final playable = songs.where((song) => song.isPlayable).toList();
+    if (playable.isEmpty) return;
+    final allFavorited = playable.every(
+      (song) => isFavoriteMusic(song, favorites),
+    );
+    final toggle = ref.read(toggleFavoriteProvider);
+    for (final song in playable) {
+      if (isFavoriteMusic(song, favorites) == allFavorited) {
+        await toggle(song);
+      }
+    }
+    ref.invalidate(favoriteSongsProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final async = ref.watch(
+      artistAlbumTracksProvider((
+        albumId: _albumId,
+        platform: widget.platformId,
+        album: widget.group.name,
+        artist: widget.artistName,
+      )),
+    );
+    final full = async.valueOrNull;
+    final sourceSongs = (full != null && full.isNotEmpty)
+        ? full
+        : widget.group.songs;
+    final filteredSongs = sourceSongs
+        .where(
+          (song) =>
+              song.source == 'musicbrainz' ||
+              songsForArtist([song], widget.artistName).isNotEmpty,
+        )
+        .toList(growable: false);
+    final platformNames = ref.watch(platformDisplayNamesProvider);
+    final sortedSongs = applyDesktopSongSort(
+      filteredSongs,
+      widget.sort,
+      platformNames: platformNames,
+    );
+    final favoriteSongs =
+        ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
+    final playable = filteredSongs.where((s) => s.isPlayable).toList();
+    final albumFavorited =
+        playable.isNotEmpty &&
+        playable.every((s) => isFavoriteMusic(s, favoriteSongs));
+    final cover =
+        _firstArtwork(filteredSongs) ?? _firstArtwork(widget.group.songs);
+    final time = widget.group.time;
+    final releaseDate = time == null
+        ? null
+        : '${time.year}-${time.month.toString().padLeft(2, '0')}';
+    final albumName = widget.group.name.trim().isEmpty
+        ? S.of(context).unknownAlbum
+        : widget.group.name;
+    final subtitle = [
+      if (releaseDate != null) releaseDate,
+      S.of(context).songCount(filteredSongs.length),
+    ].join(' · ');
+    final accent = AppColors.accentOf(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            widget.horizontalPad,
+            widget.topInset + 14,
+            widget.horizontalPad,
+            10,
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: cover == null || cover.isEmpty
+                    ? const ArtworkPlaceholder(extent: 64)
+                    : ArtworkImage(
+                        cover,
+                        width: 64,
+                        height: 64,
+                        cacheWidth: 192,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            const ArtworkPlaceholder(extent: 64),
+                      ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      albumName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                        color: AppColors.onScaffold(context),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontFeatures: AppText.tabular,
+                            color: AppColors.secondaryText(context),
+                          ),
+                        ),
+                        if (async.isLoading) ...[
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: AppLoadingIndicator(
+                              strokeWidth: 1.6,
+                              color: AppColors.mutedText(context),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              TvFocusable(
+                onTap: sortedSongs.isEmpty
+                    ? null
+                    : () => _playTrack(context, sortedSongs, 0),
+                borderRadius: BorderRadius.circular(999),
+                builder: (context, focused, hovered) => Container(
+                  height: 34,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: (focused || hovered)
+                        ? accent.withValues(alpha: 0.90)
+                        : accent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      KoyzeIcon(
+                        CupertinoIcons.play_fill,
+                        size: 13,
+                        color: CupertinoColors.white,
+                      ),
+                      SizedBox(width: 5),
+                      Text(
+                        '播放专辑',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: CupertinoColors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TvFocusable(
+                onTap: playable.isEmpty
+                    ? null
+                    : () => _toggleAlbumFavorite(filteredSongs),
+                borderRadius: BorderRadius.circular(999),
+                builder: (context, focused, hovered) => Container(
+                  height: 34,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: (focused || hovered)
+                        ? AppColors.fill(context)
+                        : AppColors.card(context),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: AppColors.hairline(context),
+                      width: 0.7,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      KoyzeIcon(
+                        albumFavorited
+                            ? CupertinoIcons.heart_fill
+                            : CupertinoIcons.heart,
+                        size: 14.5,
+                        color: albumFavorited
+                            ? AppColors.error
+                            : AppColors.secondaryText(context),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        albumFavorited ? '已收藏' : '收藏专辑',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.onScaffold(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: DesktopSongTable(
+            songs: sortedSongs,
+            topInset: 0,
+            bottomPadding: 24 + widget.bottomInset,
+            favoriteSongs: favoriteSongs,
+            sort: widget.sort,
+            onSortChanged: widget.onSortChanged,
+            onTapSong: (index) => _playTrack(context, sortedSongs, index),
+            onPlayFromContextMenu: (index) =>
+                _playTrack(context, sortedSongs, index),
+          ),
+        ),
+      ],
     );
   }
 }

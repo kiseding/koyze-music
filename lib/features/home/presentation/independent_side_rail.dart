@@ -110,6 +110,8 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
   final FocusScopeNode _sidebarFocusNode = FocusScopeNode(
     debugLabel: 'tv-desktop-sidebar',
   );
+  final GlobalKey<OverlayState> _desktopPopoverOverlayKey =
+      GlobalKey<OverlayState>(debugLabel: 'desktop_popover_overlay');
 
   /// 横竖屏模式切换的 GPU 过渡动画：仅在 `side` 发生翻转（非首次挂载）时触发，
   /// 让侧栏平滑滑入/淡入，右侧内容柔和落位，避免单帧硬切突兀感。
@@ -956,6 +958,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                         child: DesktopPlaybackBar(
                           drawerOpen: desktopDrawerOpen,
                           drawerTab: desktopDrawerTab,
+                          popoverOverlayKey: _desktopPopoverOverlayKey,
                           onToggleDrawerTab: (tab) {
                             if (desktopDrawerOpen && desktopDrawerTab == tab) {
                               ref
@@ -997,6 +1000,10 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                     );
                   },
                 ),
+              ),
+              // 全窗口悬浮层（高于底栏，零裁剪，供音量悬停气泡等使用；空时完全透传事件）。
+              Positioned.fill(
+                child: Overlay(key: _desktopPopoverOverlayKey),
               ),
             ],
             if (!desktopShell)
