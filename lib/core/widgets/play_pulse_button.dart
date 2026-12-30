@@ -6,6 +6,8 @@ import 'package:koyze/l10n/app_strings.dart';
 import 'package:flutter/services.dart';
 import '../motion/motion_tokens.dart';
 import '../theme/app_colors.dart';
+import 'root_shell_layout.dart';
+import 'tv_focusable.dart';
 
 /// 播放/暂停：lx2cf 风格
 /// - :active scale 0.82
@@ -44,6 +46,7 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
   double _scale = 1.0;
   bool _reducedMotion = false;
   final FocusNode _focusNode = FocusNode();
+  bool _focused = false;
 
   @override
   void didChangeDependencies() {
@@ -203,7 +206,19 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
           decoration: BoxDecoration(
             color: bg,
             shape: BoxShape.circle,
+            border: _focused
+                ? Border.all(
+                    color: CupertinoColors.white,
+                    width: DesktopShellScope.isTvOf(context) ? 2.4 : 1.6,
+                  )
+                : null,
             boxShadow: [
+              if (_focused && DesktopShellScope.isTvOf(context))
+                BoxShadow(
+                  color: accent.withValues(alpha: 0.55),
+                  blurRadius: 16,
+                  spreadRadius: 2,
+                ),
               if (glowA > 0.02)
                 BoxShadow(
                   color: accent.withValues(alpha: glowA),
@@ -263,10 +278,12 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
         mouseCursor: onActivate == null
             ? SystemMouseCursors.basic
             : SystemMouseCursors.click,
-        shortcuts: const <ShortcutActivator, Intent>{
-          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+        onFocusChange: (focused) {
+          if (_focused != focused && mounted) {
+            setState(() => _focused = focused);
+          }
         },
+        shortcuts: kTvActivateShortcuts,
         actions: <Type, Action<Intent>>{
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {

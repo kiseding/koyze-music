@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/platform/android_tv_platform.dart';
 import '../../../core/theme/app_theme_mode.dart';
 import '../../lyric/presentation/lyric_provider.dart';
 import '../../settings/presentation/settings_provider.dart';
@@ -13,7 +14,9 @@ import '../presentation/player_provider.dart';
 const androidFloatingPlayerChannel = MethodChannel('koyze/floating_player');
 
 bool get androidFloatingPlayerSupported =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    !kIsWeb &&
+    defaultTargetPlatform == TargetPlatform.android &&
+    !AndroidTvPlatform.isTvDevice;
 
 bool floatingPlayerFollowsDarkTheme({
   required ThemeMode mode,

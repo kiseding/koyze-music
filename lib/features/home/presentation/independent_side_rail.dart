@@ -101,7 +101,11 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
   bool _progressActive = false;
   bool _listening = false;
   bool _isDesktopShellActive = false;
+  bool _isTvModeActive = false;
   final DesktopNavHistory _desktopHistory = DesktopNavHistory();
+  final FocusScopeNode _sidebarFocusNode = FocusScopeNode(
+    debugLabel: 'tv-desktop-sidebar',
+  );
 
   /// 横竖屏模式切换的 GPU 过渡动画：仅在 `side` 发生翻转（非首次挂载）时触发，
   /// 让侧栏平滑滑入/淡入，右侧内容柔和落位，避免单帧硬切突兀感。
@@ -131,6 +135,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
   void dispose() {
     _modeController.dispose();
     _desktopHistory.dispose();
+    _sidebarFocusNode.dispose();
     HardwareKeyboard.instance.removeHandler(_handleDesktopKeyEvent);
     if (_listening) {
       appRouter.routerDelegate.removeListener(_onRoute);
@@ -163,6 +168,120 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
       }
       ref.read(desktopSearchFocusRequestProvider.notifier).state++;
       return true;
+    }
+
+    // 遥控器搜索键：直达独立搜索页并聚焦输入框
+    if (key == LogicalKeyboardKey.find ||
+        key == LogicalKeyboardKey.browserSearch) {
+      if (!routerMatchIs(AppRoutes.search)) {
+        _navigateDesktopLocation(AppRoutes.searchUri(fromHome: true));
+      }
+      ref.read(desktopSearchFocusRequestProvider.notifier).state++;
+      return true;
+    }
+
+    // 遥控器 / 键盘媒体键：任意页面直接控制播放、切歌、快进快退
+    if (key == LogicalKeyboardKey.mediaPlayPause) {
+      try {
+        unawaited(ref.read(playerServiceProvider).togglePlay());
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+    if (key == LogicalKeyboardKey.mediaPlay) {
+      try {
+        unawaited(ref.read(playerServiceProvider).play());
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+    if (key == LogicalKeyboardKey.mediaPause ||
+        key == LogicalKeyboardKey.mediaStop) {
+      try {
+        unawaited(ref.read(playerServiceProvider).pause());
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+    if (key == LogicalKeyboardKey.mediaTrackNext) {
+      try {
+        unawaited(ref.read(playerServiceProvider).next());
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+    if (key == LogicalKeyboardKey.mediaTrackPrevious) {
+      try {
+        unawaited(ref.read(playerServiceProvider).previous());
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+    if (key == LogicalKeyboardKey.mediaFastForward ||
+        key == LogicalKeyboardKey.mediaRewind) {
+      try {
+        final pos = ref.read(playerPositionProvider);
+        final total = ref.read(durationProvider).value ?? Duration.zero;
+        final delta = key == LogicalKeyboardKey.mediaFastForward
+            ? const Duration(seconds: 10)
+            : const Duration(seconds: -10);
+        var nextMs = (pos + delta).inMilliseconds;
+        if (nextMs < 0) nextMs = 0;
+        if (total > Duration.zero && nextMs > total.inMilliseconds) {
+          nextMs = total.inMilliseconds;
+        }
+        unawaited(
+          ref.read(playerServiceProvider).seek(Duration(milliseconds: nextMs)),
+        );
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    // Android TV 遥控器返回键：先收起输入法/弹窗/全屏播放器/子页，再将焦点归位到左侧导航栏
+    if (_isTvModeActive &&
+        (key == LogicalKeyboardKey.goBack ||
+            key == LogicalKeyboardKey.escape ||
+            key == LogicalKeyboardKey.browserBack)) {
+      if (_isEditingText()) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        return true;
+      }
+      if (rootPopupRouteCount.value > 0) {
+        final nav = rootNavigatorKey.currentState;
+        if (nav != null && nav.canPop()) {
+          unawaited(nav.maybePop());
+          return true;
+        }
+      }
+      if (_playerOpen || _routeMounted || _progressActive) {
+        final nav = rootNavigatorKey.currentState;
+        if (nav != null && nav.canPop()) {
+          unawaited(nav.maybePop());
+          return true;
+        }
+      }
+      final nav = rootNavigatorKey.currentState;
+      if (nav != null && nav.canPop()) {
+        unawaited(nav.maybePop());
+        return true;
+      }
+      if (rootHeaderBranchIndex.value != 0) {
+        selectRootBranch(0);
+        _sidebarFocusNode.requestFocus();
+        return true;
+      }
+      if (!_sidebarFocusNode.hasFocus) {
+        _sidebarFocusNode.requestFocus();
+        return true;
+      }
+      return false;
     }
 
     // 正在输入文字时不拦截空格与方向键
@@ -320,19 +439,23 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
     final media = MediaQuery.of(context);
     final brightness = CupertinoTheme.brightnessOf(context);
     ref.watch(themeModeProvider);
+    final isTv = ref.watch(tvModeProvider);
     final side = shouldUseSideNavigation(
       size: media.size,
       orientation: media.orientation,
       platform: defaultTargetPlatform,
       isWeb: kIsWeb,
       forceLandscape: ref.watch(landscapeShellProvider),
+      isTv: isTv,
     );
     final desktopShell = shouldUseDesktopShell(
       size: media.size,
       platform: defaultTargetPlatform,
       isWeb: kIsWeb,
+      isTv: isTv,
     );
     _isDesktopShellActive = desktopShell;
+    _isTvModeActive = isTv;
     final desktopDrawerOverride = desktopShell
         ? ref.watch(desktopRightDrawerOverrideProvider)
         : null;
@@ -580,6 +703,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
           );
       final Widget activeContentPane = DesktopShellScope(
         isDesktopShell: desktopShell,
+        isTv: isTv,
         floatingBottomObstruction: desktopShell && !playerEngaged
             ? DesktopPlaybackBar.floatingObstruction
             : 0.0,
@@ -608,7 +732,10 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                   bottom: viewPaddingBottom,
                 ),
               ),
-              child: widget.child,
+              child: FocusTraversalGroup(
+                policy: ReadingOrderTraversalPolicy(),
+                child: widget.child,
+              ),
             ),
           ),
         ),
@@ -658,9 +785,16 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                   animation: playerRouteProgress,
                   child: _RailOverlay(
                     key: ValueKey('desktop-sidebar-$brightness'),
-                    child: ListenableBuilder(
-                      listenable: rootHeaderBranchIndex,
-                      builder: (context, _) => DesktopSidebar(
+                    child: DesktopShellScope(
+                      isDesktopShell: true,
+                      isTv: isTv,
+                      child: FocusScope(
+                        node: _sidebarFocusNode,
+                        child: FocusTraversalGroup(
+                          policy: ReadingOrderTraversalPolicy(),
+                          child: ListenableBuilder(
+                            listenable: rootHeaderBranchIndex,
+                            builder: (context, _) => DesktopSidebar(
                         selectedBranch: rootHeaderBranchIndex.value,
                         currentPath: _path,
                         collapsed: desktopSidebarCollapsed,
@@ -679,6 +813,9 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                       ),
                     ),
                   ),
+                ),
+              ),
+            ),
                   builder: (context, child) {
                     final p = playerRouteProgress.value.clamp(0.0, 1.0);
                     final opacity = (1 - p * 1.4).clamp(0.0, 1.0);
@@ -706,22 +843,31 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                   width: DesktopRightDrawer.drawerWidth,
                   child: AnimatedBuilder(
                     animation: playerRouteProgress,
-                    child: DesktopRightDrawer(
-                      key: ValueKey('desktop-right-drawer-$brightness'),
-                      activeTab: desktopDrawerTab,
-                      onSelectTab: (tab) =>
-                          ref
-                                  .read(desktopRightDrawerTabProvider.notifier)
-                                  .state =
-                              tab,
-                      onClose: () =>
-                          ref
-                                  .read(
-                                    desktopRightDrawerOverrideProvider
-                                        .notifier,
-                                  )
-                                  .state =
-                              false,
+                    child: DesktopShellScope(
+                      isDesktopShell: true,
+                      isTv: isTv,
+                      child: FocusTraversalGroup(
+                        policy: ReadingOrderTraversalPolicy(),
+                        child: DesktopRightDrawer(
+                          key: ValueKey('desktop-right-drawer-$brightness'),
+                          activeTab: desktopDrawerTab,
+                          onSelectTab: (tab) =>
+                              ref
+                                      .read(
+                                        desktopRightDrawerTabProvider.notifier,
+                                      )
+                                      .state =
+                                  tab,
+                          onClose: () =>
+                              ref
+                                      .read(
+                                        desktopRightDrawerOverrideProvider
+                                            .notifier,
+                                      )
+                                      .state =
+                                  false,
+                        ),
+                      ),
                     ),
                     builder: (context, child) {
                       final p = playerRouteProgress.value.clamp(0.0, 1.0);
@@ -757,30 +903,41 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                   animation: playerRouteProgress,
                   child: _RailOverlay(
                     key: ValueKey('desktop-playback-bar-$brightness'),
-                    child: DesktopPlaybackBar(
-                      drawerOpen: desktopDrawerOpen,
-                      drawerTab: desktopDrawerTab,
-                      onToggleDrawerTab: (tab) {
-                        if (desktopDrawerOpen && desktopDrawerTab == tab) {
-                          ref
-                                  .read(
-                                    desktopRightDrawerOverrideProvider.notifier,
-                                  )
-                                  .state =
-                              false;
-                        } else {
-                          ref
-                                  .read(desktopRightDrawerTabProvider.notifier)
-                                  .state =
-                              tab;
-                          ref
-                                  .read(
-                                    desktopRightDrawerOverrideProvider.notifier,
-                                  )
-                                  .state =
-                              true;
-                        }
-                      },
+                    child: DesktopShellScope(
+                      isDesktopShell: true,
+                      isTv: isTv,
+                      child: FocusTraversalGroup(
+                        policy: ReadingOrderTraversalPolicy(),
+                        child: DesktopPlaybackBar(
+                          drawerOpen: desktopDrawerOpen,
+                          drawerTab: desktopDrawerTab,
+                          onToggleDrawerTab: (tab) {
+                            if (desktopDrawerOpen && desktopDrawerTab == tab) {
+                              ref
+                                      .read(
+                                        desktopRightDrawerOverrideProvider
+                                            .notifier,
+                                      )
+                                      .state =
+                                  false;
+                            } else {
+                              ref
+                                      .read(
+                                        desktopRightDrawerTabProvider.notifier,
+                                      )
+                                      .state =
+                                  tab;
+                              ref
+                                      .read(
+                                        desktopRightDrawerOverrideProvider
+                                            .notifier,
+                                      )
+                                      .state =
+                                  true;
+                            }
+                          },
+                        ),
+                      ),
                     ),
                   ),
                   builder: (context, child) {

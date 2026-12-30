@@ -15,6 +15,7 @@ import '../../../core/widgets/landscape_split_pane.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../l10n/app_strings.dart';
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
@@ -633,9 +634,9 @@ class _AlbumHeader extends StatelessWidget {
       if (releaseDate != null) releaseDate,
       S.of(context).songCount(songCount),
     ].join(' · ');
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TvFocusable(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
         child: Row(

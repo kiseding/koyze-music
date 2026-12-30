@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/player_route_progress.dart'
@@ -12,7 +13,9 @@ import '../../../../core/widgets/favorite_button.dart';
 import '../../../../core/widgets/koyze_icon.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/play_pulse_button.dart';
+import '../../../../core/widgets/root_shell_layout.dart';
 import '../../../../core/widgets/song_artwork.dart';
+import '../../../../core/widgets/tv_focusable.dart';
 import '../../../../router/app_router.dart';
 import '../../../leaderboard/presentation/leaderboard_provider.dart'
     show platformDisplayNamesProvider;
@@ -298,6 +301,7 @@ class _DesktopGlassTrackSlider extends StatefulWidget {
 
 class _DesktopGlassTrackSliderState extends State<_DesktopGlassTrackSlider> {
   bool _hover = false;
+  bool _focused = false;
   bool _dragging = false;
 
   double _ratioForLocalX(double dx, double width) {
@@ -309,14 +313,55 @@ class _DesktopGlassTrackSliderState extends State<_DesktopGlassTrackSlider> {
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
     final isDark = AppColors.isDark(context);
-    final active = _hover || _dragging;
+    final active = _hover || _focused || _dragging;
     final ratio = widget.value.clamp(0.0, 1.0);
     final trackHeight = active ? 5.0 : 3.5;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        return MouseRegion(
+    return Focus(
+      canRequestFocus: widget.enabled,
+      onFocusChange: (focused) {
+        if (_focused != focused && mounted) {
+          setState(() => _focused = focused);
+        }
+      },
+      onKeyEvent: (node, event) {
+        if (!widget.enabled ||
+            (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
+          return KeyEventResult.ignored;
+        }
+        if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+          final next = (ratio - 0.05).clamp(0.0, 1.0);
+          widget.onChangeStart?.call(next);
+          widget.onChanged(next);
+          widget.onChangeEnd?.call(next);
+          return KeyEventResult.handled;
+        }
+        if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+          final next = (ratio + 0.05).clamp(0.0, 1.0);
+          widget.onChangeStart?.call(next);
+          widget.onChanged(next);
+          widget.onChangeEnd?.call(next);
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: _focused
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  color: DesktopShellScope.isTvOf(context)
+                      ? accent
+                      : accent.withValues(alpha: 0.75),
+                  width: DesktopShellScope.isTvOf(context) ? 1.8 : 1.2,
+                ),
+              )
+            : const BoxDecoration(),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            return MouseRegion(
           cursor: widget.enabled
               ? SystemMouseCursors.click
               : SystemMouseCursors.basic,
@@ -423,8 +468,10 @@ class _DesktopGlassTrackSliderState extends State<_DesktopGlassTrackSlider> {
               ),
             ),
           ),
-        );
-      },
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -483,101 +530,102 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
         ? '${song.singer} · ${song.album}'
         : song.singer;
 
-    return Row(
-      children: [
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hoverCover = true),
-          onExit: (_) => setState(() => _hoverCover = false),
-          child: GestureDetector(
-            onTap: widget.onOpenPlayer,
-            child: AnimatedScale(
-              scale: _hoverCover ? 1.04 : 1.0,
-              duration: const Duration(milliseconds: 140),
-              child: SizedBox.square(
-                key: miniPlayerCoverKey,
-                dimension: 48,
-                child: AnimatedBuilder(
-                  animation: Listenable.merge([
-                    playerRouteProgress,
-                    playerFlightArtworkActive,
-                  ]),
-                  builder: (_, child) => Opacity(
-                    opacity:
-                        playerRouteProgress.value > 0 &&
-                            playerFlightArtworkActive.value
-                        ? 0
-                        : 1,
-                    child: child,
-                  ),
-                  child: Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: SongArtwork(
-                          song,
-                          width: 48,
-                          height: 48,
-                          deferDuringEntrance: false,
-                        ),
+    return TvFocusable(
+      onTap: widget.onOpenPlayer,
+      borderRadius: BorderRadius.circular(14),
+      semanticLabel: '${song.name}，打开全屏播放器',
+      builder: (context, focused, hovered) {
+        final active = _hoverCover || focused || hovered;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          child: Row(
+            children: [
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                onEnter: (_) => setState(() => _hoverCover = true),
+                onExit: (_) => setState(() => _hoverCover = false),
+                child: AnimatedScale(
+                  scale: active ? 1.04 : 1.0,
+                  duration: const Duration(milliseconds: 140),
+                  child: SizedBox.square(
+                    key: miniPlayerCoverKey,
+                    dimension: 48,
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge([
+                        playerRouteProgress,
+                        playerFlightArtworkActive,
+                      ]),
+                      builder: (_, child) => Opacity(
+                        opacity:
+                            playerRouteProgress.value > 0 &&
+                                playerFlightArtworkActive.value
+                            ? 0
+                            : 1,
+                        child: child,
                       ),
-                      if (_hoverCover)
-                        Positioned.fill(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: const Color(0x66000000),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: const Center(
-                              child: KoyzeIcon(
-                                CupertinoIcons.chevron_up,
-                                size: 16,
-                                color: CupertinoColors.white,
-                              ),
+                      child: Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: SongArtwork(
+                              song,
+                              width: 48,
+                              height: 48,
+                              deferDuringEntrance: false,
                             ),
                           ),
-                        ),
-                    ],
+                          if (active)
+                            Positioned.fill(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: const Color(0x66000000),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: const Center(
+                                  child: KoyzeIcon(
+                                    CupertinoIcons.chevron_up,
+                                    size: 16,
+                                    color: CupertinoColors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 11),
-        Expanded(
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onOpenPlayer,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    song.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.cardTitle(AppColors.onScaffold(context))
-                        .copyWith(fontSize: 14, height: 1.2),
-                  ),
-                  const SizedBox(height: 2.5),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.secondaryText(context),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      song.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.cardTitle(AppColors.onScaffold(context))
+                          .copyWith(fontSize: 14, height: 1.2),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2.5),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.secondaryText(context),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -700,22 +748,20 @@ class _BarIconButton extends StatefulWidget {
 }
 
 class _BarIconButtonState extends State<_BarIconButton> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
-    final button = MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Container(
+    final button = TvFocusable(
+      onTap: widget.onTap,
+      isCircle: true,
+      semanticLabel: widget.tooltip,
+      builder: (context, focused, hovered) {
+        return Container(
           width: 28,
           height: 28,
           decoration: BoxDecoration(
-            color: _hover ? AppColors.fill(context) : const Color(0x00000000),
+            color: (focused || hovered)
+                ? AppColors.fill(context)
+                : const Color(0x00000000),
             shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
@@ -725,8 +771,8 @@ class _BarIconButtonState extends State<_BarIconButton> {
             fontWeight: widget.fontWeight,
             color: widget.color,
           ),
-        ),
-      ),
+        );
+      },
     );
     if (widget.tooltip == null) return button;
     return CupertinoTooltip(message: widget.tooltip!, child: button);
@@ -751,33 +797,32 @@ class _DrawerTogglePill extends StatefulWidget {
 }
 
 class _DrawerTogglePillState extends State<_DrawerTogglePill> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
     final fg = widget.active ? accent : AppColors.secondaryText(context);
-    final button = MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
+    final button = TvFocusable(
+      onTap: widget.onTap,
+      isCircle: true,
+      selected: widget.active,
+      semanticLabel: widget.tooltip,
+      builder: (context, focused, hovered) {
+        return AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           width: 28,
           height: 28,
           decoration: BoxDecoration(
             color: widget.active
                 ? accent.withValues(alpha: 0.16)
-                : (_hover ? AppColors.fill(context) : const Color(0x00000000)),
+                : ((focused || hovered)
+                      ? AppColors.fill(context)
+                      : const Color(0x00000000)),
             borderRadius: BorderRadius.circular(14),
           ),
           alignment: Alignment.center,
           child: KoyzeIcon(widget.icon, size: 15.5, color: fg),
-        ),
-      ),
+        );
+      },
     );
     if (widget.tooltip == null) return button;
     return CupertinoTooltip(message: widget.tooltip!, child: button);

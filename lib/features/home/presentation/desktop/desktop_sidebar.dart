@@ -10,6 +10,8 @@ import '../../../../core/widgets/app_notification.dart';
 import '../../../../core/widgets/cupertino_kit.dart';
 import '../../../../core/widgets/koyze_brand_icon.dart';
 import '../../../../core/widgets/koyze_icon.dart';
+import '../../../../core/widgets/root_shell_layout.dart';
+import '../../../../core/widgets/tv_focusable.dart';
 import '../../../../router/app_router.dart';
 import '../../../../router/app_routes.dart';
 import '../../../download/presentation/download_provider.dart';
@@ -183,6 +185,7 @@ class DesktopSidebar extends ConsumerWidget {
                   activeIcon: CupertinoIcons.house_fill,
                   label: '首页',
                   collapsed: isCollapsed,
+                  autofocus: DesktopShellScope.isTvOf(context),
                   active: onRootOverlay && selectedBranch == 0,
                   onTap: () => onSelectBranch(0),
                 ),
@@ -510,25 +513,21 @@ class _SidebarIconToggleButton extends StatefulWidget {
 }
 
 class _SidebarIconToggleButtonState extends State<_SidebarIconToggleButton> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
     return CupertinoTooltip(
       message: widget.tooltip,
-      child: MouseRegion(
-        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: Container(
+      child: TvFocusable(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(7),
+        builder: (context, focused, hovered) {
+          final highlighted = (focused || hovered) && enabled;
+          return Container(
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: _hover && enabled
+              color: highlighted
                   ? AppColors.fill(context)
                   : const Color(0x00000000),
               borderRadius: BorderRadius.circular(7),
@@ -537,12 +536,12 @@ class _SidebarIconToggleButtonState extends State<_SidebarIconToggleButton> {
             child: KoyzeIcon(
               widget.icon,
               size: 15.5,
-              color: _hover && enabled
+              color: highlighted
                   ? AppColors.onScaffold(context)
                   : AppColors.secondaryText(context),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -587,36 +586,34 @@ class _SidebarAddButton extends StatefulWidget {
 }
 
 class _SidebarAddButtonState extends State<_SidebarAddButton> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
     return CupertinoTooltip(
       message: '新建歌单',
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: Container(
+      child: TvFocusable(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(6),
+        builder: (context, focused, hovered) {
+          final highlighted = focused || hovered;
+          return Container(
             width: 22,
             height: 22,
             decoration: BoxDecoration(
-              color: _hover ? AppColors.fill(context) : const Color(0x00000000),
+              color: highlighted
+                  ? AppColors.fill(context)
+                  : const Color(0x00000000),
               borderRadius: BorderRadius.circular(6),
             ),
             alignment: Alignment.center,
             child: KoyzeIcon(
               CupertinoIcons.add,
               size: 14,
-              color: _hover
+              color: highlighted
                   ? AppColors.onScaffold(context)
                   : AppColors.mutedText(context),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -638,25 +635,23 @@ class _SidebarHeaderAction extends StatefulWidget {
 }
 
 class _SidebarHeaderActionState extends State<_SidebarHeaderAction> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
-    final fg = _hover
-        ? AppColors.onScaffold(context)
-        : AppColors.mutedText(context);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Container(
+    return TvFocusable(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(6),
+      builder: (context, focused, hovered) {
+        final highlighted = focused || hovered;
+        final fg = highlighted
+            ? AppColors.onScaffold(context)
+            : AppColors.mutedText(context);
+        return Container(
           height: 22,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
-            color: _hover ? AppColors.fill(context) : const Color(0x00000000),
+            color: highlighted
+                ? AppColors.fill(context)
+                : const Color(0x00000000),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Row(
@@ -674,8 +669,8 @@ class _SidebarHeaderActionState extends State<_SidebarHeaderAction> {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -691,6 +686,7 @@ class _SidebarNavItem extends StatefulWidget {
     this.statusDotColor,
     this.compact = false,
     this.collapsed = false,
+    this.autofocus = false,
   });
 
   final IconData icon;
@@ -702,21 +698,17 @@ class _SidebarNavItem extends StatefulWidget {
   final Color? statusDotColor;
   final bool compact;
   final bool collapsed;
+  final bool autofocus;
 
   @override
   State<_SidebarNavItem> createState() => _SidebarNavItemState();
 }
 
 class _SidebarNavItemState extends State<_SidebarNavItem> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
     final isDark = AppColors.isDark(context);
-    final bg = widget.active
-        ? accent.withValues(alpha: isDark ? 0.22 : 0.14)
-        : (_hover ? AppColors.fill(context) : const Color(0x00000000));
     final fg = widget.active
         ? (isDark ? AppColors.white : accent)
         : AppColors.onScaffold(context);
@@ -729,14 +721,19 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
         padding: const EdgeInsets.only(bottom: 3),
         child: CupertinoTooltip(
           message: widget.label,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _hover = true),
-            onExit: (_) => setState(() => _hover = false),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onTap,
-              child: AnimatedContainer(
+          child: TvFocusable(
+            autofocus: widget.autofocus,
+            onTap: widget.onTap,
+            selected: widget.active,
+            semanticLabel: widget.label,
+            borderRadius: BorderRadius.circular(9),
+            builder: (context, focused, hovered) {
+              final bg = widget.active
+                  ? accent.withValues(alpha: isDark ? 0.22 : 0.14)
+                  : ((focused || hovered)
+                        ? AppColors.fill(context)
+                        : const Color(0x00000000));
+              return AnimatedContainer(
                 duration: const Duration(milliseconds: 120),
                 height: 36,
                 decoration: BoxDecoration(
@@ -769,8 +766,8 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                       ),
                   ],
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       );
@@ -778,14 +775,19 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 1.5),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedContainer(
+      child: TvFocusable(
+        autofocus: widget.autofocus,
+        onTap: widget.onTap,
+        selected: widget.active,
+        semanticLabel: widget.label,
+        borderRadius: BorderRadius.circular(8),
+        builder: (context, focused, hovered) {
+          final bg = widget.active
+              ? accent.withValues(alpha: isDark ? 0.22 : 0.14)
+              : ((focused || hovered)
+                    ? AppColors.fill(context)
+                    : const Color(0x00000000));
+          return AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             height: widget.compact ? 29 : 31,
             padding: const EdgeInsets.symmetric(horizontal: 9),
@@ -842,8 +844,8 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                 ],
               ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

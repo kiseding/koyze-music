@@ -16,6 +16,7 @@ import '../../../core/widgets/koyze_song_tile.dart'
     show formatSongDuration, watchIsCurrentSong;
 import '../../../core/widgets/platform_icon.dart';
 import '../../../core/widgets/song_artwork.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../router/app_routes.dart';
 import '../../home/presentation/desktop/desktop_shell_state.dart';
@@ -421,33 +422,30 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
           ),
         ),
         const SizedBox(width: 10),
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              final text = widget.controller.text.trim();
-              if (text.isEmpty) {
-                widget.focusNode.requestFocus();
-              } else {
-                _runKeyword(text);
-              }
-            },
-            child: Container(
-              height: 38,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              decoration: BoxDecoration(
-                color: accent,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                S.of(context).searchAction,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: CupertinoColors.white,
-                ),
+        TvFocusable(
+          borderRadius: BorderRadius.circular(11),
+          onTap: () {
+            final text = widget.controller.text.trim();
+            if (text.isEmpty) {
+              widget.focusNode.requestFocus();
+            } else {
+              _runKeyword(text);
+            }
+          },
+          child: Container(
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            decoration: BoxDecoration(
+              color: accent,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              S.of(context).searchAction,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: CupertinoColors.white,
               ),
             ),
           ),
@@ -526,42 +524,39 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
         ),
         if (playableSongs.isNotEmpty) ...[
           const SizedBox(width: 12),
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => unawaited(
-                ref.read(playerServiceProvider).playPlaylist(
-                  playableSongs,
-                  index: 0,
-                ),
+          TvFocusable(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => unawaited(
+              ref.read(playerServiceProvider).playPlaylist(
+                playableSongs,
+                index: 0,
               ),
-              child: Container(
-                height: 28,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    KoyzeIcon(
-                      CupertinoIcons.play_fill,
-                      size: 11.5,
+            ),
+            child: Container(
+              height: 28,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  KoyzeIcon(
+                    CupertinoIcons.play_fill,
+                    size: 11.5,
+                    color: accent,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    '播放全部',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                       color: accent,
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      '播放全部',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: accent,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -622,23 +617,20 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
                 ),
               ),
               const Spacer(),
-              MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () =>
-                      unawaited(ref.read(searchHistoryProvider.notifier).clear()),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 4,
-                    ),
-                    child: Text(
-                      '清空历史',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.mutedText(context),
-                      ),
+              TvFocusable(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () =>
+                    unawaited(ref.read(searchHistoryProvider.notifier).clear()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    '清空历史',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.mutedText(context),
                     ),
                   ),
                 ),
@@ -1102,37 +1094,32 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
         if (hasMore) ...[
           const SizedBox(height: 16),
           Center(
-            child: MouseRegion(
-              cursor: isLoading
-                  ? SystemMouseCursors.basic
-                  : SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: isLoading ? null : widget.onLoadMore,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.card(context),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: AppColors.hairline(context),
-                      width: 0.7,
-                    ),
-                  ),
-                  child: isLoading
-                      ? const CupertinoActivityIndicator(radius: 8)
-                      : Text(
-                          '加载更多歌曲',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.secondaryText(context),
-                          ),
-                        ),
+            child: TvFocusable(
+              borderRadius: BorderRadius.circular(18),
+              onTap: isLoading ? null : widget.onLoadMore,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
                 ),
+                decoration: BoxDecoration(
+                  color: AppColors.card(context),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: AppColors.hairline(context),
+                    width: 0.7,
+                  ),
+                ),
+                child: isLoading
+                    ? const CupertinoActivityIndicator(radius: 8)
+                    : Text(
+                        '加载更多歌曲',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.secondaryText(context),
+                        ),
+                      ),
               ),
             ),
           ),
@@ -1262,34 +1249,31 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
         if (showLoadMore && playlistState.hasMore) ...[
           const SizedBox(height: 10),
           Center(
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: playlistState.isLoading ? null : widget.onLoadPlaylistMore,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.card(context),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: AppColors.hairline(context),
-                      width: 0.7,
-                    ),
-                  ),
-                  child: playlistState.isLoading
-                      ? const CupertinoActivityIndicator(radius: 8)
-                      : Text(
-                          '加载更多歌单',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.secondaryText(context),
-                          ),
-                        ),
+            child: TvFocusable(
+              borderRadius: BorderRadius.circular(18),
+              onTap: playlistState.isLoading ? null : widget.onLoadPlaylistMore,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
                 ),
+                decoration: BoxDecoration(
+                  color: AppColors.card(context),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: AppColors.hairline(context),
+                    width: 0.7,
+                  ),
+                ),
+                child: playlistState.isLoading
+                    ? const CupertinoActivityIndicator(radius: 8)
+                    : Text(
+                        '加载更多歌单',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.secondaryText(context),
+                        ),
+                      ),
               ),
             ),
           ),
@@ -1336,27 +1320,24 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
             ],
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 16),
-              MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onAction,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Text(
-                      actionLabel,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: CupertinoColors.white,
-                      ),
+              TvFocusable(
+                borderRadius: BorderRadius.circular(18),
+                onTap: onAction,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Text(
+                    actionLabel,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: CupertinoColors.white,
                     ),
                   ),
                 ),
@@ -1369,7 +1350,7 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
   }
 }
 
-class _SourceFilterChip extends StatefulWidget {
+class _SourceFilterChip extends StatelessWidget {
   const _SourceFilterChip({
     required this.source,
     required this.selected,
@@ -1383,34 +1364,25 @@ class _SourceFilterChip extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_SourceFilterChip> createState() => _SourceFilterChipState();
-}
-
-class _SourceFilterChipState extends State<_SourceFilterChip> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
-    final selected = widget.selected;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
+    return TvFocusable(
+      onTap: onTap,
+      selected: selected,
+      borderRadius: BorderRadius.circular(15),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        return AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           height: 30,
           padding: const EdgeInsets.symmetric(horizontal: 11),
           decoration: BoxDecoration(
             color: selected
-                ? widget.accent
-                : (_hover ? AppColors.fill(context) : AppColors.card(context)),
+                ? accent
+                : (active ? AppColors.fill(context) : AppColors.card(context)),
             borderRadius: BorderRadius.circular(15),
             border: Border.all(
               color: selected
-                  ? widget.accent
+                  ? accent
                   : AppColors.hairline(context).withValues(alpha: 0.8),
               width: 0.7,
             ),
@@ -1418,12 +1390,12 @@ class _SourceFilterChipState extends State<_SourceFilterChip> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (widget.source.iconUrl.isNotEmpty) ...[
-                PlatformIcon(url: widget.source.iconUrl, size: 14),
+              if (source.iconUrl.isNotEmpty) ...[
+                PlatformIcon(url: source.iconUrl, size: 14),
                 const SizedBox(width: 5),
               ],
               Text(
-                widget.source.name,
+                source.name,
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
@@ -1434,13 +1406,13 @@ class _SourceFilterChipState extends State<_SourceFilterChip> {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-class _ResultTabButton extends StatefulWidget {
+class _ResultTabButton extends StatelessWidget {
   const _ResultTabButton({
     required this.label,
     required this.selected,
@@ -1456,34 +1428,26 @@ class _ResultTabButton extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_ResultTabButton> createState() => _ResultTabButtonState();
-}
-
-class _ResultTabButtonState extends State<_ResultTabButton> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
-    final fg = widget.selected
-        ? widget.accent
-        : (_hover
-              ? AppColors.onScaffold(context)
-              : AppColors.secondaryText(context));
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
+    return TvFocusable(
+      onTap: onTap,
+      selected: selected,
+      borderRadius: BorderRadius.circular(8),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        final fg = selected
+            ? accent
+            : (active
+                  ? AppColors.onScaffold(context)
+                  : AppColors.secondaryText(context));
+        return AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           height: 30,
           padding: const EdgeInsets.symmetric(horizontal: 11),
           decoration: BoxDecoration(
-            color: widget.selected
-                ? widget.accent.withValues(alpha: 0.14)
-                : (_hover ? AppColors.fill(context) : const Color(0x00000000)),
+            color: selected
+                ? accent.withValues(alpha: 0.14)
+                : (active ? AppColors.fill(context) : const Color(0x00000000)),
             borderRadius: BorderRadius.circular(8),
           ),
           alignment: Alignment.center,
@@ -1491,19 +1455,17 @@ class _ResultTabButtonState extends State<_ResultTabButton> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                widget.label,
+                label,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: widget.selected
-                      ? FontWeight.w700
-                      : FontWeight.w500,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: fg,
                 ),
               ),
-              if (widget.count != null) ...[
+              if (count != null) ...[
                 const SizedBox(width: 4),
                 Text(
-                  '${widget.count}',
+                  '$count',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontFeatures: AppText.tabular,
@@ -1513,8 +1475,8 @@ class _ResultTabButtonState extends State<_ResultTabButton> {
               ],
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -1558,11 +1520,11 @@ class _SectionBar extends StatelessWidget {
         ],
         const Spacer(),
         if (actionLabel != null && onAction != null)
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onAction,
+          TvFocusable(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onAction,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               child: Text(
                 actionLabel!,
                 style: TextStyle(
@@ -1578,7 +1540,7 @@ class _SectionBar extends StatelessWidget {
   }
 }
 
-class _HistoryChip extends StatefulWidget {
+class _HistoryChip extends StatelessWidget {
   const _HistoryChip({
     required this.label,
     required this.onTap,
@@ -1590,27 +1552,19 @@ class _HistoryChip extends StatefulWidget {
   final VoidCallback onDelete;
 
   @override
-  State<_HistoryChip> createState() => _HistoryChipState();
-}
-
-class _HistoryChipState extends State<_HistoryChip> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Container(
+    return TvFocusable(
+      onTap: onTap,
+      onContextMenu: (_) => onDelete(),
+      borderRadius: BorderRadius.circular(15),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        return Container(
           height: 30,
           constraints: const BoxConstraints(maxWidth: 220),
           padding: const EdgeInsets.only(left: 12, right: 8),
           decoration: BoxDecoration(
-            color: _hover ? AppColors.fill(context) : AppColors.card(context),
+            color: active ? AppColors.fill(context) : AppColors.card(context),
             borderRadius: BorderRadius.circular(15),
             border: Border.all(
               color: AppColors.hairline(context).withValues(alpha: 0.75),
@@ -1622,7 +1576,7 @@ class _HistoryChipState extends State<_HistoryChip> {
             children: [
               Flexible(
                 child: Text(
-                  widget.label,
+                  label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1634,13 +1588,13 @@ class _HistoryChipState extends State<_HistoryChip> {
               const SizedBox(width: 4),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: widget.onDelete,
+                onTap: onDelete,
                 child: Padding(
                   padding: const EdgeInsets.all(2),
                   child: KoyzeIcon(
                     CupertinoIcons.xmark,
                     size: 11,
-                    color: _hover
+                    color: active
                         ? AppColors.secondaryText(context)
                         : AppColors.mutedText(context).withValues(alpha: 0.6),
                   ),
@@ -1648,46 +1602,37 @@ class _HistoryChipState extends State<_HistoryChip> {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-class _QuickSearchChip extends StatefulWidget {
+class _QuickSearchChip extends StatelessWidget {
   const _QuickSearchChip({required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;
 
   @override
-  State<_QuickSearchChip> createState() => _QuickSearchChipState();
-}
-
-class _QuickSearchChipState extends State<_QuickSearchChip> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Container(
+    return TvFocusable(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(15),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        return Container(
           height: 30,
           constraints: const BoxConstraints(maxWidth: 220),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: _hover
+            color: active
                 ? accent.withValues(alpha: 0.14)
                 : AppColors.card(context),
             borderRadius: BorderRadius.circular(15),
             border: Border.all(
-              color: _hover
+              color: active
                   ? accent.withValues(alpha: 0.4)
                   : AppColors.hairline(context).withValues(alpha: 0.7),
               width: 0.6,
@@ -1698,19 +1643,19 @@ class _QuickSearchChipState extends State<_QuickSearchChip> {
             children: [
               Flexible(
                 child: Text(
-                  widget.label,
+                  label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12.5,
-                    color: _hover ? accent : AppColors.secondaryText(context),
+                    color: active ? accent : AppColors.secondaryText(context),
                   ),
                 ),
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -1736,7 +1681,6 @@ class _QuickArtistChip extends ConsumerStatefulWidget {
 }
 
 class _QuickArtistChipState extends ConsumerState<_QuickArtistChip> {
-  bool _hover = false;
 
   static const _palettes = [
     (Color(0xFFB87349), Color(0xFF2B1C15)),
@@ -1786,25 +1730,23 @@ class _QuickArtistChipState extends ConsumerState<_QuickArtistChip> {
       ),
     );
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
+    return TvFocusable(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(19),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        return AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           height: 38,
           constraints: const BoxConstraints(maxWidth: 220),
           padding: const EdgeInsets.fromLTRB(5, 5, 13, 5),
           decoration: BoxDecoration(
-            color: _hover
+            color: active
                 ? accent.withValues(alpha: 0.14)
                 : AppColors.card(context),
             borderRadius: BorderRadius.circular(19),
             border: Border.all(
-              color: _hover
+              color: active
                   ? accent.withValues(alpha: 0.45)
                   : AppColors.hairline(context).withValues(alpha: 0.72),
               width: 0.7,
@@ -1818,7 +1760,7 @@ class _QuickArtistChipState extends ConsumerState<_QuickArtistChip> {
                 height: 28,
                 foregroundDecoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: _hover
+                  border: active
                       ? Border.all(color: accent, width: 1.4)
                       : null,
                 ),
@@ -1845,14 +1787,14 @@ class _QuickArtistChipState extends ConsumerState<_QuickArtistChip> {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: _hover ? accent : AppColors.onScaffold(context),
+                    color: active ? accent : AppColors.onScaffold(context),
                   ),
                 ),
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -1877,7 +1819,6 @@ class _DesktopSearchArtistCard extends ConsumerStatefulWidget {
 
 class _DesktopSearchArtistCardState
     extends ConsumerState<_DesktopSearchArtistCard> {
-  bool _hover = false;
 
   static const _palettes = [
     (Color(0xFFB87349), Color(0xFF2B1C15)),
@@ -1929,14 +1870,13 @@ class _DesktopSearchArtistCardState
       ),
     );
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: SizedBox(
+    return TvFocusable(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(14),
+      focusScale: 1.04,
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        return SizedBox(
           width: tileWidth,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1947,9 +1887,7 @@ class _DesktopSearchArtistCardState
                 height: avatarSize,
                 foregroundDecoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: _hover
-                      ? Border.all(color: accent, width: 2)
-                      : null,
+                  border: active ? Border.all(color: accent, width: 2) : null,
                 ),
                 child: ClipOval(
                   child: avatarUrl != null
@@ -1974,7 +1912,7 @@ class _DesktopSearchArtistCardState
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: _hover ? accent : AppColors.onScaffold(context),
+                  color: active ? accent : AppColors.onScaffold(context),
                 ),
               ),
               Text(
@@ -1987,13 +1925,13 @@ class _DesktopSearchArtistCardState
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-class _DesktopSearchAlbumStripCard extends StatefulWidget {
+class _DesktopSearchAlbumStripCard extends StatelessWidget {
   const _DesktopSearchAlbumStripCard({
     required this.group,
     required this.onTap,
@@ -2003,30 +1941,19 @@ class _DesktopSearchAlbumStripCard extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_DesktopSearchAlbumStripCard> createState() =>
-      _DesktopSearchAlbumStripCardState();
-}
-
-class _DesktopSearchAlbumStripCardState
-    extends State<_DesktopSearchAlbumStripCard> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
-    final lead = widget.group.leadSong;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
+    final lead = group.leadSong;
+    return TvFocusable(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        return AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           width: 220,
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: _hover ? AppColors.fill(context) : AppColors.card(context),
+            color: active ? AppColors.fill(context) : AppColors.card(context),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: AppColors.hairline(context).withValues(alpha: 0.7),
@@ -2063,7 +1990,7 @@ class _DesktopSearchAlbumStripCardState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.group.name,
+                      group.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -2074,7 +2001,7 @@ class _DesktopSearchAlbumStripCardState
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      widget.group.artist,
+                      group.artist,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -2087,13 +2014,13 @@ class _DesktopSearchAlbumStripCardState
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-class _DesktopSearchAlbumGridCard extends StatefulWidget {
+class _DesktopSearchAlbumGridCard extends StatelessWidget {
   const _DesktopSearchAlbumGridCard({
     required this.group,
     required this.onTap,
@@ -2103,25 +2030,15 @@ class _DesktopSearchAlbumGridCard extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_DesktopSearchAlbumGridCard> createState() =>
-      _DesktopSearchAlbumGridCardState();
-}
-
-class _DesktopSearchAlbumGridCardState
-    extends State<_DesktopSearchAlbumGridCard> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
-    final lead = widget.group.leadSong;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Column(
+    final lead = group.leadSong;
+    return TvFocusable(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      focusScale: 1.03,
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AspectRatio(
@@ -2130,7 +2047,7 @@ class _DesktopSearchAlbumGridCardState
                 duration: const Duration(milliseconds: 140),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  boxShadow: _hover
+                  boxShadow: active
                       ? const [
                           BoxShadow(
                             color: Color(0x30000000),
@@ -2142,7 +2059,11 @@ class _DesktopSearchAlbumGridCardState
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: lead != null
-                    ? SongArtwork(lead, fit: BoxFit.cover, deferDuringEntrance: false)
+                    ? SongArtwork(
+                        lead,
+                        fit: BoxFit.cover,
+                        deferDuringEntrance: false,
+                      )
                     : Container(
                         color: AppColors.card(context),
                         alignment: Alignment.center,
@@ -2156,20 +2077,20 @@ class _DesktopSearchAlbumGridCardState
             ),
             const SizedBox(height: 8),
             Text(
-              widget.group.name,
+              group.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: _hover
+                color: active
                     ? AppColors.accentOf(context)
                     : AppColors.onScaffold(context),
               ),
             ),
             const SizedBox(height: 2),
             Text(
-              widget.group.artist,
+              group.artist,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -2178,13 +2099,13 @@ class _DesktopSearchAlbumGridCardState
               ),
             ),
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-class _DesktopSearchPlaylistCard extends StatefulWidget {
+class _DesktopSearchPlaylistCard extends StatelessWidget {
   const _DesktopSearchPlaylistCard({
     required this.item,
     required this.onTap,
@@ -2194,28 +2115,17 @@ class _DesktopSearchPlaylistCard extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_DesktopSearchPlaylistCard> createState() =>
-      _DesktopSearchPlaylistCardState();
-}
-
-class _DesktopSearchPlaylistCardState
-    extends State<_DesktopSearchPlaylistCard> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
+    return TvFocusable(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        return AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: _hover ? AppColors.fill(context) : AppColors.card(context),
+            color: active ? AppColors.fill(context) : AppColors.card(context),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: AppColors.hairline(context).withValues(alpha: 0.7),
@@ -2227,7 +2137,7 @@ class _DesktopSearchPlaylistCardState
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: SongArtwork(
-                  widget.item,
+                  item,
                   width: 52,
                   height: 52,
                   deferDuringEntrance: false,
@@ -2239,7 +2149,7 @@ class _DesktopSearchPlaylistCardState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.item.name,
+                      item.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -2248,10 +2158,10 @@ class _DesktopSearchPlaylistCardState
                         color: AppColors.onScaffold(context),
                       ),
                     ),
-                    if (widget.item.singer.trim().isNotEmpty) ...[
+                    if (item.singer.trim().isNotEmpty) ...[
                       const SizedBox(height: 3),
                       Text(
-                        widget.item.singer,
+                        item.singer,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -2265,8 +2175,8 @@ class _DesktopSearchPlaylistCardState
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -2302,36 +2212,32 @@ class _DesktopSearchSongRow extends ConsumerStatefulWidget {
 }
 
 class _DesktopSearchSongRowState extends ConsumerState<_DesktopSearchSongRow> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
     final isPlaying = watchIsCurrentSong(ref, widget.song);
     final accent = AppColors.accentOf(context);
     final duration = formatSongDuration(widget.song.effectiveDuration);
-    final showActions = _hover || isPlaying;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onPlay,
-        onSecondaryTapUp: (d) => showDesktopSongContextMenu(
-          context: context,
-          ref: ref,
-          globalPosition: d.globalPosition,
-          song: widget.song,
-          onPlay: widget.onPlay,
-        ),
-        child: Container(
+    return TvFocusable(
+      onTap: widget.onPlay,
+      onContextMenu: (pos) => showDesktopSongContextMenu(
+        context: context,
+        ref: ref,
+        globalPosition: pos,
+        song: widget.song,
+        onPlay: widget.onPlay,
+      ),
+      borderRadius: BorderRadius.circular(9),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        final showActions = active || isPlaying;
+        return Container(
           height: 50,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: isPlaying
                 ? accent.withValues(alpha: 0.13)
-                : (_hover ? AppColors.fill(context) : const Color(0x00000000)),
+                : (active ? AppColors.fill(context) : const Color(0x00000000)),
             borderRadius: BorderRadius.circular(9),
           ),
           child: Row(
@@ -2346,7 +2252,7 @@ class _DesktopSearchSongRowState extends ConsumerState<_DesktopSearchSongRow> {
                           size: 14,
                           color: accent,
                         )
-                      : (_hover
+                      : (active
                             ? KoyzeIcon(
                                 CupertinoIcons.play_fill,
                                 size: 13,
@@ -2528,8 +2434,8 @@ class _DesktopSearchSongRowState extends ConsumerState<_DesktopSearchSongRow> {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

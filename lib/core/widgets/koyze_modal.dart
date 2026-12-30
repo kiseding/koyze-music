@@ -24,6 +24,7 @@ Future<T?> showKoyzeDialog<T>({
 }) {
   final isDark = AppColors.isDark(context);
   final isDesktop = DesktopShellScope.isDesktopOf(context);
+  final isTv = DesktopShellScope.isTvOf(context);
   final reduce =
       (MediaQuery.maybeOf(context)?.disableAnimations ?? false) ||
       LowMemory.active;
@@ -52,8 +53,11 @@ Future<T?> showKoyzeDialog<T>({
           final media = MediaQuery.of(dialogContext);
           built = DesktopShellScope(
             isDesktopShell: true,
+            isTv: isTv,
             child: MediaQuery(
-              data: media.copyWith(textScaler: const TextScaler.linear(0.88)),
+              data: isTv
+                  ? media
+                  : media.copyWith(textScaler: const TextScaler.linear(0.88)),
               child: built,
             ),
           );

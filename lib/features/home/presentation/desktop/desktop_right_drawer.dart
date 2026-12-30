@@ -10,6 +10,7 @@ import '../../../../core/widgets/desktop_song_context_menu.dart';
 import '../../../../core/widgets/koyze_icon.dart';
 import '../../../../core/widgets/koyze_song_tile.dart' show formatSongDuration;
 import '../../../../core/widgets/song_artwork.dart';
+import '../../../../core/widgets/tv_focusable.dart';
 import '../../../../router/app_router.dart' show rootNavigatorKey;
 import '../../../lyric/presentation/lyric_view.dart';
 import '../../../player/domain/music_item.dart';
@@ -317,27 +318,23 @@ class _QueueDrawerTile extends StatefulWidget {
 }
 
 class _QueueDrawerTileState extends State<_QueueDrawerTile> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
     final duration = formatSongDuration(widget.song.effectiveDuration);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onSecondaryTapUp: (d) => widget.onContextMenu(d.globalPosition),
-        child: Container(
+    return TvFocusable(
+      onTap: widget.onTap,
+      onContextMenu: widget.onContextMenu,
+      borderRadius: BorderRadius.circular(9),
+      builder: (context, focused, hovered) {
+        final active = focused || hovered;
+        return Container(
           margin: const EdgeInsets.symmetric(vertical: 1),
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: widget.playing
                 ? accent.withValues(alpha: 0.14)
-                : (_hover ? AppColors.fill(context) : const Color(0x00000000)),
+                : (active ? AppColors.fill(context) : const Color(0x00000000)),
             borderRadius: BorderRadius.circular(9),
           ),
           child: Row(
@@ -385,7 +382,7 @@ class _QueueDrawerTileState extends State<_QueueDrawerTile> {
                 ),
               ),
               const SizedBox(width: 6),
-              if (_hover && widget.onRemove != null)
+              if (hovered && widget.onRemove != null)
                 GestureDetector(
                   onTap: widget.onRemove,
                   child: Padding(
@@ -408,8 +405,8 @@ class _QueueDrawerTileState extends State<_QueueDrawerTile> {
                 ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -427,27 +424,25 @@ class _SegmentPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.card(context) : const Color(0x00000000),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected
-                  ? AppColors.onScaffold(context)
-                  : AppColors.mutedText(context),
-            ),
+    return TvFocusable(
+      onTap: onTap,
+      selected: selected,
+      borderRadius: BorderRadius.circular(6),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.card(context) : const Color(0x00000000),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected
+                ? AppColors.onScaffold(context)
+                : AppColors.mutedText(context),
           ),
         ),
       ),
@@ -465,39 +460,32 @@ class _CloseIconButton extends StatefulWidget {
 }
 
 class _CloseIconButtonState extends State<_CloseIconButton> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: '关闭右侧栏',
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: _hover ? AppColors.fill(context) : const Color(0x00000000),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            alignment: Alignment.center,
-            child: KoyzeIcon(
-              CupertinoIcons.xmark,
-              size: 13.5,
-              color: _hover
-                  ? AppColors.onScaffold(context)
-                  : AppColors.mutedText(context),
-            ),
+    return TvFocusable(
+      onTap: widget.onTap,
+      semanticLabel: '关闭右侧栏',
+      borderRadius: BorderRadius.circular(8),
+      builder: (context, focused, hovered) {
+        final active = focused || hovered;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: active ? AppColors.fill(context) : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(8),
           ),
-        ),
-      ),
+          alignment: Alignment.center,
+          child: KoyzeIcon(
+            CupertinoIcons.xmark,
+            size: 13.5,
+            color: active
+                ? AppColors.onScaffold(context)
+                : AppColors.mutedText(context),
+          ),
+        );
+      },
     );
   }
 }

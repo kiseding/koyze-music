@@ -15,6 +15,7 @@ import '../../../core/widgets/koyze_song_tile.dart'
     show formatSongDuration, watchIsCurrentSong;
 import '../../../core/widgets/platform_icon.dart';
 import '../../../core/widgets/song_artwork.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../l10n/app_strings.dart';
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
@@ -356,7 +357,7 @@ class DesktopLeaderboardView extends ConsumerWidget {
   }
 }
 
-class _DesktopPlatformPill extends StatefulWidget {
+class _DesktopPlatformPill extends StatelessWidget {
   const _DesktopPlatformPill({
     required this.platform,
     required this.label,
@@ -374,32 +375,25 @@ class _DesktopPlatformPill extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_DesktopPlatformPill> createState() => _DesktopPlatformPillState();
-}
-
-class _DesktopPlatformPillState extends State<_DesktopPlatformPill> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
-    final brand = platformBrandColor(context, widget.platform);
-    final hue = platformBrandHue(widget.platform);
+    final brand = platformBrandColor(context, platform);
+    final hue = platformBrandHue(platform);
     final isDark = AppColors.isDark(context);
-    final bg = widget.selected
-        ? hue.withValues(alpha: isDark ? 0.22 : 0.14)
-        : (_hover ? AppColors.fill(context) : AppColors.card(context));
-    final border = widget.selected
-        ? hue.withValues(alpha: isDark ? 0.55 : 0.45)
-        : AppColors.hairline(context).withValues(alpha: 0.8);
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
+    return TvFocusable(
+      onTap: onTap,
+      selected: selected,
+      borderRadius: BorderRadius.circular(18),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        final bg = selected
+            ? hue.withValues(alpha: isDark ? 0.22 : 0.14)
+            : (active ? AppColors.fill(context) : AppColors.card(context));
+        final border = selected
+            ? hue.withValues(alpha: isDark ? 0.55 : 0.45)
+            : AppColors.hairline(context).withValues(alpha: 0.8);
+
+        return AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           height: 36,
           padding: const EdgeInsets.symmetric(horizontal: 13),
@@ -412,7 +406,7 @@ class _DesktopPlatformPillState extends State<_DesktopPlatformPill> {
             mainAxisSize: MainAxisSize.min,
             children: [
               PlatformIcon(
-                url: widget.iconUrl ?? '',
+                url: iconUrl ?? '',
                 size: 17,
                 fallback: Container(
                   width: 17,
@@ -434,26 +428,22 @@ class _DesktopPlatformPillState extends State<_DesktopPlatformPill> {
               ),
               const SizedBox(width: 7),
               Text(
-                widget.label,
+                label,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: widget.selected
-                      ? FontWeight.w700
-                      : FontWeight.w500,
-                  color: widget.selected
-                      ? brand
-                      : AppColors.onScaffold(context),
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? brand : AppColors.onScaffold(context),
                 ),
               ),
-              if (widget.count > 0) ...[
+              if (count > 0) ...[
                 const SizedBox(width: 6),
                 Text(
-                  '${widget.count}',
+                  '$count',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     fontFeatures: AppText.tabular,
-                    color: widget.selected
+                    color: selected
                         ? brand.withValues(alpha: 0.82)
                         : AppColors.mutedText(context),
                   ),
@@ -461,44 +451,35 @@ class _DesktopPlatformPillState extends State<_DesktopPlatformPill> {
               ],
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-class _SettingsManagePill extends StatefulWidget {
+class _SettingsManagePill extends StatelessWidget {
   const _SettingsManagePill({required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;
 
   @override
-  State<_SettingsManagePill> createState() => _SettingsManagePillState();
-}
-
-class _SettingsManagePillState extends State<_SettingsManagePill> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
+    return TvFocusable(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(17),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        return AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           height: 34,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: _hover ? AppColors.fill(context) : AppColors.card(context),
+            color: active ? AppColors.fill(context) : AppColors.card(context),
             borderRadius: BorderRadius.circular(17),
             border: Border.all(
-              color: _hover
+              color: active
                   ? accent.withValues(alpha: 0.5)
                   : AppColors.hairline(context).withValues(alpha: 0.85),
               width: 0.8,
@@ -510,21 +491,21 @@ class _SettingsManagePillState extends State<_SettingsManagePill> {
               KoyzeIcon(
                 CupertinoIcons.slider_horizontal_3,
                 size: 14,
-                color: _hover ? accent : AppColors.secondaryText(context),
+                color: active ? accent : AppColors.secondaryText(context),
               ),
               const SizedBox(width: 6),
               Text(
-                widget.label,
+                label,
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
-                  color: _hover ? accent : AppColors.onScaffold(context),
+                  color: active ? accent : AppColors.onScaffold(context),
                 ),
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -679,7 +660,6 @@ class _BossHeroChartCard extends ConsumerStatefulWidget {
 
 class _BossHeroChartCardState extends ConsumerState<_BossHeroChartCard> {
   bool _hoverPoster = false;
-  bool _hoverPlay = false;
 
   @override
   Widget build(BuildContext context) {
@@ -702,13 +682,18 @@ class _BossHeroChartCardState extends ConsumerState<_BossHeroChartCard> {
       ),
     );
 
-    final posterPanel = MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hoverPoster = true),
-      onExit: (_) => setState(() => _hoverPoster = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onOpen,
+    final posterPanel = TvFocusable(
+      onTap: widget.onOpen,
+      borderRadius: BorderRadius.circular(18),
+      onFocusChange: (focused) {
+        if (_hoverPoster != focused) {
+          setState(() => _hoverPoster = focused);
+        }
+      },
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hoverPoster = true),
+        onExit: (_) => setState(() => _hoverPoster = false),
         child: SizedBox(
           width: widget.compactPoster ? double.infinity : 224,
           child: Stack(
@@ -941,15 +926,14 @@ class _BossHeroChartCardState extends ConsumerState<_BossHeroChartCard> {
                           ),
                         ),
                         const Spacer(),
-                        MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          onEnter: (_) => setState(() => _hoverPlay = true),
-                          onExit: (_) => setState(() => _hoverPlay = false),
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: widget.onPlay,
-                            child: AnimatedScale(
-                              scale: _hoverPlay ? 1.08 : 1.0,
+                        TvFocusable(
+                          onTap: widget.onPlay,
+                          isCircle: true,
+                          focusScale: 1.08,
+                          builder: (context, focused, hovered) {
+                            final active = hovered || focused;
+                            return AnimatedScale(
+                              scale: active ? 1.08 : 1.0,
                               duration: const Duration(milliseconds: 120),
                               child: Container(
                                 width: 40,
@@ -962,9 +946,9 @@ class _BossHeroChartCardState extends ConsumerState<_BossHeroChartCard> {
                                   boxShadow: [
                                     BoxShadow(
                                       color: CupertinoColors.black.withValues(
-                                        alpha: _hoverPlay ? 0.32 : 0.22,
+                                        alpha: active ? 0.32 : 0.22,
                                       ),
-                                      blurRadius: _hoverPlay ? 14 : 10,
+                                      blurRadius: active ? 14 : 10,
                                       offset: const Offset(0, 4),
                                     ),
                                   ],
@@ -980,8 +964,8 @@ class _BossHeroChartCardState extends ConsumerState<_BossHeroChartCard> {
                                       : CupertinoColors.black,
                                 ),
                               ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -1040,11 +1024,14 @@ class _BossHeroChartCardState extends ConsumerState<_BossHeroChartCard> {
                         ),
                       ),
                       const Spacer(),
-                      MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: widget.onOpen,
+                      TvFocusable(
+                        onTap: widget.onOpen,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -1310,8 +1297,6 @@ class _SubHeroChartCard extends ConsumerStatefulWidget {
 }
 
 class _SubHeroChartCardState extends ConsumerState<_SubHeroChartCard> {
-  bool _hoverHeader = false;
-  bool _hoverPlay = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1348,14 +1333,12 @@ class _SubHeroChartCardState extends ConsumerState<_SubHeroChartCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _hoverHeader = true),
-            onExit: (_) => setState(() => _hoverHeader = false),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onOpen,
-              child: AnimatedContainer(
+          TvFocusable(
+            onTap: widget.onOpen,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            builder: (context, focused, hovered) {
+              final active = hovered || focused;
+              return AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 11),
                 decoration: BoxDecoration(
@@ -1365,8 +1348,8 @@ class _SubHeroChartCardState extends ConsumerState<_SubHeroChartCard> {
                     colors: [
                       accent.withValues(
                         alpha: isDark
-                            ? (_hoverHeader ? 0.28 : 0.20)
-                            : (_hoverHeader ? 0.18 : 0.12),
+                            ? (active ? 0.28 : 0.20)
+                            : (active ? 0.18 : 0.12),
                       ),
                       accent.withValues(alpha: isDark ? 0.03 : 0.01),
                     ],
@@ -1424,15 +1407,14 @@ class _SubHeroChartCardState extends ConsumerState<_SubHeroChartCard> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      onEnter: (_) => setState(() => _hoverPlay = true),
-                      onExit: (_) => setState(() => _hoverPlay = false),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: widget.onPlay,
-                        child: AnimatedScale(
-                          scale: _hoverPlay ? 1.08 : 1.0,
+                    TvFocusable(
+                      onTap: widget.onPlay,
+                      isCircle: true,
+                      focusScale: 1.08,
+                      builder: (context, playFocused, playHovered) {
+                        final playActive = playHovered || playFocused;
+                        return AnimatedScale(
+                          scale: playActive ? 1.08 : 1.0,
                           duration: const Duration(milliseconds: 120),
                           child: Container(
                             width: 32,
@@ -1445,9 +1427,9 @@ class _SubHeroChartCardState extends ConsumerState<_SubHeroChartCard> {
                               boxShadow: [
                                 BoxShadow(
                                   color: accent.withValues(
-                                    alpha: _hoverPlay ? 0.45 : 0.25,
+                                    alpha: playActive ? 0.45 : 0.25,
                                   ),
-                                  blurRadius: _hoverPlay ? 10 : 7,
+                                  blurRadius: playActive ? 10 : 7,
                                   offset: const Offset(0, 3),
                                 ),
                               ],
@@ -1461,13 +1443,13 @@ class _SubHeroChartCardState extends ConsumerState<_SubHeroChartCard> {
                               color: CupertinoColors.white,
                             ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   ],
                 ),
-              ),
-            ),
+              );
+            },
           ),
           SizedBox(
             height: 0.5,
@@ -1662,29 +1644,25 @@ class _BentoRankSongRow extends ConsumerStatefulWidget {
 }
 
 class _BentoRankSongRowState extends ConsumerState<_BentoRankSongRow> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
     final isPlaying = watchIsCurrentSong(ref, widget.song);
     final accent = AppColors.accentOf(context);
     final duration = formatSongDuration(widget.song.effectiveDuration);
-    final showFav = _hover || isPlaying;
     final rankColor = switch (widget.rank) {
       1 => widget.accentColor,
       2 || 3 => AppColors.onScaffold(context).withValues(alpha: 0.86),
       _ => AppColors.mutedText(context),
     };
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onSecondaryTapUp: (d) => widget.onContextMenu(d.globalPosition),
-        child: Container(
+    return TvFocusable(
+      onTap: widget.onTap,
+      onContextMenu: widget.onContextMenu,
+      borderRadius: BorderRadius.circular(9),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        final showFav = active || isPlaying;
+        return Container(
           margin: const EdgeInsets.only(bottom: 1),
           padding: EdgeInsets.symmetric(
             horizontal: 8,
@@ -1693,7 +1671,7 @@ class _BentoRankSongRowState extends ConsumerState<_BentoRankSongRow> {
           decoration: BoxDecoration(
             color: isPlaying
                 ? accent.withValues(alpha: 0.14)
-                : (_hover ? AppColors.fill(context) : const Color(0x00000000)),
+                : (active ? AppColors.fill(context) : const Color(0x00000000)),
             borderRadius: BorderRadius.circular(9),
           ),
           child: Row(
@@ -1707,7 +1685,7 @@ class _BentoRankSongRowState extends ConsumerState<_BentoRankSongRow> {
                           size: 13,
                           color: accent,
                         )
-                      : (_hover
+                      : (active
                             ? KoyzeIcon(
                                 CupertinoIcons.play_fill,
                                 size: 12,
@@ -1855,8 +1833,8 @@ class _BentoRankSongRowState extends ConsumerState<_BentoRankSongRow> {
               ],
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -1880,8 +1858,6 @@ class _PosterChartCard extends ConsumerStatefulWidget {
 }
 
 class _PosterChartCardState extends ConsumerState<_PosterChartCard> {
-  bool _hover = false;
-  bool _hoverPlay = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1938,23 +1914,22 @@ class _PosterChartCardState extends ConsumerState<_PosterChartCard> {
       coverContent = fallbackCover;
     }
 
-    final showPlay = _hover || isNowPlayingChart;
-
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onOpen,
-        child: AnimatedContainer(
+    return TvFocusable(
+      onTap: widget.onOpen,
+      onContextMenu: (_) => widget.onPlay(),
+      borderRadius: BorderRadius.circular(16),
+      focusScale: 1.03,
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        final showPlay = active || isNowPlayingChart;
+        return AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: AppColors.card(context),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: _hover
+              color: active
                   ? gradStart.withValues(alpha: 0.55)
                   : AppColors.hairline(context).withValues(alpha: 0.75),
               width: 0.8,
@@ -1971,7 +1946,7 @@ class _PosterChartCardState extends ConsumerState<_PosterChartCard> {
                     fit: StackFit.expand,
                     children: [
                       AnimatedScale(
-                        scale: _hover ? 1.04 : 1.0,
+                        scale: active ? 1.04 : 1.0,
                         duration: const Duration(milliseconds: 220),
                         curve: Curves.easeOutCubic,
                         child: coverContent,
@@ -1999,49 +1974,45 @@ class _PosterChartCardState extends ConsumerState<_PosterChartCard> {
                           child: AnimatedOpacity(
                             opacity: showPlay ? 1.0 : 0.0,
                             duration: const Duration(milliseconds: 140),
-                            child: AnimatedScale(
-                              scale: showPlay
-                                  ? (_hoverPlay ? 1.08 : 1.0)
-                                  : 0.88,
-                              duration: const Duration(milliseconds: 150),
-                              child: MouseRegion(
-                                cursor: SystemMouseCursors.click,
-                                onEnter: (_) =>
-                                    setState(() => _hoverPlay = true),
-                                onExit: (_) =>
-                                    setState(() => _hoverPlay = false),
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: widget.onPlay,
-                                  child: Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: isNowPlayingChart
-                                          ? accent
-                                          : CupertinoColors.white,
-                                      shape: BoxShape.circle,
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Color(0x44000000),
-                                          blurRadius: 10,
-                                          offset: Offset(0, 3),
-                                        ),
-                                      ],
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: KoyzeIcon(
-                                      isNowPlayingChart
-                                          ? CupertinoIcons.waveform
-                                          : CupertinoIcons.play_fill,
-                                      size: 14,
-                                      color: isNowPlayingChart
-                                          ? CupertinoColors.white
-                                          : CupertinoColors.black,
+                            child: TvFocusable(
+                              onTap: widget.onPlay,
+                              canRequestFocus: false,
+                              isCircle: true,
+                              showFocusRing: false,
+                              builder: (context, _, playHovered) =>
+                                  AnimatedScale(
+                                    scale: showPlay
+                                        ? (playHovered ? 1.08 : 1.0)
+                                        : 0.88,
+                                    duration: const Duration(milliseconds: 150),
+                                    child: Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: BoxDecoration(
+                                        color: isNowPlayingChart
+                                            ? accent
+                                            : CupertinoColors.white,
+                                        shape: BoxShape.circle,
+                                        boxShadow: const [
+                                          BoxShadow(
+                                            color: Color(0x44000000),
+                                            blurRadius: 10,
+                                            offset: Offset(0, 3),
+                                          ),
+                                        ],
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: KoyzeIcon(
+                                        isNowPlayingChart
+                                            ? CupertinoIcons.waveform
+                                            : CupertinoIcons.play_fill,
+                                        size: 14,
+                                        color: isNowPlayingChart
+                                            ? CupertinoColors.white
+                                            : CupertinoColors.black,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ),
                             ),
                           ),
                         ),
@@ -2059,7 +2030,7 @@ class _PosterChartCardState extends ConsumerState<_PosterChartCard> {
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.15,
-                  color: _hover ? accent : AppColors.onScaffold(context),
+                  color: active ? accent : AppColors.onScaffold(context),
                 ),
               ),
               const SizedBox(height: 3),
@@ -2076,8 +2047,8 @@ class _PosterChartCardState extends ConsumerState<_PosterChartCard> {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

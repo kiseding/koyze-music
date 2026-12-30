@@ -39,6 +39,7 @@ Future<T?> showKoyzeSheet<T>({
   final compactMenu = !isScrollControlled;
   final isDark = AppColors.isDark(context);
   final isDesktop = DesktopShellScope.isDesktopOf(context);
+  final isTv = DesktopShellScope.isTvOf(context);
   // 弹层不铺满左右：贴边的面板读起来像一次页面跳转，而不是浮在当前页
   // 之上。手机留 12pt，桌面端改为紧凑居中玻璃弹窗（最大宽 356dp）。
   final side = isDesktop
@@ -127,8 +128,11 @@ Future<T?> showKoyzeSheet<T>({
         final media = MediaQuery.of(context);
         return DesktopShellScope(
           isDesktopShell: true,
+          isTv: isTv,
           child: MediaQuery(
-            data: media.copyWith(textScaler: const TextScaler.linear(0.86)),
+            data: isTv
+                ? media
+                : media.copyWith(textScaler: const TextScaler.linear(0.86)),
             child: wrapped,
           ),
         );

@@ -8,6 +8,7 @@ import '../../../core/audio/audio_enhancement.dart';
 import '../../../core/audio/audio_handler.dart';
 import '../../../core/page_transition_style.dart';
 import '../../../core/performance/low_memory.dart';
+import '../../../core/platform/android_tv_platform.dart';
 import '../../../core/storage/persisted_setting.dart';
 import '../../../core/storage/storage_service.dart';
 import '../../../core/theme/app_theme_mode.dart';
@@ -503,6 +504,23 @@ class ForceLandscapeNotifier extends _PersistedSettingNotifier<bool> {
     await persist(
       value,
       (storage) => storage.setBool('force_landscape', value),
+    );
+  }
+}
+
+class AndroidTvModeNotifier extends _PersistedSettingNotifier<bool> {
+  AndroidTvModeNotifier({StorageLoader? storage})
+    : super(AndroidTvPlatform.isTvDevice, storage: storage) {
+    startLoad();
+  }
+
+  @override
+  bool? readFrom(StorageService storage) => storage.getBool('android_tv_mode');
+
+  Future<void> setEnabled(bool value) async {
+    await persist(
+      value,
+      (storage) => storage.setBool('android_tv_mode', value),
     );
   }
 }

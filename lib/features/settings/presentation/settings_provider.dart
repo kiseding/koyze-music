@@ -1,8 +1,10 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/audio/audio_enhancement.dart';
 import '../../../core/storage/cache_maintenance_service.dart';
 import '../../../core/page_transition_style.dart';
+import '../../../core/platform/android_tv_platform.dart';
 import '../../../core/theme/app_theme_mode.dart';
 import '../../../core/widgets/compact_high_resolution_scale.dart';
 import '../../download/domain/download_file_naming.dart';
@@ -111,6 +113,19 @@ final androidFloatingPlayerProvider =
 final forceLandscapeProvider = NotifierProvider<ForceLandscapeNotifier, bool>(
   ForceLandscapeNotifier.new,
 );
+
+/// Android TV 桌面布局 + 遥控器交互模式开关（TV 设备默认开启，支持手动切换）。
+final androidTvModeProvider = NotifierProvider<AndroidTvModeNotifier, bool>(
+  AndroidTvModeNotifier.new,
+);
+
+/// 当前是否处于 Android TV 桌面布局与遥控器模式。
+final tvModeProvider = Provider<bool>((ref) {
+  if (kIsWeb) return false;
+  if (AndroidTvPlatform.compileTimeForced) return true;
+  if (defaultTargetPlatform != TargetPlatform.android) return false;
+  return ref.watch(androidTvModeProvider);
+});
 
 /// Landscape display scale mode (`auto`, `1.0×`, `1.5×`, `2.0×`). Only applied in landscape.
 final landscapeScaleProvider =

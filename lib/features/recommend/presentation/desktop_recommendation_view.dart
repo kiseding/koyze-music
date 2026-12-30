@@ -17,6 +17,7 @@ import '../../../core/widgets/koyze_song_tile.dart'
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/song_artwork.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../router/app_routes.dart';
 import '../../player/domain/music_item.dart';
@@ -789,7 +790,7 @@ class _DailyMixHeroBanner extends StatelessWidget {
   }
 }
 
-class _HeroActionButton extends StatefulWidget {
+class _HeroActionButton extends StatelessWidget {
   const _HeroActionButton({
     required this.icon,
     required this.label,
@@ -803,28 +804,21 @@ class _HeroActionButton extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_HeroActionButton> createState() => _HeroActionButtonState();
-}
-
-class _HeroActionButtonState extends State<_HeroActionButton> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
-    final bg = widget.primary
-        ? CupertinoColors.white.withValues(alpha: _hover ? 0.92 : 1.0)
-        : CupertinoColors.black.withValues(alpha: _hover ? 0.42 : 0.28);
-    final fg = widget.primary ? CupertinoColors.black : CupertinoColors.white;
+    final fg = primary ? CupertinoColors.black : CupertinoColors.white;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: _hover ? 1.03 : 1.0,
+    return TvFocusable(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(17),
+      focusScale: 1.03,
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        final bg = primary
+            ? CupertinoColors.white.withValues(alpha: active ? 0.92 : 1.0)
+            : CupertinoColors.black.withValues(alpha: active ? 0.42 : 0.28);
+
+        return AnimatedScale(
+          scale: active ? 1.03 : 1.0,
           duration: const Duration(milliseconds: 120),
           child: Container(
             height: 34,
@@ -832,7 +826,7 @@ class _HeroActionButtonState extends State<_HeroActionButton> {
             decoration: BoxDecoration(
               color: bg,
               borderRadius: BorderRadius.circular(17),
-              border: widget.primary
+              border: primary
                   ? null
                   : Border.all(
                       color: CupertinoColors.white.withValues(alpha: 0.22),
@@ -842,23 +836,21 @@ class _HeroActionButtonState extends State<_HeroActionButton> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                KoyzeIcon(widget.icon, size: 13.5, color: fg),
+                KoyzeIcon(icon, size: 13.5, color: fg),
                 const SizedBox(width: 6),
                 Text(
-                  widget.label,
+                  label,
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: widget.primary
-                        ? FontWeight.w700
-                        : FontWeight.w600,
+                    fontWeight: primary ? FontWeight.w700 : FontWeight.w600,
                     color: fg,
                   ),
                 ),
               ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -1012,27 +1004,24 @@ class _TasteFilterCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => unawaited(onResetTuning()),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              s.recommendTuningReset,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: accent,
-                              ),
+                      TvFocusable(
+                        onTap: () => unawaited(onResetTuning()),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            s.recommendTuningReset,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: accent,
                             ),
                           ),
                         ),
@@ -1046,7 +1035,7 @@ class _TasteFilterCard extends StatelessWidget {
   }
 }
 
-class _FilterChipPill extends StatefulWidget {
+class _FilterChipPill extends StatelessWidget {
   const _FilterChipPill({
     required this.label,
     required this.selected,
@@ -1058,39 +1047,32 @@ class _FilterChipPill extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_FilterChipPill> createState() => _FilterChipPillState();
-}
-
-class _FilterChipPillState extends State<_FilterChipPill> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
-    final bg = widget.selected
-        ? accent
-        : (_hover ? AppColors.fill(context) : AppColors.scaffold(context));
-    final fg = widget.selected
-        ? CupertinoColors.white
-        : (_hover
-              ? AppColors.onScaffold(context)
-              : AppColors.secondaryText(context));
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
+    return TvFocusable(
+      onTap: onTap,
+      selected: selected,
+      borderRadius: BorderRadius.circular(999),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        final bg = selected
+            ? accent
+            : (active ? AppColors.fill(context) : AppColors.scaffold(context));
+        final fg = selected
+            ? CupertinoColors.white
+            : (active
+                  ? AppColors.onScaffold(context)
+                  : AppColors.secondaryText(context));
+
+        return AnimatedContainer(
           duration: const Duration(milliseconds: 130),
           constraints: const BoxConstraints(maxWidth: 180),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(999),
-            border: widget.selected
+            border: selected
                 ? null
                 : Border.all(
                     color: AppColors.hairline(context).withValues(alpha: 0.78),
@@ -1102,22 +1084,20 @@ class _FilterChipPillState extends State<_FilterChipPill> {
             children: [
               Flexible(
                 child: Text(
-                  widget.label,
+                  label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: widget.selected
-                        ? FontWeight.w600
-                        : FontWeight.w500,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     color: fg,
                   ),
                 ),
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -1141,8 +1121,6 @@ class _FeaturedRecommendCard extends ConsumerStatefulWidget {
 
 class _FeaturedRecommendCardState
     extends ConsumerState<_FeaturedRecommendCard> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
     final song = widget.rec.song;
@@ -1151,17 +1129,16 @@ class _FeaturedRecommendCardState
     final primaryReason = widget.rec.reasons.isNotEmpty
         ? widget.rec.reasons.first
         : null;
-    final showPlay = _hover || isPlaying;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onSecondaryTapUp: (d) => widget.onContextMenu(d.globalPosition),
-        child: AnimatedContainer(
+    return TvFocusable(
+      onTap: widget.onTap,
+      onContextMenu: widget.onContextMenu,
+      borderRadius: BorderRadius.circular(16),
+      focusScale: 1.03,
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        final showPlay = active || isPlaying;
+        return AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
@@ -1170,7 +1147,7 @@ class _FeaturedRecommendCardState
             border: Border.all(
               color: isPlaying
                   ? accent.withValues(alpha: 0.65)
-                  : (_hover
+                  : (active
                         ? accent.withValues(alpha: 0.42)
                         : AppColors.hairline(context).withValues(alpha: 0.78)),
               width: 0.8,
@@ -1186,7 +1163,7 @@ class _FeaturedRecommendCardState
                     fit: StackFit.expand,
                     children: [
                       AnimatedScale(
-                        scale: _hover ? 1.04 : 1.0,
+                        scale: active ? 1.04 : 1.0,
                         duration: const Duration(milliseconds: 220),
                         curve: Curves.easeOutCubic,
                         child: SongArtwork(
@@ -1291,7 +1268,7 @@ class _FeaturedRecommendCardState
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                  color: isPlaying || _hover
+                  color: isPlaying || active
                       ? accent
                       : AppColors.onScaffold(context),
                 ),
@@ -1308,8 +1285,8 @@ class _FeaturedRecommendCardState
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -1342,8 +1319,6 @@ class _DesktopRecommendRow extends ConsumerStatefulWidget {
 }
 
 class _DesktopRecommendRowState extends ConsumerState<_DesktopRecommendRow> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
     final song = widget.rec.song;
@@ -1351,23 +1326,21 @@ class _DesktopRecommendRowState extends ConsumerState<_DesktopRecommendRow> {
     final accent = AppColors.accentOf(context);
     final duration = formatSongDuration(song.effectiveDuration);
     final reasonText = widget.rec.reasons.join(' · ');
-    final showActions = _hover || isPlaying;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onSecondaryTapUp: (d) => widget.onContextMenu(d.globalPosition),
-        child: Container(
+    return TvFocusable(
+      onTap: widget.onTap,
+      onContextMenu: widget.onContextMenu,
+      borderRadius: BorderRadius.circular(10),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        final showActions = active || isPlaying;
+        return Container(
           margin: const EdgeInsets.only(bottom: 1),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
             color: isPlaying
                 ? accent.withValues(alpha: 0.13)
-                : (_hover ? AppColors.fill(context) : const Color(0x00000000)),
+                : (active ? AppColors.fill(context) : const Color(0x00000000)),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
@@ -1381,7 +1354,7 @@ class _DesktopRecommendRowState extends ConsumerState<_DesktopRecommendRow> {
                           size: 13.5,
                           color: accent,
                         )
-                      : (_hover
+                      : (active
                             ? KoyzeIcon(
                                 CupertinoIcons.play_fill,
                                 size: 12.5,
@@ -1560,8 +1533,8 @@ class _DesktopRecommendRowState extends ConsumerState<_DesktopRecommendRow> {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

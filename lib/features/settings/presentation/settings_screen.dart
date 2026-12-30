@@ -1053,6 +1053,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ref.read(forceLandscapeProvider.notifier).setEnabled(value);
                 },
               ),
+              if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+                SettingsEntry(
+                  title: '电视模式（桌面布局）',
+                  subtitle: '使用桌面端三栏布局并支持遥控器方向键、确认键与菜单键操控',
+                  icon: CupertinoIcons.tv,
+                  iconTone: toneAppearance,
+                  keywords: const [
+                    'tv',
+                    '电视',
+                    '遥控器',
+                    '桌面',
+                    'leanback',
+                    'dpad',
+                  ],
+                  toggleValue: scope.watch(androidTvModeProvider),
+                  onToggle: (value) {
+                    ref.read(androidTvModeProvider.notifier).setEnabled(value);
+                  },
+                ),
               if (sideNavigation ||
                   MediaQuery.orientationOf(scope.context) ==
                       Orientation.landscape)

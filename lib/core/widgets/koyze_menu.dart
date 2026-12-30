@@ -184,6 +184,7 @@ Future<T?> showKoyzeMenu<T>({
   final navigator = Navigator.of(context);
   final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
   final isDesktop = DesktopShellScope.isDesktopOf(context);
+  final isTv = DesktopShellScope.isTvOf(context);
   final route = _KoyzeMenuRoute<T>(
     anchor: anchor.shift(-overlay.localToGlobal(Offset.zero)),
     items: items,
@@ -374,7 +375,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
       ),
     );
     return isDesktop
-        ? DesktopShellScope(isDesktopShell: true, child: page)
+        ? DesktopShellScope(isDesktopShell: true, isTv: isTv, child: page)
         : page;
   }
 

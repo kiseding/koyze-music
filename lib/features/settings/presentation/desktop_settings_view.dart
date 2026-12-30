@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/koyze_icon.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../domain/settings_search.dart';
 import 'settings_entry.dart';
 
@@ -329,8 +330,6 @@ class _DesktopSettingRow extends StatefulWidget {
 }
 
 class _DesktopSettingRowState extends State<_DesktopSettingRow> {
-  bool _hover = false;
-
   @override
   Widget build(BuildContext context) {
     final entry = widget.entry;
@@ -376,18 +375,16 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
       );
     }
 
-    return MouseRegion(
-      cursor: clickable ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: entry.isToggle
-            ? () => entry.onToggle!(!(entry.toggleValue ?? false))
-            : entry.onTap,
-        child: Container(
+    return TvFocusable(
+      canRequestFocus: clickable,
+      onTap: entry.isToggle
+          ? () => entry.onToggle!(!(entry.toggleValue ?? false))
+          : entry.onTap,
+      borderRadius: BorderRadius.circular(8),
+      builder: (context, focused, hovered) {
+        return Container(
           constraints: const BoxConstraints(minHeight: 38),
-          color: _hover && clickable
+          color: (focused || hovered) && clickable
               ? AppColors.fill(context).withValues(alpha: 0.5)
               : const Color(0x00000000),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -462,8 +459,8 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
               ],
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

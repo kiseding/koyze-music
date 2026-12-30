@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
+import '../theme/app_colors.dart';
+import 'root_shell_layout.dart';
+import 'tv_focusable.dart';
 import '../card_expand.dart';
 import '../motion/motion_tokens.dart';
 
@@ -36,6 +38,7 @@ class _PressableState extends State<Pressable> {
   final ValueNotifier<(bool pressed, bool releasing)> _pressState =
       ValueNotifier<(bool, bool)>((false, false));
   final FocusNode _focusNode = FocusNode();
+  bool _focused = false;
   GlobalKey? _expandAnchorKey;
 
   GlobalKey _ensureExpandAnchorKey() => _expandAnchorKey ??= GlobalKey();
@@ -118,13 +121,36 @@ class _PressableState extends State<Pressable> {
       ),
     );
 
-    final visibleChild = expandAnchorKey != null
+    final baseVisibleChild = expandAnchorKey != null
         ? CardExpandSourceVisibility(
             sourceKey: expandAnchorKey,
             borderRadius: widget.borderRadius ?? BorderRadius.zero,
             child: interactiveChild,
           )
         : interactiveChild;
+    final isTv = DesktopShellScope.isTvOf(context);
+    final accent = AppColors.accentOf(context);
+    final visibleChild = _focused
+        ? DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: widget.borderRadius ?? BorderRadius.circular(10),
+              border: Border.all(
+                color: isTv ? accent : accent.withValues(alpha: 0.75),
+                width: isTv ? 2.2 : 1.5,
+              ),
+              boxShadow: isTv
+                  ? [
+                      BoxShadow(
+                        color: accent.withValues(alpha: 0.34),
+                        blurRadius: 12,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: baseVisibleChild,
+          )
+        : baseVisibleChild;
 
     return Semantics(
       label: widget.semanticLabel,
@@ -139,10 +165,12 @@ class _PressableState extends State<Pressable> {
         mouseCursor: onActivate == null
             ? SystemMouseCursors.basic
             : SystemMouseCursors.click,
-        shortcuts: const <ShortcutActivator, Intent>{
-          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+        onFocusChange: (focused) {
+          if (_focused != focused && mounted) {
+            setState(() => _focused = focused);
+          }
         },
+        shortcuts: kTvActivateShortcuts,
         actions: <Type, Action<Intent>>{
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {

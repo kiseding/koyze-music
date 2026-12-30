@@ -3,6 +3,8 @@ import 'package:flutter/cupertino.dart';
 import '../motion/motion_tokens.dart';
 import '../theme/app_colors.dart';
 import 'koyze_icon.dart';
+import 'root_shell_layout.dart';
+import 'tv_focusable.dart';
 
 /// 带按压缩放的 Cupertino 图标按钮：按压时图标微缩 0.9 + 透明度降低，
 /// 110ms easeOutCubic，与 Pressable 手感一致。
@@ -42,6 +44,7 @@ class FxIconButton extends StatefulWidget {
 
 class _FxIconButtonState extends State<FxIconButton> {
   bool _pressed = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -83,23 +86,66 @@ class _FxIconButtonState extends State<FxIconButton> {
       ),
     );
 
-    Widget button = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
-      onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
-      onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
-      child: CupertinoButton(
-        padding: resolvedPadding,
-        minimumSize: resolvedConstraints == null
-            ? const Size.square(36)
-            : Size(
-                resolvedConstraints.minWidth,
-                resolvedConstraints.minHeight,
-              ),
-        onPressed: widget.onPressed,
-        focusNode: widget.focusNode,
-        autofocus: widget.autofocus,
-        child: content,
+    final isTv = DesktopShellScope.isTvOf(context);
+    final accent = AppColors.accentOf(context);
+    Widget button = FocusableActionDetector(
+      focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
+      enabled: enabled,
+      onFocusChange: (focused) {
+        if (_focused != focused && mounted) {
+          setState(() => _focused = focused);
+        }
+      },
+      shortcuts: kTvActivateShortcuts,
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onPressed?.call();
+            return null;
+          },
+        ),
+      },
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: _focused
+            ? BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isTv ? accent : accent.withValues(alpha: 0.75),
+                  width: isTv ? 2.0 : 1.4,
+                ),
+                boxShadow: isTv
+                    ? [
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.32),
+                          blurRadius: 10,
+                        ),
+                      ]
+                    : null,
+              )
+            : const BoxDecoration(),
+        child: Focus(
+          canRequestFocus: false,
+          descendantsAreFocusable: false,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+            onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
+            onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
+            child: CupertinoButton(
+              padding: resolvedPadding,
+              minimumSize: resolvedConstraints == null
+                  ? const Size.square(36)
+                  : Size(
+                      resolvedConstraints.minWidth,
+                      resolvedConstraints.minHeight,
+                    ),
+              onPressed: widget.onPressed,
+              child: content,
+            ),
+          ),
+        ),
       ),
     );
 

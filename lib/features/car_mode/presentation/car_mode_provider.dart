@@ -137,5 +137,7 @@ final carModeActiveProvider = Provider<bool>((ref) {
 /// 用户手动打开的「强制横屏」和车机模式走同一条路径：车机上的虚拟屏本来就是
 /// 横的，界面能直接复用，不需要另做一套。
 final landscapeShellProvider = Provider<bool>((ref) {
-  return ref.watch(forceLandscapeProvider) || ref.watch(carModeActiveProvider);
+  return ref.watch(forceLandscapeProvider) ||
+      ref.watch(carModeActiveProvider) ||
+      ref.watch(tvModeProvider);
 });

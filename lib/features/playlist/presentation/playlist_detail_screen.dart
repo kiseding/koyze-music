@@ -28,6 +28,7 @@ import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/page_navigation_bar.dart';
 import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../data/playlist_repository.dart';
 import '../domain/playlist.dart';
 import '../domain/m3u_playlist.dart';
@@ -274,15 +275,33 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           title: Text(S.of(dialogContext).localArtworkMissingTitle),
           content: Text(S.of(dialogContext).localArtworkMissingBody),
           actions: [
-            CupertinoButton(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              onPressed: () => Navigator.pop(dialogContext, 'dismiss'),
-              child: Text(S.of(dialogContext).dontRemindAgain),
+            TvFocusable(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => Navigator.pop(dialogContext, 'dismiss'),
+              child: IgnorePointer(
+                child: CupertinoButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  onPressed: () {},
+                  child: Text(S.of(dialogContext).dontRemindAgain),
+                ),
+              ),
             ),
-            CupertinoButton.filled(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              onPressed: () => Navigator.pop(dialogContext, 'open'),
-              child: Text(S.of(dialogContext).goToLocalMusic),
+            TvFocusable(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => Navigator.pop(dialogContext, 'open'),
+              child: IgnorePointer(
+                child: CupertinoButton.filled(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  onPressed: () {},
+                  child: Text(S.of(dialogContext).goToLocalMusic),
+                ),
+              ),
             ),
           ],
         ),
@@ -470,10 +489,9 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                 ),
               ],
               if (!isSelectionMode && _isEditing)
-                CupertinoButton(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  minimumSize: Size.zero,
-                  onPressed: () async {
+                TvFocusable(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () async {
                     try {
                       await ref
                           .read(playlistServiceProvider)
@@ -489,9 +507,19 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                       _showMutationError(S.of(context).saveFailed, error);
                     }
                   },
-                  child: Text(
-                    S.of(context).save,
-                    style: TextStyle(color: AppColors.accentOf(context)),
+                  child: IgnorePointer(
+                    child: CupertinoButton(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      onPressed: () {},
+                      child: Text(
+                        S.of(context).save,
+                        style: TextStyle(color: AppColors.accentOf(context)),
+                      ),
+                    ),
                   ),
                 )
               else if (!isSelectionMode)
@@ -1406,17 +1434,26 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
             ],
           ),
           actions: [
-            CupertinoButton(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                S.of(context).cancel,
-                style: TextStyle(color: AppColors.mutedText(ctx)),
+            TvFocusable(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => Navigator.pop(ctx),
+              child: IgnorePointer(
+                child: CupertinoButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  onPressed: () {},
+                  child: Text(
+                    S.of(context).cancel,
+                    style: TextStyle(color: AppColors.mutedText(ctx)),
+                  ),
+                ),
               ),
             ),
-            CupertinoButton.filled(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              onPressed: () async {
+            TvFocusable(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () async {
                 try {
                   await ref
                       .read(playlistServiceProvider)
@@ -1434,7 +1471,16 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);
               },
-              child: Text(S.of(context).save),
+              child: IgnorePointer(
+                child: CupertinoButton.filled(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  onPressed: () {},
+                  child: Text(S.of(context).save),
+                ),
+              ),
             ),
           ],
         );
@@ -1465,22 +1511,40 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           style: TextStyle(color: AppColors.secondaryText(context)),
         ),
         actions: [
-          CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              S.of(context).cancel,
-              style: TextStyle(color: AppColors.mutedText(context)),
+          TvFocusable(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => Navigator.pop(ctx, false),
+            child: IgnorePointer(
+              child: CupertinoButton(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                onPressed: () {},
+                child: Text(
+                  S.of(context).cancel,
+                  style: TextStyle(color: AppColors.mutedText(context)),
+                ),
+              ),
             ),
           ),
-          CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppColors.error,
+          TvFocusable(
             borderRadius: BorderRadius.circular(12),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              S.of(context).confirmClear,
-              style: const TextStyle(color: CupertinoColors.white),
+            onTap: () => Navigator.pop(ctx, true),
+            child: IgnorePointer(
+              child: CupertinoButton(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                color: AppColors.error,
+                borderRadius: BorderRadius.circular(12),
+                onPressed: () {},
+                child: Text(
+                  S.of(context).confirmClear,
+                  style: const TextStyle(color: CupertinoColors.white),
+                ),
+              ),
             ),
           ),
         ],
@@ -1601,19 +1665,26 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           style: TextStyle(color: AppColors.secondaryText(context)),
         ),
         actions: [
-          CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              S.of(context).cancel,
-              style: TextStyle(color: AppColors.mutedText(context)),
+          TvFocusable(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => Navigator.pop(ctx),
+            child: IgnorePointer(
+              child: CupertinoButton(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                onPressed: () {},
+                child: Text(
+                  S.of(context).cancel,
+                  style: TextStyle(color: AppColors.mutedText(context)),
+                ),
+              ),
             ),
           ),
-          CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppColors.error,
+          TvFocusable(
             borderRadius: BorderRadius.circular(12),
-            onPressed: () async {
+            onTap: () async {
               try {
                 await ref
                     .read(playlistServiceProvider)
@@ -1628,9 +1699,20 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               Navigator.pop(ctx);
               Navigator.pop(context);
             },
-            child: Text(
-              S.of(context).delete,
-              style: const TextStyle(color: CupertinoColors.white),
+            child: IgnorePointer(
+              child: CupertinoButton(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                color: AppColors.error,
+                borderRadius: BorderRadius.circular(12),
+                onPressed: () {},
+                child: Text(
+                  S.of(context).delete,
+                  style: const TextStyle(color: CupertinoColors.white),
+                ),
+              ),
             ),
           ),
         ],

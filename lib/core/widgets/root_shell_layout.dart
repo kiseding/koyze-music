@@ -8,8 +8,9 @@ bool shouldUseSideNavigation({
   required TargetPlatform platform,
   required bool isWeb,
   bool forceLandscape = false,
+  bool isTv = false,
 }) {
-  if (forceLandscape) return true;
+  if (forceLandscape || isTv) return true;
   final isDesktop =
       !isWeb &&
       {
@@ -26,8 +27,10 @@ bool shouldUseDesktopShell({
   required Size size,
   required TargetPlatform platform,
   required bool isWeb,
+  bool isTv = false,
 }) {
   if (isWeb) return false;
+  if (isTv) return true;
   return platform == TargetPlatform.macOS ||
       platform == TargetPlatform.windows ||
       platform == TargetPlatform.linux;
@@ -43,11 +46,15 @@ class DesktopShellScope extends InheritedWidget {
   const DesktopShellScope({
     super.key,
     required this.isDesktopShell,
+    this.isTv = false,
     this.floatingBottomObstruction = 0.0,
     required super.child,
   });
 
   final bool isDesktopShell;
+
+  /// 是否处于 Android TV 遥控器模式（使用桌面布局并增强焦点可见度与 10 英尺可读尺度）。
+  final bool isTv;
 
   /// 桌面端悬浮播控条在内容画布底部占用的遮挡高度（覆盖根分支与所有 push 子页）。
   final double floatingBottomObstruction;
@@ -56,6 +63,13 @@ class DesktopShellScope extends InheritedWidget {
     return context
             .dependOnInheritedWidgetOfExactType<DesktopShellScope>()
             ?.isDesktopShell ??
+        false;
+  }
+
+  static bool isTvOf(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<DesktopShellScope>()
+            ?.isTv ??
         false;
   }
 
@@ -69,6 +83,7 @@ class DesktopShellScope extends InheritedWidget {
   @override
   bool updateShouldNotify(DesktopShellScope oldWidget) =>
       isDesktopShell != oldWidget.isDesktopShell ||
+      isTv != oldWidget.isTv ||
       floatingBottomObstruction != oldWidget.floatingBottomObstruction;
 }
 
@@ -95,7 +110,9 @@ class DesktopSubpageDensityFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!DesktopShellScope.isDesktopOf(context) || scale >= 0.999) {
+    if (!DesktopShellScope.isDesktopOf(context) ||
+        DesktopShellScope.isTvOf(context) ||
+        scale >= 0.999) {
       return child;
     }
     return LayoutBuilder(

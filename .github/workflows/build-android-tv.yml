@@ -1,0 +1,162 @@
+name: Build Android TV release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE*'
+      - 'NOTICE*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-android-tv-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android-tv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Verify release tag matches pubspec version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref_version="${GITHUB_REF_NAME#v}"
+          pubspec_version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          if [ -z "$pubspec_version" ]; then
+            echo "::error::pubspec.yaml does not declare a version"
+            exit 1
+          fi
+          if [ "$ref_version" != "${pubspec_version%%+*}" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pubspec version $pubspec_version; bump pubspec.yaml before tagging"
+            exit 1
+          fi
+
+      - name: Check Android release signing secrets
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          IS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_STORE_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              missing="$missing $name"
+            fi
+          done
+          if [ -z "$missing" ]; then
+            echo "has_release_signing=true" >> "$GITHUB_OUTPUT"
+          elif [ "$IS_TAG" = "true" ]; then
+            echo "::error::Missing required release signing secret(s):$missing"
+            exit 1
+          else
+            echo "::warning::Release signing secrets not configured ($missing); falling back to debug signing for non-tag Android TV build."
+            echo "has_release_signing=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Prefer GCS Maven Central for Gradle
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.gradle/init.d"
+          cp android/init.gradle "$HOME/.gradle/init.d/gcs-maven-central.gradle"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.44.9'
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Configure Android release signing
+        if: steps.signing.outputs.has_release_signing == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: bash .github/scripts/configure_android_signing.sh
+
+      - name: Build Android TV release APKs
+        env:
+          ORG_GRADLE_PROJECT_allowDebugReleaseSigning: ${{ steps.signing.outputs.has_release_signing != 'true' && 'true' || 'false' }}
+        run: flutter build apk --release --split-per-abi --dart-define=KOYZE_TV=true
+
+      - name: Clean up Android release signing material
+        if: always()
+        run: rm -f android/app/release.jks android/key.properties
+
+      - name: Rename Android TV APKs with app name and version
+        run: |
+          set -euo pipefail
+          pubspec_version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          if [ -z "$pubspec_version" ]; then
+            echo "::error::pubspec.yaml does not declare a version"
+            exit 1
+          fi
+          version="${pubspec_version%%+*}"
+          mkdir -p build/android-tv-release
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            src="build/app/outputs/flutter-apk/app-${abi}-release.apk"
+            dst="build/android-tv-release/Koyze-${version}-tv-${abi}.apk"
+            cp "$src" "$dst"
+          done
+
+      - name: Validate Android TV APKs
+        run: |
+          for apk in build/android-tv-release/*.apk; do
+            test -s "$apk"
+          done
+
+      - name: Verify Android TV APK signatures and alignment
+        run: |
+          set -euo pipefail
+          build_tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          for apk in build/android-tv-release/*.apk; do
+            "$build_tools/apksigner" verify --verbose --print-certs "$apk"
+            "$build_tools/zipalign" -c -P 16 -v 4 "$apk"
+          done
+
+      - name: Upload Android TV APKs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Koyze-Android-TV-APKs-${{ github.sha }}
+          path: build/android-tv-release/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Generate per-platform checksums
+        shell: bash
+        run: bash .github/scripts/write_platform_checksums.sh build/android-tv-release android-tv
+
+      - name: Upload Android TV assets to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: build/android-tv-release/*

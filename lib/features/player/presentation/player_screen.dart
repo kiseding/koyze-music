@@ -36,6 +36,7 @@ import '../../../core/widgets/page_navigation_bar.dart';
 import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/play_pulse_button.dart';
 import '../../../core/widgets/song_artwork.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../core/network/play_url_result.dart';
 import '../domain/music_item.dart';
 import '../domain/player_backdrop.dart';
@@ -3372,11 +3373,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             // 有歌手时可点进歌手页；无歌手时用锁定 strut 行高与最小高度占位，
             // 避免中英文/有无歌手/右箭头行高差异把封面撑大或压小导致切歌抖动。
             if (hasSinger)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              TvFocusable(
                 onTap: () => _openArtist(music),
+                borderRadius: BorderRadius.circular(8),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 19),
                     child: Row(
@@ -3574,34 +3578,40 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     ),
                     const SizedBox(height: 4),
                     if (music.singer.trim().isNotEmpty)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      TvFocusable(
                         onTap: () => _openArtist(music),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                music.singer,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: AppColors.accentOf(context),
-                                  fontSize: 15,
-                                  height: 1.2,
-                                  fontWeight: FontWeight.w500,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  music.singer,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.accentOf(context),
+                                    fontSize: 15,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 2),
-                            KoyzeIcon(
-                              CupertinoIcons.chevron_right,
-                              size: 14,
-                              color: AppColors.accentOf(
-                                context,
-                              ).withValues(alpha: 0.78),
-                            ),
-                          ],
+                              const SizedBox(width: 2),
+                              KoyzeIcon(
+                                CupertinoIcons.chevron_right,
+                                size: 14,
+                                color: AppColors.accentOf(
+                                  context,
+                                ).withValues(alpha: 0.78),
+                              ),
+                            ],
+                          ),
                         ),
                       )
                     else
@@ -4422,9 +4432,10 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
       child: Center(
         child: CupertinoTooltip(
           message: S.of(context).playNext,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          child: TvFocusable(
             onTap: onPressed,
+            isCircle: true,
+            focusScale: 1.06,
             child: SizedBox.square(
               dimension: 48,
               child: Center(
@@ -4630,9 +4641,9 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                       globalIndex,
                       item,
                     ),
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onLongPress: _startEditing,
+                    child: TvFocusable(
+                      borderRadius: BorderRadius.circular(12),
+                      onContextMenu: (_) => _startEditing(),
                       onTap: loading
                           ? null
                           : () async {
@@ -5084,9 +5095,9 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                               queueIndex,
                               item,
                             ),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onLongPress: _startEditing,
+                            child: TvFocusable(
+                              borderRadius: BorderRadius.circular(12),
+                              onContextMenu: (_) => _startEditing(),
                               onTap: () async {
                                 await _playAt(queueIndex);
                                 if (context.mounted) Navigator.pop(context);
@@ -5694,9 +5705,9 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
     final accentText = AppColors.accentTextOf(context);
     final on = AppColors.onScaffold(context);
     final muted = AppColors.mutedText(context);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TvFocusable(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 2),
         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -6251,8 +6262,6 @@ class _DesktopStudioQueueRow extends StatefulWidget {
 }
 
 class _DesktopStudioQueueRowState extends State<_DesktopStudioQueueRow> {
-  bool _hovered = false;
-
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
@@ -6264,22 +6273,20 @@ class _DesktopStudioQueueRowState extends State<_DesktopStudioQueueRow> {
     final durationText = formatSongDuration(widget.song.effectiveDuration);
     final albumText = widget.song.album.trim();
 
-    Color? bg;
-    if (widget.isCurrent) {
-      bg = accent.withValues(alpha: isDark ? 0.16 : 0.11);
-    } else if (_hovered) {
-      bg = on.withValues(alpha: isDark ? 0.065 : 0.045);
-    }
+    return TvFocusable(
+      onTap: widget.onTap,
+      onContextMenu: widget.onContextMenu,
+      borderRadius: BorderRadius.circular(10),
+      builder: (context, focused, hovered) {
+        final active = hovered || focused;
+        Color? bg;
+        if (widget.isCurrent) {
+          bg = accent.withValues(alpha: isDark ? 0.16 : 0.11);
+        } else if (active) {
+          bg = on.withValues(alpha: isDark ? 0.065 : 0.045);
+        }
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onSecondaryTapUp: (d) => widget.onContextMenu(d.globalPosition),
-        child: Container(
+        return Container(
           margin: const EdgeInsets.symmetric(vertical: 2),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
@@ -6297,7 +6304,7 @@ class _DesktopStudioQueueRowState extends State<_DesktopStudioQueueRow> {
                           size: 16,
                           color: accentText,
                         )
-                      : _hovered
+                      : active
                       ? KoyzeIcon(
                           CupertinoIcons.play_fill,
                           size: 14,
@@ -6379,10 +6386,10 @@ class _DesktopStudioQueueRowState extends State<_DesktopStudioQueueRow> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     AnimatedOpacity(
-                      opacity: (_hovered || widget.isFavorite) ? 1.0 : 0.0,
+                      opacity: (active || widget.isFavorite) ? 1.0 : 0.0,
                       duration: const Duration(milliseconds: 120),
                       child: IgnorePointer(
-                        ignoring: !_hovered && !widget.isFavorite,
+                        ignoring: !active && !widget.isFavorite,
                         child: FavoriteButton(
                           song: widget.song,
                           isFavorite: widget.isFavorite,
@@ -6411,8 +6418,8 @@ class _DesktopStudioQueueRowState extends State<_DesktopStudioQueueRow> {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -16,6 +16,7 @@ import '../../../../core/widgets/koyze_icon.dart';
 import '../../../../core/widgets/koyze_song_tile.dart'
     show formatSongDuration, formatSongSubtitle, watchIsCurrentSong;
 import '../../../../core/widgets/song_artwork.dart';
+import '../../../../core/widgets/tv_focusable.dart';
 import '../../../../router/app_router.dart';
 import '../../../../router/app_routes.dart';
 import '../../../leaderboard/presentation/leaderboard_provider.dart';
@@ -470,12 +471,10 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
       ],
     );
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => context.push(AppRoutes.recommend),
-        child: Container(
+    return TvFocusable(
+      onTap: () => context.push(AppRoutes.recommend),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
           padding: EdgeInsets.symmetric(
             horizontal: wideBanner ? 20 : 16,
             vertical: 16,
@@ -641,7 +640,6 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
                   ],
                 ),
         ),
-      ),
     );
   }
 
@@ -833,14 +831,15 @@ class _DesktopChartCardState extends ConsumerState<_DesktopChartCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 顶部榜单氛围头图条：叠层榜首封面 + 渐变染色背景 + 圆形快捷播放键
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _hoverHeader = true),
-            onExit: (_) => setState(() => _hoverHeader = false),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: openDetail,
-              child: AnimatedContainer(
+          TvFocusable(
+            onTap: openDetail,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            onFocusChange: (focused) {
+              if (_hoverHeader != focused && mounted) {
+                setState(() => _hoverHeader = focused);
+              }
+            },
+            builder: (context, focused, hovered) => AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
                 decoration: BoxDecoration(
@@ -911,24 +910,24 @@ class _DesktopChartCardState extends ConsumerState<_DesktopChartCard> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    MouseRegion(
-                      cursor: allSongs.isNotEmpty
-                          ? SystemMouseCursors.click
-                          : SystemMouseCursors.basic,
-                      onEnter: (_) => setState(() => _hoverPlay = true),
-                      onExit: (_) => setState(() => _hoverPlay = false),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: allSongs.isEmpty
-                            ? null
-                            : () => unawaited(
-                                ref.read(playerServiceProvider).playPlaylist(
-                                  allSongs,
-                                  index: 0,
-                                ),
+                    TvFocusable(
+                      isCircle: true,
+                      canRequestFocus: allSongs.isNotEmpty,
+                      onTap: allSongs.isEmpty
+                          ? null
+                          : () => unawaited(
+                              ref.read(playerServiceProvider).playPlaylist(
+                                allSongs,
+                                index: 0,
                               ),
-                        child: AnimatedScale(
-                          scale: _hoverPlay && allSongs.isNotEmpty ? 1.08 : 1.0,
+                            ),
+                      onFocusChange: (focused) {
+                        if (_hoverPlay != focused && mounted) {
+                          setState(() => _hoverPlay = focused);
+                        }
+                      },
+                      builder: (context, focused, hovered) => AnimatedScale(
+                        scale: (_hoverPlay || focused || hovered) && allSongs.isNotEmpty ? 1.08 : 1.0,
                           duration: const Duration(milliseconds: 120),
                           child: Container(
                             width: 32,
@@ -958,12 +957,10 @@ class _DesktopChartCardState extends ConsumerState<_DesktopChartCard> {
                             ),
                           ),
                         ),
-                      ),
                     ),
                   ],
                 ),
               ),
-            ),
           ),
           SizedBox(
             height: 0.5,
@@ -1160,21 +1157,22 @@ class _ChartRankRowState extends ConsumerState<_ChartRankRow> {
       _ => AppColors.mutedText(context),
     };
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onSecondaryTapUp: (d) => widget.onContextMenu(d.globalPosition),
-        child: Container(
+    return TvFocusable(
+      onTap: widget.onTap,
+      onContextMenu: widget.onContextMenu,
+      borderRadius: BorderRadius.circular(9),
+      onFocusChange: (focused) {
+        if (_hover != focused && mounted) setState(() => _hover = focused);
+      },
+      builder: (context, focused, hovered) {
+        final active = _hover || focused || hovered;
+        return Container(
           margin: const EdgeInsets.only(bottom: 2),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           decoration: BoxDecoration(
             color: isPlaying
                 ? accent.withValues(alpha: 0.14)
-                : (_hover ? AppColors.fill(context) : const Color(0x00000000)),
+                : (active ? AppColors.fill(context) : const Color(0x00000000)),
             borderRadius: BorderRadius.circular(9),
           ),
           child: Row(
@@ -1262,8 +1260,8 @@ class _ChartRankRowState extends ConsumerState<_ChartRankRow> {
               ],
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -1372,22 +1370,20 @@ class _DesktopCleanSongRowState extends ConsumerState<_DesktopCleanSongRow> {
     final subtitle = formatSongSubtitle(widget.song, includeAlbum: true);
     final duration = formatSongDuration(widget.song.effectiveDuration);
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _play,
-        onDoubleTap: _play,
-        onSecondaryTapUp: (d) => showDesktopSongContextMenu(
-          context: context,
-          ref: ref,
-          globalPosition: d.globalPosition,
-          song: widget.song,
-          onPlay: _play,
-        ),
-        child: Container(
+    return TvFocusable(
+      onTap: _play,
+      onContextMenu: (pos) => showDesktopSongContextMenu(
+        context: context,
+        ref: ref,
+        globalPosition: pos,
+        song: widget.song,
+        onPlay: _play,
+      ),
+      borderRadius: BorderRadius.circular(10),
+      onFocusChange: (focused) {
+        if (_hover != focused && mounted) setState(() => _hover = focused);
+      },
+      builder: (context, focused, hovered) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: isPlaying
@@ -1505,7 +1501,6 @@ class _DesktopCleanSongRowState extends ConsumerState<_DesktopCleanSongRow> {
               ],
             ],
           ),
-        ),
       ),
     );
   }
@@ -1538,11 +1533,11 @@ class _PlatformSegmentedTabs extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final id in platformIds)
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () => onSelect(id),
-                child: AnimatedContainer(
+            TvFocusable(
+              onTap: () => onSelect(id),
+              selected: id == activeId,
+              borderRadius: BorderRadius.circular(6.5),
+              child: AnimatedContainer(
                   duration: const Duration(milliseconds: 140),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -1564,7 +1559,6 @@ class _PlatformSegmentedTabs extends StatelessWidget {
                           : AppColors.secondaryText(context),
                     ),
                   ),
-                ),
               ),
             ),
         ],
@@ -1642,13 +1636,14 @@ class _ArtistAvatarButtonState extends ConsumerState<_ArtistAvatarButton> {
         ),
       ),
     );
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: SizedBox(
+    return TvFocusable(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(14),
+      focusScale: 1.04,
+      onFocusChange: (focused) {
+        if (_hover != focused && mounted) setState(() => _hover = focused);
+      },
+      builder: (context, focused, hovered) => SizedBox(
           width: 72,
           child: Column(
             children: [
@@ -1690,7 +1685,6 @@ class _ArtistAvatarButtonState extends ConsumerState<_ArtistAvatarButton> {
               ),
             ],
           ),
-        ),
       ),
     );
   }
@@ -1710,11 +1704,11 @@ class _PrimaryPillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
+    return TvFocusable(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      focusScale: 1.04,
+      child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           decoration: BoxDecoration(
             color: accent,
@@ -1735,7 +1729,6 @@ class _PrimaryPillButton extends StatelessWidget {
               ),
             ],
           ),
-        ),
       ),
     );
   }
@@ -1763,14 +1756,14 @@ class _SecondaryBannerPillButtonState
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
+    return TvFocusable(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(18),
+      focusScale: 1.04,
+      onFocusChange: (focused) {
+        if (_hover != focused && mounted) setState(() => _hover = focused);
+      },
+      builder: (context, focused, hovered) => AnimatedContainer(
           duration: const Duration(milliseconds: 130),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
@@ -1800,7 +1793,6 @@ class _SecondaryBannerPillButtonState
               ),
             ],
           ),
-        ),
       ),
     );
   }
@@ -1933,19 +1925,21 @@ class _SectionLinkState extends State<_SectionLink> {
               ? AppColors.onScaffold(context)
               : AppColors.mutedText(context))
         : AppColors.accentOf(context);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
+    return TvFocusable(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(8),
+      onFocusChange: (focused) {
+        if (_hover != focused && mounted) setState(() => _hover = focused);
+      },
+      builder: (context, focused, hovered) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         child: Text(
           widget.label,
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w500,
             color: color,
-            decoration: _hover && !widget.muted
+            decoration: (_hover || focused || hovered) && !widget.muted
                 ? TextDecoration.underline
                 : TextDecoration.none,
           ),

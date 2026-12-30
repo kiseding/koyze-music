@@ -7,6 +7,7 @@ import 'package:koyze/app.dart';
 import 'package:koyze/core/logging/app_log.dart';
 import 'package:koyze/core/monitoring/monitoring_service.dart';
 import 'package:koyze/core/performance/low_memory.dart';
+import 'package:koyze/core/platform/android_tv_platform.dart';
 import 'package:koyze/core/music_source/platform/imported_platform_store.dart';
 import 'package:koyze/core/storage/cache_maintenance_service.dart';
 import 'package:koyze/core/storage/portable_mode.dart';
@@ -91,6 +92,7 @@ Future<void> _bootstrapUnsafe(
     );
   }
   await LowMemory.detect();
+  await AndroidTvPlatform.detect();
   // 液态玻璃的背景滤镜着色器：只在启动时编译一次，之后所有玻璃面共用。
   // 放在这里是为了让首帧就能用上真材质——玻璃面在启动画面之后立刻就出现，
   // 晚一步加载会看到一次「毛玻璃 → 液态玻璃」的跳变。编译失败只记日志，

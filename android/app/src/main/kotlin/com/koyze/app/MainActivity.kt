@@ -1,6 +1,8 @@
 package com.koyze.app
 
+import android.app.UiModeManager
 import android.content.ContentUris
+import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -62,6 +64,7 @@ class MainActivity : AudioServiceActivity() {
                     "externalStorageRoot" -> result.success(
                         Environment.getExternalStorageDirectory().absolutePath,
                     )
+                    "isAndroidTv" -> result.success(isAndroidTvDevice())
                     "isExternalStorageManager" -> result.success(hasAllFilesAccess())
                     "isIgnoringBatteryOptimizations" -> result.success(isIgnoringBatteryOptimizations())
                     "openBatteryOptimizationSettings" -> {
@@ -297,6 +300,22 @@ class MainActivity : AudioServiceActivity() {
             if (cursor.moveToFirst() && !cursor.isNull(0)) return cursor.getLong(0)
         }
         return 0L
+    }
+
+    private fun isAndroidTvDevice(): Boolean {
+        val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        if (uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) {
+            return true
+        }
+        val pm = packageManager
+        if (pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
+            return true
+        }
+        @Suppress("DEPRECATION")
+        if (pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION)) {
+            return true
+        }
+        return !pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
     }
 
     private fun hasAllFilesAccess(): Boolean {

@@ -17,6 +17,7 @@ import 'koyze_icon.dart';
 import 'koyze_song_tile.dart' show formatSongDuration, watchIsCurrentSong;
 import 'root_shell_layout.dart';
 import 'song_artwork.dart';
+import 'tv_focusable.dart';
 
 /// 桌面端曲目表可排序的属性列。
 enum DesktopSongSortColumn { title, artist, album, source, duration }
@@ -356,7 +357,6 @@ class _DesktopSongTableRow extends ConsumerStatefulWidget {
 }
 
 class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
-  bool _hover = false;
   bool _hoverArtist = false;
 
   @override
@@ -364,27 +364,23 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
     final isPlaying = watchIsCurrentSong(ref, widget.song);
     final accent = AppColors.accentOf(context);
     final duration = formatSongDuration(widget.song.effectiveDuration);
-    final showFav = _hover || isPlaying || widget.isFavorite;
-    final showExtra = _hover || isPlaying;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onSecondaryTapUp: widget.isSelectionMode
-            ? null
-            : (d) => widget.onContextMenu(d.globalPosition),
-        child: Container(
+    return TvFocusable(
+      onTap: widget.onTap,
+      onContextMenu: widget.isSelectionMode ? null : widget.onContextMenu,
+      borderRadius: BorderRadius.circular(10),
+      builder: (context, hasFocus, hovered) {
+        final active = hasFocus || hovered;
+        final showFav = active || isPlaying || widget.isFavorite;
+        final showExtra = active || isPlaying;
+        return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: isPlaying || widget.focused
                 ? accent.withValues(alpha: 0.13)
                 : (widget.selected
                       ? accent.withValues(alpha: 0.10)
-                      : (_hover
+                      : (active
                             ? AppColors.fill(context)
                             : const Color(0x00000000))),
             borderRadius: BorderRadius.circular(10),
@@ -409,7 +405,7 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
                           size: 15,
                           color: accent,
                         )
-                      : (_hover
+                      : (active
                             ? KoyzeIcon(
                                 CupertinoIcons.play_fill,
                                 size: 14,
@@ -629,13 +625,13 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-class _SortableHeaderCell extends StatefulWidget {
+class _SortableHeaderCell extends StatelessWidget {
   const _SortableHeaderCell({
     required this.label,
     required this.column,
@@ -650,82 +646,68 @@ class _SortableHeaderCell extends StatefulWidget {
   final ValueChanged<DesktopSongSort?>? onSortChanged;
   final bool alignRight;
 
-  @override
-  State<_SortableHeaderCell> createState() => _SortableHeaderCellState();
-}
-
-class _SortableHeaderCellState extends State<_SortableHeaderCell> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final active = widget.sort?.column == widget.column;
-    final ascending = widget.sort?.ascending ?? true;
-    final interactive = widget.onSortChanged != null;
+  Widget _buildAligned(BuildContext context, {required bool highlighted}) {
+    final active = sort?.column == column;
+    final ascending = sort?.ascending ?? true;
+    final interactive = onSortChanged != null;
     final accentText = AppColors.accentTextOf(context);
     final muted = AppColors.mutedText(context);
     final on = AppColors.onScaffold(context);
     final textColor = active
         ? accentText
-        : (_hover && interactive ? on : muted);
+        : (highlighted && interactive ? on : muted);
 
-    final labelWidget = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: Text(
-            widget.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-              color: textColor,
+    return Align(
+      alignment: alignRight ? Alignment.centerRight : Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                color: textColor,
+              ),
             ),
           ),
-        ),
-        if (active) ...[
-          const SizedBox(width: 4),
-          KoyzeIcon(
-            ascending
-                ? CupertinoIcons.chevron_up
-                : CupertinoIcons.chevron_down,
-            size: 11,
-            fontWeight: FontWeight.w700,
-            color: accentText,
-          ),
-        ] else if (_hover && interactive) ...[
-          const SizedBox(width: 4),
-          KoyzeIcon(
-            CupertinoIcons.chevron_up,
-            size: 10.5,
-            color: muted.withValues(alpha: 0.60),
-          ),
+          if (active) ...[
+            const SizedBox(width: 4),
+            KoyzeIcon(
+              ascending
+                  ? CupertinoIcons.chevron_up
+                  : CupertinoIcons.chevron_down,
+              size: 11,
+              fontWeight: FontWeight.w700,
+              color: accentText,
+            ),
+          ] else if (highlighted && interactive) ...[
+            const SizedBox(width: 4),
+            KoyzeIcon(
+              CupertinoIcons.chevron_up,
+              size: 10.5,
+              color: muted.withValues(alpha: 0.60),
+            ),
+          ],
         ],
-      ],
+      ),
     );
+  }
 
-    final aligned = Align(
-      alignment: widget.alignRight
-          ? Alignment.centerRight
-          : Alignment.centerLeft,
-      child: labelWidget,
-    );
-
-    if (!interactive) return aligned;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => widget.onSortChanged!(
-          DesktopSongSort.toggle(widget.sort, widget.column),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: aligned,
-        ),
+  @override
+  Widget build(BuildContext context) {
+    if (onSortChanged == null) {
+      return _buildAligned(context, highlighted: false);
+    }
+    return TvFocusable(
+      onTap: () => onSortChanged!(DesktopSongSort.toggle(sort, column)),
+      borderRadius: BorderRadius.circular(6),
+      builder: (context, focused, hovered) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: _buildAligned(context, highlighted: focused || hovered),
       ),
     );
   }

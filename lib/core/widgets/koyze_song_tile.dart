@@ -11,6 +11,7 @@ import 'artwork_image.dart';
 import 'desktop_song_context_menu.dart';
 import 'root_shell_layout.dart';
 import 'song_artwork.dart';
+import 'tv_focusable.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 安全读取当前歌曲是否正在播放。
@@ -298,36 +299,23 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
           );
 
     final isDesktop = DesktopShellScope.isDesktopOf(context);
-    final tile = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap == null ? null : _handleTap,
-      onLongPress: widget.onLongPress,
-      onSecondaryTapUp: isDesktop && widget.song.isPlayable
-          ? (details) => showDesktopSongContextMenu(
-              context: context,
-              ref: ref,
-              globalPosition: details.globalPosition,
-              song: widget.song,
-              onPlay: widget.onTap,
-            )
-          : null,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: isDesktop ? 50 : 62),
-        child: Padding(
-          padding: padding,
-          child: Row(
-            children: [
-              if (leading != null) ...[
-                leading,
-                const SizedBox(width: 12),
-              ],
-              Expanded(child: titleArea),
-              if (composedTrailing != null) ...[
-                const SizedBox(width: 8),
-                composedTrailing,
-              ],
+    final isTv = DesktopShellScope.isTvOf(context);
+    final tile = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: isDesktop ? 50 : 62),
+      child: Padding(
+        padding: padding,
+        child: Row(
+          children: [
+            if (leading != null) ...[
+              leading,
+              const SizedBox(width: 12),
             ],
-          ),
+            Expanded(child: titleArea),
+            if (composedTrailing != null) ...[
+              const SizedBox(width: 8),
+              composedTrailing,
+            ],
+          ],
         ),
       ),
     );
@@ -513,6 +501,28 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
         child: wrapped,
       );
     }
+
+    final ValueChanged<Offset>? contextMenuCallback =
+        (isDesktop || isTv) && widget.song.isPlayable
+        ? (position) => showDesktopSongContextMenu(
+            context: context,
+            ref: ref,
+            globalPosition: position,
+            song: widget.song,
+            onPlay: widget.onTap,
+          )
+        : (widget.onLongPress == null ? null : (_) => widget.onLongPress!());
+
+    wrapped = TvFocusable(
+      onTap: widget.onTap == null ? null : _handleTap,
+      onContextMenu: contextMenuCallback,
+      borderRadius: radius,
+      selected: widget.selected ? true : null,
+      onFocusChange: (focused) {
+        if (_hovered.value != focused) _hovered.value = focused;
+      },
+      child: wrapped,
+    );
 
     if (widget.margin != null) {
       wrapped = Padding(padding: widget.margin!, child: wrapped);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -51,12 +53,22 @@ class ForceLandscapeBinding extends ConsumerStatefulWidget {
 }
 
 class _ForceLandscapeBindingState extends ConsumerState<ForceLandscapeBinding> {
+  void _syncOrientation() {
+    final enabled =
+        ref.read(forceLandscapeProvider) || ref.read(tvModeProvider);
+    unawaited(applyForceLandscape(enabled));
+  }
+
   @override
   void initState() {
     super.initState();
-    ref.listenManual<bool>(forceLandscapeProvider, (_, next) {
-      applyForceLandscape(next);
-    }, fireImmediately: true);
+    ref.listenManual<bool>(forceLandscapeProvider, (_, _) {
+      _syncOrientation();
+    });
+    ref.listenManual<bool>(tvModeProvider, (_, _) {
+      _syncOrientation();
+    });
+    _syncOrientation();
   }
 
   @override
