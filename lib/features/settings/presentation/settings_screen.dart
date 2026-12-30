@@ -14,6 +14,7 @@ import '../../../core/card_expand.dart';
 import '../../../core/io/bounded_input.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/motion/motion_tokens.dart';
+import '../../../core/platform/android_tv_platform.dart';
 import '../../../core/platform/save_file_target.dart';
 import '../../../core/storage/cache_maintenance_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -1056,7 +1057,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
                 SettingsEntry(
                   title: '电视模式（桌面布局）',
-                  subtitle: '使用桌面端三栏布局并支持遥控器方向键、确认键与菜单键操控',
+                  subtitle: AndroidTvPlatform.compileTimeForced
+                      ? '当前为 Android TV 专属版，已默认启用桌面三栏布局与遥控器操控'
+                      : '使用桌面端三栏布局并支持遥控器方向键、确认键与菜单键操控',
                   icon: CupertinoIcons.tv,
                   iconTone: toneAppearance,
                   keywords: const [
@@ -1067,10 +1070,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     'leanback',
                     'dpad',
                   ],
-                  toggleValue: scope.watch(androidTvModeProvider),
-                  onToggle: (value) {
-                    ref.read(androidTvModeProvider.notifier).setEnabled(value);
-                  },
+                  toggleValue: AndroidTvPlatform.compileTimeForced
+                      ? null
+                      : scope.watch(androidTvModeProvider),
+                  onToggle: AndroidTvPlatform.compileTimeForced
+                      ? null
+                      : (value) {
+                          ref
+                              .read(androidTvModeProvider.notifier)
+                              .setEnabled(value);
+                        },
                 ),
               if (sideNavigation ||
                   MediaQuery.orientationOf(scope.context) ==
@@ -1928,6 +1937,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         resumeAfterInterruptionProvider,
         androidFloatingPlayerProvider,
         forceLandscapeProvider,
+        androidTvModeProvider,
         landscapeScaleProvider,
         simplifyEffectsProvider,
         playbackVolumeProvider,

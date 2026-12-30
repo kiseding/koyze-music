@@ -9,6 +9,7 @@ import 'gradient_bar_backgrounds.dart';
 import 'koyze_icon.dart';
 import 'origo_chrome.dart';
 import 'root_shell_layout.dart';
+import 'tv_focusable.dart';
 
 /// 独立子页面的原生 iOS Cupertino 导航栏，带与根 Tab 栏一致的液态玻璃/磨砂背板。
 ///
@@ -454,36 +455,29 @@ class KoyzePageAppBar extends StatelessWidget
   }
 }
 
-class _DesktopHeaderBackButton extends StatefulWidget {
+class _DesktopHeaderBackButton extends StatelessWidget {
   const _DesktopHeaderBackButton({required this.onTap});
 
   final VoidCallback onTap;
 
   @override
-  State<_DesktopHeaderBackButton> createState() =>
-      _DesktopHeaderBackButtonState();
-}
-
-class _DesktopHeaderBackButtonState extends State<_DesktopHeaderBackButton> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
     return CupertinoTooltip(
       message: '返回',
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedContainer(
+      child: TvFocusable(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        semanticLabel: '返回',
+        builder: (context, focused, hovered) {
+          final highlighted = focused || hovered;
+          return AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             width: 30,
             height: 30,
             decoration: BoxDecoration(
-              color: _hover ? AppColors.fill(context) : const Color(0x00000000),
+              color: highlighted
+                  ? AppColors.fill(context)
+                  : const Color(0x00000000),
               borderRadius: BorderRadius.circular(8),
             ),
             alignment: Alignment.center,
@@ -491,12 +485,12 @@ class _DesktopHeaderBackButtonState extends State<_DesktopHeaderBackButton> {
               CupertinoIcons.chevron_left,
               size: 16,
               fontWeight: FontWeight.w600,
-              color: _hover
+              color: highlighted
                   ? AppColors.onScaffold(context)
                   : AppColors.secondaryText(context),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

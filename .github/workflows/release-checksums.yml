@@ -36,6 +36,7 @@ on:
     # 上传任何文件，把它列进来会让下面的等待逻辑永远等不到它的分片。
     workflows:
       - Build Android release
+      - Build Android TV release
       - Build HarmonyOS HAP (hosted runner)
       - Build Linux portable
       - Build macOS app
@@ -147,7 +148,7 @@ jobs:
           TAG: ${{ steps.resolve.outputs.tag }}
         run: |
           set -euo pipefail
-          expected="android harmonyos ios linux macos windows"
+          expected="android android-tv harmonyos ios linux macos windows"
           # 同一 tag 重新发版时，旧分片也在 Release 里。只认本次提交之后上传的分片。
           since="$(git log -1 --format=%ct)"
           deadline=$(( $(date +%s) + 1500 ))   # 最多等 25 分钟

@@ -2,6 +2,7 @@ package com.koyze.app
 
 import android.app.UiModeManager
 import android.content.ContentUris
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
@@ -32,6 +33,9 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         applyCompactDensity(this)
+        if (isAndroidTvDevice()) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
         super.onCreate(savedInstanceState)
     }
 

@@ -7,6 +7,7 @@ void main() {
   test('all platform CI outputs identify the source commit', () {
     for (final target in [
       'android',
+      'android-tv',
       'harmonyos-online',
       'ios',
       'linux',
@@ -1265,5 +1266,34 @@ void main() {
       }
       expect(checked, isNotEmpty, reason: '$platform 未解析到任何源文件');
     }
+  });
+
+  test('Android TV CI, manifest, and release checksums stay wired', () {
+    final tvWorkflow = File(
+      '.github/workflows/build-android-tv.yml',
+    ).readAsStringSync();
+    final checksums = File(
+      '.github/workflows/release-checksums.yml',
+    ).readAsStringSync();
+    final manifest = File(
+      'android/app/src/main/AndroidManifest.xml',
+    ).readAsStringSync();
+    final activity = File(
+      'android/app/src/main/kotlin/com/koyze/app/MainActivity.kt',
+    ).readAsStringSync();
+
+    expect(tvWorkflow, contains('--dart-define=KOYZE_TV=true'));
+    expect(tvWorkflow, contains('Koyze-\${version}-tv-\${abi}.apk'));
+    expect(tvWorkflow, contains('write_platform_checksums.sh build/android-tv-release android-tv'));
+    expect(checksums, contains('- Build Android TV release'));
+    expect(checksums, contains('android-tv'));
+    expect(manifest, contains('android.intent.category.LEANBACK_LAUNCHER'));
+    expect(manifest, contains('android:banner="@drawable/tv_banner"'));
+    expect(
+      File('android/app/src/main/res/drawable-xhdpi/tv_banner.png').existsSync(),
+      isTrue,
+    );
+    expect(activity, contains('isAndroidTv'));
+    expect(activity, contains('SCREEN_ORIENTATION_SENSOR_LANDSCAPE'));
   });
 }

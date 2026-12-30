@@ -347,7 +347,7 @@ class _DesktopGlassTrackSliderState extends State<_DesktopGlassTrackSlider> {
       },
       child: DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: _focused
+        decoration: _focused && shouldShowFocusRing(context)
             ? BoxDecoration(
                 borderRadius: BorderRadius.circular(9),
                 border: Border.all(

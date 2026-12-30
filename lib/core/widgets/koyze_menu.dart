@@ -11,6 +11,7 @@ import 'cupertino_kit.dart';
 import 'fx_icon_button.dart';
 import 'koyze_icon.dart';
 import 'root_shell_layout.dart';
+import 'tv_focusable.dart';
 
 /// 纯 Cupertino 菜单项抽象基类。
 abstract class PopupMenuEntry<T> {
@@ -196,6 +197,7 @@ Future<T?> showKoyzeMenu<T>({
     themes: InheritedTheme.capture(from: context, to: navigator.context),
     barrierLabel: CupertinoLocalizations.of(context).modalBarrierDismissLabel,
     isDesktop: isDesktop,
+    isTv: isTv,
   );
   final result = await navigator.push<T>(route);
   await route.completed;
@@ -215,6 +217,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
     required this.themes,
     required this.barrierLabel,
     this.isDesktop = false,
+    this.isTv = false,
   });
 
   final Rect anchor;
@@ -226,6 +229,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
   final MediaQueryData media;
   final CapturedThemes themes;
   final bool isDesktop;
+  final bool isTv;
   VoidCallback? selectedCallback;
 
   @override
@@ -462,14 +466,16 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
     final primaryText = AppColors.onScaffold(context);
     final mutedText = AppColors.secondaryText(context);
     final content = item.child;
-    return Semantics(
+    final radius = BorderRadius.circular(isDesktop ? 9 : 14);
+    return TvFocusable(
+      autofocus: autofocus,
+      canRequestFocus: item.enabled && onTap != null,
+      onTap: item.enabled ? onTap : null,
+      borderRadius: radius,
       selected: selected,
-      enabled: item.enabled,
-      button: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedContainer(
+      builder: (context, focused, hovered) {
+        final active = (focused || hovered) && item.enabled;
+        return AnimatedContainer(
           duration: motionDuration(context, MotionDuration.micro),
           curve: MotionCurve.easeOut,
           constraints: BoxConstraints(
@@ -479,8 +485,10 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
               ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
               : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: selected ? accent.withValues(alpha: 0.10) : null,
-            borderRadius: BorderRadius.circular(isDesktop ? 9 : 14),
+            color: selected
+                ? accent.withValues(alpha: active ? 0.18 : 0.10)
+                : (active ? AppColors.fill(context) : null),
+            borderRadius: radius,
           ),
           child: Opacity(
             opacity: item.enabled ? 1 : 0.42,
@@ -515,8 +523,8 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

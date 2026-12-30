@@ -10,6 +10,7 @@ import 'artwork_image.dart';
 import 'cupertino_kit.dart';
 import 'root_shell_layout.dart';
 import 'sheet_scroll_behavior.dart';
+import 'tv_focusable.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 统一的底部弹窗：从底部进入 + 轻微淡入/上浮 + scrim 平滑出现。
@@ -383,7 +384,7 @@ class KoyzeSheetAction extends StatelessWidget {
   }
 }
 
-class _DesktopSheetActionHover extends StatefulWidget {
+class _DesktopSheetActionHover extends StatelessWidget {
   const _DesktopSheetActionHover({
     required this.radius,
     required this.onTap,
@@ -395,33 +396,23 @@ class _DesktopSheetActionHover extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_DesktopSheetActionHover> createState() =>
-      _DesktopSheetActionHoverState();
-}
-
-class _DesktopSheetActionHoverState extends State<_DesktopSheetActionHover> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
-    final enabled = widget.onTap != null;
-    return MouseRegion(
-      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: DecoratedBox(
+    final enabled = onTap != null;
+    return TvFocusable(
+      canRequestFocus: enabled,
+      onTap: onTap,
+      borderRadius: radius,
+      builder: (context, focused, hovered) {
+        return DecoratedBox(
           decoration: BoxDecoration(
-            color: _hover && enabled
+            color: (focused || hovered) && enabled
                 ? AppColors.fill(context)
                 : const Color(0x00000000),
-            borderRadius: widget.radius,
+            borderRadius: radius,
           ),
-          child: widget.child,
-        ),
-      ),
+          child: child,
+        );
+      },
     );
   }
 }
@@ -546,9 +537,10 @@ class KoyzeSheetClose extends StatelessWidget {
     final isDesktop = DesktopShellScope.isDesktopOf(context);
     final error = AppColors.error;
     final extent = isDesktop ? 28.0 : 36.0;
-    final button = GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final button = TvFocusable(
       onTap: onTap,
+      isCircle: true,
+      semanticLabel: tooltip ?? '关闭',
       child: Container(
         width: extent,
         height: extent,

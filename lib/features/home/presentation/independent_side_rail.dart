@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/motion/motion_tokens.dart';
 import '../../../core/player_route_progress.dart';
+import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/origo_chrome.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -94,7 +95,7 @@ class IndependentSideRail extends ConsumerStatefulWidget {
 }
 
 class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   String _path = '/';
   bool _playerOpen = false;
   bool _routeMounted = false;
@@ -102,6 +103,9 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
   bool _listening = false;
   bool _isDesktopShellActive = false;
   bool _isTvModeActive = false;
+  bool _desktopDrawerOpenActive = false;
+  DateTime? _lastTvBackExitPromptAt;
+  DateTime? _lastHandledTvBackEventAt;
   final DesktopNavHistory _desktopHistory = DesktopNavHistory();
   final FocusScopeNode _sidebarFocusNode = FocusScopeNode(
     debugLabel: 'tv-desktop-sidebar',
@@ -119,6 +123,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     appRouter.routerDelegate.addListener(_onRoute);
     playerRouteMounted.addListener(_onRouteMounted);
     playerRouteProgress.addListener(_onProgress);
@@ -133,6 +138,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _modeController.dispose();
     _desktopHistory.dispose();
     _sidebarFocusNode.dispose();
@@ -143,6 +149,71 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
       playerRouteProgress.removeListener(_onProgress);
     }
     super.dispose();
+  }
+
+  @override
+  Future<bool> didPopRoute() async {
+    if (!mounted || !_isTvModeActive) return false;
+    final lastKeyAt = _lastHandledTvBackEventAt;
+    if (lastKeyAt != null &&
+        DateTime.now().difference(lastKeyAt) <
+            const Duration(milliseconds: 120)) {
+      return true;
+    }
+    return _handleTvBack(fromHardwareKey: false);
+  }
+
+  bool _handleTvBack({required bool fromHardwareKey}) {
+    if (_isEditingText()) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      return true;
+    }
+    if (rootPopupRouteCount.value > 0) {
+      final nav = rootNavigatorKey.currentState;
+      if (nav != null && nav.canPop()) {
+        unawaited(nav.maybePop());
+        return true;
+      }
+    }
+    if (_playerOpen || _routeMounted || _progressActive) {
+      final nav = rootNavigatorKey.currentState;
+      if (nav != null && nav.canPop()) {
+        unawaited(nav.maybePop());
+        return true;
+      }
+    }
+    final nav = rootNavigatorKey.currentState;
+    if (nav != null && nav.canPop()) {
+      unawaited(nav.maybePop());
+      return true;
+    }
+    if (_desktopDrawerOpenActive) {
+      ref.read(desktopRightDrawerOverrideProvider.notifier).state = false;
+      return true;
+    }
+    if (!_sidebarFocusNode.hasFocus) {
+      _sidebarFocusNode.requestFocus();
+      return true;
+    }
+    if (rootHeaderBranchIndex.value != 0) {
+      selectRootBranch(0);
+      _sidebarFocusNode.requestFocus();
+      return true;
+    }
+    final now = DateTime.now();
+    final lastPrompt = _lastTvBackExitPromptAt;
+    if (lastPrompt != null &&
+        now.difference(lastPrompt) < const Duration(seconds: 2)) {
+      _lastTvBackExitPromptAt = null;
+      if (fromHardwareKey) {
+        unawaited(SystemNavigator.pop());
+        return true;
+      }
+      return false;
+    }
+    _lastTvBackExitPromptAt = now;
+    showAppNotification('再按一次返回键退出 Koyze', type: AppNotificationType.info);
+    return true;
   }
 
   bool _isEditingText() {
@@ -244,44 +315,17 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
       }
     }
 
-    // Android TV 遥控器返回键：先收起输入法/弹窗/全屏播放器/子页，再将焦点归位到左侧导航栏
+    // Android TV 遥控器返回键：先收起输入法/弹窗/全屏播放器/子页/右侧抽屉，
+    // 再将焦点归位到左侧导航栏，最后二次确认退出，防止误按中断播放。
     if (_isTvModeActive &&
         (key == LogicalKeyboardKey.goBack ||
             key == LogicalKeyboardKey.escape ||
             key == LogicalKeyboardKey.browserBack)) {
-      if (_isEditingText()) {
-        FocusManager.instance.primaryFocus?.unfocus();
-        return true;
+      final handled = _handleTvBack(fromHardwareKey: true);
+      if (handled) {
+        _lastHandledTvBackEventAt = DateTime.now();
       }
-      if (rootPopupRouteCount.value > 0) {
-        final nav = rootNavigatorKey.currentState;
-        if (nav != null && nav.canPop()) {
-          unawaited(nav.maybePop());
-          return true;
-        }
-      }
-      if (_playerOpen || _routeMounted || _progressActive) {
-        final nav = rootNavigatorKey.currentState;
-        if (nav != null && nav.canPop()) {
-          unawaited(nav.maybePop());
-          return true;
-        }
-      }
-      final nav = rootNavigatorKey.currentState;
-      if (nav != null && nav.canPop()) {
-        unawaited(nav.maybePop());
-        return true;
-      }
-      if (rootHeaderBranchIndex.value != 0) {
-        selectRootBranch(0);
-        _sidebarFocusNode.requestFocus();
-        return true;
-      }
-      if (!_sidebarFocusNode.hasFocus) {
-        _sidebarFocusNode.requestFocus();
-        return true;
-      }
-      return false;
+      return handled;
     }
 
     // 正在输入文字时不拦截空格与方向键
@@ -468,6 +512,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
           windowWidth: media.size.width,
           userOverride: desktopDrawerOverride,
         );
+    _desktopDrawerOpenActive = desktopDrawerOpen;
     final desktopSidebarCollapsedOverride = desktopShell
         ? ref.watch(desktopSidebarCollapsedOverrideProvider)
         : null;

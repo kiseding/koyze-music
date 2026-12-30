@@ -45,6 +45,7 @@ class FxIconButton extends StatefulWidget {
 class _FxIconButtonState extends State<FxIconButton> {
   bool _pressed = false;
   bool _focused = false;
+  bool _showFocusHighlight = false;
 
   @override
   Widget build(BuildContext context) {
@@ -88,10 +89,16 @@ class _FxIconButtonState extends State<FxIconButton> {
 
     final isTv = DesktopShellScope.isTvOf(context);
     final accent = AppColors.accentOf(context);
+    final showRing = _focused && (isTv || _showFocusHighlight);
     Widget button = FocusableActionDetector(
       focusNode: widget.focusNode,
       autofocus: widget.autofocus,
       enabled: enabled,
+      onShowFocusHighlight: (show) {
+        if (_showFocusHighlight != show && mounted) {
+          setState(() => _showFocusHighlight = show);
+        }
+      },
       onFocusChange: (focused) {
         if (_focused != focused && mounted) {
           setState(() => _focused = focused);
@@ -108,7 +115,7 @@ class _FxIconButtonState extends State<FxIconButton> {
       },
       child: DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: _focused
+        decoration: showRing
             ? BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(

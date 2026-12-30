@@ -22,6 +22,7 @@ const List<String> kResettablePreferenceKeys = <String>[
   'mini_player_v1',
   // 通用
   'force_landscape',
+  'android_tv_mode',
   'landscape_ui_scale',
   'simplify_effects',
   'car_mode_preference',

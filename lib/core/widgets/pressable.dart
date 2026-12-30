@@ -39,6 +39,7 @@ class _PressableState extends State<Pressable> {
       ValueNotifier<(bool, bool)>((false, false));
   final FocusNode _focusNode = FocusNode();
   bool _focused = false;
+  bool _showFocusHighlight = false;
   GlobalKey? _expandAnchorKey;
 
   GlobalKey _ensureExpandAnchorKey() => _expandAnchorKey ??= GlobalKey();
@@ -130,7 +131,8 @@ class _PressableState extends State<Pressable> {
         : interactiveChild;
     final isTv = DesktopShellScope.isTvOf(context);
     final accent = AppColors.accentOf(context);
-    final visibleChild = _focused
+    final showRing = _focused && (isTv || _showFocusHighlight);
+    final visibleChild = showRing
         ? DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
@@ -165,6 +167,11 @@ class _PressableState extends State<Pressable> {
         mouseCursor: onActivate == null
             ? SystemMouseCursors.basic
             : SystemMouseCursors.click,
+        onShowFocusHighlight: (show) {
+          if (_showFocusHighlight != show && mounted) {
+            setState(() => _showFocusHighlight = show);
+          }
+        },
         onFocusChange: (focused) {
           if (_focused != focused && mounted) {
             setState(() => _focused = focused);

@@ -17,6 +17,17 @@ const Map<ShortcutActivator, Intent> kTvActivateShortcuts =
       SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
     };
 
+/// 是否应当在当前交互模式下绘制显式键盘/遥控器焦点外环。
+///
+/// - Android TV 模式下始终展示清晰的高可见度焦点外环；
+/// - 桌面端仅在键盘导航态（[FocusHighlightMode.traditional]）下展示，
+///   避免鼠标点选后在按钮上留下粘滞焦点框。
+bool shouldShowFocusRing(BuildContext context, {bool showHighlight = false}) {
+  return DesktopShellScope.isTvOf(context) ||
+      showHighlight ||
+      FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+}
+
 /// 遥控器菜单键触发上下文菜单的意图。
 class TvContextMenuIntent extends Intent {
   const TvContextMenuIntent();
@@ -75,6 +86,7 @@ class TvFocusable extends StatefulWidget {
 
 class _TvFocusableState extends State<TvFocusable> {
   bool _focused = false;
+  bool _showFocusHighlight = false;
   bool _hovered = false;
 
   void _triggerContextMenu() {
@@ -126,11 +138,17 @@ class _TvFocusableState extends State<TvFocusable> {
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic);
 
+    final showRing =
+        widget.showFocusRing &&
+        _focused &&
+        (isTv || _showFocusHighlight);
+    final visualFocused = isTv ? _focused : (_focused && _showFocusHighlight);
+
     Widget content = widget.builder != null
-        ? widget.builder!(context, _focused, _hovered)
+        ? widget.builder!(context, visualFocused, _hovered)
         : widget.child!;
 
-    if (widget.showFocusRing && _focused) {
+    if (showRing) {
       final borderWidth = isTv ? 2.2 : 1.5;
       final ringColor = isTv ? accent : accent.withValues(alpha: 0.78);
       content = DecoratedBox(
@@ -195,6 +213,11 @@ class _TvFocusableState extends State<TvFocusable> {
       onShowHoverHighlight: (hovered) {
         if (_hovered != hovered && mounted) {
           setState(() => _hovered = hovered);
+        }
+      },
+      onShowFocusHighlight: (show) {
+        if (_showFocusHighlight != show && mounted) {
+          setState(() => _showFocusHighlight = show);
         }
       },
       onFocusChange: _handleFocusChange,
