@@ -13,9 +13,11 @@ import '../../../l10n/app_strings.dart';
 import '../../../core/pagination/page_range.dart';
 import '../../../core/platform/save_file_target.dart';
 import '../../../core/storage/storage_service.dart';
+import '../../../core/text/pinyin_text.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/desktop_song_table.dart';
 import '../../../core/widgets/koyze_song_tile.dart';
 import '../../../core/widgets/koyze_swipe_action_tile.dart';
 import '../../../core/widgets/song_artwork.dart';
@@ -33,6 +35,8 @@ import 'playlist_occurrence.dart';
 import 'playlist_provider.dart';
 import 'playlist_picker.dart';
 import '../../download/presentation/download_provider.dart';
+import '../../leaderboard/presentation/leaderboard_provider.dart'
+    show platformDisplayNamesProvider;
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../../core/widgets/fx_icon_button.dart';
@@ -76,6 +80,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   bool _selectionBusy = false;
   bool _localArtworkPromptCheckStarted = false;
   bool _localArtworkPromptShown = false;
+  DesktopSongSort? _desktopSort;
 
   static const _localArtworkPromptDismissedKey =
       'local_music_artwork_prompt_dismissed';
@@ -85,6 +90,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.playlistId != widget.playlistId) {
       _selectedFavoriteIds.clear();
+      _desktopSort = null;
       _swipeController.close();
     }
   }
@@ -167,17 +173,19 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
 
     final index = _pendingCenteredSongIndex;
     if (index == null ||
-        PageRange.pageForItem(index: index) != range.pageIndex) {
+        PageRange.pageForItem(index: index, pageSize: range.pageSize) !=
+            range.pageIndex) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
-      final columns = _lastListColumns.clamp(1, 3);
-      final itemExtent = columns > 1
-          ? AppSong.rowExtent + 12
-          : AppSong.rowExtent;
+      final isDesktop = DesktopShellScope.isDesktopOf(context);
+      final columns = isDesktop ? 1 : _lastListColumns.clamp(1, 3);
+      final itemExtent = isDesktop
+          ? DesktopSongTable.rowExtent
+          : (columns > 1 ? AppSong.rowExtent + 12 : AppSong.rowExtent);
       final position = _scrollController.position;
-      final row = (index % PageRange.defaultPageSize) ~/ columns;
+      final row = (index % range.pageSize) ~/ columns;
       final itemTop = row * itemExtent;
       final offset = (itemTop - (position.viewportDimension - itemExtent) / 2)
           .clamp(0.0, position.maxScrollExtent);
@@ -196,6 +204,16 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   }
 
   PageRange _pageRangeFor(int itemCount) {
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
+    if (isDesktop) {
+      // 桌面端虚拟列表性能充裕，整张歌单直接一页顺滑滚动，不分页。
+      final fullPageSize = itemCount > 0 ? itemCount : PageRange.defaultPageSize;
+      return PageRange(
+        itemCount: itemCount,
+        pageIndex: 0,
+        pageSize: fullPageSize,
+      );
+    }
     return PageRange(itemCount: itemCount, pageIndex: _pageIndex);
   }
 
@@ -319,6 +337,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     final songsRequest = PlaylistSongsPageRequest(
       playlistId: playlist.id,
       pageIndex: range.pageIndex,
+      pageSize: range.pageSize,
     );
     // 先要同步页：列表必须和页面一起出现在第一帧，不能等异步 provider
     // 补上来——那一下会落在入场动画放到一半的位置，看起来就是卡一下。
@@ -521,6 +540,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                               .sortSongsByName(playlist.id);
                           if (!mounted) return;
                           setState(() {
+                            _desktopSort = null;
                             final latest = ref
                                 .read(playlistServiceProvider)
                                 .getPlaylist(playlist.id);
@@ -534,6 +554,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                               .sortSongsByArtist(playlist.id);
                           if (!mounted) return;
                           setState(() {
+                            _desktopSort = null;
                             final latest = ref
                                 .read(playlistServiceProvider)
                                 .getPlaylist(playlist.id);
@@ -547,6 +568,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                               .sortSongsByDuration(playlist.id);
                           if (!mounted) return;
                           setState(() {
+                            _desktopSort = null;
                             final latest = ref
                                 .read(playlistServiceProvider)
                                 .getPlaylist(playlist.id);
@@ -896,6 +918,20 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
             ? PageNavigationBar.listBottomPaddingOf(context)
             : 16);
 
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
+    if (isDesktop) {
+      return _buildDesktopTableList(
+        playerService,
+        playlist,
+        songs,
+        range,
+        focusId,
+        favoriteSongs: favoriteSongs,
+        isFavorites: isFavorites,
+        isSelectionMode: isSelectionMode,
+      );
+    }
+
     Widget buildSongList(BuildContext context, BoxConstraints constraints) {
       final columns = AdaptiveSongList.columnCountFor(constraints.maxWidth);
       _lastListColumns = columns;
@@ -1010,6 +1046,169 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           bottom: 0,
           child: _buildPageNavigation(range),
         ),
+      ],
+    );
+  }
+
+  /// 按桌面表头选中的属性列对当前页曲目做非破坏性视图排序（保留原始下标映射）。
+  List<({int origIndex, MusicItem song})> _sortDesktopEntries(
+    List<MusicItem> songs,
+    DesktopSongSort? sort,
+    Map<String, String> platformNames,
+  ) {
+    final entries = [
+      for (var i = 0; i < songs.length; i++) (origIndex: i, song: songs[i]),
+    ];
+    if (sort == null) return entries;
+    final dir = sort.ascending ? 1 : -1;
+
+    int compareOptionalText(String a, String b, String fallbackA, String fallbackB) {
+      final aEmpty = a.trim().isEmpty;
+      final bEmpty = b.trim().isEmpty;
+      if (aEmpty && bEmpty) return PinyinText.compare(fallbackA, fallbackB);
+      if (aEmpty) return 1;
+      if (bEmpty) return -1;
+      final primary = PinyinText.compare(a, b) * dir;
+      if (primary != 0) return primary;
+      return PinyinText.compare(fallbackA, fallbackB);
+    }
+
+    String sourceLabelOf(MusicItem song) {
+      final key = song.platform.isNotEmpty ? song.platform : song.source;
+      return platformNames[key] ?? key.toUpperCase();
+    }
+
+    entries.sort((left, right) {
+      final a = left.song;
+      final b = right.song;
+      switch (sort.column) {
+        case DesktopSongSortColumn.title:
+          final cmp = PinyinText.compare(a.name, b.name) * dir;
+          return cmp != 0 ? cmp : left.origIndex.compareTo(right.origIndex);
+        case DesktopSongSortColumn.artist:
+          final cmp = compareOptionalText(a.singer, b.singer, a.name, b.name);
+          return cmp != 0 ? cmp : left.origIndex.compareTo(right.origIndex);
+        case DesktopSongSortColumn.album:
+          final cmp = compareOptionalText(a.album, b.album, a.name, b.name);
+          return cmp != 0 ? cmp : left.origIndex.compareTo(right.origIndex);
+        case DesktopSongSortColumn.source:
+          final cmp = compareOptionalText(
+            sourceLabelOf(a),
+            sourceLabelOf(b),
+            a.name,
+            b.name,
+          );
+          return cmp != 0 ? cmp : left.origIndex.compareTo(right.origIndex);
+        case DesktopSongSortColumn.duration:
+          final da = a.effectiveDuration;
+          final db = b.effectiveDuration;
+          if (da <= Duration.zero && db <= Duration.zero) {
+            return left.origIndex.compareTo(right.origIndex);
+          }
+          if (da <= Duration.zero) return 1;
+          if (db <= Duration.zero) return -1;
+          final cmp = da.compareTo(db) * dir;
+          return cmp != 0 ? cmp : left.origIndex.compareTo(right.origIndex);
+      }
+    });
+    return entries;
+  }
+
+  /// 桌面端歌单详情单列歌曲表格（我喜欢的音乐 / 最近播放 / 自建歌单通用）。
+  Widget _buildDesktopTableList(
+    dynamic playerService,
+    Playlist playlist,
+    List<MusicItem> songs,
+    PageRange range,
+    String? focusId, {
+    required List<MusicItem> favoriteSongs,
+    required bool isFavorites,
+    required bool isSelectionMode,
+  }) {
+    _lastListColumns = 1;
+    final topInset = _listTopInset(context);
+    final obscuredBottom = RootShellLayout.obscuredBottomOf(context);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final listBottomPad =
+        (obscuredBottom > bottomInset ? obscuredBottom : bottomInset) +
+        (range.pageCount > 1
+            ? PageNavigationBar.listBottomPaddingOf(context) + 12
+            : 24);
+
+    final platformNames = ref.watch(platformDisplayNamesProvider);
+    final sortedEntries = _sortDesktopEntries(
+      songs,
+      _desktopSort,
+      platformNames,
+    );
+    final displayedSongs = [for (final e in sortedEntries) e.song];
+
+    Future<void> playAtDisplayIndex(int displayIndex) async {
+      if (_desktopSort == null) {
+        await _playSong(
+          playerService,
+          playlist,
+          range.start + sortedEntries[displayIndex].origIndex,
+        );
+        return;
+      }
+      if (displayedSongs.isEmpty) return;
+      try {
+        await playerService.setQueue(
+          displayedSongs,
+          startIndex: displayIndex,
+          manualPlayName: displayedSongs[displayIndex].name,
+        );
+      } catch (error) {
+        if (!mounted) return;
+        _showMutationError(S.of(context).loadSongsFailed, error);
+      }
+    }
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: DesktopSongTable(
+            songs: displayedSongs,
+            topInset: topInset,
+            scrollController: _scrollController,
+            storageKey: PageStorageKey(
+              'desktop-playlist-${playlist.id}-${range.pageIndex}',
+            ),
+            bottomPadding: listBottomPad,
+            rankOffset: range.start,
+            focusedSongId: focusId,
+            isSelectionMode: isSelectionMode,
+            selectedIds: _selectedFavoriteIds,
+            allFavorited: isFavorites,
+            favoriteSongs: favoriteSongs,
+            sort: _desktopSort,
+            onSortChanged: (next) => setState(() => _desktopSort = next),
+            onTapSong: (index) {
+              final song = displayedSongs[index];
+              if (isSelectionMode) {
+                _toggleFavoriteSelection(song);
+              } else {
+                unawaited(playAtDisplayIndex(index));
+              }
+            },
+            onPlayFromContextMenu: (index) =>
+                unawaited(playAtDisplayIndex(index)),
+            onRemoveSong: isFavorites
+                ? null
+                : (index) => _removeSongFromPlaylist(
+                    playlist.id,
+                    range.start + sortedEntries[index].origIndex,
+                  ),
+          ),
+        ),
+        if (range.pageCount > 1)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: obscuredBottom > 0 ? obscuredBottom + 6 : 0,
+            child: _buildPageNavigation(range),
+          ),
       ],
     );
   }

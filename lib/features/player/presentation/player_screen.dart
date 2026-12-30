@@ -27,12 +27,15 @@ import '../../../core/widgets/artwork_image.dart';
 import '../../../core/widgets/koyze_glass_slider.dart';
 import '../../../core/widgets/koyze_icon.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_song_context_menu.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/fx_icon_button.dart';
+import '../../../core/widgets/koyze_song_tile.dart' show formatSongDuration;
 import '../../../core/widgets/page_navigation_bar.dart';
 import '../../../core/widgets/pressable.dart';
 import '../../../core/widgets/play_pulse_button.dart';
+import '../../../core/widgets/song_artwork.dart';
 import '../../../core/network/play_url_result.dart';
 import '../domain/music_item.dart';
 import '../domain/player_backdrop.dart';
@@ -3066,6 +3069,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                   compact: true,
                                   tightCompact: false,
                                   horizontalPadding: 8,
+                                  addToPlaylistSong:
+                                      DesktopShellScope.isDesktopOf(context)
+                                          ? currentMusic
+                                          : null,
                                 ),
                               ),
                             ),
@@ -3791,6 +3798,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     double? horizontalPadding,
     bool alignEnds = false,
     bool showSideActions = true,
+    MusicItem? addToPlaylistSong,
   }) {
     final modeColor = AppColors.mutedText(context);
     final sideIconSize = spacious ? 21.0 : 19.0;
@@ -3876,30 +3884,60 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ),
           ),
           if (showSideActions)
-            Pressable(
-              tooltip: S.of(context).queue,
-              scale: 0.9,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                showPlaybackQueue(context, playerService);
-              },
-              child: Padding(
-                padding: sidePadding,
-                child: SizedBox.square(
-                  dimension: sideSlotSize,
-                  child: Align(
-                    alignment: alignEnds
-                        ? Alignment.centerRight
-                        : Alignment.center,
-                    child: KoyzeIcon(
-                      kPlayQueueIcon,
-                      color: AppColors.mutedText(context),
-                      size: sideIconSize,
+            addToPlaylistSong != null
+                ? Pressable(
+                    tooltip: S.of(context).addToPlaylist,
+                    semanticLabel: S.of(context).addToPlaylist,
+                    scale: 0.9,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      showPlaylistPicker(
+                        context: context,
+                        ref: ref,
+                        song: addToPlaylistSong,
+                      );
+                    },
+                    child: Padding(
+                      padding: sidePadding,
+                      child: SizedBox.square(
+                        dimension: sideSlotSize,
+                        child: Align(
+                          alignment: alignEnds
+                              ? Alignment.centerRight
+                              : Alignment.center,
+                          child: KoyzeIcon(
+                            CupertinoIcons.text_badge_plus,
+                            color: AppColors.mutedText(context),
+                            size: sideIconSize,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : Pressable(
+                    tooltip: S.of(context).queue,
+                    scale: 0.9,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      showPlaybackQueue(context, playerService);
+                    },
+                    child: Padding(
+                      padding: sidePadding,
+                      child: SizedBox.square(
+                        dimension: sideSlotSize,
+                        child: Align(
+                          alignment: alignEnds
+                              ? Alignment.centerRight
+                              : Alignment.center,
+                          child: KoyzeIcon(
+                            kPlayQueueIcon,
+                            color: AppColors.mutedText(context),
+                            size: sideIconSize,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -4725,15 +4763,24 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
 
     if (playlistId != null) {
       final lazySongCount = widget.playerService.currentLazyPlaylistSongCount;
+      final itemCount = lazySongCount > 0
+          ? lazySongCount
+          : _currentQueue.length;
+      final isDesktop = DesktopShellScope.isDesktopOf(context);
+      final pageSize = isDesktop && itemCount > 0
+          ? itemCount
+          : PageRange.defaultPageSize;
       final range = PageRange(
-        itemCount: lazySongCount > 0 ? lazySongCount : _currentQueue.length,
-        pageIndex: _pageIndex,
+        itemCount: itemCount,
+        pageIndex: isDesktop ? 0 : _pageIndex,
+        pageSize: pageSize,
       );
       final songsPage = ref.watch(
         playlistSongsPageProvider(
           PlaylistSongsPageRequest(
             playlistId: playlistId,
             pageIndex: range.pageIndex,
+            pageSize: range.pageSize,
           ),
         ),
       );
@@ -4756,7 +4803,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                 return _buildLazyPage(
                   context,
                   page: page,
-                  pageStart: displayedIndex * PageRange.defaultPageSize,
+                  pageStart: displayedIndex * range.pageSize,
                   range: range,
                   currentIndex: currentIndex,
                   loading: true,
@@ -4974,7 +5021,14 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
     String? fallbackReason,
   }) {
     final items = _currentQueue;
-    final range = PageRange(itemCount: items.length, pageIndex: _pageIndex);
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
+    final range = PageRange(
+      itemCount: items.length,
+      pageIndex: isDesktop ? 0 : _pageIndex,
+      pageSize: isDesktop && items.isNotEmpty
+          ? items.length
+          : PageRange.defaultPageSize,
+    );
     final queue = pageSlice(items, range);
     _scrollToCurrentIfNeeded(range.pageIndex, currentIndex, range.start);
     final hasMultiplePages = range.pageCount > 1;
@@ -5343,6 +5397,7 @@ class _StudioInlineQueue extends ConsumerStatefulWidget {
 
 class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
   static const double _tileExtent = 52.0;
+  static const double _desktopTileExtent = 58.0;
   static const int _pageSize = PageRange.defaultPageSize;
   static const int _maxCachedPages = 5;
 
@@ -5356,6 +5411,7 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
   int _trackedTotalCount = 0;
   int _activeCurrentIndex = -1;
   int _columns = 1;
+  double _activeTileExtent = _tileExtent;
   int _loadGeneration = 0;
   bool _hasAutoCentered = false;
 
@@ -5486,7 +5542,8 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
   double _targetOffsetFor(int index) {
     final position = _scrollController.position;
     final row = index ~/ _columns;
-    return (row * _tileExtent - (position.viewportDimension - _tileExtent) / 2)
+    final extent = _activeTileExtent;
+    return (row * extent - (position.viewportDimension - extent) / 2)
         .clamp(0.0, position.maxScrollExtent);
   }
 
@@ -5497,8 +5554,9 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
     }
     final position = _scrollController.position;
     final row = _activeCurrentIndex ~/ _columns;
-    final itemTop = row * _tileExtent;
-    final itemBottom = itemTop + _tileExtent;
+    final extent = _activeTileExtent;
+    final itemTop = row * extent;
+    final itemBottom = itemTop + extent;
     final viewTop = position.pixels;
     final viewBottom = viewTop + position.viewportDimension;
     final margin = position.viewportDimension * 0.35;
@@ -5768,30 +5826,201 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
     );
   }
 
+  Widget _buildDesktopTableHeader(
+    BuildContext context, {
+    required bool showAlbum,
+  }) {
+    final isDark = AppColors.isDark(context);
+    final muted = AppColors.mutedText(context);
+    final headerStyle = TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      color: muted,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 34,
+                child: Center(child: Text('#', style: headerStyle)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(flex: 5, child: Text('歌曲', style: headerStyle)),
+              const SizedBox(width: 12),
+              Expanded(flex: 3, child: Text('歌手', style: headerStyle)),
+              if (showAlbum) ...[
+                const SizedBox(width: 12),
+                Expanded(flex: 3, child: Text('专辑', style: headerStyle)),
+              ],
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 82,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text('时长', style: headerStyle),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 6),
+          height: 0.5,
+          color: AppColors.onScaffold(
+            context,
+          ).withValues(alpha: isDark ? 0.10 : 0.08),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDesktopPlaceholderRow(
+    BuildContext context,
+    int displayNumber, {
+    required bool showAlbum,
+  }) {
+    final muted = AppColors.mutedText(context);
+    final bar = AppColors.onScaffold(
+      context,
+    ).withValues(alpha: AppColors.isDark(context) ? 0.08 : 0.07);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 34,
+            child: Center(
+              child: Text(
+                '$displayNumber',
+                style: TextStyle(
+                  color: muted.withValues(alpha: 0.55),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  fontFeatures: AppText.tabular,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 5,
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: bar,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 128,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: bar,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: 72,
+                height: 11,
+                decoration: BoxDecoration(
+                  color: bar,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+          if (showAlbum) ...[
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 3,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  width: 84,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    color: bar,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 82,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                width: 34,
+                height: 11,
+                decoration: BoxDecoration(
+                  color: bar,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildResponsiveList({
     required BuildContext context,
     required int totalCount,
     required int currentIndex,
-    required Widget Function(BuildContext context, int globalIndex) itemBuilder,
+    required Widget Function(
+      BuildContext context,
+      int globalIndex,
+      bool isDesktop,
+      bool showAlbum,
+    )
+    itemBuilder,
   }) {
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = _columnsForWidth(constraints.maxWidth);
-        if (_columns != columns) {
+        final columns = isDesktop ? 1 : _columnsForWidth(constraints.maxWidth);
+        final tileExtent = isDesktop ? _desktopTileExtent : _tileExtent;
+        final showAlbum = isDesktop && constraints.maxWidth >= 520;
+        if (_columns != columns || _activeTileExtent != tileExtent) {
           _columns = columns;
+          _activeTileExtent = tileExtent;
           _hasAutoCentered = false;
         }
         _activeCurrentIndex = currentIndex;
         _autoCenterIfNeeded(currentIndex);
         final rowCount = (totalCount + columns - 1) ~/ columns;
-        final list = ListView.builder(
+        final listView = ListView.builder(
           controller: _scrollController,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          itemExtent: _tileExtent,
+          itemExtent: tileExtent,
           itemCount: rowCount,
           itemBuilder: (context, rowIndex) {
             if (columns == 1) {
-              return itemBuilder(context, rowIndex);
+              return itemBuilder(context, rowIndex, isDesktop, showAlbum);
             }
             final start = rowIndex * columns;
             return Row(
@@ -5801,7 +6030,7 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
                   if (c > 0) const SizedBox(width: 8),
                   Expanded(
                     child: start + c < totalCount
-                        ? itemBuilder(context, start + c)
+                        ? itemBuilder(context, start + c, isDesktop, showAlbum)
                         : const SizedBox.shrink(),
                   ),
                 ],
@@ -5809,7 +6038,19 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
             );
           },
         );
-        return _wrapWithLocateButton(context, list);
+        final list = ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: listView,
+        );
+        final wrapped = _wrapWithLocateButton(context, list);
+        if (!isDesktop) return wrapped;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildDesktopTableHeader(context, showAlbum: showAlbum),
+            Expanded(child: wrapped),
+          ],
+        );
       },
     );
   }
@@ -5817,6 +6058,10 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
   @override
   Widget build(BuildContext context) {
     ref.watch(currentMediaItemProvider);
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
+    final favoriteSongs = isDesktop
+        ? (ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[])
+        : const <MusicItem>[];
     final muted = AppColors.mutedText(context);
     final lazyPlaylistId = _readLazyPlaylistId();
 
@@ -5848,13 +6093,19 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
         context: context,
         totalCount: totalCount,
         currentIndex: lazyCurrent,
-        itemBuilder: (context, globalIndex) {
+        itemBuilder: (context, globalIndex, desktopMode, showAlbum) {
           final pageIndex = globalIndex ~/ _pageSize;
           final offsetInPage = globalIndex % _pageSize;
           final cachedPage = _pageCache[pageIndex];
           if (cachedPage == null) {
             _ensurePageLoaded(lazyPlaylistId, pageIndex, totalCount);
-            return _buildPlaceholderRow(context, globalIndex + 1);
+            return desktopMode
+                ? _buildDesktopPlaceholderRow(
+                    context,
+                    globalIndex + 1,
+                    showAlbum: showAlbum,
+                  )
+                : _buildPlaceholderRow(context, globalIndex + 1);
           }
           // 临近页首/页尾时静默预取相邻页，跨页滚动零卡顿。
           if (offsetInPage < 24 && pageIndex > 0) {
@@ -5864,20 +6115,45 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
             _ensurePageLoaded(lazyPlaylistId, pageIndex + 1, totalCount);
           }
           if (offsetInPage >= cachedPage.length) {
-            return _buildPlaceholderRow(context, globalIndex + 1);
+            return desktopMode
+                ? _buildDesktopPlaceholderRow(
+                    context,
+                    globalIndex + 1,
+                    showAlbum: showAlbum,
+                  )
+                : _buildPlaceholderRow(context, globalIndex + 1);
           }
           final song = cachedPage[offsetInPage];
           final isCurrent = globalIndex == lazyCurrent;
+          void onTap() {
+            HapticFeedback.selectionClick();
+            _playLazyAt(lazyPlaylistId, totalCount, globalIndex);
+          }
+
+          if (desktopMode) {
+            return _DesktopStudioQueueRow(
+              displayNumber: globalIndex + 1,
+              song: song,
+              isCurrent: isCurrent,
+              isFavorite: isFavoriteMusic(song, favoriteSongs),
+              showAlbum: showAlbum,
+              onTap: onTap,
+              onContextMenu: (pos) => showDesktopSongContextMenu(
+                context: context,
+                ref: ref,
+                globalPosition: pos,
+                song: song,
+                onPlay: onTap,
+              ),
+            );
+          }
           return _buildRow(
             context,
             displayNumber: globalIndex + 1,
             title: song.name,
             subtitle: song.singer,
             isCurrent: isCurrent,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              _playLazyAt(lazyPlaylistId, totalCount, globalIndex);
-            },
+            onTap: onTap,
           );
         },
       );
@@ -5897,25 +6173,246 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
       context: context,
       totalCount: queue.length,
       currentIndex: currentIndex,
-      itemBuilder: (context, index) {
+      itemBuilder: (context, index, desktopMode, showAlbum) {
         final mediaItem = queue[index];
         final isCurrent = index == currentIndex;
+        void onTap() {
+          HapticFeedback.selectionClick();
+          widget.playerService.setQueue(
+            queue.map((e) => MusicItem.fromJson(e.extras ?? {})).toList(),
+            startIndex: index,
+            manualPlayName: mediaItem.title,
+          );
+        }
+
+        if (desktopMode) {
+          final extras = mediaItem.extras;
+          final song = extras != null && extras.isNotEmpty
+              ? MusicItem.fromJson(Map<String, dynamic>.from(extras))
+              : MusicItem(
+                  id: mediaItem.id,
+                  name: mediaItem.title,
+                  singer: mediaItem.artist ?? '',
+                  album: mediaItem.album ?? '',
+                  duration: mediaItem.duration ?? Duration.zero,
+                  source: 'unknown',
+                  artwork: mediaItem.artUri?.toString(),
+                );
+          return _DesktopStudioQueueRow(
+            displayNumber: index + 1,
+            song: song,
+            isCurrent: isCurrent,
+            isFavorite: isFavoriteMusic(song, favoriteSongs),
+            showAlbum: showAlbum,
+            onTap: onTap,
+            onContextMenu: (pos) => showDesktopSongContextMenu(
+              context: context,
+              ref: ref,
+              globalPosition: pos,
+              song: song,
+              onPlay: onTap,
+            ),
+          );
+        }
         return _buildRow(
           context,
           displayNumber: index + 1,
           title: mediaItem.title,
           subtitle: mediaItem.artist ?? '',
           isCurrent: isCurrent,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            widget.playerService.setQueue(
-              queue.map((e) => MusicItem.fromJson(e.extras ?? {})).toList(),
-              startIndex: index,
-              manualPlayName: mediaItem.title,
-            );
-          },
+          onTap: onTap,
         );
       },
+    );
+  }
+}
+
+class _DesktopStudioQueueRow extends StatefulWidget {
+  const _DesktopStudioQueueRow({
+    required this.displayNumber,
+    required this.song,
+    required this.isCurrent,
+    required this.isFavorite,
+    required this.showAlbum,
+    required this.onTap,
+    required this.onContextMenu,
+  });
+
+  final int displayNumber;
+  final MusicItem song;
+  final bool isCurrent;
+  final bool isFavorite;
+  final bool showAlbum;
+  final VoidCallback onTap;
+  final ValueChanged<Offset> onContextMenu;
+
+  @override
+  State<_DesktopStudioQueueRow> createState() => _DesktopStudioQueueRowState();
+}
+
+class _DesktopStudioQueueRowState extends State<_DesktopStudioQueueRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final accent = AppColors.accentOf(context);
+    final accentText = AppColors.accentTextOf(context);
+    final on = AppColors.onScaffold(context);
+    final secondary = AppColors.secondaryText(context);
+    final muted = AppColors.mutedText(context);
+    final durationText = formatSongDuration(widget.song.effectiveDuration);
+    final albumText = widget.song.album.trim();
+
+    Color? bg;
+    if (widget.isCurrent) {
+      bg = accent.withValues(alpha: isDark ? 0.16 : 0.11);
+    } else if (_hovered) {
+      bg = on.withValues(alpha: isDark ? 0.065 : 0.045);
+    }
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onSecondaryTapUp: (d) => widget.onContextMenu(d.globalPosition),
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 34,
+                child: Center(
+                  child: widget.isCurrent
+                      ? KoyzeIcon(
+                          CupertinoIcons.waveform,
+                          size: 16,
+                          color: accentText,
+                        )
+                      : _hovered
+                      ? KoyzeIcon(
+                          CupertinoIcons.play_fill,
+                          size: 14,
+                          color: accentText,
+                        )
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${widget.displayNumber}',
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              fontFeatures: AppText.tabular,
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 5,
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SongArtwork(
+                        widget.song,
+                        width: 40,
+                        height: 40,
+                        cacheWidth: 112,
+                        deferDuringEntrance: false,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        widget.song.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: widget.isCurrent ? accentText : on,
+                          fontSize: 14.5,
+                          fontWeight: widget.isCurrent
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  widget.song.singer,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: secondary, fontSize: 13.5),
+                ),
+              ),
+              if (widget.showAlbum) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    albumText.isNotEmpty ? albumText : '—',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: muted, fontSize: 13),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 82,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    AnimatedOpacity(
+                      opacity: (_hovered || widget.isFavorite) ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 120),
+                      child: IgnorePointer(
+                        ignoring: !_hovered && !widget.isFavorite,
+                        child: FavoriteButton(
+                          song: widget.song,
+                          isFavorite: widget.isFavorite,
+                          iconSize: 16.5,
+                          buttonExtent: 28,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    SizedBox(
+                      width: 48,
+                      child: Text(
+                        durationText.isNotEmpty ? durationText : '—',
+                        textAlign: TextAlign.right,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: 13,
+                          fontFeatures: AppText.tabular,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

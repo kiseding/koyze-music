@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/adaptive_song_list.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/desktop_song_table.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
@@ -69,6 +70,14 @@ class NasPlaylistDetailScreen extends ConsumerWidget {
                 icon: CupertinoIcons.list_bullet,
                 message: S.of(context).playlistEmptyNas,
               ),
+            );
+          }
+          if (DesktopShellScope.isDesktopOf(context)) {
+            return DesktopSongTable(
+              songs: songs,
+              topInset: koyzeAppBarExtent(context),
+              favoriteSongs: favoriteSongs,
+              onTapSong: (index) => _play(context, ref, songs, index),
             );
           }
           return ShellContentFrame(

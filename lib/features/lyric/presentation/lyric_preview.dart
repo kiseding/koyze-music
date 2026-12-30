@@ -1,19 +1,20 @@
 // 文件说明：歌词设置的实时预览。
 //
-// 这个组件必须用和 [LyricView] 完全一样的公式（模糊半径、字号层级、间距），
-// 否则设置页调完进播放页会发现「不是刚才那样」。所以它直接复用
-// [lyricBlurSigmaFor] 与同一套字号比例，只在外面套一层卡片。
+// 这个组件必须用和 [LyricView] 完全一样的公式（模糊半径、字号层级、间距、
+// 逐字特效与单行入场），否则设置页调完进播放页会发现「不是刚才那样」。
 
 import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../settings/presentation/settings_provider.dart' show LyricWordMode;
+import '../../../core/widgets/koyze_icon.dart';
+import '../../settings/presentation/settings_provider.dart'
+    show LyricWordEffect, LyricWordMode;
 import '../domain/lyric.dart';
 import 'estimated_word_timing.dart';
-import 'lyric_view.dart' show KtvLyricLine;
 import 'lyric_effects.dart';
 import 'lyric_text_align.dart';
+import 'lyric_view.dart' show KtvLyricLine;
 
 class LyricPreview extends StatefulWidget {
   const LyricPreview({
@@ -22,6 +23,7 @@ class LyricPreview extends StatefulWidget {
     required this.blur,
     required this.showTranslation,
     this.wordMode = LyricWordMode.timed,
+    this.wordEffect = LyricWordEffect.softSweep,
     this.entrance = LyricEntranceStyle.fade,
     this.fontFamily,
     this.textAlign = 0,
@@ -33,6 +35,7 @@ class LyricPreview extends StatefulWidget {
   final double blur;
   final bool showTranslation;
   final LyricWordMode wordMode;
+  final LyricWordEffect wordEffect;
   final LyricEntranceStyle entrance;
   final String? fontFamily;
 
@@ -47,8 +50,6 @@ class _LyricPreviewState extends State<LyricPreview> {
   /// 预览里「当前行」固定在第 2 行（0 基），上下各有两行。
   static const int _currentIndex = 2;
 
-  /// 预览里的示例歌词。日文原曲配中文翻译，正好能同时看出主行与译文行的
-  /// 层级差别；译文行只有一段，不再需要第三行音译。
   static const List<(String, String?)> _lines = [
     ('夜に駆ける', null),
     ('沈むように溶けてゆくように', '像要沉下去一般'),
@@ -62,82 +63,149 @@ class _LyricPreviewState extends State<LyricPreview> {
       raw: '',
       lines: [LyricLine(time: Duration.zero, text: _lines[_currentIndex].$1)],
     ),
-    trackDuration: const Duration(milliseconds: 2600),
+    trackDuration: const Duration(milliseconds: 2800),
   );
 
-  /// 换歌 / 换字体时让预览整体重放一次入场，用户能立刻看到那个动画。
-  Object _playKey = 0;
+  /// 换入场样式 / 换字体 / 手动重播时让预览重放一次整体与焦点行入场。
+  int _playKey = 0;
 
-  /// 首次挂载不播：设置页本身有页面转场，预览再淡入一遍会像卡了一下。
-  /// 之后每次改选项都是同一个 State，走 `playKey` 那条路径。
+  /// 换逐字特效 / 逐字模式 / 手动重播时重建 KtvLyricLine，从头完整演一遍扫字。
+  int _wordReplayToken = 0;
+
+  /// 焦点行入场重播计数。
+  int _lineReplayToken = 0;
+
+  /// 首次挂载不播整体入场：设置页本身有页面转场，预览再淡入一遍会像卡了一下。
   bool _playedOnce = false;
+
+  void _replayAll() {
+    setState(() {
+      _playKey++;
+      _lineReplayToken++;
+      _wordReplayToken++;
+    });
+  }
 
   @override
   void didUpdateWidget(covariant LyricPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.entrance != widget.entrance ||
         oldWidget.fontFamily != widget.fontFamily) {
-      _playKey = _playKey.hashCode + 1;
+      _playKey++;
+      _lineReplayToken++;
+    }
+    if (oldWidget.wordEffect != widget.wordEffect ||
+        oldWidget.wordMode != widget.wordMode) {
+      _wordReplayToken++;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // 只带字体族：字号、颜色每行都不一样，在行内 copyWith 出来。
     final baseStyle = TextStyle(fontFamily: widget.fontFamily);
     final playOnMount = _playedOnce;
     _playedOnce = true;
 
-    return GlassSurface(
-      style: AppGlassStyle.regular,
-      backdrop: false,
-      solidBehind: true,
-      borderRadius: BorderRadius.circular(AppSpace.cardRadius),
-      border: Border.fromBorderSide(AppGlass.hairline(context)),
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Stack(
-        children: [
-          // 中间一条淡淡的参考线，说明「当前行」在哪。
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _CenterGuidePainter(color: AppColors.hairline(context)),
-            ),
-          ),
-          // 不能再套 Center：Center 给的是 loose 约束，Column 会按最宽那行
-          // 收缩，textAlign 照样没有富余宽度可用。改成左右固定 gutter，
-          // 让 Column 拿到撑满的宽度，预览才和播放页表现一致。
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: LyricEntrance(
-              style: widget.entrance,
-              playKey: _playKey,
-              playOnMount: playOnMount,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < _lines.length; i++)
-                    _PreviewLine(
-                      text: _lines[i].$1,
-                      translation: _lines[i].$2,
-                      distance: (i - _currentIndex).abs(),
-                      sample:
-                          i == _currentIndex &&
-                              widget.wordMode != LyricWordMode.off
-                          ? _sample
-                          : null,
-                      mode: widget.wordMode,
-                      scale: widget.scale,
-                      blur: widget.blur,
-                      showTranslation: widget.showTranslation,
-                      baseStyle: baseStyle,
-                      textAlign: widget.textAlign,
-                    ),
-                ],
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _replayAll,
+      child: GlassSurface(
+        style: AppGlassStyle.regular,
+        backdrop: false,
+        solidBehind: true,
+        borderRadius: BorderRadius.circular(AppSpace.cardRadius),
+        border: Border.fromBorderSide(AppGlass.hairline(context)),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Stack(
+          children: [
+            // 中间一条淡淡的参考线，说明「当前行」在哪。
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _CenterGuidePainter(color: AppColors.hairline(context)),
               ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: LyricEntrance(
+                style: widget.entrance,
+                playKey: _playKey,
+                playOnMount: playOnMount,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < _lines.length; i++)
+                      _PreviewLine(
+                        text: _lines[i].$1,
+                        translation: _lines[i].$2,
+                        distance: (i - _currentIndex).abs(),
+                        sample:
+                            i == _currentIndex &&
+                                widget.wordMode != LyricWordMode.off
+                            ? _sample
+                            : null,
+                        mode: widget.wordMode,
+                        effect: widget.wordEffect,
+                        entrance: widget.entrance,
+                        lineReplayToken: _lineReplayToken,
+                        wordReplayToken: _wordReplayToken,
+                        scale: widget.scale,
+                        blur: widget.blur,
+                        showTranslation: widget.showTranslation,
+                        baseStyle: baseStyle,
+                        textAlign: widget.textAlign,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            // 右上角极简重播胶囊，随时回看逐字与入场效果。
+            Positioned(
+              top: 0,
+              right: 12,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _replayAll,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.fill(context),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: AppColors.hairline(context),
+                        width: 0.6,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        KoyzeIcon(
+                          CupertinoIcons.refresh,
+                          size: 11.5,
+                          color: AppColors.secondaryText(context),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '重播',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.secondaryText(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -150,6 +218,10 @@ class _PreviewLine extends StatelessWidget {
     required this.distance,
     required this.sample,
     required this.mode,
+    required this.effect,
+    required this.entrance,
+    required this.lineReplayToken,
+    required this.wordReplayToken,
     required this.scale,
     required this.blur,
     required this.showTranslation,
@@ -162,6 +234,10 @@ class _PreviewLine extends StatelessWidget {
   final int distance;
   final Lyrics? sample;
   final LyricWordMode mode;
+  final LyricWordEffect effect;
+  final LyricEntranceStyle entrance;
+  final int lineReplayToken;
+  final int wordReplayToken;
   final double scale;
   final double blur;
   final bool showTranslation;
@@ -174,8 +250,12 @@ class _PreviewLine extends StatelessWidget {
     final accent = AppColors.accentTextOf(context);
     final primary = AppColors.onScaffold(context);
     final secondary = AppColors.secondaryText(context);
+    final alignment = switch (textAlign) {
+      0 => Alignment.centerLeft,
+      2 => Alignment.centerRight,
+      _ => Alignment.center,
+    };
 
-    // 与列表一致的「离得越远越淡」，只是预览里只有 5 行，跨度看起来更紧凑。
     final fade = isCurrent ? 1.0 : (1.0 - (distance - 1) * 0.2).clamp(0.2, 1.0);
     final color = (isCurrent ? accent : primary.withValues(alpha: 0.35))
         .withValues(alpha: (isCurrent ? 1.0 : 0.35) * fade);
@@ -185,62 +265,69 @@ class _PreviewLine extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(vertical: (isCurrent ? 7 : 4) * scale),
       child: lyricBlurred(
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (sample != null)
-              DefaultTextStyle(
-                style: baseStyle.copyWith(
-                  fontSize: fontSize,
-                  fontWeight: FontWeight.bold,
-                  height: 1.15,
+        LyricLineEntrance(
+          active: isCurrent,
+          style: entrance,
+          replayToken: lineReplayToken,
+          alignment: alignment,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (sample != null)
+                DefaultTextStyle(
+                  style: baseStyle.copyWith(
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.bold,
+                    height: 1.15,
+                  ),
+                  child: KtvLyricLine(
+                    key: ValueKey((mode, effect, wordReplayToken)),
+                    line: sample!.lines.first,
+                    lineIndex: 0,
+                    lyrics: sample!,
+                    position: Duration.zero,
+                    activeColor: accent,
+                    dimColor: AppColors.isDark(context)
+                        ? primary.withValues(alpha: 0.36)
+                        : primary.withValues(alpha: 0.32),
+                    playing: true,
+                    textAlign: textAlign,
+                    effect: effect,
+                  ),
+                )
+              else
+                Text(
+                  text,
+                  textAlign: lyricTextAlignOf(textAlign),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: baseStyle.copyWith(
+                    color: color,
+                    fontSize: fontSize,
+                    fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                    height: 1.15,
+                  ),
                 ),
-                child: KtvLyricLine(
-                  key: ValueKey(mode),
-                  line: sample!.lines.first,
-                  lineIndex: 0,
-                  lyrics: sample!,
-                  position: Duration.zero,
-                  activeColor: accent,
-                  dimColor: AppColors.isDark(context)
-                      ? primary
-                      : primary.withValues(alpha: 0.72),
-                  playing: true,
-                  textAlign: textAlign,
+              if (showTranslation && translation != null)
+                Text(
+                  translation!,
+                  textAlign: lyricTextAlignOf(textAlign),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: baseStyle.copyWith(
+                    color:
+                        (isCurrent
+                                ? secondary
+                                : secondary.withValues(alpha: 0.55))
+                            .withValues(alpha: fade),
+                    fontSize: (isCurrent ? 13.0 : 11.0) * scale,
+                    fontWeight: FontWeight.normal,
+                    height: 1.15,
+                  ),
                 ),
-              )
-            else
-              Text(
-                text,
-                textAlign: lyricTextAlignOf(textAlign),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: baseStyle.copyWith(
-                  color: color,
-                  fontSize: fontSize,
-                  fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-                  height: 1.15,
-                ),
-              ),
-            if (showTranslation && translation != null)
-              Text(
-                translation!,
-                textAlign: lyricTextAlignOf(textAlign),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: baseStyle.copyWith(
-                  color:
-                      (isCurrent
-                              ? secondary
-                              : secondary.withValues(alpha: 0.55))
-                          .withValues(alpha: fade),
-                  fontSize: (isCurrent ? 13.0 : 11.0) * scale,
-                  fontWeight: FontWeight.normal,
-                  height: 1.15,
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
         sigma,
       ),

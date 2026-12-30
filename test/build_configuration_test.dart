@@ -602,7 +602,8 @@ void main() {
     expect(runner, contains('SWP_FRAMECHANGED'));
     expect(runner, contains('kCornerRadiusDip = 24'));
     expect(runner, contains('CreateRoundRectRgn'));
-    expect(bar, contains('EdgeInsets.only(top: 8, right: 16)'));
+    expect(bar, contains('final rightInset = maximized ? 10.0 : 16.0;'));
+    expect(bar, contains('_WindowControlsCapsule'));
     expect(runner, contains('HTTRANSPARENT'));
     expect(runner, contains('WM_NCUAHDRAWCAPTION'));
     expect(runner, contains('DWMWA_CAPTION_COLOR'));

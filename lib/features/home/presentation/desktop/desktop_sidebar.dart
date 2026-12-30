@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -16,14 +17,13 @@ import '../../../playlist/domain/playlist.dart';
 import '../../../playlist/presentation/playlist_provider.dart';
 import '../../../playlist/presentation/playlist_screen.dart';
 import '../../../sync/presentation/cloud_sync_provider.dart';
-import 'desktop_top_bar.dart';
 
 /// 桌面端左侧常驻导航栏（直通窗口顶部，支持展开态与紧凑图标模式切换）：
-/// - 顶栏：Koyze 品牌 + 侧栏展开/收起按钮（与顶部栏等高齐平）
+/// - 顶栏：Koyze 品牌 + 侧栏展开/收起按钮
 /// - 发现：首页 / 搜索 / 排行榜 / 猜你喜欢 / AI 音乐助手
 /// - 库：我喜欢的音乐 / 最近播放 / 本地与 NAS / 下载管理
 /// - 自建歌单：支持导入与新建，直接展开用户歌单树
-/// - 底部固定：云同步
+/// - 底部固定：云同步 / 设置
 class DesktopSidebar extends ConsumerWidget {
   const DesktopSidebar({
     super.key,
@@ -39,6 +39,7 @@ class DesktopSidebar extends ConsumerWidget {
   static const double expandedWidth = 220;
   static const double compactExpandedWidth = 188;
   static const double collapsedWidth = 60;
+  static const double headerHeight = 48;
 
   /// 向后兼容旧引用名。
   static const double sidebarWidth = expandedWidth;
@@ -96,12 +97,15 @@ class DesktopSidebar extends ConsumerWidget {
       unawaited(PlaylistScreen.showImportPlaylistDialog(navContext, ref));
     }
 
+    final isWindowsCaptionHost =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
     Widget buildColumn({required bool isCollapsed}) {
       return Column(
         children: [
-          // 直通窗口顶部的品牌与折叠开关栏（与 DesktopTopBar 48dp 等高）
+          // 直通窗口顶部的品牌与折叠开关栏（Windows 顶栏已展示 Koyze 品牌标，避免双排重复）
           Container(
-            height: DesktopTopBar.barHeight,
+            height: isWindowsCaptionHost ? 42 : headerHeight,
             padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 0 : 14),
             decoration: BoxDecoration(
               border: Border(
@@ -121,29 +125,40 @@ class DesktopSidebar extends ConsumerWidget {
                   )
                 : Row(
                     children: [
-                      MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => onSelectBranch(0),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const KoyzeBrandIcon(size: 24),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Koyze',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.3,
-                                  color: AppColors.onScaffold(context),
+                      if (isWindowsCaptionHost)
+                        Text(
+                          '导航',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.2,
+                            color: AppColors.mutedText(context),
+                          ),
+                        )
+                      else
+                        MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => onSelectBranch(0),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const KoyzeBrandIcon(size: 24),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Koyze',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.3,
+                                    color: AppColors.onScaffold(context),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
                       const Spacer(),
                       _SidebarIconToggleButton(
                         icon: CupertinoIcons.sidebar_left,
@@ -317,7 +332,7 @@ class DesktopSidebar extends ConsumerWidget {
               ],
             ),
           ),
-          // 侧栏底部固定：云同步入口
+          // 侧栏底部固定：云同步 + 设置入口
           Container(
             decoration: BoxDecoration(
               border: Border(
@@ -330,14 +345,29 @@ class DesktopSidebar extends ConsumerWidget {
               isCollapsed ? 8 : 10,
               10,
             ),
-            child: _SidebarNavItem(
-              icon: CupertinoIcons.cloud,
-              activeIcon: CupertinoIcons.cloud_fill,
-              label: '云同步',
-              collapsed: isCollapsed,
-              statusDotColor: syncDotColor,
-              active: currentPath == AppRoutes.sync,
-              onTap: () => onPushLocation(AppRoutes.sync),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _SidebarNavItem(
+                  icon: CupertinoIcons.cloud,
+                  activeIcon: CupertinoIcons.cloud_fill,
+                  label: '云同步',
+                  collapsed: isCollapsed,
+                  statusDotColor: syncDotColor,
+                  active: currentPath == AppRoutes.sync,
+                  onTap: () => onPushLocation(AppRoutes.sync),
+                ),
+                _SidebarNavItem(
+                  icon: CupertinoIcons.gear,
+                  activeIcon: CupertinoIcons.gear_alt_fill,
+                  label: '设置',
+                  collapsed: isCollapsed,
+                  active:
+                      (onRootOverlay && selectedBranch == 3) ||
+                      currentPath == AppRoutes.settings,
+                  onTap: () => onSelectBranch(3),
+                ),
+              ],
             ),
           ),
         ],

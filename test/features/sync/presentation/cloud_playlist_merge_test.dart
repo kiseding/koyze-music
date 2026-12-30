@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/features/playlist/data/playlist_repository.dart';
 import 'package:koyze/features/playlist/domain/playlist.dart';
 import 'package:koyze/features/playlist/domain/playlist_service.dart';
@@ -282,6 +283,38 @@ void main() {
     expect(result.favoriteSongCount, 2);
     expect(encodeCloudPlaylists(result.playlists), hasLength(1));
     await service.dispose();
+  });
+
+  test('decodeCloudSong preserves duration from interval and mm:ss', () {
+    final fromSeconds = decodeCloudSong(const {
+      'songmid': 's1',
+      'name': 'Song 1',
+      'singer': 'Artist',
+      'source': 'tx',
+      'interval': '245',
+    });
+    expect(fromSeconds.duration, const Duration(seconds: 245));
+
+    final fromFormatted = decodeCloudSong(const {
+      'songmid': 's2',
+      'name': 'Song 2',
+      'singer': 'Artist',
+      'source': 'wy',
+      'interval': '03:45',
+    });
+    expect(fromFormatted.duration, const Duration(minutes: 3, seconds: 45));
+
+    // 存量本地记录 duration=0 但 meta 保留 interval 时，effectiveDuration 与 fromJson 自动兜底修复。
+    final legacy = MusicItem.fromJson(const {
+      'id': 's3',
+      'name': 'Legacy',
+      'singer': 'Artist',
+      'source': 'tx',
+      'duration': 0,
+      'meta': {'interval': '198'},
+    });
+    expect(legacy.duration, const Duration(seconds: 198));
+    expect(legacy.effectiveDuration, const Duration(seconds: 198));
   });
 }
 

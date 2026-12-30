@@ -223,7 +223,7 @@ class _KoyzeSongTileState extends ConsumerState<KoyzeSongTile>
         widget.subtitle ??
         formatSongSubtitle(widget.song, includeAlbum: widget.showAlbum);
     final durationText = widget.showDuration
-        ? formatSongDuration(widget.song.duration)
+        ? formatSongDuration(widget.song.effectiveDuration)
         : '';
 
     final Widget? leading = _buildLeading(

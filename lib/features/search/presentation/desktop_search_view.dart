@@ -18,6 +18,7 @@ import '../../../core/widgets/platform_icon.dart';
 import '../../../core/widgets/song_artwork.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../router/app_routes.dart';
+import '../../home/presentation/desktop/desktop_shell_state.dart';
 import '../../leaderboard/presentation/leaderboard_provider.dart'
     show platformDisplayNamesProvider;
 import '../../player/domain/music_item.dart';
@@ -186,6 +187,15 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(desktopSearchFocusRequestProvider, (_, _) {
+      if (!mounted) return;
+      widget.focusNode.requestFocus();
+      widget.controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: widget.controller.text.length,
+      );
+    });
+
     final searchState = ref.watch(searchStateProvider);
     final selectedSourceId = ref.watch(selectedSourceIdProvider);
     final allSources = ref.watch(allSearchSourcesProvider);
@@ -565,28 +575,37 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
     required List<String> history,
     required List<RecommendedSong> recommendations,
   }) {
-    // 从当前推荐中提炼去重后的快捷关键词（歌手 / 歌名），零平台硬编码。
-    final quickKeywords = <String>[];
+    // 从当前推荐中提炼去重后的快捷歌手（带平台与兜底封面，用于拉取真实头像）
+    // 以及少量歌名兜底，零平台硬编码。
+    final quickArtists = <({String name, String platform, String? artwork})>[];
+    final quickSongs = <String>[];
     final seen = <String>{};
     for (final rec in recommendations) {
       final artists = splitArtistNames(rec.song.singer);
       if (artists.isNotEmpty) {
         final a = artists.first.trim();
         if (a.isNotEmpty && seen.add(a.toLowerCase())) {
-          quickKeywords.add(a);
+          final art = rec.song.artwork?.trim();
+          quickArtists.add((
+            name: a,
+            platform: rec.song.platform,
+            artwork: (art != null && art.isNotEmpty) ? art : null,
+          ));
         }
       }
-      if (quickKeywords.length >= 10) break;
+      if (quickArtists.length >= 10) break;
     }
-    if (quickKeywords.length < 10) {
+    if (quickArtists.length < 10) {
       for (final rec in recommendations) {
         final title = rec.song.name.trim();
         if (title.isNotEmpty && seen.add(title.toLowerCase())) {
-          quickKeywords.add(title);
+          quickSongs.add(title);
         }
-        if (quickKeywords.length >= 12) break;
+        if (quickArtists.length + quickSongs.length >= 12) break;
       }
     }
+    final hasQuickSuggestions =
+        quickArtists.isNotEmpty || quickSongs.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -643,7 +662,7 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
           ),
           const SizedBox(height: 30),
         ],
-        if (quickKeywords.isNotEmpty) ...[
+        if (hasQuickSuggestions) ...[
           Text(
             '猜你想搜',
             style: TextStyle(
@@ -654,10 +673,19 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
           ),
           const SizedBox(height: 12),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              for (final keyword in quickKeywords)
+              for (var i = 0; i < quickArtists.length; i++)
+                _QuickArtistChip(
+                  name: quickArtists[i].name,
+                  platform: quickArtists[i].platform,
+                  fallbackArtworkUrl: quickArtists[i].artwork,
+                  colorIndex: i,
+                  onTap: () => _runKeyword(quickArtists[i].name),
+                ),
+              for (final keyword in quickSongs)
                 _QuickSearchChip(
                   label: keyword,
                   onTap: () => _runKeyword(keyword),
@@ -1579,6 +1607,7 @@ class _HistoryChipState extends State<_HistoryChip> {
         onTap: widget.onTap,
         child: Container(
           height: 30,
+          constraints: const BoxConstraints(maxWidth: 220),
           padding: const EdgeInsets.only(left: 12, right: 8),
           decoration: BoxDecoration(
             color: _hover ? AppColors.fill(context) : AppColors.card(context),
@@ -1591,11 +1620,15 @@ class _HistoryChipState extends State<_HistoryChip> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.onScaffold(context),
+              Flexible(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.onScaffold(context),
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
@@ -1646,6 +1679,7 @@ class _QuickSearchChipState extends State<_QuickSearchChip> {
         onTap: widget.onTap,
         child: Container(
           height: 30,
+          constraints: const BoxConstraints(maxWidth: 220),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: _hover
@@ -1659,13 +1693,163 @@ class _QuickSearchChipState extends State<_QuickSearchChip> {
               width: 0.6,
             ),
           ),
-          alignment: Alignment.center,
-          child: Text(
-            widget.label,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: _hover ? accent : AppColors.secondaryText(context),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: _hover ? accent : AppColors.secondaryText(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 桌面端搜索空态「猜你想搜」的带头像歌手胶囊。
+class _QuickArtistChip extends ConsumerStatefulWidget {
+  const _QuickArtistChip({
+    required this.name,
+    required this.platform,
+    required this.fallbackArtworkUrl,
+    required this.colorIndex,
+    required this.onTap,
+  });
+
+  final String name;
+  final String platform;
+  final String? fallbackArtworkUrl;
+  final int colorIndex;
+  final VoidCallback onTap;
+
+  @override
+  ConsumerState<_QuickArtistChip> createState() => _QuickArtistChipState();
+}
+
+class _QuickArtistChipState extends ConsumerState<_QuickArtistChip> {
+  bool _hover = false;
+
+  static const _palettes = [
+    (Color(0xFFB87349), Color(0xFF2B1C15)),
+    (Color(0xFF3D6385), Color(0xFF13202E)),
+    (Color(0xFF2B7294), Color(0xFF0E222D)),
+    (Color(0xFF94404E), Color(0xFF2B1217)),
+    (Color(0xFF7D4F78), Color(0xFF241624)),
+    (Color(0xFF4A7D68), Color(0xFF172922)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppColors.accentOf(context);
+    final palette = _palettes[widget.colorIndex % _palettes.length];
+    final initial = widget.name.trim().isNotEmpty
+        ? widget.name.trim().substring(0, 1)
+        : '♪';
+    final platformAvatar = ref
+        .watch(
+          artistAvatarProvider((
+            name: widget.name,
+            platform: widget.platform,
+          )),
+        )
+        .valueOrNull;
+    final avatarUrl = (platformAvatar != null && platformAvatar.isNotEmpty)
+        ? platformAvatar
+        : widget.fallbackArtworkUrl;
+
+    final fallbackBadge = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [palette.$1, palette.$2],
+        ),
+      ),
+      child: Center(
+        child: Text(
+          initial,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: CupertinoColors.white,
+          ),
+        ),
+      ),
+    );
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          height: 38,
+          constraints: const BoxConstraints(maxWidth: 220),
+          padding: const EdgeInsets.fromLTRB(5, 5, 13, 5),
+          decoration: BoxDecoration(
+            color: _hover
+                ? accent.withValues(alpha: 0.14)
+                : AppColors.card(context),
+            borderRadius: BorderRadius.circular(19),
+            border: Border.all(
+              color: _hover
+                  ? accent.withValues(alpha: 0.45)
+                  : AppColors.hairline(context).withValues(alpha: 0.72),
+              width: 0.7,
             ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                foregroundDecoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: _hover
+                      ? Border.all(color: accent, width: 1.4)
+                      : null,
+                ),
+                child: ClipOval(
+                  child: avatarUrl != null
+                      ? ArtworkImage(
+                          avatarUrl,
+                          width: 28,
+                          height: 28,
+                          fit: BoxFit.cover,
+                          deferDuringEntrance: false,
+                          placeholder: fallbackBadge,
+                          errorBuilder: (_, _, _) => fallbackBadge,
+                        )
+                      : fallbackBadge,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  widget.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: _hover ? accent : AppColors.onScaffold(context),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1725,6 +1909,26 @@ class _DesktopSearchArtistCardState
     final avatarSize = widget.large ? 76.0 : 58.0;
     final tileWidth = widget.large ? 104.0 : 82.0;
 
+    final fallbackBadge = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [palette.$1, palette.$2],
+        ),
+      ),
+      child: Center(
+        child: Text(
+          initial,
+          style: TextStyle(
+            fontSize: widget.large ? 24 : 20,
+            fontWeight: FontWeight.w700,
+            color: CupertinoColors.white,
+          ),
+        ),
+      ),
+    );
+
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -1741,45 +1945,25 @@ class _DesktopSearchArtistCardState
                 duration: const Duration(milliseconds: 140),
                 width: avatarSize,
                 height: avatarSize,
-                decoration: BoxDecoration(
+                foregroundDecoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [palette.$1, palette.$2],
-                  ),
-                  border: Border.all(
-                    color: _hover ? accent : const Color(0x00000000),
-                    width: 2,
-                  ),
+                  border: _hover
+                      ? Border.all(color: accent, width: 2)
+                      : null,
                 ),
-                clipBehavior: Clip.antiAlias,
-                alignment: Alignment.center,
-                child: avatarUrl != null
-                    ? ArtworkImage(
-                        avatarUrl,
-                        width: avatarSize,
-                        height: avatarSize,
-                        fit: BoxFit.cover,
-                        placeholder: Center(
-                          child: Text(
-                            initial,
-                            style: TextStyle(
-                              fontSize: widget.large ? 24 : 20,
-                              fontWeight: FontWeight.w700,
-                              color: CupertinoColors.white,
-                            ),
-                          ),
-                        ),
-                      )
-                    : Text(
-                        initial,
-                        style: TextStyle(
-                          fontSize: widget.large ? 24 : 20,
-                          fontWeight: FontWeight.w700,
-                          color: CupertinoColors.white,
-                        ),
-                      ),
+                child: ClipOval(
+                  child: avatarUrl != null
+                      ? ArtworkImage(
+                          avatarUrl,
+                          width: avatarSize,
+                          height: avatarSize,
+                          fit: BoxFit.cover,
+                          deferDuringEntrance: false,
+                          placeholder: fallbackBadge,
+                          errorBuilder: (_, _, _) => fallbackBadge,
+                        )
+                      : fallbackBadge,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -2124,7 +2308,7 @@ class _DesktopSearchSongRowState extends ConsumerState<_DesktopSearchSongRow> {
   Widget build(BuildContext context) {
     final isPlaying = watchIsCurrentSong(ref, widget.song);
     final accent = AppColors.accentOf(context);
-    final duration = formatSongDuration(widget.song.duration);
+    final duration = formatSongDuration(widget.song.effectiveDuration);
     final showActions = _hover || isPlaying;
 
     return MouseRegion(

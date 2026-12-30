@@ -50,11 +50,18 @@ MusicItem decodeCloudSong(Object? raw) {
   }
 
   final mid = songmid.isNotEmpty ? songmid : hash;
+  final directDuration = parseFlexibleDuration(m['duration']);
+  final duration = directDuration > Duration.zero
+      ? directDuration
+      : parseFlexibleDuration(m['interval']) > Duration.zero
+      ? parseFlexibleDuration(m['interval'])
+      : parseDurationFromMeta(m);
   return MusicItem(
     id: mid,
     name: name,
     singer: singer,
     album: albumRaw is String ? albumRaw : '',
+    duration: duration,
     source: source,
     platform: source,
     artwork: artworkRaw is String ? artworkRaw : null,

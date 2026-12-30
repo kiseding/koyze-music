@@ -20,7 +20,6 @@ import 'desktop/desktop_playback_bar.dart';
 import 'desktop/desktop_right_drawer.dart';
 import 'desktop/desktop_shell_state.dart';
 import 'desktop/desktop_sidebar.dart';
-import 'desktop/desktop_top_bar.dart';
 import 'main_scaffold.dart';
 
 /// Below this long-side / short-side ratio, the landscape player takes the
@@ -157,8 +156,11 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
         ? HardwareKeyboard.instance.isMetaPressed
         : HardwareKeyboard.instance.isControlPressed;
 
-    // ⌘K / Ctrl+K：任意时刻聚焦顶部全局搜索框
+    // ⌘K / Ctrl+K：任意时刻直达独立搜索页并聚焦输入框
     if (primaryModifier && key == LogicalKeyboardKey.keyK) {
+      if (!routerMatchIs(AppRoutes.search)) {
+        _navigateDesktopLocation(AppRoutes.searchUri(fromHome: true));
+      }
       ref.read(desktopSearchFocusRequestProvider.notifier).state++;
       return true;
     }
@@ -237,9 +239,12 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
       rootNavigatorKey.currentState?.popUntil((route) => route is! PopupRoute);
     }
     if (currentRouterUri().toString() == location) return;
-    if (location.startsWith('${AppRoutes.playlist}/detail/')) {
-      appRouter.go(location);
-      return;
+    // 桌面端从侧边栏进入「我喜欢的音乐 / 最近播放 / 自建歌单」等子页时，统一压在当前
+    // 桌面根标签之上（已有顶层覆盖页时替换），避免 `appRouter.go('/playlist/detail/...')`
+    // 把移动端 `/playlist` 根分支垫进返回栈导致点左上角返回掉入移动端界面。
+    // 若底层分支恰好停在移动端 `/playlist`（如通过旧栈或深链进入），先切回首页分支。
+    if (rootHeaderBranchIndex.value == 2) {
+      selectRootBranch(0);
     }
     if (routerHasImperativeOverlay()) {
       appRouter.pushReplacement(location);
@@ -406,9 +411,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                       screenHeight: media.size.height,
                     )
               : 0.0);
-    final desktopFullTop = desktopShell
-        ? topInset + DesktopTopBar.barHeight
-        : 0.0;
+    final desktopFullTop = desktopShell ? topInset : 0.0;
     final desktopFullRight = desktopShell && desktopDrawerOpen
         ? DesktopRightDrawer.drawerWidth
         : 0.0;
@@ -577,6 +580,9 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
           );
       final Widget activeContentPane = DesktopShellScope(
         isDesktopShell: desktopShell,
+        floatingBottomObstruction: desktopShell && !playerEngaged
+            ? DesktopPlaybackBar.floatingObstruction
+            : 0.0,
         child: SideRailTransitionScope(
           fullRailWidth: effectiveFullRail,
           trailingSafeInset: side && !desktopShell ? trailingInset : 0.0,
@@ -638,47 +644,9 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
               ),
             ),
             if (desktopShell) ...[
-              // 全屏播放器展开/收拢期间保持桌面四边壳层挂载，并随 playerRouteProgress
+              // 全屏播放器展开/收拢期间保持桌面壳层挂载，并随 playerRouteProgress
               // 同步平滑动效退让；既避免首帧卸载导致 miniPlayerCoverKey 丢失，
               // 又让封面飞行与底幕缩放全程零跳变、丝滑衔接。
-              // 桌面顶部历史与全局搜索栏（从左侧栏右缘起铺满右侧，让左侧栏直通顶部）
-              Positioned(
-                key: const ValueKey('desktop-top-bar'),
-                left: activeDesktopSidebarWidth,
-                top: topInset,
-                right: 0,
-                height: DesktopTopBar.barHeight,
-                child: AnimatedBuilder(
-                  animation: playerRouteProgress,
-                  child: _RailOverlay(
-                    key: ValueKey('desktop-top-bar-$brightness'),
-                    child: ListenableBuilder(
-                      listenable: rootHeaderBranchIndex,
-                      builder: (context, _) => DesktopTopBar(
-                        history: _desktopHistory,
-                        onNavigateToLocation: _navigateDesktopLocation,
-                        currentPath: _path,
-                        selectedBranch: rootHeaderBranchIndex.value,
-                      ),
-                    ),
-                  ),
-                  builder: (context, child) {
-                    final p = playerRouteProgress.value.clamp(0.0, 1.0);
-                    final opacity = (1 - p * 1.4).clamp(0.0, 1.0);
-                    if (opacity <= 0.001) return const SizedBox.shrink();
-                    return IgnorePointer(
-                      ignoring: p > 0.01,
-                      child: Opacity(
-                        opacity: opacity,
-                        child: Transform.translate(
-                          offset: Offset(0, -DesktopTopBar.barHeight * 0.45 * p),
-                          child: child,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
               // 桌面左侧常驻导航与歌单树（直通窗口顶部，支持丝滑展开/缩成图标栏）
               Positioned(
                 key: const ValueKey('desktop-sidebar'),
@@ -738,24 +706,22 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                   width: DesktopRightDrawer.drawerWidth,
                   child: AnimatedBuilder(
                     animation: playerRouteProgress,
-                    child: _RailOverlay(
+                    child: DesktopRightDrawer(
                       key: ValueKey('desktop-right-drawer-$brightness'),
-                      child: DesktopRightDrawer(
-                        activeTab: desktopDrawerTab,
-                        onSelectTab: (tab) =>
-                            ref
-                                    .read(desktopRightDrawerTabProvider.notifier)
-                                    .state =
-                                tab,
-                        onClose: () =>
-                            ref
-                                    .read(
-                                      desktopRightDrawerOverrideProvider
-                                          .notifier,
-                                    )
-                                    .state =
-                                false,
-                      ),
+                      activeTab: desktopDrawerTab,
+                      onSelectTab: (tab) =>
+                          ref
+                                  .read(desktopRightDrawerTabProvider.notifier)
+                                  .state =
+                              tab,
+                      onClose: () =>
+                          ref
+                                  .read(
+                                    desktopRightDrawerOverrideProvider
+                                        .notifier,
+                                  )
+                                  .state =
+                              false,
                     ),
                     builder: (context, child) {
                       final p = playerRouteProgress.value.clamp(0.0, 1.0);
@@ -967,11 +933,14 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
       return buildShell(desktopSidebarWidth);
     }
 
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: desktopSidebarWidth),
-      duration: motionDuration(context, const Duration(milliseconds: 220)),
-      curve: Curves.easeOutCubic,
-      builder: (context, animatedWidth, _) => buildShell(animatedWidth),
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: desktopSidebarWidth),
+        duration: motionDuration(context, const Duration(milliseconds: 220)),
+        curve: Curves.easeOutCubic,
+        builder: (context, animatedWidth, _) => buildShell(animatedWidth),
+      ),
     );
   }
 }

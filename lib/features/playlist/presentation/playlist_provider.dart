@@ -59,21 +59,24 @@ final class PlaylistSongsPageRequest {
   const PlaylistSongsPageRequest({
     required this.playlistId,
     required this.pageIndex,
+    this.pageSize = PageRange.defaultPageSize,
   });
 
   final String playlistId;
   final int pageIndex;
+  final int pageSize;
 
-  int get offset => pageIndex * PageRange.defaultPageSize;
+  int get offset => pageIndex * pageSize;
 
   @override
   bool operator ==(Object other) =>
       other is PlaylistSongsPageRequest &&
       other.playlistId == playlistId &&
-      other.pageIndex == pageIndex;
+      other.pageIndex == pageIndex &&
+      other.pageSize == pageSize;
 
   @override
-  int get hashCode => Object.hash(playlistId, pageIndex);
+  int get hashCode => Object.hash(playlistId, pageIndex, pageSize);
 }
 
 final playlistSongsPageProvider = FutureProvider.autoDispose
@@ -90,7 +93,7 @@ final playlistSongsPageProvider = FutureProvider.autoDispose
           .getSongsPage(
             request.playlistId,
             offset: request.offset,
-            limit: PageRange.defaultPageSize,
+            limit: request.pageSize,
           );
     });
 
@@ -113,7 +116,7 @@ final playlistSongsPageCacheProvider = Provider.autoDispose
           .peekSongsPage(
             request.playlistId,
             offset: request.offset,
-            limit: PageRange.defaultPageSize,
+            limit: request.pageSize,
           );
     });
 

@@ -1318,9 +1318,14 @@ final class SyncPhase1Service {
     if (map['album'] == null && map['albumName'] != null) {
       map['album'] = map['albumName'];
     }
-    final duration = map['duration'];
-    if (duration is String) {
-      map['duration'] = int.tryParse(duration) ?? 0;
+    final duration = parseFlexibleDuration(map['duration']);
+    final resolved = duration > Duration.zero
+        ? duration
+        : parseFlexibleDuration(map['interval']);
+    if (resolved > Duration.zero) {
+      map['duration'] = resolved.inSeconds;
+    } else if (map['duration'] is String) {
+      map['duration'] = int.tryParse(map['duration'] as String) ?? 0;
     }
     return _song(map);
   }

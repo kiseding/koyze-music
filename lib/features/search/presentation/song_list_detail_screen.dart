@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/adaptive_song_list.dart';
+import '../../../core/widgets/desktop_song_table.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/koyze_song_tile.dart';
@@ -75,7 +76,25 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(title: widget.songList.name),
-      child: ShellContentFrame(
+      child: DesktopShellScope.isDesktopOf(context) &&
+              !_isLoading &&
+              _error == null &&
+              _songs.isNotEmpty
+          ? DesktopSongTable(
+              songs: _songs,
+              topInset: koyzeAppBarExtent(context),
+              favoriteSongs: favoriteSongs,
+              onTapSong: (index) {
+                ref
+                    .read(playerServiceProvider)
+                    .setQueue(
+                      _songs,
+                      startIndex: index,
+                      manualPlayName: _songs[index].name,
+                    );
+              },
+            )
+          : ShellContentFrame(
           maxWidth: 1180,
           child: _isLoading
               ? SingleChildScrollView(

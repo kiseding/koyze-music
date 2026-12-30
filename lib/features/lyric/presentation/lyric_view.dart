@@ -325,6 +325,7 @@ class _LyricViewState extends ConsumerState<LyricView>
     final textAlign = ref.watch(lyricTextAlignProvider);
     final showTranslation = ref.watch(lyricTranslationProvider);
     final blurAmount = ref.watch(lyricBlurProvider);
+    final wordEffect = ref.watch(lyricWordEffectProvider);
     // 进到这一段说明歌词已经拿到并要画出来了。置位放在 build 里而不是动画
     // 结束回调里：动画中途被打断（用户马上又切歌）也不该让下一首歌少播一次。
     final playEntranceOnMount = _entrancePlayedOnce;
@@ -431,18 +432,22 @@ class _LyricViewState extends ConsumerState<LyricView>
                 return base.withValues(alpha: base.a * factor);
               }
 
-              return ListView.builder(
-                controller: _scrollController,
-                physics: _LyricWheelSnapPhysics(
-                  itemExtent: itemExtent,
-                  parent: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
+              return ScrollConfiguration(
+                behavior: ScrollConfiguration.of(
+                  context,
+                ).copyWith(scrollbars: false),
+                child: ListView.builder(
+                  controller: _scrollController,
+                  physics: _LyricWheelSnapPhysics(
+                    itemExtent: itemExtent,
+                    parent: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
                   ),
-                ),
-                padding: EdgeInsets.only(top: topPad, bottom: bottomPad),
-                itemExtent: itemExtent,
-                itemCount: lyrics.lines.length,
-                itemBuilder: (context, index) {
+                  padding: EdgeInsets.only(top: topPad, bottom: bottomPad),
+                  itemExtent: itemExtent,
+                  itemCount: lyrics.lines.length,
+                  itemBuilder: (context, index) {
                   final line = lyrics.lines[index];
                   final isCurrent = index == currentLineIndex;
                   final isHighlighted = isCurrent && index == timedLineIndex;
@@ -471,84 +476,96 @@ class _LyricViewState extends ConsumerState<LyricView>
 
                   // 原文与译文合并进单个 RepaintBoundary + 单次 lyricBlurred，
                   // 将每行离屏模糊层减半，并让非当前行免受逐字 KTV 刷新牵连。
+                  final lineAlignment = switch (textAlign) {
+                    0 => Alignment.centerLeft,
+                    2 => Alignment.centerRight,
+                    _ => Alignment.center,
+                  };
                   final lineContent = Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: lineHorizontalPadding,
                     ),
                     child: RepaintBoundary(
                       child: lyricBlurred(
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          // 必须 stretch：Column 默认 center 会让子项按内容宽度收缩，
-                          // TextAlign / WrapAlignment 在没有富余宽度时完全不起作用，
-                          // 设置里切换靠左/居中/靠右在真机上就看不到任何变化。
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // 整行套一层动画样式，而不是给 Text 单独套：当前行放大时，逐字
-                            // 歌词也要跟着同一个插值变大。分开套的话，切到 KTV 的那一帧
-                            // 字号会直接跳到终值，看起来就是"闪一下"。
-                            AnimatedDefaultTextStyle(
-                              duration: MotionDuration.normal,
-                              curve: MotionCurve.easeOut,
-                              style: baseStyle.copyWith(
-                                color: lineColor,
-                                fontFamily: lyricFamily,
-                                fontSize: fontSize,
-                                fontWeight: weight,
-                                height: 1.15,
-                              ),
-                              child:
-                                  showWords &&
-                                      isHighlighted &&
-                                      line.hasWordTiming
-                                  ? _PositionedKtvLyricLine(
-                                      line: line,
-                                      lineIndex: index,
-                                      lyrics: lyrics,
-                                      activeColor: accent,
-                                      dimColor: AppColors.isDark(context)
-                                          ? primary
-                                          : primary.withValues(alpha: 0.72),
-                                      textAlign: textAlign,
-                                    )
-                                  : Text(
-                                      line.text,
-                                      // 回拖到开唱之前时，未开唱的行立即恢复非高亮色。
-                                      style: index > timedLineIndex
-                                          ? TextStyle(color: lineColor)
-                                          : null,
-                                      textAlign: lyricTextAlignOf(textAlign),
-                                      maxLines:
-                                          (isCurrent && widget.isFullScreen) ||
-                                              wideStage
-                                          ? 2
-                                          : 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                            ),
-                            if (showTranslation &&
-                                line.translation != null &&
-                                line.translation!.isNotEmpty)
+                        LyricLineEntrance(
+                          active: isCurrent,
+                          style: entrance,
+                          alignment: lineAlignment,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            // 必须 stretch：Column 默认 center 会让子项按内容宽度收缩，
+                            // TextAlign / WrapAlignment 在没有富余宽度时完全不起作用，
+                            // 设置里切换靠左/居中/靠右在真机上就看不到任何变化。
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // 整行套一层动画样式，而不是给 Text 单独套：当前行放大时，逐字
+                              // 歌词也要跟着同一个插值变大。分开套的话，切到 KTV 的那一帧
+                              // 字号会直接跳到终值，看起来就是"闪一下"。
                               AnimatedDefaultTextStyle(
                                 duration: MotionDuration.normal,
                                 curve: MotionCurve.easeOut,
                                 style: baseStyle.copyWith(
-                                  color: transColor,
+                                  color: lineColor,
                                   fontFamily: lyricFamily,
-                                  fontSize:
-                                      (isCurrent ? 13.0 : 11.0) *
-                                      scale *
-                                      stageScale,
+                                  fontSize: fontSize,
+                                  fontWeight: weight,
                                   height: 1.15,
                                 ),
-                                child: Text(
-                                  line.translation!,
-                                  textAlign: lyricTextAlignOf(textAlign),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                                child:
+                                    showWords &&
+                                        isHighlighted &&
+                                        line.hasWordTiming
+                                    ? _PositionedKtvLyricLine(
+                                        line: line,
+                                        lineIndex: index,
+                                        lyrics: lyrics,
+                                        activeColor: accent,
+                                        dimColor: AppColors.isDark(context)
+                                            ? primary.withValues(alpha: 0.36)
+                                            : primary.withValues(alpha: 0.32),
+                                        textAlign: textAlign,
+                                        effect: wordEffect,
+                                      )
+                                    : Text(
+                                        line.text,
+                                        // 回拖到开唱之前时，未开唱的行立即恢复非高亮色。
+                                        style: index > timedLineIndex
+                                            ? TextStyle(color: lineColor)
+                                            : null,
+                                        textAlign: lyricTextAlignOf(textAlign),
+                                        maxLines:
+                                            (isCurrent &&
+                                                    widget.isFullScreen) ||
+                                                wideStage
+                                            ? 2
+                                            : 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                               ),
-                          ],
+                              if (showTranslation &&
+                                  line.translation != null &&
+                                  line.translation!.isNotEmpty)
+                                AnimatedDefaultTextStyle(
+                                  duration: MotionDuration.normal,
+                                  curve: MotionCurve.easeOut,
+                                  style: baseStyle.copyWith(
+                                    color: transColor,
+                                    fontFamily: lyricFamily,
+                                    fontSize:
+                                        (isCurrent ? 13.0 : 11.0) *
+                                        scale *
+                                        stageScale,
+                                    height: 1.15,
+                                  ),
+                                  child: Text(
+                                    line.translation!,
+                                    textAlign: lyricTextAlignOf(textAlign),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                         blur,
                       ),
@@ -626,6 +643,7 @@ class _LyricViewState extends ConsumerState<LyricView>
                     ),
                   );
                 },
+                ),
               );
             },
           ),
@@ -932,9 +950,11 @@ class _LyricViewState extends ConsumerState<LyricView>
     final pad = _shortFullScreen ? 16.0 : 40.0;
     final badgeSize = _shortFullScreen ? 56.0 : 80.0;
     return Center(
-      child: SingleChildScrollView(
-        physics: const ClampingScrollPhysics(),
-        padding: EdgeInsets.all(pad),
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
+          padding: EdgeInsets.all(pad),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -996,6 +1016,7 @@ class _LyricViewState extends ConsumerState<LyricView>
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -1012,6 +1033,7 @@ class _PositionedKtvLyricLine extends ConsumerStatefulWidget {
   final Color activeColor;
   final Color dimColor;
   final int textAlign;
+  final LyricWordEffect effect;
 
   const _PositionedKtvLyricLine({
     required this.line,
@@ -1020,6 +1042,7 @@ class _PositionedKtvLyricLine extends ConsumerStatefulWidget {
     required this.activeColor,
     required this.dimColor,
     required this.textAlign,
+    required this.effect,
   });
 
   @override
@@ -1075,18 +1098,14 @@ class _PositionedKtvLyricLineState
         dimColor: widget.dimColor,
         playing: playing,
         textAlign: widget.textAlign,
+        effect: widget.effect,
       ),
     );
   }
 }
 
-/// KTV 流式：已唱完的字全亮，当前字按进度裁剪填充，未唱暗色。
-///
-/// 平滑策略：
-/// - 已唱/未唱字的 Widget 实例按活跃下标缓存复用，同一实例让框架跳过
-///   无谓的重建与重排；
-/// - 当前字的填充用 [TweenAnimationBuilder] 在两次位置更新之间插值，
-///   把 ~10Hz 的步进渲染成逐帧连续扫过。
+/// 逐字流式歌词：已唱完的字高亮落定，当前字按所选 [LyricWordEffect] 呈现
+/// 羽化流扫 / 流光溢彩 / 弹跳波浪 / 雾散聚焦 / 霓虹光晕等过渡效果。
 class KtvLyricLine extends StatefulWidget {
   final LyricLine line;
   final int lineIndex;
@@ -1101,6 +1120,9 @@ class KtvLyricLine extends StatefulWidget {
   /// 水平对齐：0 靠左 / 1 居中 / 2 靠右。
   final int textAlign;
 
+  /// 逐字视觉过渡特效。
+  final LyricWordEffect effect;
+
   const KtvLyricLine({
     super.key,
     required this.line,
@@ -1111,6 +1133,7 @@ class KtvLyricLine extends StatefulWidget {
     required this.dimColor,
     required this.playing,
     required this.textAlign,
+    this.effect = LyricWordEffect.softSweep,
   });
 
   @override
@@ -1156,7 +1179,8 @@ class _KtvLyricLineState extends State<KtvLyricLine>
     if (oldWidget.line != widget.line ||
         oldWidget.lyrics != widget.lyrics ||
         oldWidget.activeColor != widget.activeColor ||
-        oldWidget.dimColor != widget.dimColor) {
+        oldWidget.dimColor != widget.dimColor ||
+        oldWidget.effect != widget.effect) {
       _local = widget.position;
       _lastElapsed = Duration.zero;
       _recomputeWordTables();
@@ -1179,7 +1203,8 @@ class _KtvLyricLineState extends State<KtvLyricLine>
     super.dispose();
   }
 
-  static const Duration _ktvFrameInterval = Duration(milliseconds: 32);
+  // ~60fps 丝滑刷新：仅当前激活行在唱时运行，羽化扫光与弹性波浪彻底告别步进感。
+  static const Duration _ktvFrameInterval = Duration(milliseconds: 16);
   Duration _pendingDelta = Duration.zero;
 
   void _onTick(Duration elapsed) {
@@ -1379,6 +1404,7 @@ class _KtvLyricLineState extends State<KtvLyricLine>
       activeColor: widget.activeColor,
       dimColor: widget.dimColor,
       glowAlpha: 0,
+      effect: widget.effect,
       style: style,
     );
     // 唱完的词停在上浮终点（solveWordMotion 的 offsetEm 落定值 -0.05em）。
@@ -1420,6 +1446,7 @@ class _KtvLyricLineState extends State<KtvLyricLine>
       activeColor: widget.activeColor,
       dimColor: widget.dimColor,
       glowAlpha: motion.glowAlpha,
+      effect: widget.effect,
       style: TextStyle(
         fontFamily: fontFamily,
         fontSize: fontSize,
@@ -1428,12 +1455,39 @@ class _KtvLyricLineState extends State<KtvLyricLine>
       ),
     );
 
-    if (motion == WordMotion.idle) return child;
+    final double extraOffsetEm;
+    final double extraScale;
+    final double wave = (fill > 0 && fill < 1) ? math.sin(fill * math.pi) : 0.0;
+    switch (widget.effect) {
+      case LyricWordEffect.softSweep:
+        extraOffsetEm = 0;
+        extraScale = 1;
+      case LyricWordEffect.auroraGlow:
+        extraOffsetEm = -0.03 * wave;
+        extraScale = 1 + 0.04 * wave;
+      case LyricWordEffect.waveBounce:
+        final bounce = wave > 0 ? math.pow(wave, 0.72).toDouble() : 0.0;
+        extraOffsetEm = -0.15 * bounce;
+        extraScale = 1 + 0.16 * bounce;
+      case LyricWordEffect.mistFocus:
+        final focusT = Curves.easeOutCubic.transform(fill);
+        extraOffsetEm = 0;
+        extraScale = fill <= 0
+            ? 0.94
+            : (fill >= 1 ? 1.0 : 0.94 + 0.06 * focusT + 0.04 * wave);
+      case LyricWordEffect.neonBloom:
+        extraOffsetEm = -0.025 * wave;
+        extraScale = 1 + 0.09 * wave;
+    }
+
+    final totalOffsetEm = motion.offsetEm + extraOffsetEm;
+    final totalScale = motion.scale * extraScale;
+    if (totalOffsetEm == 0 && totalScale == 1) return child;
     return Transform.translate(
-      offset: Offset(0, motion.offsetEm * fontSize),
-      child: motion.scale == 1
+      offset: Offset(0, totalOffsetEm * fontSize),
+      child: totalScale == 1
           ? child
-          : Transform.scale(scale: motion.scale, child: child),
+          : Transform.scale(scale: totalScale, child: child),
     );
   }
 }
@@ -1450,7 +1504,8 @@ class _SettledWord {
   final bool raised;
 }
 
-/// 部分填充的当前字：底层暗色、上层主题色按比例横向裁剪。
+/// 逐字渲染单元：告别生硬刀切 `ClipRect`，按 [LyricWordEffect] 呈现羽化柔光
+/// 流扫、虹彩流光、弹跳波浪、雾散聚焦或霓虹光晕。
 class _PartialKtvWord extends StatelessWidget {
   final String text;
   final double fill;
@@ -1459,6 +1514,7 @@ class _PartialKtvWord extends StatelessWidget {
 
   /// 长词强调的辉光强度 0~1。
   final double glowAlpha;
+  final LyricWordEffect effect;
   final TextStyle style;
 
   const _PartialKtvWord({
@@ -1468,15 +1524,71 @@ class _PartialKtvWord extends StatelessWidget {
     required this.dimColor,
     required this.style,
     this.glowAlpha = 0,
+    this.effect = LyricWordEffect.softSweep,
   });
 
-  TextStyle _glow(TextStyle base, Color color) {
-    if (glowAlpha <= 0.01) return base;
+  /// 构造精确连续的 4 停点羽化渐变：fill ∈ [0, 1] 全程无入边跳变与收尾断层。
+  static ({List<double> stops, List<double> alphas}) _featherStops(
+    double fill,
+    double feather,
+  ) {
+    final center = fill * (1.0 + feather * 2.0) - feather;
+    final x0 = (center - feather).clamp(0.0, 1.0);
+    final x1 = (center + feather).clamp(0.0, 1.0);
+    double alphaAt(double x) =>
+        (((center + feather) - x) / (2.0 * feather)).clamp(0.0, 1.0);
+    return (
+      stops: [0.0, x0, x1, 1.0],
+      alphas: [alphaAt(0.0), alphaAt(x0), alphaAt(x1), alphaAt(1.0)],
+    );
+  }
+
+  Color _auroraShiftedColor(Color base) {
+    final hsl = HSLColor.fromColor(base);
+    return hsl
+        .withHue((hsl.hue + 34) % 360)
+        .withLightness((hsl.lightness + 0.10).clamp(0.0, 0.90))
+        .withSaturation((hsl.saturation + 0.08).clamp(0.0, 1.0))
+        .toColor();
+  }
+
+  TextStyle _withGlow(
+    TextStyle base,
+    Color color, {
+    double extraGlow = 0,
+    double blur = 12,
+  }) {
+    final strength = (glowAlpha * 0.55 + extraGlow).clamp(0.0, 0.92);
+    if (strength <= 0.01) return base;
     return base.copyWith(
       shadows: [
         Shadow(
-          color: color.withValues(alpha: color.a * glowAlpha * 0.55),
-          blurRadius: 12,
+          color: color.withValues(alpha: color.a * strength),
+          blurRadius: blur,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFeatheredSweep({
+    required double feather,
+    required TextStyle litStyle,
+    required Color baseColor,
+  }) {
+    final ramp = _featherStops(fill, feather);
+    return Stack(
+      children: [
+        Text(text, style: style.copyWith(color: baseColor)),
+        ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) => LinearGradient(
+            colors: [
+              for (final a in ramp.alphas)
+                CupertinoColors.white.withValues(alpha: a),
+            ],
+            stops: ramp.stops,
+          ).createShader(bounds),
+          child: Text(text, style: litStyle),
         ),
       ],
     );
@@ -1484,43 +1596,201 @@ class _PartialKtvWord extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (fill <= 0) {
-      return Text(text, style: style.copyWith(color: dimColor));
-    }
-    if (fill >= 1) {
-      return Text(
-        text,
-        style: _glow(style, activeColor).copyWith(color: activeColor),
-      );
-    }
-    return Stack(
-      children: [
-        Text(text, style: style.copyWith(color: dimColor)),
-        ClipRect(
-          clipper: _FractionClipper(fill),
-          child: Text(
+    switch (effect) {
+      case LyricWordEffect.softSweep:
+        if (fill <= 0) {
+          return Text(text, style: style.copyWith(color: dimColor));
+        }
+        if (fill >= 1) {
+          return Text(
             text,
-            style: _glow(style, activeColor).copyWith(color: activeColor),
+            style: _withGlow(style, activeColor).copyWith(color: activeColor),
+          );
+        }
+        final peak = math.sin(fill * math.pi);
+        return _buildFeatheredSweep(
+          feather: 0.28,
+          baseColor: dimColor,
+          litStyle: _withGlow(
+            style,
+            activeColor,
+            extraGlow: 0.28 * peak,
+            blur: 11,
+          ).copyWith(color: activeColor),
+        );
+
+      case LyricWordEffect.auroraGlow:
+        if (fill <= 0) {
+          return Text(text, style: style.copyWith(color: dimColor));
+        }
+        final secondaryHue = _auroraShiftedColor(activeColor);
+        if (fill >= 1) {
+          return Text(
+            text,
+            style: _withGlow(
+              style,
+              secondaryHue,
+              extraGlow: 0.28,
+              blur: 11,
+            ).copyWith(color: activeColor),
+          );
+        }
+        final peak = math.sin(fill * math.pi);
+        final ramp = _featherStops(fill, 0.32);
+        final sheen = Color.lerp(activeColor, CupertinoColors.white, 0.62)!;
+        return Stack(
+          children: [
+            Text(text, style: style.copyWith(color: dimColor)),
+            ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (bounds) => LinearGradient(
+                colors: [
+                  activeColor.withValues(alpha: ramp.alphas[0]),
+                  secondaryHue.withValues(alpha: ramp.alphas[1]),
+                  sheen.withValues(alpha: ramp.alphas[2]),
+                  secondaryHue.withValues(alpha: ramp.alphas[3]),
+                ],
+                stops: ramp.stops,
+              ).createShader(bounds),
+              child: Text(
+                text,
+                style: style.copyWith(
+                  color: CupertinoColors.white,
+                  shadows: [
+                    Shadow(
+                      color: secondaryHue.withValues(
+                        alpha: (0.45 + 0.35 * peak).clamp(0.0, 0.85),
+                      ),
+                      blurRadius: 16,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+
+      case LyricWordEffect.waveBounce:
+        if (fill <= 0) {
+          return Text(text, style: style.copyWith(color: dimColor));
+        }
+        if (fill >= 1) {
+          return Text(
+            text,
+            style: _withGlow(
+              style,
+              activeColor,
+              extraGlow: 0.16,
+              blur: 10,
+            ).copyWith(color: activeColor),
+          );
+        }
+        final peak = math.sin(fill * math.pi);
+        return _buildFeatheredSweep(
+          feather: 0.24,
+          baseColor: dimColor,
+          litStyle: _withGlow(
+            style,
+            activeColor,
+            extraGlow: 0.42 * peak,
+            blur: 13,
+          ).copyWith(color: activeColor),
+        );
+
+      case LyricWordEffect.mistFocus:
+        if (fill <= 0) {
+          return lyricBlurred(
+            Text(
+              text,
+              style: style.copyWith(
+                color: dimColor.withValues(alpha: dimColor.a * 0.78),
+              ),
+            ),
+            2.1,
+          );
+        }
+        if (fill >= 1) {
+          return Text(
+            text,
+            style: _withGlow(
+              style,
+              activeColor,
+              extraGlow: 0.14,
+              blur: 9,
+            ).copyWith(color: activeColor),
+          );
+        }
+        final focusT = Curves.easeOutCubic.transform(fill);
+        final sigma = 2.1 * (1.0 - focusT);
+        final peak = math.sin(fill * math.pi);
+        final lit = _buildFeatheredSweep(
+          feather: 0.30,
+          baseColor: Color.lerp(
+            dimColor.withValues(alpha: dimColor.a * 0.78),
+            activeColor.withValues(alpha: 0.75),
+            focusT,
+          )!,
+          litStyle: _withGlow(
+            style,
+            activeColor,
+            extraGlow: 0.32 * peak,
+            blur: 11,
+          ).copyWith(color: activeColor),
+        );
+        return lyricBlurred(lit, sigma);
+
+      case LyricWordEffect.neonBloom:
+        if (fill <= 0) {
+          return Text(text, style: style.copyWith(color: dimColor));
+        }
+        if (fill >= 1) {
+          return Text(
+            text,
+            style: style.copyWith(
+              color: activeColor,
+              shadows: [
+                Shadow(
+                  color: activeColor.withValues(alpha: 0.44),
+                  blurRadius: 8,
+                ),
+                Shadow(
+                  color: activeColor.withValues(alpha: 0.24),
+                  blurRadius: 18,
+                ),
+              ],
+            ),
+          );
+        }
+        final t = Curves.easeOutCubic.transform(fill);
+        final peak = math.sin(fill * math.pi);
+        final core = Color.lerp(
+          activeColor,
+          CupertinoColors.white,
+          0.32 * peak,
+        )!;
+        final blended = Color.lerp(dimColor, core, t)!;
+        return Text(
+          text,
+          style: style.copyWith(
+            color: blended,
+            shadows: [
+              Shadow(
+                color: activeColor.withValues(
+                  alpha: ((0.48 + 0.40 * peak) * t).clamp(0.0, 0.92),
+                ),
+                blurRadius: 7,
+              ),
+              Shadow(
+                color: activeColor.withValues(
+                  alpha: ((0.24 + 0.38 * peak) * t).clamp(0.0, 0.75),
+                ),
+                blurRadius: 20,
+              ),
+            ],
           ),
-        ),
-      ],
-    );
+        );
+    }
   }
-}
-
-class _FractionClipper extends CustomClipper<Rect> {
-  final double fraction;
-  _FractionClipper(this.fraction);
-
-  @override
-  Rect getClip(Size size) {
-    final w = size.width * fraction.clamp(0.0, 1.0);
-    return Rect.fromLTWH(0, 0, w, size.height);
-  }
-
-  @override
-  bool shouldReclip(covariant _FractionClipper oldClipper) =>
-      oldClipper.fraction != fraction;
 }
 
 /// 仿 iOS `UIDatePicker` / `FixedExtentScrollPhysics` 的歌词滚轮吸附物理：

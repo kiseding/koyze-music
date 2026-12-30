@@ -48,9 +48,9 @@ class DesktopRightDrawer extends ConsumerWidget {
       ),
       child: Column(
         children: [
-          // 顶部切换胶囊 + 收起按钮
+          // 顶部切换胶囊 + 收起按钮（与左侧栏顶栏 48dp 等高齐平）
           Container(
-            height: 46,
+            height: 48,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
               border: Border(
@@ -170,9 +170,11 @@ class _DrawerLyricsPane extends ConsumerWidget {
           ),
         ),
         const Expanded(
-          child: LyricView(
-            isFullScreen: false,
-            horizontalPadding: 14,
+          child: ClipRect(
+            child: LyricView(
+              isFullScreen: false,
+              horizontalPadding: 14,
+            ),
           ),
         ),
       ],
@@ -221,10 +223,14 @@ class _DrawerQueuePane extends ConsumerWidget {
           ),
         ),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-            itemCount: queue.length,
-            itemExtent: 52,
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(
+              context,
+            ).copyWith(scrollbars: false),
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+              itemCount: queue.length,
+              itemExtent: 56,
             itemBuilder: (context, index) {
               final mediaItem = queue[index];
               final song = _musicFromMediaItem(mediaItem);
@@ -267,6 +273,7 @@ class _DrawerQueuePane extends ConsumerWidget {
                 ),
               );
             },
+            ),
           ),
         ),
       ],
@@ -315,7 +322,7 @@ class _QueueDrawerTileState extends State<_QueueDrawerTile> {
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
-    final duration = formatSongDuration(widget.song.duration);
+    final duration = formatSongDuration(widget.song.effectiveDuration);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -336,15 +343,15 @@ class _QueueDrawerTileState extends State<_QueueDrawerTile> {
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(8),
                 child: SongArtwork(
                   widget.song,
-                  width: 34,
-                  height: 34,
+                  width: 38,
+                  height: 38,
                   deferDuringEntrance: false,
                 ),
               ),
-              const SizedBox(width: 9),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -355,7 +362,7 @@ class _QueueDrawerTileState extends State<_QueueDrawerTile> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13.5,
                         fontWeight: widget.playing
                             ? FontWeight.w600
                             : FontWeight.w500,
@@ -370,7 +377,7 @@ class _QueueDrawerTileState extends State<_QueueDrawerTile> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: AppColors.mutedText(context),
                       ),
                     ),
@@ -385,7 +392,7 @@ class _QueueDrawerTileState extends State<_QueueDrawerTile> {
                     padding: const EdgeInsets.all(4),
                     child: KoyzeIcon(
                       CupertinoIcons.xmark,
-                      size: 13,
+                      size: 13.5,
                       color: AppColors.mutedText(context),
                     ),
                   ),
@@ -394,7 +401,7 @@ class _QueueDrawerTileState extends State<_QueueDrawerTile> {
                 Text(
                   duration,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontFeatures: AppText.tabular,
                     color: AppColors.mutedText(context),
                   ),
@@ -420,23 +427,27 @@ class _SegmentPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.card(context) : const Color(0x00000000),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected
-                ? AppColors.onScaffold(context)
-                : AppColors.mutedText(context),
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.card(context) : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected
+                  ? AppColors.onScaffold(context)
+                  : AppColors.mutedText(context),
+            ),
           ),
         ),
       ),
@@ -458,24 +469,32 @@ class _CloseIconButtonState extends State<_CloseIconButton> {
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Container(
-          width: 26,
-          height: 26,
-          decoration: BoxDecoration(
-            color: _hover ? AppColors.fill(context) : const Color(0x00000000),
-            borderRadius: BorderRadius.circular(7),
-          ),
-          alignment: Alignment.center,
-          child: KoyzeIcon(
-            CupertinoIcons.xmark,
-            size: 13,
-            color: AppColors.mutedText(context),
+    return Semantics(
+      button: true,
+      label: '关闭右侧栏',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: _hover ? AppColors.fill(context) : const Color(0x00000000),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            alignment: Alignment.center,
+            child: KoyzeIcon(
+              CupertinoIcons.xmark,
+              size: 13.5,
+              color: _hover
+                  ? AppColors.onScaffold(context)
+                  : AppColors.mutedText(context),
+            ),
           ),
         ),
       ),

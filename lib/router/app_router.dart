@@ -269,10 +269,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/leaderboard',
-              builder: (context, state) => const DesktopSubpageDensityFrame(
-                reserveFloatingBarBottom: false,
-                child: LeaderboardScreen(),
-              ),
+              builder: (context, state) => const LeaderboardScreen(),
             ),
           ],
         ),
@@ -293,6 +290,7 @@ final appRouter = GoRouter(
                       playlistId: state.pathParameters['playlistId']!,
                       focusSongId: state.uri.queryParameters['focusSongId'],
                     ),
+                    applyDesktopDensity: false,
                   ),
                 ),
               ],
@@ -348,6 +346,7 @@ final appRouter = GoRouter(
           source: state.uri.queryParameters['source'] ?? '',
           year: int.tryParse(state.uri.queryParameters['year'] ?? ''),
         ),
+        applyDesktopDensity: false,
       ),
     ),
     GoRoute(
@@ -365,6 +364,7 @@ final appRouter = GoRouter(
             isPlayable: false,
           ),
         ),
+        applyDesktopDensity: false,
       ),
     ),
     GoRoute(
@@ -536,6 +536,7 @@ final appRouter = GoRouter(
           playlistId: state.pathParameters['id'] ?? '',
           playlistName: state.extra is String ? state.extra as String : null,
         ),
+        applyDesktopDensity: false,
       ),
     ),
     ...[
@@ -566,6 +567,7 @@ final appRouter = GoRouter(
                   ? state.extra as String
                   : null,
             ),
+            applyDesktopDensity: false,
           ),
         ),
       ],
@@ -589,6 +591,7 @@ final appRouter = GoRouter(
           id: state.uri.queryParameters['id'] ?? '',
           name: state.uri.queryParameters['name'] ?? '',
         ),
+        applyDesktopDensity: false,
       ),
     ),
     GoRoute(
@@ -624,8 +627,11 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/recommend',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const RecommendationScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const RecommendationScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
   ],
 );

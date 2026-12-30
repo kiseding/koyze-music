@@ -75,7 +75,9 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final songs = ref.watch(artistSongsProvider(_query));
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final mediaBottom = MediaQuery.paddingOf(context).bottom;
+    final shellBottom = RootShellLayout.obscuredBottomOf(context);
+    final bottomInset = shellBottom > mediaBottom ? shellBottom : mediaBottom;
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(title: widget.artistName),
@@ -272,6 +274,29 @@ class _ArtistProfileBanner extends StatelessWidget {
         ? artistName.trim().substring(0, 1)
         : '♪';
 
+    final fallbackBadge = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            accent.withValues(alpha: 0.72),
+            accent.withValues(alpha: 0.25),
+          ],
+        ),
+      ),
+      child: Center(
+        child: Text(
+          initial,
+          style: TextStyle(
+            fontSize: compact ? 18 : 24,
+            fontWeight: FontWeight.w700,
+            color: CupertinoColors.white,
+          ),
+        ),
+      ),
+    );
+
     return GlassSurface(
       style: AppGlassStyle.regular,
       borderRadius: BorderRadius.circular(18),
@@ -282,45 +307,26 @@ class _ArtistProfileBanner extends StatelessWidget {
             Container(
               width: avatarSize,
               height: avatarSize,
-              decoration: BoxDecoration(
+              foregroundDecoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [accent.withValues(alpha: 0.72), accent.withValues(alpha: 0.25)],
-                ),
                 border: Border.all(
                   color: AppColors.hairline(context),
                   width: 0.8,
                 ),
               ),
-              clipBehavior: Clip.antiAlias,
-              alignment: Alignment.center,
-              child: avatarUrl != null
-                  ? ArtworkImage(
-                      avatarUrl!,
-                      width: avatarSize,
-                      height: avatarSize,
-                      fit: BoxFit.cover,
-                      placeholder: Center(
-                        child: Text(
-                          initial,
-                          style: TextStyle(
-                            fontSize: compact ? 18 : 24,
-                            fontWeight: FontWeight.w700,
-                            color: CupertinoColors.white,
-                          ),
-                        ),
-                      ),
-                    )
-                  : Text(
-                      initial,
-                      style: TextStyle(
-                        fontSize: compact ? 18 : 24,
-                        fontWeight: FontWeight.w700,
-                        color: CupertinoColors.white,
-                      ),
-                    ),
+              child: ClipOval(
+                child: avatarUrl != null
+                    ? ArtworkImage(
+                        avatarUrl!,
+                        width: avatarSize,
+                        height: avatarSize,
+                        fit: BoxFit.cover,
+                        deferDuringEntrance: false,
+                        placeholder: fallbackBadge,
+                        errorBuilder: (_, _, _) => fallbackBadge,
+                      )
+                    : fallbackBadge,
+              ),
             ),
             SizedBox(width: compact ? 12 : 16),
             Expanded(

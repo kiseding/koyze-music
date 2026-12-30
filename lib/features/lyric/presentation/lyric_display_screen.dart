@@ -51,6 +51,7 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
     final textAlign = ref.watch(lyricTextAlignProvider);
     final translation = ref.watch(lyricTranslationProvider);
     final wordMode = ref.watch(lyricWordModeProvider);
+    final wordEffect = ref.watch(lyricWordEffectProvider);
     final blur = ref.watch(lyricBlurProvider);
     final entrance =
         LyricEntranceStyle.values[ref.watch(lyricEntranceProvider).clamp(0, 3)];
@@ -72,6 +73,7 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
               blur: blur,
               showTranslation: translation,
               wordMode: wordMode,
+              wordEffect: wordEffect,
               entrance: entrance,
               fontFamily: font.family,
               textAlign: textAlign,
@@ -82,8 +84,19 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
             ),
             _LyricSectionCard(
               children: [
-                _LyricChoiceRow(
+                _LyricEffectSelector(
                   label: s.lyricWordMode,
+                  selected: wordEffect,
+                  wordModeOff: wordMode == LyricWordMode.off,
+                  onSelected: (effect) {
+                    _setWordEffect(effect);
+                    if (wordMode == LyricWordMode.off) {
+                      _setWordMode(LyricWordMode.estimate);
+                    }
+                  },
+                ),
+                _LyricChoiceRow(
+                  label: s.en ? 'Word timing source' : '逐字时间',
                   values: [
                     (LyricWordMode.off.index, s.lyricWordOff),
                     (LyricWordMode.timed.index, s.lyricWordTimed),
@@ -195,6 +208,9 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
                   onSelected: (value) => ref
                       .read(lyricEntranceProvider.notifier)
                       .setAnimation(value),
+                  hint: s.en
+                      ? 'Plays whenever a new lyric line enters focus or you switch tracks.'
+                      : '每句歌词切入当前高亮焦点及切换歌曲时的过渡动画，点击上方预览可重播。',
                 ),
               ],
             ),
@@ -207,6 +223,7 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
                 onPressed: () {
                   HapticFeedback.selectionClick();
                   _setWordMode(LyricWordMode.timed);
+                  _setWordEffect(LyricWordEffect.softSweep);
                   ref
                       .read(lyricOffsetProvider.notifier)
                       .setOffset(LyricOffsetNotifier.defaultOffsetMs);
@@ -324,6 +341,19 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
   Future<void> _setWordMode(LyricWordMode mode) async {
     try {
       await ref.read(lyricWordModeProvider.notifier).setMode(mode);
+    } catch (_) {
+      if (mounted) {
+        showAppNotification(
+          S.of(context).saveFailed,
+          type: AppNotificationType.error,
+        );
+      }
+    }
+  }
+
+  Future<void> _setWordEffect(LyricWordEffect effect) async {
+    try {
+      await ref.read(lyricWordEffectProvider.notifier).setEffect(effect);
     } catch (_) {
       if (mounted) {
         showAppNotification(
@@ -492,6 +522,201 @@ class _LyricSwitch extends StatelessWidget {
       ),
       contentPadding: EdgeInsets.zero,
       accent: AppColors.accentOf(context),
+    );
+  }
+}
+
+/// 逐字视觉过渡特效选择器：5 种风格以精致胶囊网格平铺，附带当前特效说明。
+class _LyricEffectSelector extends StatelessWidget {
+  const _LyricEffectSelector({
+    required this.label,
+    required this.selected,
+    required this.wordModeOff,
+    required this.onSelected,
+  });
+
+  final String label;
+  final LyricWordEffect selected;
+  final bool wordModeOff;
+  final ValueChanged<LyricWordEffect> onSelected;
+
+  static const _items =
+      <(LyricWordEffect, IconData, String, String, String, String)>[
+        (
+          LyricWordEffect.softSweep,
+          CupertinoIcons.sparkles,
+          '柔光流扫',
+          'Soft Sweep',
+          '羽化软边丝滑流扫，伴随轻盈上浮与前沿微光（推荐）',
+          'Feathered gradient sweep with subtle lift and leading glow.',
+        ),
+        (
+          LyricWordEffect.auroraGlow,
+          CupertinoIcons.sun_max_fill,
+          '流光溢彩',
+          'Aurora Glow',
+          '多层虹彩高光流扫与灵动拖尾光晕，氛围感十足',
+          'Iridescent multi-stop sheen with luminous trailing halo.',
+        ),
+        (
+          LyricWordEffect.waveBounce,
+          CupertinoIcons.waveform,
+          '弹跳波浪',
+          'Wave Bounce',
+          '随节奏逐字 Q 弹跃起缩放，形成动感波浪推进效果',
+          'Playful kinetic wave bounce as each syllable lights up.',
+        ),
+        (
+          LyricWordEffect.mistFocus,
+          CupertinoIcons.eye_fill,
+          '雾散聚焦',
+          'Mist Focus',
+          '未唱字柔雾失焦，唱到时如镜头合焦般锐利清晰绽放',
+          'Upcoming words rest in soft mist and snap into crisp focus.',
+        ),
+        (
+          LyricWordEffect.neonBloom,
+          CupertinoIcons.bolt_fill,
+          '霓虹光晕',
+          'Neon Bloom',
+          '立体霓虹外发光与逐字光绽点亮，深色背景下极具质感',
+          'Dual-layer neon aura blooming word by word.',
+        ),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final en = S.of(context).en;
+    final isDark = AppColors.isDark(context);
+    final accent = AppColors.accentOf(context);
+    final accentText = AppColors.accentTextOf(context);
+    final on = AppColors.onScaffold(context);
+    final muted = AppColors.mutedText(context);
+    final activeItem = _items.firstWhere(
+      (item) => item.$1 == selected,
+      orElse: () => _items.first,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: on,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final item in _items)
+              _EffectChip(
+                icon: item.$2,
+                label: en ? item.$4 : item.$3,
+                selected: !wordModeOff && item.$1 == selected,
+                accent: accent,
+                accentText: accentText,
+                isDark: isDark,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onSelected(item.$1);
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          wordModeOff
+              ? (en
+                    ? 'Word timing is off — tap any effect to turn it on automatically.'
+                    : '当前已关闭逐字时间，点击上方任一特效将自动开启智能逐字。')
+              : (en ? activeItem.$6 : activeItem.$5),
+          style: TextStyle(fontSize: 11.5, height: 1.4, color: muted),
+        ),
+      ],
+    );
+  }
+}
+
+class _EffectChip extends StatefulWidget {
+  const _EffectChip({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.accent,
+    required this.accentText,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final Color accent;
+  final Color accentText;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  State<_EffectChip> createState() => _EffectChipState();
+}
+
+class _EffectChipState extends State<_EffectChip> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = widget.selected
+        ? widget.accent.withValues(alpha: widget.isDark ? 0.22 : 0.14)
+        : (_hover ? AppColors.fill(context) : AppColors.card(context));
+    final border = widget.selected
+        ? widget.accent.withValues(alpha: widget.isDark ? 0.60 : 0.48)
+        : AppColors.hairline(context).withValues(alpha: 0.78);
+    final fg = widget.selected
+        ? widget.accentText
+        : AppColors.secondaryText(context);
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: border,
+              width: widget.selected ? 1.1 : 0.75,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              KoyzeIcon(widget.icon, size: 14, color: fg),
+              const SizedBox(width: 6),
+              Text(
+                widget.label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: widget.selected
+                      ? FontWeight.w700
+                      : FontWeight.w600,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

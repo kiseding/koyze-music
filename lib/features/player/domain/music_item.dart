@@ -41,6 +41,13 @@ class MusicItem {
        artwork = _normalizeArtwork(source, platform ?? source, artwork);
 
   /// Stable identity for collection membership and playback queues.
+  /// 有效时长：优先取 [duration]，若为 0 则尝试从 [meta]（如云同步留存的
+  /// `interval` / `duration` / `dt`）自动兜底解析。
+  Duration get effectiveDuration {
+    if (duration > Duration.zero) return duration;
+    return parseDurationFromMeta(meta);
+  }
+
   String get identityKey =>
       musicIdentityKey(id: id, source: source, platform: platform);
 
@@ -148,13 +155,22 @@ class MusicItem {
   factory MusicItem.fromJson(Map<String, dynamic> json) {
     final source = json['source']?.toString() ?? '';
     final platform = json['platform']?.toString() ?? source;
+    final meta = json['meta'] != null
+        ? Map<String, dynamic>.from(json['meta'])
+        : null;
+    final directDuration = parseFlexibleDuration(json['duration']);
+    final resolvedDuration = directDuration > Duration.zero
+        ? directDuration
+        : parseFlexibleDuration(json['interval']) > Duration.zero
+        ? parseFlexibleDuration(json['interval'])
+        : parseDurationFromMeta(meta);
     return MusicItem(
       id: json['id'] ?? '',
       name: json['name'] ?? '',
       singer: json['singer'] ?? '',
       album: json['album'] ?? '',
       albumId: json['albumId']?.toString(),
-      duration: Duration(seconds: json['duration'] ?? 0),
+      duration: resolvedDuration,
       source: source,
       platform: platform,
       artwork: json['artwork']?.toString(),
@@ -163,9 +179,7 @@ class MusicItem {
       isPlayable: json['isPlayable'] ?? true,
       songmid: json['songmid'],
       hash: json['hash'],
-      meta: json['meta'] != null
-          ? Map<String, dynamic>.from(json['meta'])
-          : null,
+      meta: meta,
       playlistItemId: json['playlistItemId']?.toString(),
     );
   }
@@ -190,4 +204,52 @@ String musicIdentityKey({
 }) {
   String part(String value) => Uri.encodeComponent(value.trim().toLowerCase());
   return '${part(source)}:${part(platform)}:${Uri.encodeComponent(id)}';
+}
+
+/// 容错解析各种来源的歌曲时长：支持 `Duration`、秒数 `int`/`num`、纯数字串（如
+/// `'245'`）以及 `mm:ss` / `hh:mm:ss`（如 `'03:45'`）。毫秒字段请设
+/// [milliseconds] 为 true。
+Duration parseFlexibleDuration(Object? raw, {bool milliseconds = false}) {
+  if (raw == null) return Duration.zero;
+  if (raw is Duration) return raw > Duration.zero ? raw : Duration.zero;
+  if (raw is num) {
+    if (!raw.isFinite || raw <= 0) return Duration.zero;
+    return milliseconds
+        ? Duration(milliseconds: raw.round())
+        : Duration(seconds: raw.round());
+  }
+  final text = raw.toString().trim();
+  if (text.isEmpty) return Duration.zero;
+  if (text.contains(':')) {
+    final parts = text.split(':');
+    if (parts.length == 2 || parts.length == 3) {
+      final nums = [for (final p in parts) int.tryParse(p.trim())];
+      if (nums.every((n) => n != null && n >= 0)) {
+        final seconds = parts.length == 2
+            ? nums[0]! * 60 + nums[1]!
+            : nums[0]! * 3600 + nums[1]! * 60 + nums[2]!;
+        return seconds > 0 ? Duration(seconds: seconds) : Duration.zero;
+      }
+    }
+    return Duration.zero;
+  }
+  final parsed = num.tryParse(text);
+  if (parsed == null || !parsed.isFinite || parsed <= 0) return Duration.zero;
+  return milliseconds
+      ? Duration(milliseconds: parsed.round())
+      : Duration(seconds: parsed.round());
+}
+
+/// 从 `MusicItem.meta` 中尝试提取时长（兼容云同步 `interval`、`duration` 与毫秒 `dt`）。
+Duration parseDurationFromMeta(Map<String, dynamic>? meta) {
+  if (meta == null || meta.isEmpty) return Duration.zero;
+  for (final key in const ['duration', 'interval']) {
+    final d = parseFlexibleDuration(meta[key]);
+    if (d > Duration.zero) return d;
+  }
+  for (final key in const ['durationMs', 'dt']) {
+    final d = parseFlexibleDuration(meta[key], milliseconds: true);
+    if (d > Duration.zero) return d;
+  }
+  return Duration.zero;
 }

@@ -279,6 +279,12 @@ final lyricWordModeProvider =
       LyricWordModeNotifier.new,
     );
 
+/// 逐字歌词的视觉过渡特效风格。
+final lyricWordEffectProvider =
+    NotifierProvider<LyricWordEffectNotifier, LyricWordEffect>(
+      LyricWordEffectNotifier.new,
+    );
+
 /// 是否显示翻译行。
 final lyricTranslationProvider =
     NotifierProvider<LyricTranslationNotifier, bool>(

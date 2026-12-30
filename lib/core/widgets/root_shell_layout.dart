@@ -43,10 +43,14 @@ class DesktopShellScope extends InheritedWidget {
   const DesktopShellScope({
     super.key,
     required this.isDesktopShell,
+    this.floatingBottomObstruction = 0.0,
     required super.child,
   });
 
   final bool isDesktopShell;
+
+  /// 桌面端悬浮播控条在内容画布底部占用的遮挡高度（覆盖根分支与所有 push 子页）。
+  final double floatingBottomObstruction;
 
   static bool isDesktopOf(BuildContext context) {
     return context
@@ -55,9 +59,17 @@ class DesktopShellScope extends InheritedWidget {
         false;
   }
 
+  static double floatingBottomOf(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<DesktopShellScope>()
+            ?.floatingBottomObstruction ??
+        0.0;
+  }
+
   @override
   bool updateShouldNotify(DesktopShellScope oldWidget) =>
-      isDesktopShell != oldWidget.isDesktopShell;
+      isDesktopShell != oldWidget.isDesktopShell ||
+      floatingBottomObstruction != oldWidget.floatingBottomObstruction;
 }
 
 /// 桌面端复用子页面的紧凑视觉密度缩放系数（约 0.84×）。
@@ -427,10 +439,13 @@ class RootShellLayout extends InheritedWidget {
   }
 
   static double obscuredBottomOf(BuildContext context) {
-    return context
+    final shellBottom =
+        context
             .dependOnInheritedWidgetOfExactType<RootShellLayout>()
             ?.obscuredBottom ??
-        0;
+        0.0;
+    final desktopBottom = DesktopShellScope.floatingBottomOf(context);
+    return shellBottom > desktopBottom ? shellBottom : desktopBottom;
   }
 
   static bool topInsetConsumedOf(BuildContext context) {

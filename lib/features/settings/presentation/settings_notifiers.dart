@@ -1530,6 +1530,44 @@ class LyricWordModeNotifier extends _PersistedSettingNotifier<LyricWordMode> {
   }
 }
 
+/// 逐字歌词的视觉过渡特效。
+enum LyricWordEffect {
+  /// 柔光流扫：羽化软边流光扫过 + 轻盈上浮与前沿微光
+  softSweep,
+
+  /// 流光溢彩：多层虹彩高光流扫 + 灵动拖尾光晕
+  auroraGlow,
+
+  /// 弹跳波浪：逐字弹性跃起缩放 + 波浪式推进填充
+  waveBounce,
+
+  /// 雾散聚焦：未唱字柔雾失焦，唱到时锐利合焦绽放
+  mistFocus,
+
+  /// 霓虹光晕：立体霓虹辉光 + 逐字柔和光绽点亮
+  neonBloom,
+}
+
+class LyricWordEffectNotifier
+    extends _PersistedSettingNotifier<LyricWordEffect> {
+  LyricWordEffectNotifier({super.storage}) : super(LyricWordEffect.softSweep) {
+    startLoad();
+  }
+
+  static const storageKey = 'lyric_word_effect';
+
+  @override
+  LyricWordEffect? readFrom(StorageService storage) =>
+      LyricWordEffect.values.asNameMap()[storage.getString(storageKey)];
+
+  Future<void> setEffect(LyricWordEffect effect) async {
+    await persist(
+      effect,
+      (storage) => storage.setString(storageKey, effect.name),
+    );
+  }
+}
+
 class LyricTranslationNotifier extends _PersistedSettingNotifier<bool> {
   LyricTranslationNotifier({StorageLoader? storage})
     : super(true, storage: storage) {

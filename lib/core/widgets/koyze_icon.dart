@@ -279,6 +279,13 @@ final Map<IconData, IconData> _cupertinoToSf = <IconData, IconData>{
   CupertinoIcons.nosign: SFIcons.sf_nosign,
   CupertinoIcons.bell: SFIcons.sf_bell,
   CupertinoIcons.chat_bubble_text: SFIcons.sf_text_bubble,
+  CupertinoIcons.chat_bubble_2: SFIcons.sf_bubble_left_and_bubble_right,
+  CupertinoIcons.chat_bubble_2_fill:
+      SFIcons.sf_bubble_left_and_bubble_right_fill,
+  CupertinoIcons.cloud_fill: SFIcons.sf_cloud_fill,
+  CupertinoIcons.sidebar_left: SFIcons.sf_sidebar_left,
+  CupertinoIcons.scope: SFIcons.sf_scope,
+  CupertinoIcons.clear_circled_solid: SFIcons.sf_xmark_circle_fill,
   CupertinoIcons.clock: SFIcons.sf_clock,
   CupertinoIcons.clock_fill: SFIcons.sf_clock_fill,
   CupertinoIcons.alarm: SFIcons.sf_alarm,
@@ -367,6 +374,8 @@ final Map<IconData, IconData> _sfOutlineToFill = <IconData, IconData>{
   SFIcons.sf_square_and_arrow_up: SFIcons.sf_square_and_arrow_up_fill,
   SFIcons.sf_location: SFIcons.sf_location_fill,
   SFIcons.sf_text_bubble: SFIcons.sf_text_bubble_fill,
+  SFIcons.sf_bubble_left_and_bubble_right:
+      SFIcons.sf_bubble_left_and_bubble_right_fill,
   SFIcons.sf_hand_thumbsdown: SFIcons.sf_hand_thumbsdown_fill,
 };
 

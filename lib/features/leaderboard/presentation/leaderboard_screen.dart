@@ -10,6 +10,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/adaptive_song_list.dart';
 import '../../../core/widgets/artwork_image.dart';
 import '../../../core/widgets/card_play_button.dart';
+import '../../../core/widgets/desktop_song_table.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/frosted_tab_header.dart';
@@ -24,6 +25,7 @@ import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlist/presentation/playlist_provider.dart';
 import '../../playlist/presentation/playlist_picker.dart';
+import 'desktop_leaderboard_view.dart';
 import 'leaderboard_provider.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/loading_widget.dart';
@@ -125,9 +127,14 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
       child: LayoutBuilder(
           builder: (context, constraints) {
             final isUltraWide = isUltraWideCockpitOf(context);
-            final contentWidth = isLandscapeShell
-                ? min(constraints.maxWidth, isUltraWide ? 1520.0 : 1180.0)
-                : shellContentWidth(constraints.maxWidth);
+            final contentWidth = isDesktopShell && !widget.standalone
+                ? constraints.maxWidth
+                : (isLandscapeShell
+                      ? min(
+                          constraints.maxWidth,
+                          isUltraWide ? 1520.0 : 1180.0,
+                        )
+                      : shellContentWidth(constraints.maxWidth));
 
             return Center(
               child: SizedBox(
@@ -264,12 +271,12 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
     // 这时退回单列：左栏最窄也要 240，右栏再留 300 才装得下歌名。
     final useColumns = isLandscapeShell && contentWidth >= 480;
     if (useColumns) {
-      // 桌面主壳上方已有固定 DesktopTopBar，不再叠加 34dp 无框横屏留白；
+      // 桌面主壳无需 34dp 无框横屏留白，留 12dp 呼吸间距即可；
       // 平板/车机无顶栏横屏保留统一顶部呼吸留白；独立宽屏路由按页头让位。
       final topPad = widget.standalone
           ? koyzeAppBarExtent(context) + 8
           : (DesktopShellScope.isDesktopOf(context)
-                ? 8.0
+                ? 12.0
                 : landscapeFramelessTopInset(context));
       return _buildBrowseColumns(
         context,
@@ -516,6 +523,28 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
     final bottomInset = widget.standalone
         ? MediaQuery.paddingOf(context).bottom
         : RootShellLayout.obscuredBottomOf(context);
+
+    // 桌面主壳走专属的焦点杂志风 Bento + 封面方卡墙布局，
+    // 平板 / 车机横屏与移动端竖屏继续保持各自原布局。
+    if (isDesktop && !widget.standalone) {
+      return DesktopLeaderboardView(
+        platforms: platforms,
+        selectedPlatform: _resolvePlatformFilter(platforms),
+        counts: _chartCountByPlatform(sections),
+        names: names,
+        icons: icons,
+        fullNames: fullNames,
+        charts: charts,
+        bottomInset: bottomInset,
+        onSelectPlatform: (platform) {
+          _platformStripOffset.value = 0;
+          setState(() => _platformFilter = platform);
+        },
+        onOpenCategory: (chart) => _openCategory(context, chart),
+        onPlayCategory: (chart) => _playLeaderboard(ref, chart),
+        onOpenSettings: () => showLeaderboardSettingsSheet(context),
+      );
+    }
 
     final Widget scrollView = NotificationListener<ScrollNotification>(
       onNotification: (notification) {
@@ -2449,6 +2478,23 @@ class LeaderboardDetailScreenById extends ConsumerWidget {
               return EmptyWidget(
                 icon: CupertinoIcons.music_note,
                 message: S.of(context).noSongData,
+              );
+            }
+            if (DesktopShellScope.isDesktopOf(context)) {
+              return DesktopSongTable(
+                songs: songs,
+                topInset: koyzeAppBarExtent(context),
+                highlightTopThree: true,
+                onTapSong: (index) {
+                  ref
+                      .read(playerServiceProvider)
+                      .setQueue(
+                        songs,
+                        startIndex: index,
+                        manualPlayName: songs[index].name,
+                        leaderboardId: id,
+                      );
+                },
               );
             }
             return ShellContentFrame(

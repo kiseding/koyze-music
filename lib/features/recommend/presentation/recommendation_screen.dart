@@ -17,6 +17,7 @@ import '../../player/presentation/player_provider.dart';
 import '../../playlist/presentation/playlist_provider.dart';
 import '../../playlist/presentation/playlist_picker.dart';
 import '../domain/recommendation_tuning.dart';
+import 'desktop_recommendation_view.dart';
 import 'recommendation_provider.dart';
 import '../../../core/widgets/adaptive_song_list.dart';
 import '../../../core/widgets/fx_icon_button.dart';
@@ -55,6 +56,23 @@ class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
     final aiReady =
         aiConfig.validate() == null &&
         aiApiKey.valueOrNull?.trim().isNotEmpty == true;
+
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return DesktopRecommendationView(
+        recommendationsAsync: recommendationsAsync,
+        tuning: tuning,
+        aiReady: aiReady,
+        onRefresh: () => ref.read(recommendationProvider.notifier).retry(),
+        onAiRecommend: () => _requestAiRecommendation(context, ref),
+        onResetTuning: () async {
+          await ref.read(recommendationTuningProvider.notifier).clear();
+          await ref.read(recommendationProvider.notifier).refresh();
+          if (!context.mounted) return;
+          showAppNotification(S.of(context).recommendTuningCleared);
+        },
+      );
+    }
+
     final playProvider = ref.read(playerServiceProvider);
     final favoriteSongs =
         ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];

@@ -32,6 +32,7 @@ import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/storage/storage_service.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/sleep_timer_sheet.dart';
+import '../../../core/windows/windows_close_handler.dart';
 import 'settings_provider.dart';
 import 'glass_effect_sheet.dart';
 import 'mini_player_options.dart';
@@ -1384,6 +1385,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             keywords: const ['语言', 'language', '中文', 'english', '英文', '简体'],
             onTap: () => _showLanguageDialog(context),
           ),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
+            SettingsEntry(
+              title: '关闭主窗口时',
+              subtitle: _windowsCloseBehaviorLabel(
+                ref.watch(windowsCloseBehaviorProvider),
+              ),
+              icon: CupertinoIcons.tray_full_fill,
+              iconTone: toneGeneral,
+              keywords: const [
+                '关闭',
+                '窗口',
+                '托盘',
+                '退出',
+                '最小化',
+                'close',
+                'tray',
+                'exit',
+              ],
+              onTap: () => _showWindowsCloseBehaviorDialog(context),
+            ),
           SettingsEntry(
             title: s.resetSettings,
             subtitle: s.resetSettingsSubtitle,
@@ -1748,6 +1769,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  String _windowsCloseBehaviorLabel(WindowsCloseBehavior behavior) {
+    return switch (behavior) {
+      WindowsCloseBehavior.ask => '每次询问',
+      WindowsCloseBehavior.tray => '最小化到系统托盘',
+      WindowsCloseBehavior.exit => '完全退出应用',
+    };
+  }
+
+  void _showWindowsCloseBehaviorDialog(BuildContext context) {
+    showKoyzeSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _WindowsCloseBehaviorPickerDialog(),
+    );
+  }
+
   void _showLandscapeScaleDialog(BuildContext context) {
     showKoyzeSheet<void>(
       context: context,
@@ -1841,6 +1878,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final hadCustomDownloadDirectory =
           ref.read(downloadDirectoryProvider) != null;
       final removed = await resetPreferences(storage);
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+        await ref
+            .read(windowsCloseBehaviorProvider.notifier)
+            .setBehavior(WindowsCloseBehavior.ask);
+      }
       // 下载目录是「运行中的服务 + 持久化设置」两份状态，只删存储的话，
       // 本次进程还会继续往旧的目录里写，界面上也还显示旧路径。这里补一次
       // 真正的切换（失败就保持现状，不影响其它项已恢复的默认值）。
@@ -1899,6 +1941,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         lyricTextAlignProvider,
         lyricTranslationProvider,
         lyricWordModeProvider,
+        lyricWordEffectProvider,
         lyricBlurProvider,
         lyricEntranceProvider,
         coverThemedAccentProvider,
@@ -2129,6 +2172,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             lockScreenLyricEnabledProvider,
             lyricTranslationProvider,
             lyricWordModeProvider,
+            lyricWordEffectProvider,
             lyricScaleProvider,
             lyricAlignProvider,
             lyricTextAlignProvider,
@@ -3338,6 +3382,59 @@ class _LanguagePickerDialog extends ConsumerWidget {
               accent: accent,
               onTap: () {
                 ref.read(appLanguageProvider.notifier).setLanguage(option.$1);
+                Navigator.pop(context);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WindowsCloseBehaviorPickerDialog extends ConsumerWidget {
+  const _WindowsCloseBehaviorPickerDialog();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(windowsCloseBehaviorProvider);
+    final accent = AppColors.accentOf(context);
+    const options = <(WindowsCloseBehavior, IconData, String, String)>[
+      (
+        WindowsCloseBehavior.ask,
+        CupertinoIcons.question_circle,
+        '每次询问',
+        '点击关闭按钮时弹出选择窗，方便按需决定',
+      ),
+      (
+        WindowsCloseBehavior.tray,
+        CupertinoIcons.tray_full_fill,
+        '最小化到系统托盘',
+        '隐藏主窗口并继续后台播放，双击托盘图标恢复',
+      ),
+      (
+        WindowsCloseBehavior.exit,
+        CupertinoIcons.power,
+        '完全退出应用',
+        '直接停止播放并关闭 Koyze 进程',
+      ),
+    ];
+    return _SettingsOptionPanel(
+      title: '关闭主窗口时',
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 8),
+        children: [
+          for (final option in options)
+            _SettingsOptionTile(
+              icon: option.$2,
+              name: option.$3,
+              description: option.$4,
+              selected: current == option.$1,
+              accent: accent,
+              onTap: () {
+                ref
+                    .read(windowsCloseBehaviorProvider.notifier)
+                    .setBehavior(option.$1);
                 Navigator.pop(context);
               },
             ),

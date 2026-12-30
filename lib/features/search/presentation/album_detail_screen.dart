@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_song_table.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
@@ -66,6 +67,11 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
     final favoriteSongs =
         ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final loadedList = tracks.valueOrNull;
+    final useDesktopTable =
+        DesktopShellScope.isDesktopOf(context) &&
+        loadedList != null &&
+        loadedList.songs.isNotEmpty;
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(
@@ -73,7 +79,15 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
             ? S.of(context).unknownAlbum
             : widget.albumName,
       ),
-      child: ShellContentFrame(
+      child: useDesktopTable
+          ? DesktopSongTable(
+              songs: loadedList.songs,
+              topInset: koyzeAppBarExtent(context),
+              favoriteSongs: favoriteSongs,
+              busyIndex: _matching,
+              onTapSong: (index) => _onTrackTap(loadedList, index),
+            )
+          : ShellContentFrame(
         maxWidth: 1180,
         child: CustomScrollView(
           semanticChildCount: tracks.valueOrNull?.songs.length,
