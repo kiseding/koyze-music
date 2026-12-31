@@ -104,7 +104,7 @@ void main() {
         ),
         isTrue,
       );
-      // 移动端 / Web 不启用桌面三栏壳
+      // 原生移动端不启用桌面三栏壳
       expect(
         shouldUseDesktopShell(
           size: const Size(1366, 1024),
@@ -121,10 +121,43 @@ void main() {
         ),
         isFalse,
       );
+      // Web 端按 UA（桌面 OS + 足够视口宽度启用桌面壳；移动 UA 或窄视口走移动端 UI）
       expect(
         shouldUseDesktopShell(
           size: const Size(1440, 900),
           platform: TargetPlatform.macOS,
+          isWeb: true,
+        ),
+        isTrue,
+      );
+      expect(
+        shouldUseDesktopShell(
+          size: const Size(1280, 800),
+          platform: TargetPlatform.windows,
+          isWeb: true,
+        ),
+        isTrue,
+      );
+      expect(
+        shouldUseDesktopShell(
+          size: const Size(540, 800),
+          platform: TargetPlatform.macOS,
+          isWeb: true,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldUseDesktopShell(
+          size: const Size(1024, 768),
+          platform: TargetPlatform.iOS,
+          isWeb: true,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldUseDesktopShell(
+          size: const Size(1024, 768),
+          platform: TargetPlatform.android,
           isWeb: true,
         ),
         isFalse,

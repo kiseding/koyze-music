@@ -2,6 +2,14 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+/// Web 端桌面浏览器启用桌面三栏主壳的最小视口宽度（低于该宽度自动回落移动端 UI）。
+const double kWebDesktopMinWidth = 720.0;
+
+bool _isDesktopPlatform(TargetPlatform platform) =>
+    platform == TargetPlatform.macOS ||
+    platform == TargetPlatform.windows ||
+    platform == TargetPlatform.linux;
+
 bool shouldUseSideNavigation({
   required Size size,
   required Orientation orientation,
@@ -11,29 +19,27 @@ bool shouldUseSideNavigation({
   bool isTv = false,
 }) {
   if (forceLandscape || isTv) return true;
-  final isDesktop =
-      !isWeb &&
-      {
-        TargetPlatform.linux,
-        TargetPlatform.macOS,
-        TargetPlatform.windows,
-      }.contains(platform);
-  return isDesktop || orientation == Orientation.landscape;
+  final isDesktop = _isDesktopPlatform(platform);
+  if (!isWeb && isDesktop) return true;
+  if (isWeb && isDesktop && size.width >= kWebDesktopMinWidth) return true;
+  return orientation == Orientation.landscape;
 }
 
-/// 是否启用专属桌面端三栏主壳（macOS / Windows / Linux 始终保持桌面形态，
-/// 不因拖拽缩小窗口而突然跳回移动端界面）。
+/// 是否启用专属桌面端三栏主壳：
+/// - 原生桌面端（macOS / Windows / Linux）与 Android TV 始终保持桌面形态；
+/// - Web 端根据浏览器 User-Agent（映射为 [platform]）自动分流：桌面浏览器且视口
+///   宽度 ≥ [kWebDesktopMinWidth] 启用桌面三栏主壳，移动端浏览器或极窄分屏走移动端 UI。
 bool shouldUseDesktopShell({
   required Size size,
   required TargetPlatform platform,
   required bool isWeb,
   bool isTv = false,
 }) {
-  if (isWeb) return false;
   if (isTv) return true;
-  return platform == TargetPlatform.macOS ||
-      platform == TargetPlatform.windows ||
-      platform == TargetPlatform.linux;
+  final isDesktop = _isDesktopPlatform(platform);
+  if (!isDesktop) return false;
+  if (isWeb) return size.width >= kWebDesktopMinWidth;
+  return true;
 }
 
 /// 向下声明当前是否处于桌面三栏主壳内。

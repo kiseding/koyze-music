@@ -368,15 +368,17 @@ class DesktopSidebar extends ConsumerWidget {
                     onTap: () =>
                         onPushLocation(AppRoutes.playlistDetailUri('recent')),
                   ),
-                  _SidebarNavItem(
-                    icon: CupertinoIcons.music_note_list,
-                    label: '本地音乐',
-                    collapsed: isCollapsed,
-                    count: local?.songCount,
-                    active: currentPath == AppRoutes.playlistDetailUri('local'),
-                    onTap: () =>
-                        onPushLocation(AppRoutes.playlistDetailUri('local')),
-                  ),
+                  if (!kIsWeb)
+                    _SidebarNavItem(
+                      icon: CupertinoIcons.music_note_list,
+                      label: '本地音乐',
+                      collapsed: isCollapsed,
+                      count: local?.songCount,
+                      active:
+                          currentPath == AppRoutes.playlistDetailUri('local'),
+                      onTap: () =>
+                          onPushLocation(AppRoutes.playlistDetailUri('local')),
+                    ),
                   if (isCollapsed) ...[
                     const _CollapsedDivider(),
                     _SidebarNavItem(
@@ -459,16 +461,17 @@ class DesktopSidebar extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _SidebarNavItem(
-                  icon: CupertinoIcons.arrow_down_circle,
-                  activeIcon: CupertinoIcons.arrow_down_circle_fill,
-                  label: '下载管理',
-                  compact: true,
-                  collapsed: isCollapsed,
-                  count: downloadCount > 0 ? downloadCount : null,
-                  active: currentPath == AppRoutes.download,
-                  onTap: () => onPushLocation(AppRoutes.download),
-                ),
+                if (!kIsWeb)
+                  _SidebarNavItem(
+                    icon: CupertinoIcons.arrow_down_circle,
+                    activeIcon: CupertinoIcons.arrow_down_circle_fill,
+                    label: '下载管理',
+                    compact: true,
+                    collapsed: isCollapsed,
+                    count: downloadCount > 0 ? downloadCount : null,
+                    active: currentPath == AppRoutes.download,
+                    onTap: () => onPushLocation(AppRoutes.download),
+                  ),
                 _SidebarNavItem(
                   icon: CupertinoIcons.chart_pie,
                   activeIcon: CupertinoIcons.chart_pie_fill,
