@@ -265,6 +265,11 @@ final currentMusicProvider = Provider<MusicItem?>((ref) {
   );
 });
 
+// 增删或调整队列未必会改变播放状态。
+final playbackQueueProvider = StreamProvider.autoDispose<List<MediaItem>>(
+  (ref) => audioHandler.queue,
+);
+
 // 监听播放状态
 final playbackStateProvider = StreamProvider<PlaybackState>((ref) {
   return audioHandler.playbackState;

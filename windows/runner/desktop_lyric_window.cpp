@@ -16,6 +16,28 @@ constexpr int kWindowWidth = 720;
 constexpr int kWindowHeight = 116;
 constexpr int kMinFontSize = 16;
 constexpr int kMaxFontSize = 72;
+constexpr RECT kLockRect{6, 6, 32, 32};
+
+void DrawLock(HDC dc) {
+  const auto old_pen = SelectObject(dc, GetStockObject(NULL_PEN));
+  const auto old_brush = SelectObject(dc, GetStockObject(DC_BRUSH));
+  SetDCBrushColor(dc, RGB(45, 48, 57));
+  Ellipse(dc, kLockRect.left, kLockRect.top, kLockRect.right, kLockRect.bottom);
+  SetDCBrushColor(dc, RGB(245, 248, 255));
+  RoundRect(dc, 14, 18, 24, 26, 4, 4);
+  HPEN pen = CreatePen(PS_SOLID, 2, RGB(245, 248, 255));
+  if (pen) {
+    SelectObject(dc, pen);
+    Arc(dc, 16, 12, 23, 21, 24, 16, 15, 16);
+    MoveToEx(dc, 16, 16, nullptr);
+    LineTo(dc, 16, 20);
+    SelectObject(dc, old_pen);
+    DeleteObject(pen);
+  } else {
+    SelectObject(dc, old_pen);
+  }
+  SelectObject(dc, old_brush);
+}
 
 std::wstring WideFromUtf8(const std::string& text) {
   if (text.empty()) return {};
@@ -55,25 +77,62 @@ bool BoolOf(const flutter::EncodableMap& map, const char* key, bool fallback) {
 }
 
 void DrawLine(HDC dc, const std::wstring& text, RECT rect, int font_size,
-              BYTE brightness, bool bold) {
+              bool bold, int start = 0, int end = 0, int fill = -1) {
   if (text.empty()) return;
-  const int height = -MulDiv(font_size, GetDeviceCaps(dc, LOGPIXELSY), 72);
-  HFONT font = CreateFontW(height, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, FALSE,
-                           FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                           CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                           DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
-  if (font == nullptr) return;
-  const auto old_font = SelectObject(dc, font);
+  const int length = static_cast<int>(text.size());
+  const int width = rect.right - rect.left;
+  const int height = rect.bottom - rect.top;
+  int pixels = MulDiv(font_size, GetDeviceCaps(dc, LOGPIXELSY), 72);
+  // 先按目标字号测量，长句或大字号再按可用宽高等比缩小。
+  SIZE extent{};
+  HFONT font = nullptr;
+  HGDIOBJ previous = nullptr;
+  for (int pass = 0; pass < 2; ++pass) {
+    font = CreateFontW(-pixels, 0, 0, 0, bold ? FW_BOLD : FW_SEMIBOLD, FALSE,
+                       FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                       CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
+                       DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
+    if (!font) return;
+    previous = SelectObject(dc, font);
+    GetTextExtentPoint32W(dc, text.data(), length, &extent);
+    if (pass || (extent.cx <= width && extent.cy <= height)) break;
+    const double scale = std::min(width / std::max(1.0, double(extent.cx)),
+                                  height / std::max(1.0, double(extent.cy)));
+    pixels = std::max(13, static_cast<int>(pixels * scale));
+    SelectObject(dc, previous);
+    DeleteObject(font);
+  }
   SetBkMode(dc, TRANSPARENT);
-  RECT shadow = rect;
-  OffsetRect(&shadow, 1, 1);
-  SetTextColor(dc, RGB(0, 0, 0));
-  DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &shadow,
-            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-  SetTextColor(dc, RGB(brightness, brightness, brightness));
-  DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &rect,
-            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-  SelectObject(dc, old_font);
+  constexpr UINT flags = DT_CENTER | DT_VCENTER | DT_SINGLELINE |
+                         DT_END_ELLIPSIS | DT_NOPREFIX;
+  // 纯黑是透明色键，描边必须使用非零深色。
+  SetTextColor(dc, RGB(19, 22, 30));
+  const int radius = std::max(1, pixels / 22);
+  for (int dx = -1; dx <= 1; ++dx) {
+    for (int dy = -1; dy <= 1; ++dy) {
+      if (!dx && !dy) continue;
+      RECT outline = rect;
+      OffsetRect(&outline, dx * radius, dy * radius);
+      DrawTextW(dc, text.c_str(), length, &outline, flags);
+    }
+  }
+  SetTextColor(dc, bold ? RGB(255, 255, 255) : RGB(210, 217, 228));
+  DrawTextW(dc, text.c_str(), length, &rect, flags);
+  if (fill >= 0 && start >= 0 && end > start && end <= length) {
+    SIZE left{}, right{};
+    GetTextExtentPoint32W(dc, text.data(), start, &left);
+    GetTextExtentPoint32W(dc, text.data(), end, &right);
+    const int edge = rect.left + std::max(0L, (width - extent.cx) / 2) +
+                     left.cx + MulDiv(right.cx - left.cx, fill, 1000);
+    const int saved = SaveDC(dc);
+    if (saved) {
+      IntersectClipRect(dc, rect.left, rect.top, edge, rect.bottom);
+      SetTextColor(dc, RGB(89, 255, 227));
+      DrawTextW(dc, text.c_str(), length, &rect, flags);
+      RestoreDC(dc, saved);
+    }
+  }
+  SelectObject(dc, previous);
   DeleteObject(font);
 }
 
@@ -128,6 +187,7 @@ void DesktopLyricWindow::DestroyWindow() {
   HWND window = window_;
   window_ = nullptr;
   ::DestroyWindow(window);
+  hovered_ = false;
   dragging_ = false;
 }
 
@@ -171,7 +231,9 @@ void DesktopLyricWindow::HandleMethodCall(
 void DesktopLyricWindow::ApplyUpdate(const flutter::EncodableMap& args) {
   const auto current = WideFromUtf8(StringOf(args, "current"));
   const auto next = WideFromUtf8(StringOf(args, "next"));
-  if (current_ == current && next_ == next) return;
+  word_start_ = static_cast<int>(IntOf(args, "wordStart", 0));
+  word_end_ = static_cast<int>(IntOf(args, "wordEnd", 0));
+  fill_ = static_cast<int>(IntOf(args, "fill", -1));
   current_ = current;
   next_ = next;
   Redraw();
@@ -189,6 +251,14 @@ void DesktopLyricWindow::ApplyStyle(const flutter::EncodableMap& args) {
   }
   locked_ = BoolOf(args, "locked", locked_);
   if (window_ != nullptr) {
+    if (locked_) {
+      hovered_ = false;
+      KillTimer(window_, 1);
+      if (dragging_) {
+        dragging_ = false;
+        ReleaseCapture();
+      }
+    }
     LONG_PTR style = GetWindowLongPtrW(window_, GWL_EXSTYLE);
     style = locked_ ? (style | WS_EX_TRANSPARENT) : (style & ~WS_EX_TRANSPARENT);
     SetWindowLongPtrW(window_, GWL_EXSTYLE, style);
@@ -198,6 +268,7 @@ void DesktopLyricWindow::ApplyStyle(const flutter::EncodableMap& args) {
         window_, RGB(0, 0, 0), static_cast<BYTE>(opacity_ * 255),
         LWA_COLORKEY | LWA_ALPHA);
   }
+  ResizeForFont();
   Redraw();
 }
 
@@ -206,8 +277,30 @@ void DesktopLyricWindow::ApplyPosition(const flutter::EncodableMap& args) {
   const auto x = IntOf(args, "x", LONG_MIN);
   const auto y = IntOf(args, "y", LONG_MIN);
   if (x == LONG_MIN || y == LONG_MIN) return;
-  SetWindowPos(window_, HWND_TOPMOST, static_cast<int>(x), static_cast<int>(y),
+  RECT rect{};
+  GetWindowRect(window_, &rect);
+  SetWindowPos(window_, HWND_TOPMOST,
+               static_cast<int>(x) + (kWindowWidth - (rect.right - rect.left)) / 2,
+               static_cast<int>(y) + (kWindowHeight - (rect.bottom - rect.top)) / 2,
                0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+void DesktopLyricWindow::ResizeForFont() {
+  if (!window_) return;
+  RECT rect{};
+  GetWindowRect(window_, &rect);
+  MONITORINFO monitor{};
+  monitor.cbSize = sizeof(monitor);
+  if (!GetMonitorInfoW(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST),
+                       &monitor)) return;
+  const RECT& work = monitor.rcWork;
+  const LONG width = std::min<LONG>(work.right - work.left, font_size_ * 23 + 76);
+  const LONG height = std::min<LONG>(work.bottom - work.top, font_size_ * 3 + 32);
+  const LONG x = std::clamp(rect.left + (rect.right - rect.left - width) / 2,
+                            work.left, work.right - width);
+  const LONG y = std::clamp(rect.top + (rect.bottom - rect.top - height) / 2,
+                            work.top, work.bottom - height);
+  SetWindowPos(window_, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
 }
 
 void DesktopLyricWindow::Redraw() {
@@ -234,28 +327,38 @@ void DesktopLyricWindow::EmitPosition() {
   // （Windows 上是 long）。不做窄化转换的话，变体构造会因为多个候选同样可
   // 转换而报歧义。
   payload[flutter::EncodableValue("x")] =
-      flutter::EncodableValue(static_cast<int32_t>(rect.left));
+      flutter::EncodableValue(static_cast<int32_t>(rect.left + (rect.right - rect.left - kWindowWidth) / 2));
   payload[flutter::EncodableValue("y")] =
-      flutter::EncodableValue(static_cast<int32_t>(rect.top));
+      flutter::EncodableValue(static_cast<int32_t>(rect.top + (rect.bottom - rect.top - kWindowHeight) / 2));
   EmitEvent("position", &payload);
 }
 
 void DesktopLyricWindow::Draw() {
   if (window_ == nullptr) return;
   PAINTSTRUCT paint{};
-  HDC dc = BeginPaint(window_, &paint);
+  HDC target = BeginPaint(window_, &paint);
   RECT client{};
   GetClientRect(window_, &client);
-  HBRUSH clear = CreateSolidBrush(RGB(0, 0, 0));
-  FillRect(dc, &client, clear);
-  DeleteObject(clear);
-  const int height = client.bottom - client.top;
-  RECT current{12, 8, client.right - 12, height * 2 / 3};
-  RECT next{12, height * 2 / 3, client.right - 12, height - 8};
-  DrawLine(dc, current_, current, font_size_,
-           static_cast<BYTE>(opacity_ * 255), true);
-  DrawLine(dc, next_, next, std::max(kMinFontSize, font_size_ * 3 / 5),
-           static_cast<BYTE>(opacity_ * 150), false);
+  const int width = client.right;
+  const int height = client.bottom;
+  // 同一帧合成描边、歌词和高亮，避免清屏与绘字之间的闪烁。
+  HDC dc = CreateCompatibleDC(target);
+  HBITMAP bitmap = CreateCompatibleBitmap(target, width, height);
+  if (dc && bitmap) {
+    const auto previous = SelectObject(dc, bitmap);
+    FillRect(dc, &client, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+    const int split = height * 3 / 5;
+    RECT current{36, 6, width - 36, next_.empty() ? height - 6 : split};
+    RECT next{18, split + 2, width - 18, height - 6};
+    DrawLine(dc, current_.empty() ? L"Koyze" : current_, current, font_size_,
+             true, word_start_, word_end_, fill_);
+    DrawLine(dc, next_, next, std::max(13, font_size_ * 2 / 3), false);
+    if (hovered_ && !locked_) DrawLock(dc);
+    BitBlt(target, 0, 0, width, height, dc, 0, 0, SRCCOPY);
+    SelectObject(dc, previous);
+  }
+  if (bitmap) DeleteObject(bitmap);
+  if (dc) DeleteDC(dc);
   EndPaint(window_, &paint);
 }
 
@@ -278,6 +381,11 @@ LRESULT CALLBACK DesktopLyricWindow::WindowProc(HWND hwnd, UINT message,
       return 1;
     case WM_LBUTTONDOWN:
       if (!self->locked_) {
+        const POINT local{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+        if (self->hovered_ && PtInRect(&kLockRect, local)) {
+          self->EmitEvent("lock");
+          return 0;
+        }
         self->dragging_ = true;
         SetCapture(hwnd);
         GetCursorPos(&self->drag_origin_);
@@ -286,7 +394,27 @@ LRESULT CALLBACK DesktopLyricWindow::WindowProc(HWND hwnd, UINT message,
         self->window_origin_ = {rect.left, rect.top};
       }
       return 0;
+    case WM_TIMER:
+      if (wparam == 1) {
+        POINT cursor{};
+        RECT rect{};
+        GetCursorPos(&cursor);
+        GetWindowRect(hwnd, &rect);
+        if (!PtInRect(&rect, cursor)) {
+          KillTimer(hwnd, 1);
+          self->hovered_ = false;
+          self->Redraw();
+        }
+        return 0;
+      }
+      break;
     case WM_MOUSEMOVE:
+      // 色键透明区域收不到鼠标消息，跨过文字和按钮之间的空隙仍需保留按钮。
+      if (!self->locked_ && !self->hovered_) {
+        self->hovered_ = true;
+        SetTimer(hwnd, 1, 120, nullptr);
+        self->Redraw();
+      }
       if (self->dragging_) {
         POINT cursor{};
         GetCursorPos(&cursor);
@@ -300,6 +428,7 @@ LRESULT CALLBACK DesktopLyricWindow::WindowProc(HWND hwnd, UINT message,
       if (self->dragging_) {
         self->dragging_ = false;
         ReleaseCapture();
+        self->ResizeForFont();
         self->EmitPosition();
       }
       return 0;
@@ -308,6 +437,7 @@ LRESULT CALLBACK DesktopLyricWindow::WindowProc(HWND hwnd, UINT message,
       const int delta = GET_WHEEL_DELTA_WPARAM(wparam) > 0 ? 2 : -2;
       self->font_size_ = std::clamp(self->font_size_ + delta,
                                     kMinFontSize, kMaxFontSize);
+      self->ResizeForFont();
       self->Redraw();
       flutter::EncodableMap payload;
       payload[flutter::EncodableValue("fontSize")] =

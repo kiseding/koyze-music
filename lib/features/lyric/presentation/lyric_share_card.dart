@@ -11,11 +11,13 @@ import '../../../core/platform/save_file_target.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/koyze_modal.dart';
+import '../../../core/widgets/root_shell_layout.dart';
 import '../../../l10n/app_strings.dart';
 import '../../player/presentation/player_provider.dart';
 import 'lyric_provider.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
+
 /// 生成一张歌词卡片并导出成 PNG。
 ///
 /// 没有引入 `share_plus`：多一个原生依赖就多一份打包风险，而「保存到相册 /
@@ -119,57 +121,59 @@ class _LyricCardDialogState extends State<_LyricCardDialog> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final dark = AppColors.isDark(context);
+    final preview = RepaintBoundary(
+      key: _boundaryKey,
+      child: LyricShareCard(
+        title: widget.title,
+        artist: widget.artist,
+        line: widget.line,
+        previous: widget.previous,
+        next: widget.next,
+        dark: dark,
+        appName: 'Koyze',
+        artwork: widget.artwork,
+      ),
+    );
+    final actions = <Widget>[
+      CupertinoButton(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        onPressed: () => Navigator.pop(context),
+        child: Text(s.cancel),
+      ),
+      CupertinoButton.filled(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        onPressed: _saving ? null : _save,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const KoyzeIcon(CupertinoIcons.arrow_down_to_line, size: 18),
+            const SizedBox(width: 6),
+            Text(_saving ? s.savingNow : s.lyricShareSave),
+          ],
+        ),
+      ),
+    ];
+    if (DesktopShellScope.isDesktopOf(context)) {
+      // Scale only the preview. Its repaint boundary retains the original
+      // dimensions for PNG export, even in a short desktop window.
+      return KoyzeDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        constrainContent: true,
+        content: FittedBox(fit: BoxFit.scaleDown, child: preview),
+        actions: actions,
+      );
+    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Flexible(
-              child: SingleChildScrollView(
-                child: RepaintBoundary(
-                  key: _boundaryKey,
-                  child: LyricShareCard(
-                    title: widget.title,
-                    artist: widget.artist,
-                    line: widget.line,
-                    previous: widget.previous,
-                    next: widget.next,
-                    dark: dark,
-                    appName: 'Koyze',
-                    artwork: widget.artwork,
-                  ),
-                ),
-              ),
-            ),
+            Flexible(child: SingleChildScrollView(child: preview)),
             const SizedBox(height: 16),
             KoyzeDialogActions(
               alignment: WrapAlignment.center,
-              children: [
-                CupertinoButton(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(s.cancel),
-                ),
-                CupertinoButton.filled(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 10,
-                  ),
-                  onPressed: _saving ? null : _save,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const KoyzeIcon(CupertinoIcons.arrow_down_to_line, size: 18),
-                      const SizedBox(width: 6),
-                      Text(_saving ? s.savingNow : s.lyricShareSave),
-                    ],
-                  ),
-                ),
-              ],
+              children: actions,
             ),
           ],
         ),

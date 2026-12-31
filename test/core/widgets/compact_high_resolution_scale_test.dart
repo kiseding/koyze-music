@@ -5,6 +5,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/compact_high_resolution_scale.dart';
 
 void main() {
+  test('电视自动模式按观看距离放大，保留手选倍率', () {
+    double scale(Size size, LandscapeUiScale option) => resolveAppFrameScale(
+      platform: TargetPlatform.android,
+      logicalSize: size,
+      devicePixelRatio: 2,
+      isLandscape: true,
+      landscapeScale: option,
+      isTv: true,
+    );
+    expect(scale(const Size(1920, 1080), LandscapeUiScale.auto), 2);
+    expect(scale(const Size(960, 540), LandscapeUiScale.auto), 1);
+    expect(scale(const Size(1920, 1080), LandscapeUiScale.x10), 1);
+  });
+
   test('phone, desktop, and normal tablet densities stay unchanged', () {
     expect(
       compactHighResolutionScale(

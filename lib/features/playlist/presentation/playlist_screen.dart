@@ -1543,7 +1543,9 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
             final borderColor = AppColors.cardBorder(ctx);
             final fillColor = AppColors.fill(ctx);
             final screenSize = MediaQuery.sizeOf(ctx);
+            final desktop = DesktopShellScope.isDesktopOf(ctx);
             final compactDialog = screenSize.height < 520;
+            final inlineTabs = compactDialog && (!desktop || screenSize.width >= 470);
             final hPad = compactDialog ? 18.0 : 22.0;
             final segmentedControl = GlassSegmentedControl(
               useOwnLayer: true,
@@ -1574,16 +1576,17 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               },
             );
             return KoyzeDialog(
-              maxWidth: compactDialog ? 540 : 460,
+              maxWidth: desktop ? 500 : compactDialog ? 540 : 460,
               insetPadding: EdgeInsets.symmetric(
                 horizontal: compactDialog ? 16 : 20,
                 vertical: compactDialog ? 10 : 24,
               ),
               clipBehavior: Clip.antiAlias,
               contentPadding: EdgeInsets.zero,
+              constrainContent: true,
               content: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: compactDialog ? 540 : 460,
+                  maxWidth: desktop ? 500 : compactDialog ? 540 : 460,
                   maxHeight:
                       screenSize.height * (compactDialog ? 0.92 : 0.84),
                 ),
@@ -1651,7 +1654,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                               ],
                             ),
                           ),
-                          if (compactDialog) ...[
+                          if (inlineTabs) ...[
                             const SizedBox(width: 8),
                             SizedBox(width: 148, child: segmentedControl),
                           ],
@@ -1670,9 +1673,9 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                         ],
                       ),
                     ),
-                    if (!compactDialog)
+                    if (!inlineTabs)
                       Padding(
-                        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 16),
+                        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, compactDialog ? 8 : 16),
                         child: SizedBox(
                           width: double.infinity,
                           child: segmentedControl,

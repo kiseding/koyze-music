@@ -131,7 +131,9 @@ class DesktopSubpageDensityFrame extends StatelessWidget {
         final logicalW = w / scale;
         final logicalH = h / scale;
         final media = MediaQuery.of(context);
-        final extraBottom = reserveFloatingBarBottom ? 102.0 : 0.0;
+        final extraBottom = reserveFloatingBarBottom
+            ? DesktopShellScope.floatingBottomOf(context)
+            : 0.0;
         final scaledBottom = max(media.padding.bottom, extraBottom) / scale;
         final scaledViewBottom =
             max(media.viewPadding.bottom, extraBottom) / scale;
@@ -250,6 +252,7 @@ class SideRailTransitionScope extends InheritedModel<SideRailScopeAspect> {
     this.trailingSafeInset = 0,
     this.desktopTopInset = 0,
     this.desktopRightInset = 0,
+    this.desktopBottomInset = 0,
     this.chromeBottomGap,
     required this.active,
     required super.child,
@@ -259,6 +262,7 @@ class SideRailTransitionScope extends InheritedModel<SideRailScopeAspect> {
   final double trailingSafeInset;
   final double desktopTopInset;
   final double desktopRightInset;
+  final double desktopBottomInset;
 
   /// 左侧独立 Tab 栏卡片实际使用的底边距。供悬浮迷你播放条与页码胶囊直接读取，
   /// 避免 `CupertinoPageScaffold` 将导航栏高度叠加到 `MediaQuery.padding.top`
@@ -284,6 +288,7 @@ class SideRailTransitionScope extends InheritedModel<SideRailScopeAspect> {
       trailingSafeInset != oldWidget.trailingSafeInset ||
       desktopTopInset != oldWidget.desktopTopInset ||
       desktopRightInset != oldWidget.desktopRightInset ||
+      desktopBottomInset != oldWidget.desktopBottomInset ||
       chromeBottomGap != oldWidget.chromeBottomGap ||
       active != oldWidget.active;
 
@@ -297,6 +302,7 @@ class SideRailTransitionScope extends InheritedModel<SideRailScopeAspect> {
             trailingSafeInset != oldWidget.trailingSafeInset ||
             desktopTopInset != oldWidget.desktopTopInset ||
             desktopRightInset != oldWidget.desktopRightInset ||
+            desktopBottomInset != oldWidget.desktopBottomInset ||
             chromeBottomGap != oldWidget.chromeBottomGap)) {
       return true;
     }
@@ -391,11 +397,7 @@ double miniPlayerSideInset({
 /// 搜索页与数据看板可显式传 [maxWidth]（例如 `1180`），充分利用平板与桌面
 /// 横屏宽度而不被收窄到 802–900pt。在 8:3 超宽车机屏上自动舒展至最高 `1520pt`。
 class ShellContentFrame extends StatelessWidget {
-  const ShellContentFrame({
-    super.key,
-    required this.child,
-    this.maxWidth,
-  });
+  const ShellContentFrame({super.key, required this.child, this.maxWidth});
 
   final Widget child;
 

@@ -99,6 +99,10 @@ enum AppGlassStyle {
 }
 
 abstract final class AppGlass {
+  static const desktopModalShadow = <BoxShadow>[
+    BoxShadow(color: Color(0x200A1020), blurRadius: 28, offset: Offset(0, 8)),
+  ];
+
   /// 模糊半径统一取自 [GlassEffectConfig]，性能模式下会整体缩放。
   static double get blurBar => GlassEffectConfig.navigationBarBlur;
   static double get blurSheet => GlassEffectConfig.modalBlur;
@@ -272,6 +276,7 @@ class GlassSurface extends StatelessWidget {
     this.vivid = true,
     this.emphasized = false,
     this.alphaScale = 1,
+    this.readingTint = false,
     this.backdrop = true,
     this.blurBehind = false,
     this.clipContent = true,
@@ -300,6 +305,10 @@ class GlassSurface extends StatelessWidget {
 
   /// 整体透明度倍率（0–1）。
   final double alphaScale;
+
+  /// 桌面弹窗常覆盖高对比的封面或歌单。加一层中性色衬底，让正文在
+  /// 低不透明度时依然可读，用户的玻璃染色和虚化继续叠加在衬底上。
+  final bool readingTint;
 
   /// 是否采样背后的内容做模糊。
   ///
@@ -513,9 +522,15 @@ class GlassSurface extends StatelessWidget {
       emphasized: emphasized,
       alphaScale: alphaScale,
     );
-    if (color == null) return themed;
     final nudge = AppColors.isDark(context) ? 0.05 : 0.04;
-    return Color.lerp(themed, color!.withValues(alpha: themed.a), nudge)!;
+    final tint = color == null
+        ? themed
+        : Color.lerp(themed, color!.withValues(alpha: themed.a), nudge)!;
+    if (!readingTint) return tint;
+    return Color.alphaBlend(
+      tint,
+      AppColors.dialogBg(context).withValues(alpha: 0.64),
+    );
   }
 }
 

@@ -12,6 +12,8 @@ import '../../../core/widgets/artwork_image.dart';
 import '../../../core/widgets/desktop_song_context_menu.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/koyze_icon.dart';
+import '../../../core/widgets/koyze_menu.dart';
+import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/koyze_song_tile.dart'
     show formatSongDuration, watchIsCurrentSong;
 import '../../../core/widgets/platform_icon.dart';
@@ -151,11 +153,7 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
     context.push(
-      AppRoutes.artistUri(
-        name: trimmed,
-        platform: platform,
-        source: source,
-      ),
+      AppRoutes.artistUri(name: trimmed, platform: platform, source: source),
     );
   }
 
@@ -359,67 +357,74 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
         Expanded(
           child: SizedBox(
             height: 38,
-            child: CupertinoTextField(
-              controller: widget.controller,
+            child: TvTextEntry(
               focusNode: widget.focusNode,
-              placeholder: S.of(context).searchFieldHint,
-              placeholderStyle: TextStyle(
-                fontSize: 13.5,
-                color: AppColors.mutedText(context),
-              ),
-              style: TextStyle(
-                fontSize: 13.5,
-                color: AppColors.onScaffold(context),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              prefix: Padding(
-                padding: const EdgeInsets.only(left: 12),
-                child: KoyzeIcon(
-                  CupertinoIcons.search,
-                  size: 16,
+              builder: (field) => CupertinoTextField(
+                focusNode: field,
+                controller: widget.controller,
+
+                placeholder: S.of(context).searchFieldHint,
+                placeholderStyle: TextStyle(
+                  fontSize: 13.5,
                   color: AppColors.mutedText(context),
                 ),
-              ),
-              suffix: ValueListenableBuilder<TextEditingValue>(
-                valueListenable: widget.controller,
-                builder: (context, value, _) {
-                  if (value.text.isEmpty) return const SizedBox.shrink();
-                  return MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        widget.controller.clear();
-                        _lastSyncedQuery = '';
-                        widget.onSearch('', recordHistory: false);
-                        widget.focusNode.requestFocus();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: KoyzeIcon(
-                          CupertinoIcons.clear_circled_solid,
-                          size: 16,
-                          color: AppColors.mutedText(context),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.onScaffold(context),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                prefix: Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: KoyzeIcon(
+                    CupertinoIcons.search,
+                    size: 16,
+                    color: AppColors.mutedText(context),
+                  ),
+                ),
+                suffix: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: widget.controller,
+                  builder: (context, value, _) {
+                    if (value.text.isEmpty) return const SizedBox.shrink();
+                    return MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: TvFocusable(
+                        semanticLabel: '清空搜索',
+                        onTap: () {
+                          widget.controller.clear();
+                          _lastSyncedQuery = '';
+                          widget.onSearch('', recordHistory: false);
+                          widget.focusNode.requestFocus();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: KoyzeIcon(
+                            CupertinoIcons.clear_circled_solid,
+                            size: 16,
+                            color: AppColors.mutedText(context),
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.card(context),
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                  color: AppColors.hairline(context),
-                  width: 0.8,
+                    );
+                  },
                 ),
+                decoration: BoxDecoration(
+                  color: AppColors.card(context),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: AppColors.hairline(context),
+                    width: 0.8,
+                  ),
+                ),
+                textInputAction: TextInputAction.search,
+                onChanged: (value) {
+                  _lastSyncedQuery = value;
+                  widget.onQueryChanged(value);
+                },
+                onSubmitted: _runKeyword,
               ),
-              textInputAction: TextInputAction.search,
-              onChanged: (value) {
-                _lastSyncedQuery = value;
-                widget.onQueryChanged(value);
-              },
-              onSubmitted: _runKeyword,
             ),
           ),
         ),
@@ -529,10 +534,9 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
           TvFocusable(
             borderRadius: BorderRadius.circular(14),
             onTap: () => unawaited(
-              ref.read(playerServiceProvider).playPlaylist(
-                playableSongs,
-                index: 0,
-              ),
+              ref
+                  .read(playerServiceProvider)
+                  .playPlaylist(playableSongs, index: 0),
             ),
             child: Container(
               height: 28,
@@ -904,7 +908,8 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
           ),
         ],
         // 相关歌单
-        if (supportsPlaylists && (playlists.isNotEmpty || playlistState.isLoading)) ...[
+        if (supportsPlaylists &&
+            (playlists.isNotEmpty || playlistState.isLoading)) ...[
           const SizedBox(height: 28),
           _SectionBar(
             title: '相关歌单',
@@ -1056,11 +1061,13 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
                 (s) => s.identityKey == target.identityKey,
               );
               unawaited(
-                ref.read(playerServiceProvider).setQueue(
-                  playableQueue,
-                  startIndex: idx < 0 ? 0 : idx,
-                  manualPlayName: target.name,
-                ),
+                ref
+                    .read(playerServiceProvider)
+                    .setQueue(
+                      playableQueue,
+                      startIndex: idx < 0 ? 0 : idx,
+                      manualPlayName: target.name,
+                    ),
               );
             },
             onTapArtist: () {
@@ -1559,7 +1566,18 @@ class _HistoryChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return TvFocusable(
       onTap: onTap,
-      onContextMenu: (_) => onDelete(),
+      onContextMenu: (position) async {
+        if (!DesktopShellScope.isTvOf(context)) {
+          onDelete();
+          return;
+        }
+        final remove = await showKoyzeMenu<bool>(
+          context: context,
+          anchor: Rect.fromCenter(center: position, width: 1, height: 1),
+          items: const [PopupMenuItem(value: true, child: Text('删除这条搜索记录'))],
+        );
+        if (context.mounted && remove == true) onDelete();
+      },
       borderRadius: BorderRadius.circular(15),
       builder: (context, focused, hovered) {
         final active = hovered || focused;
@@ -1685,7 +1703,6 @@ class _QuickArtistChip extends ConsumerStatefulWidget {
 }
 
 class _QuickArtistChipState extends ConsumerState<_QuickArtistChip> {
-
   static const _palettes = [
     (Color(0xFFB87349), Color(0xFF2B1C15)),
     (Color(0xFF3D6385), Color(0xFF13202E)),
@@ -1704,10 +1721,7 @@ class _QuickArtistChipState extends ConsumerState<_QuickArtistChip> {
         : '♪';
     final platformAvatar = ref
         .watch(
-          artistAvatarProvider((
-            name: widget.name,
-            platform: widget.platform,
-          )),
+          artistAvatarProvider((name: widget.name, platform: widget.platform)),
         )
         .valueOrNull;
     final avatarUrl = (platformAvatar != null && platformAvatar.isNotEmpty)
@@ -1764,9 +1778,7 @@ class _QuickArtistChipState extends ConsumerState<_QuickArtistChip> {
                 height: 28,
                 foregroundDecoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: active
-                      ? Border.all(color: accent, width: 1.4)
-                      : null,
+                  border: active ? Border.all(color: accent, width: 1.4) : null,
                 ),
                 child: ClipOval(
                   child: avatarUrl != null
@@ -1823,7 +1835,6 @@ class _DesktopSearchArtistCard extends ConsumerStatefulWidget {
 
 class _DesktopSearchArtistCardState
     extends ConsumerState<_DesktopSearchArtistCard> {
-
   static const _palettes = [
     (Color(0xFFB87349), Color(0xFF2B1C15)),
     (Color(0xFF3D6385), Color(0xFF13202E)),
@@ -2038,10 +2049,7 @@ class _DesktopSearchAlbumStripCard extends StatelessWidget {
 }
 
 class _DesktopSearchAlbumGridCard extends StatelessWidget {
-  const _DesktopSearchAlbumGridCard({
-    required this.group,
-    required this.onTap,
-  });
+  const _DesktopSearchAlbumGridCard({required this.group, required this.onTap});
 
   final _DesktopAlbumGroup group;
   final VoidCallback onTap;
@@ -2123,10 +2131,7 @@ class _DesktopSearchAlbumGridCard extends StatelessWidget {
 }
 
 class _DesktopSearchPlaylistCard extends StatelessWidget {
-  const _DesktopSearchPlaylistCard({
-    required this.item,
-    required this.onTap,
-  });
+  const _DesktopSearchPlaylistCard({required this.item, required this.onTap});
 
   final MusicItem item;
   final VoidCallback onTap;
@@ -2235,7 +2240,8 @@ class _DesktopSearchSongRowState extends ConsumerState<_DesktopSearchSongRow> {
     final accent = AppColors.accentOf(context);
     final duration = formatSongDuration(widget.song.effectiveDuration);
 
-    final isFavorite = !widget.isLocal &&
+    final isFavorite =
+        !widget.isLocal &&
         ref.watch(
           favoriteSongsProvider.select(
             (async) =>
@@ -2251,6 +2257,8 @@ class _DesktopSearchSongRowState extends ConsumerState<_DesktopSearchSongRow> {
         globalPosition: pos,
         song: widget.song,
         onPlay: widget.onPlay,
+        onArtist: widget.onTapArtist,
+        onAlbum: widget.onTapAlbum,
       ),
       borderRadius: BorderRadius.circular(9),
       builder: (context, focused, hovered) {

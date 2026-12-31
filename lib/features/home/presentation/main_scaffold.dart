@@ -26,7 +26,6 @@ import '../../player/presentation/player_provider.dart'
     show currentMusicProvider;
 import '../../settings/presentation/settings_provider.dart'
     show miniPlayerSettingsProvider;
-import 'desktop/desktop_playback_bar.dart';
 import 'widgets/mini_bar.dart';
 
 class MainScaffold extends ConsumerStatefulWidget {
@@ -114,7 +113,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
         (ref.watch(miniPlayerSettingsProvider.select((s) => s.hideIdle)) &&
             ref.watch(currentMusicProvider.select((song) => song == null)));
     final chromeBottom = isDesktopShell
-        ? DesktopPlaybackBar.floatingObstruction
+        ? 0.0
         : (hideMini ? miniBar.bottomInset : miniBar.contentObstruction);
 
     void onBranchTap(int index) {
@@ -700,7 +699,10 @@ class SwipeBranchContainerState extends State<SwipeBranchContainer>
         enabled: !hidden,
         child: ValueListenableBuilder<double>(
           valueListenable: hidden ? _idlePosition : _positionNotifier,
-          child: RepaintBoundary(child: widget.children[i]),
+          child: ExcludeFocus(
+            excluding: hidden,
+            child: RepaintBoundary(child: widget.children[i]),
+          ),
           builder: (context, pos, child) {
             if (hidden) {
               return Transform.translate(offset: Offset.zero, child: child);

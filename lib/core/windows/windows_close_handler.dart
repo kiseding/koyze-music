@@ -279,7 +279,7 @@ class _WindowsCloseDialogState extends State<WindowsCloseDialog> {
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 404),
+              constraints: const BoxConstraints(maxWidth: 440),
               child: SizedBox(
                 width: double.infinity,
                 child: Semantics(
@@ -288,20 +288,15 @@ class _WindowsCloseDialogState extends State<WindowsCloseDialog> {
                   namesRoute: true,
                   child: GlassSurface(
                     style: AppGlassStyle.sheet,
-                    borderRadius: BorderRadius.circular(18),
+                    readingTint: true,
+                    borderRadius: BorderRadius.circular(AppSpace.cardRadius),
                     emphasized: true,
                     border: Border.all(
                       color: AppGlass.hairline(context, emphasized: true).color,
                       width: 0.75,
                     ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x42000000),
-                        blurRadius: 30,
-                        offset: Offset(0, 14),
-                      ),
-                    ],
-                    child: Padding(
+                    boxShadow: AppGlass.desktopModalShadow,
+                    child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -337,7 +332,7 @@ class _WindowsCloseDialogState extends State<WindowsCloseDialog> {
                                     Text(
                                       '关闭 Koyze',
                                       style: TextStyle(
-                                        fontSize: 16.5,
+                                        fontSize: 18,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: -0.2,
                                         height: 1.22,

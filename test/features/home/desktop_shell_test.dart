@@ -1,12 +1,17 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/music_source/platform/music_platform.dart';
 import 'package:koyze/core/widgets/cupertino_kit.dart';
+import 'package:koyze/core/widgets/favorite_button.dart';
 import 'package:koyze/core/widgets/root_shell_layout.dart';
 import 'package:koyze/features/cloud/presentation/cloud_provider.dart';
 import 'package:koyze/features/download/presentation/download_provider.dart';
 import 'package:koyze/features/home/presentation/desktop/desktop_home_view.dart';
+import 'package:koyze/features/home/presentation/desktop/desktop_right_drawer.dart';
+import 'package:koyze/features/leaderboard/presentation/desktop_chart_cards.dart';
+import 'package:koyze/features/leaderboard/presentation/desktop_leaderboard_view.dart';
 import 'package:koyze/features/home/presentation/desktop/desktop_shell_state.dart';
 import 'package:koyze/features/home/presentation/desktop/desktop_sidebar.dart';
 import 'package:koyze/features/leaderboard/presentation/leaderboard_provider.dart';
@@ -43,7 +48,8 @@ class _FixedRecommendationNotifier extends RecommendationNotifier {
 }
 
 class _InMemoryPlayHistoryStore extends PlayHistoryStore {
-  _InMemoryPlayHistoryStore(this._items) : super(() => throw UnimplementedError());
+  _InMemoryPlayHistoryStore(this._items)
+    : super(() => throw UnimplementedError());
 
   final List<RankedItem> _items;
 
@@ -172,7 +178,11 @@ void main() {
         isTrue,
       );
       expect(
-        isDesktopRightDrawerOpen(windowWidth: 1100, userOverride: null),
+        isDesktopRightDrawerOpen(windowWidth: 1040, userOverride: null),
+        isTrue,
+      );
+      expect(
+        isDesktopRightDrawerOpen(windowWidth: 1039, userOverride: null),
         isFalse,
       );
       expect(
@@ -185,31 +195,34 @@ void main() {
       );
     });
 
-    test('DesktopNavHistory supports back, forward, dedupe, and player skip', () {
-      final history = DesktopNavHistory();
-      expect(history.canGoBack, isFalse);
-      expect(history.canGoForward, isFalse);
+    test(
+      'DesktopNavHistory supports back, forward, dedupe, and player skip',
+      () {
+        final history = DesktopNavHistory();
+        expect(history.canGoBack, isFalse);
+        expect(history.canGoForward, isFalse);
 
-      history.record('/');
-      expect(history.canGoBack, isFalse);
+        history.record('/');
+        expect(history.canGoBack, isFalse);
 
-      history.record('/leaderboard');
-      history.record('/player'); // 播放器不入历史栈
-      history.record('/playlist/detail/favorites');
+        history.record('/leaderboard');
+        history.record('/player'); // 播放器不入历史栈
+        history.record('/playlist/detail/favorites');
 
-      expect(history.canGoBack, isTrue);
-      expect(history.stepBack(), '/leaderboard');
-      expect(history.canGoForward, isTrue);
-      expect(history.stepBack(), '/');
-      expect(history.canGoBack, isFalse);
-      expect(history.stepForward(), '/leaderboard');
+        expect(history.canGoBack, isTrue);
+        expect(history.stepBack(), '/leaderboard');
+        expect(history.canGoForward, isTrue);
+        expect(history.stepBack(), '/');
+        expect(history.canGoBack, isFalse);
+        expect(history.stepForward(), '/leaderboard');
 
-      // 从中间跳转新路径后截断前进历史
-      history.record('/recommend');
-      expect(history.canGoForward, isFalse);
-      expect(history.currentLocation, '/recommend');
-      history.dispose();
-    });
+        // 从中间跳转新路径后截断前进历史
+        history.record('/recommend');
+        expect(history.canGoForward, isFalse);
+        expect(history.currentLocation, '/recommend');
+        history.dispose();
+      },
+    );
 
     test('isNewSongsLeaderboardCategory matches platform-agnostic names', () {
       expect(
@@ -220,7 +233,11 @@ void main() {
       );
       expect(
         isNewSongsLeaderboardCategory(
-          const LeaderboardCategory(id: 'b:2', name: 'New Releases', platform: 'b'),
+          const LeaderboardCategory(
+            id: 'b:2',
+            name: 'New Releases',
+            platform: 'b',
+          ),
         ),
         isTrue,
       );
@@ -234,20 +251,45 @@ void main() {
   });
 
   group('DesktopSidebar', () {
-    testWidgets('uses 库 section label and lists custom playlists directly', (
+    testWidgets('shows library shortcuts and keeps import next to create', (
       tester,
     ) async {
       final now = DateTime(2026);
       final playlists = [
-        Playlist(id: 'favorites', name: '收藏列表', songCount: 88, createdAt: now, updatedAt: now),
-        Playlist(id: 'recent', name: '最近播放', songCount: 12, createdAt: now, updatedAt: now),
-        Playlist(id: 'local', name: '本地音乐', songCount: 5, createdAt: now, updatedAt: now),
-        Playlist(id: 'custom_1', name: '周杰伦精选', songCount: 64, createdAt: now, updatedAt: now),
+        Playlist(
+          id: 'favorites',
+          name: '收藏列表',
+          songCount: 88,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        Playlist(
+          id: 'recent',
+          name: '最近播放',
+          songCount: 12,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        Playlist(
+          id: 'local',
+          name: '本地音乐',
+          songCount: 5,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        Playlist(
+          id: 'custom_1',
+          name: '周杰伦精选',
+          songCount: 64,
+          createdAt: now,
+          updatedAt: now,
+        ),
       ];
 
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            desktopVisibleChartsProvider.overrideWithValue(const []),
             playlistsProvider.overrideWithValue(playlists),
             downloadCountProvider.overrideWithValue(3),
             cloudSyncProvider.overrideWith(
@@ -271,12 +313,25 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('发现'), findsOneWidget);
-      expect(find.text('搜索'), findsOneWidget);
-      expect(find.text('库'), findsOneWidget);
+      expect(find.text('发现音乐'), findsOneWidget);
+      expect(find.text('我的音乐'), findsOneWidget);
+      for (final label in ['收藏列表', '猜你喜欢', '下载管理', '听歌统计', '排行榜']) {
+        expect(find.text(label), findsOneWidget);
+      }
       expect(find.text('我的资料库'), findsNothing);
-      expect(find.text('自建歌单'), findsOneWidget);
-      expect(find.text('导入'), findsOneWidget);
+      expect(find.text('我的歌单'), findsOneWidget);
+      final importAt = tester.getCenter(
+        find.byWidgetPredicate(
+          (w) => w is CupertinoTooltip && w.message == '导入歌单',
+        ),
+      );
+      final createAt = tester.getCenter(
+        find.byWidgetPredicate(
+          (w) => w is CupertinoTooltip && w.message == '新建歌单',
+        ),
+      );
+      expect(importAt.dy, createAt.dy);
+      expect(createAt.dx - importAt.dx, inInclusiveRange(22, 32));
       expect(find.text('云同步'), findsOneWidget);
       expect(find.text('周杰伦精选'), findsOneWidget);
       expect(find.text('64'), findsOneWidget);
@@ -286,6 +341,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            desktopVisibleChartsProvider.overrideWithValue(const []),
             playlistsProvider.overrideWithValue(const []),
             downloadCountProvider.overrideWithValue(0),
             cloudSyncProvider.overrideWith(
@@ -315,7 +371,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Koyze'), findsNothing);
-      expect(find.text('发现'), findsNothing);
+      expect(find.text('发现音乐'), findsNothing);
       expect(find.text('云同步'), findsNothing);
       expect(
         find.byWidgetPredicate(
@@ -331,7 +387,7 @@ void main() {
       );
       expect(
         find.byWidgetPredicate(
-          (w) => w is CupertinoTooltip && w.message == '搜索',
+          (w) => w is CupertinoTooltip && w.message == '导入歌单',
         ),
         findsOneWidget,
       );
@@ -343,12 +399,27 @@ void main() {
       'orders sections as 猜你喜欢 -> 热门榜单 -> 常听歌手 -> 新歌榜 without library duplicates',
       (tester) async {
         final categories = [
-          const LeaderboardCategory(id: 'srcA:hot', name: '热歌榜', platform: 'srcA'),
-          const LeaderboardCategory(id: 'srcA:new', name: '新歌榜', platform: 'srcA'),
-          const LeaderboardCategory(id: 'srcB:hot', name: '飙升榜', platform: 'srcB'),
+          const LeaderboardCategory(
+            id: 'srcA:hot',
+            name: '热歌榜',
+            platform: 'srcA',
+          ),
+          const LeaderboardCategory(
+            id: 'srcA:new',
+            name: '新歌榜',
+            platform: 'srcA',
+          ),
+          const LeaderboardCategory(
+            id: 'srcB:hot',
+            name: '飙升榜',
+            platform: 'srcB',
+          ),
         ];
         final hotSongs = [_song('1', '以父之名', '周杰伦'), _song('2', '晴天', '周杰伦')];
-        final newSongs = [_song('3', '高楼', 'Jony J'), _song('4', '富士山下', '陈奕迅')];
+        final newSongs = [
+          _song('3', '高楼', 'Jony J'),
+          _song('4', '富士山下', '陈奕迅'),
+        ];
         final recs = [
           RecommendedSong(
             song: _song('5', '夜曲', '周杰伦'),
@@ -374,16 +445,26 @@ void main() {
                 LeaderboardUnavailableNotifier.new,
               ),
               leaderboardLayoutProvider.overrideWith(
-                () => LeaderboardLayoutNotifier(storage: () async => throw UnimplementedError()),
+                () => LeaderboardLayoutNotifier(
+                  storage: () async => throw UnimplementedError(),
+                ),
               ),
-              leaderboardSongsProvider('srcA:hot').overrideWith((_) async => hotSongs),
-              leaderboardSongsProvider('srcA:new').overrideWith((_) async => newSongs),
-              leaderboardSongsProvider('srcB:hot').overrideWith((_) async => hotSongs),
+              leaderboardSongsProvider(
+                'srcA:hot',
+              ).overrideWith((_) async => hotSongs),
+              leaderboardSongsProvider(
+                'srcA:new',
+              ).overrideWith((_) async => newSongs),
+              leaderboardSongsProvider(
+                'srcB:hot',
+              ).overrideWith((_) async => hotSongs),
               recommendationProvider.overrideWith(
                 () => _FixedRecommendationNotifier(recs),
               ),
               favoriteSongsProvider.overrideWith((_) async => const []),
-              playHistoryRevisionProvider.overrideWith((_) => const Stream.empty()),
+              playHistoryRevisionProvider.overrideWith(
+                (_) => const Stream.empty(),
+              ),
               playHistoryStoreProvider.overrideWithValue(
                 _InMemoryPlayHistoryStore(const [
                   RankedItem(
@@ -397,9 +478,7 @@ void main() {
               ),
             ],
             child: const CupertinoApp(
-              home: CupertinoPageScaffold(
-                child: DesktopHomeView(),
-              ),
+              home: CupertinoPageScaffold(child: DesktopHomeView()),
             ),
           ),
         );
@@ -417,8 +496,26 @@ void main() {
 
         // 热门榜单不做聚合，直接展示平台分签
         expect(find.text('聚合'), findsNothing);
-        expect(find.text('源A'), findsOneWidget);
-        expect(find.text('源B'), findsOneWidget);
+        expect(find.text('每日推荐'), findsOneWidget);
+        Finder chip(String name) => find.widgetWithText(ChartChip, name).first;
+        expect(chip('源A'), findsOneWidget);
+        expect(chip('源B'), findsOneWidget);
+        expect(
+          tester
+              .widget<DesktopChartGroup>(find.byType(DesktopChartGroup))
+              .charts,
+          hasLength(3),
+        );
+        await tester.tap(chip('源B'));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<DesktopChartGroup>(find.byType(DesktopChartGroup))
+              .charts
+              .single
+              .id,
+          'srcB:hot',
+        );
 
         // 首页不重复出现「库」中条目
         expect(find.text('收藏列表'), findsNothing);
@@ -432,7 +529,11 @@ void main() {
       tester,
     ) async {
       final categories = [
-        const LeaderboardCategory(id: 'srcA:hot', name: '热歌榜', platform: 'srcA'),
+        const LeaderboardCategory(
+          id: 'srcA:hot',
+          name: '热歌榜',
+          platform: 'srcA',
+        ),
       ];
 
       await tester.binding.setSurfaceSize(const Size(1200, 900));
@@ -449,26 +550,28 @@ void main() {
               LeaderboardUnavailableNotifier.new,
             ),
             leaderboardLayoutProvider.overrideWith(
-              () => LeaderboardLayoutNotifier(storage: () async => throw UnimplementedError()),
+              () => LeaderboardLayoutNotifier(
+                storage: () async => throw UnimplementedError(),
+              ),
             ),
-            leaderboardSongsProvider('srcA:hot').overrideWith(
-              (_) async => [_song('1', '以父之名', '周杰伦')],
-            ),
+            leaderboardSongsProvider(
+              'srcA:hot',
+            ).overrideWith((_) async => [_song('1', '以父之名', '周杰伦')]),
             recommendationProvider.overrideWith(
               () => _FixedRecommendationNotifier(const []),
             ),
             favoriteSongsProvider.overrideWith(
               (_) async => [_song('f1', '晴天', '周杰伦')],
             ),
-            playHistoryRevisionProvider.overrideWith((_) => const Stream.empty()),
+            playHistoryRevisionProvider.overrideWith(
+              (_) => const Stream.empty(),
+            ),
             playHistoryStoreProvider.overrideWithValue(
               _InMemoryPlayHistoryStore(const []),
             ),
           ],
           child: const CupertinoApp(
-            home: CupertinoPageScaffold(
-              child: DesktopHomeView(),
-            ),
+            home: CupertinoPageScaffold(child: DesktopHomeView()),
           ),
         ),
       );
@@ -482,57 +585,230 @@ void main() {
     });
   });
 
-  group('DesktopSettingsView', () {
-    testWidgets('shows all sections in multi-column layout and filters inline', (
-      tester,
-    ) async {
-      var toggled = false;
-      final sections = [
-        SettingsSectionSpec(
-          title: '账号与同步',
-          entries: [
-            SettingsEntry(
-              title: '云同步',
-              subtitle: '同步歌单与收藏',
-              onTap: () {},
+  testWidgets('歌词和队列可在同一个鼠标位置连续切换', (tester) async {
+    var current = DesktopRightDrawerTab.lyrics;
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: StatefulBuilder(
+          builder: (context, update) => DesktopPanelSwitch(
+            selected: current,
+            count: 1234,
+            onToggle: () => update(
+              () => current = current == DesktopRightDrawerTab.lyrics
+                  ? DesktopRightDrawerTab.queue
+                  : DesktopRightDrawerTab.lyrics,
             ),
-          ],
-        ),
-        SettingsSectionSpec(
-          title: '播放与音效',
-          entries: [
-            SettingsEntry(
-              title: '淡入淡出',
-              subtitle: '切歌柔和过渡',
-              toggleValue: toggled,
-              onToggle: (v) => toggled = v,
-            ),
-          ],
-        ),
-      ];
-
-      await tester.binding.setSurfaceSize(const Size(1000, 720));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      await tester.pumpWidget(
-        CupertinoApp(
-          home: CupertinoPageScaffold(
-            child: DesktopSettingsView(sections: sections),
           ),
         ),
-      );
-      await tester.pump();
+      ),
+    );
+    final point = tester.getCenter(find.text('队列 1234'));
+    await tester.tapAt(point);
+    await tester.pumpAndSettle();
+    expect(current, DesktopRightDrawerTab.queue);
+    await tester.tapAt(point);
+    await tester.pumpAndSettle();
+    expect(current, DesktopRightDrawerTab.lyrics);
+  });
 
-      // 无二级侧栏：所有分组直接同屏多列呈现
-      expect(find.text('云同步'), findsOneWidget);
-      expect(find.text('淡入淡出'), findsOneWidget);
+  testWidgets('多平台榜单概览大小错落，按平台能找到其余榜单并搜索', (tester) async {
+    final charts = [
+      for (final platform in ['A', 'B'])
+        for (var i = 1; i <= 5; i++)
+          LeaderboardCategory(
+            id: '$platform:$i',
+            name: '$platform 第 $i 榜',
+            platform: platform,
+          ),
+    ];
+    await tester.binding.setSurfaceSize(const Size(900, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          for (final c in charts)
+            leaderboardSongsProvider(c.id).overrideWith(
+              (_) async => [
+                for (var i = 0; i < 3; i++) _song('$i', '一首歌的名字 $i', '歌手'),
+              ],
+            ),
+        ],
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(
+            child: DesktopLeaderboardView(
+              platforms: const ['A', 'B'],
+              names: const {'A': '平台A', 'B': '平台B'},
+              icons: const {},
+              fullNames: const {},
+              charts: charts,
+              onOpenSettings: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(DesktopChartGroup), findsNWidgets(2));
+    expect(find.text('A 第 5 榜'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('A 第 1 榜')).dx,
+      lessThan(tester.getTopLeft(find.text('A 第 2 榜')).dx),
+    );
+    expect(
+      tester.getTopLeft(find.text('A 第 2 榜')).dy,
+      lessThan(tester.getTopLeft(find.text('A 第 3 榜')).dy),
+    );
+    await tester.tap(find.widgetWithText(ChartChip, '平台A'));
+    await tester.pumpAndSettle();
+    expect(find.text('A 第 5 榜'), findsOneWidget);
+    expect(find.text('B 第 1 榜'), findsNothing);
+    await tester.enterText(find.byType(CupertinoSearchTextField), '第 4');
+    await tester.pumpAndSettle();
+    expect(find.text('A 第 4 榜'), findsOneWidget);
+    expect(find.text('A 第 1 榜'), findsNothing);
+    await tester.tap(find.widgetWithText(ChartChip, '全部平台'));
+    await tester.pumpAndSettle();
+    for (final width in [638.0, 480.0, 380.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 800));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+  });
 
-      // 内联搜索跨分组筛选
-      await tester.enterText(find.byType(CupertinoTextField), '云同步');
-      await tester.pump();
-      expect(find.text('筛选结果（1）'), findsOneWidget);
-      expect(find.text('同步歌单与收藏'), findsOneWidget);
-      expect(find.text('淡入淡出'), findsNothing);
-    });
+  testWidgets('榜单歌名与歌手各自截断，悬停收藏不挤动两列', (tester) async {
+    final songs = [
+      _song('1', '非常非常长的歌名需要在预览里截断的版本', '歌手甲和歌手乙的乐队'),
+      _song('2', '短标题', '歌手丙'),
+      _song('3', '纯音乐', ''),
+    ];
+    await tester.binding.setSurfaceSize(const Size(560, 480));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          leaderboardSongsProvider('a:1').overrideWith((_) async => songs),
+          favoriteSongsProvider.overrideWith((_) async => [songs.first]),
+        ],
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(
+            child: DesktopChartGroup(
+              charts: const [
+                LeaderboardCategory(id: 'a:1', name: '新歌榜', platform: 'a'),
+              ],
+              names: const {'a': '甲'},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final title = find.text(songs.first.name);
+    final singer = find.text(songs.first.singer);
+    final titleRect = tester.getRect(title);
+    final singerRect = tester.getRect(singer);
+    expect(titleRect.right, lessThan(singerRect.left));
+    expect(titleRect.left, tester.getTopLeft(find.text('短标题')).dx);
+    expect(singerRect.right, tester.getTopRight(find.text('歌手丙')).dx);
+    expect(find.byType(FavoriteButton), findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(titleRect.center);
+    await tester.pumpAndSettle();
+    expect(find.byType(FavoriteButton), findsOneWidget);
+    expect(tester.getRect(title), titleRect);
+    expect(tester.getRect(singer), singerRect);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('窄卡从横排封面切回排行列表，单曲和双曲榜也能显示', (tester) async {
+    final charts = [
+      for (var i = 1; i <= 3; i++)
+        LeaderboardCategory(id: 'a:$i', name: '独立音乐发现榜 $i', platform: 'a'),
+    ];
+    await tester.binding.setSurfaceSize(const Size(960, 560));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          for (var i = 1; i <= 3; i++)
+            leaderboardSongsProvider('a:$i').overrideWith(
+              (_) async => [
+                for (var j = 0; j < i; j++)
+                  _song('$i-$j', '歌曲 $i-$j', '歌手 $i-$j'),
+              ],
+            ),
+        ],
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(
+            child: DesktopChartGroup(charts: charts, names: const {'a': '甲'}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Offset position(int n) => tester.getTopLeft(find.text('歌曲 3-$n'));
+    expect(position(0).dy, position(2).dy);
+    expect(position(0).dx, lessThan(position(2).dx));
+    for (final width in [550.0, 320.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 560));
+      await tester.pumpAndSettle();
+      expect(position(0).dx, position(2).dx);
+      expect(position(0).dy, lessThan(position(2).dy));
+      expect(find.text('歌手 3-0'), findsOneWidget);
+      expect(find.text('歌曲 1-0'), findsOneWidget);
+      expect(find.text('歌曲 2-1'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  group('DesktopSettingsView', () {
+    testWidgets(
+      'shows all sections in multi-column layout and filters inline',
+      (tester) async {
+        var toggled = false;
+        final sections = [
+          SettingsSectionSpec(
+            title: '账号与同步',
+            entries: [
+              SettingsEntry(title: '云同步', subtitle: '同步歌单与收藏', onTap: () {}),
+            ],
+          ),
+          SettingsSectionSpec(
+            title: '播放与音效',
+            entries: [
+              SettingsEntry(
+                title: '淡入淡出',
+                subtitle: '切歌柔和过渡',
+                toggleValue: toggled,
+                onToggle: (v) => toggled = v,
+              ),
+            ],
+          ),
+        ];
+
+        await tester.binding.setSurfaceSize(const Size(1000, 720));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          CupertinoApp(
+            home: CupertinoPageScaffold(
+              child: DesktopSettingsView(sections: sections),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // 无二级侧栏：所有分组直接同屏多列呈现
+        expect(find.text('云同步'), findsOneWidget);
+        expect(find.text('淡入淡出'), findsOneWidget);
+
+        // 内联搜索跨分组筛选
+        await tester.enterText(find.byType(CupertinoTextField), '云同步');
+        await tester.pump();
+        expect(find.text('筛选结果（1）'), findsOneWidget);
+        expect(find.text('同步歌单与收藏'), findsOneWidget);
+        expect(find.text('淡入淡出'), findsNothing);
+      },
+    );
   });
 }

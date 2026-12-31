@@ -185,11 +185,10 @@ class DesktopSongTable extends ConsumerWidget {
                         width: 38,
                         child: Center(
                           child: onSortChanged != null && sort != null
-                              ? MouseRegion(
-                                  cursor: SystemMouseCursors.click,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () => onSortChanged!(null),
+                              ? TvFocusable(
+                                  semanticLabel: '恢复默认排序',
+                                  onTap: () => onSortChanged!(null),
+                                  child: Center(
                                     child: Text(
                                       '#',
                                       style: TextStyle(
@@ -258,7 +257,11 @@ class DesktopSongTable extends ConsumerWidget {
                       SizedBox(
                         width: isSelectionMode ? 58 : 124,
                         child: _SortableHeaderCell(
-                          label: isSelectionMode ? '时长' : '操作 / 时长',
+                          label: isSelectionMode
+                              ? '时长'
+                              : DesktopShellScope.isTvOf(context)
+                              ? '长按确认 · 菜单'
+                              : '操作 / 时长',
                           column: DesktopSongSortColumn.duration,
                           sort: sort,
                           onSortChanged: onSortChanged,
@@ -307,6 +310,18 @@ class DesktopSongTable extends ConsumerWidget {
                         final sourceLabel =
                             platformNames[platformKey] ??
                             platformKey.toUpperCase();
+                        void openArtist() {
+                          final artists = splitArtistNames(song.singer);
+                          if (artists.isEmpty) return;
+                          context.push(
+                            AppRoutes.artistUri(
+                              name: artists.first,
+                              platform: song.platform,
+                              source: song.source,
+                            ),
+                          );
+                        }
+
                         return _DesktopSongTableRow(
                           rank: rank,
                           highlightRank: highlightTopThree && rank <= 3,
@@ -322,17 +337,7 @@ class DesktopSongTable extends ConsumerWidget {
                               ? true
                               : isFavoriteMusic(song, resolvedFavorites),
                           onTap: () => onTapSong(index),
-                          onTapArtist: () {
-                            final artists = splitArtistNames(song.singer);
-                            if (artists.isEmpty) return;
-                            context.push(
-                              AppRoutes.artistUri(
-                                name: artists.first,
-                                platform: song.platform,
-                                source: song.source,
-                              ),
-                            );
-                          },
+                          onTapArtist: openArtist,
                           onRemove: onRemoveSong == null
                               ? null
                               : () => onRemoveSong!(index),
@@ -341,6 +346,10 @@ class DesktopSongTable extends ConsumerWidget {
                             ref: ref,
                             globalPosition: pos,
                             song: song,
+                            onArtist: openArtist,
+                            onRemove: onRemoveSong == null
+                                ? null
+                                : () => onRemoveSong!(index),
                             onPlay: () =>
                                 (onPlayFromContextMenu ?? onTapSong)(index),
                           ),
@@ -408,6 +417,7 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
     final duration = formatSongDuration(widget.song.effectiveDuration);
 
     return TvFocusable(
+      semanticLabel: widget.song.name,
       onTap: widget.onTap,
       onContextMenu: widget.isSelectionMode ? null : widget.onContextMenu,
       borderRadius: BorderRadius.circular(10),
@@ -434,10 +444,13 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
                 width: 38,
                 child: Center(
                   child: widget.isSelectionMode
-                      ? CupertinoCheckbox(
-                          value: widget.selected,
-                          activeColor: accent,
-                          onChanged: (_) => widget.onTap(),
+                      ? ExcludeFocus(
+                          excluding: DesktopShellScope.isTvOf(context),
+                          child: CupertinoCheckbox(
+                            value: widget.selected,
+                            activeColor: accent,
+                            onChanged: (_) => widget.onTap(),
+                          ),
                         )
                       : widget.busy
                       ? const CupertinoActivityIndicator(radius: 8)

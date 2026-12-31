@@ -13,6 +13,7 @@ import 'sheet_scroll_behavior.dart';
 import 'tv_focusable.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
+
 /// 统一的底部弹窗：从底部进入 + 轻微淡入/上浮 + scrim 平滑出现。
 /// 所有 showModalBottomSheet 调用点统一替换，保证 Modal Motion 一致。
 ///
@@ -41,17 +42,12 @@ Future<T?> showKoyzeSheet<T>({
   final isDark = AppColors.isDark(context);
   final isDesktop = DesktopShellScope.isDesktopOf(context);
   final isTv = DesktopShellScope.isTvOf(context);
-  // 弹层不铺满左右：贴边的面板读起来像一次页面跳转，而不是浮在当前页
-  // 之上。手机留 12pt，桌面端改为紧凑居中玻璃弹窗（最大宽 356dp）。
-  final side = isDesktop
-      ? 24.0
-      : (MediaQuery.sizeOf(context).width >= 700 ? 0.0 : _sideGap);
-  final effectiveMaxHeight = isDesktop ? min(maxHeight, 460.0) : maxHeight;
-  final effectiveMaxWidth = isDesktop ? 356.0 : 640.0;
+  // The desktop route applies its viewport margin outside these limits.
+  final side = MediaQuery.sizeOf(context).width >= 700 ? 0.0 : _sideGap;
+  final width = compactMenu ? (isTv ? 460.0 : 400.0) : (isTv ? 560.0 : 480.0);
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final localizations = CupertinoLocalizations.of(context);
-  final reduce =
-      (MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+  final reduce = (MediaQuery.maybeOf(context)?.disableAnimations ?? false);
   return navigator.push<T>(
     _KoyzeSheetRoute<T>(
       capturedThemes: InheritedTheme.capture(
@@ -61,20 +57,22 @@ Future<T?> showKoyzeSheet<T>({
       barrierLabel: localizations.modalBarrierDismissLabel,
       modalBarrierColor: koyzeModalScrimColor(isDark: isDark),
       constraints: BoxConstraints(
-        maxWidth: effectiveMaxWidth,
-        maxHeight: effectiveMaxHeight,
+        maxWidth: isDesktop ? width : 640,
+        maxHeight: isDesktop ? (compactMenu ? 560 : 680) : maxHeight,
       ),
       centeredDesktop: isDesktop,
       transitionDuration: reduce
           ? Duration.zero
-          : (isDesktop ? const Duration(milliseconds: 180) : MotionDuration.sheet),
+          : (isDesktop
+                ? const Duration(milliseconds: 180)
+                : MotionDuration.sheet),
       reverseTransitionDuration: reduce
           ? Duration.zero
           : (isDesktop
                 ? const Duration(milliseconds: 140)
                 : MotionDuration.sheetReverse),
       builder: (context) {
-        final built = builder(context);
+        final built = isDesktop ? Builder(builder: builder) : builder(context);
         final content = compactMenu ? _CompactSheet(child: built) : built;
         final themed = ScrollConfiguration(
           behavior: const SheetScrollBehavior(),
@@ -82,21 +80,18 @@ Future<T?> showKoyzeSheet<T>({
         );
         Widget panel = themed;
         if (useGlass) {
-          final radius = BorderRadius.circular(isDesktop ? 15 : koyzeSheetRadius);
+          final radius = BorderRadius.circular(
+            isDesktop ? AppSpace.cardRadius : koyzeSheetRadius,
+          );
           final foreground = ClipRRect(borderRadius: radius, child: themed);
           final surface = GlassSurface(
             style: AppGlassStyle.sheet,
+            readingTint: isDesktop && !separateGlassBackdrop,
             borderRadius: radius,
             color: backgroundColor,
             emphasized: true,
             boxShadow: isDesktop
-                ? const [
-                    BoxShadow(
-                      color: Color(0x36000000),
-                      blurRadius: 24,
-                      offset: Offset(0, 10),
-                    ),
-                  ]
+                ? AppGlass.desktopModalShadow
                 : const <BoxShadow>[],
             child: separateGlassBackdrop ? const SizedBox.expand() : foreground,
           );
@@ -109,33 +104,24 @@ Future<T?> showKoyzeSheet<T>({
                 )
               : surface;
         }
-        final wrapped = Padding(
-          padding: EdgeInsets.fromLTRB(
-            side,
-            isDesktop ? 24 : 0,
-            side,
-            isDesktop ? 24 : _bottomGap,
-          ),
-          child: SizedBox(
-            width: double.infinity,
-            child: KoyzeDragToDismiss(
-              enabled: !isDesktop && enableDrag,
-              bottomGap: _bottomGap,
-              child: panel,
-            ),
+        final wrapped = SizedBox(
+          width: double.infinity,
+          child: KoyzeDragToDismiss(
+            enabled: !isDesktop && enableDrag,
+            bottomGap: _bottomGap,
+            child: panel,
           ),
         );
-        if (!isDesktop) return wrapped;
-        final media = MediaQuery.of(context);
+        if (!isDesktop) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(side, 0, side, _bottomGap),
+            child: wrapped,
+          );
+        }
         return DesktopShellScope(
           isDesktopShell: true,
           isTv: isTv,
-          child: MediaQuery(
-            data: isTv
-                ? media
-                : media.copyWith(textScaler: const TextScaler.linear(0.86)),
-            child: wrapped,
-          ),
+          child: wrapped,
         );
       },
     ),
@@ -207,19 +193,34 @@ class _KoyzeSheetRoute<T> extends PopupRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return capturedThemes.wrap(
-      SafeArea(
-        bottom: false,
-        child: Align(
-          alignment: centeredDesktop
-              ? Alignment.center
-              : Alignment.bottomCenter,
-          child: ConstrainedBox(
-            constraints: constraints,
-            child: builder(context),
+    Widget page = Align(
+      alignment: centeredDesktop ? Alignment.center : Alignment.bottomCenter,
+      child: ConstrainedBox(constraints: constraints, child: builder(context)),
+    );
+    if (centeredDesktop) {
+      final media = MediaQuery.of(context);
+      final visible = media.viewInsets.deflateSize(media.size);
+      // Consume the keyboard inset once, above the centered panel. Form
+      // builders that also handle a mobile keyboard now receive zero insets.
+      page = Padding(
+        padding: media.viewInsets.add(
+          EdgeInsets.symmetric(
+            horizontal: visible.width < 540 ? 12 : 24,
+            vertical: visible.height < 480 ? 10 : 24,
           ),
         ),
-      ),
+        child: MediaQuery.removeViewInsets(
+          context: context,
+          removeBottom: true,
+          removeTop: true,
+          removeLeft: true,
+          removeRight: true,
+          child: SafeArea(child: page),
+        ),
+      );
+    }
+    return capturedThemes.wrap(
+      centeredDesktop ? page : SafeArea(bottom: false, child: page),
     );
   }
 
@@ -284,6 +285,7 @@ class KoyzeSheetAction extends StatelessWidget {
 
   final IconData icon;
   final String label;
+
   /// 只有尾部按钮可操作的展示行传 null，避免整行误触。
   final VoidCallback? onTap;
   final String? subtitle;
@@ -299,19 +301,20 @@ class KoyzeSheetAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDesktop = DesktopShellScope.isDesktopOf(context);
+    final dense = isDesktop && !DesktopShellScope.isTvOf(context);
     final accent = danger
         ? AppColors.error
         : (tone ?? AppColors.accentOf(context));
     final primary = AppColors.onScaffold(context);
-    final muted = AppColors.mutedText(context);
-    final radius = BorderRadius.circular(isDesktop ? 8 : 14);
-    final iconBoxSize = isDesktop ? 24.0 : 36.0;
-    final iconSize = isDesktop ? 13.5 : 18.0;
+    final muted = isDesktop
+        ? AppColors.secondaryText(context)
+        : AppColors.mutedText(context);
+    final radius = BorderRadius.circular(dense ? 10 : 14);
+    final iconBoxSize = dense ? 30.0 : 36.0;
+    final iconSize = dense ? 16.0 : 18.0;
 
     final row = Padding(
-      padding: isDesktop
-          ? const EdgeInsets.fromLTRB(8, 5, 10, 5)
-          : const EdgeInsets.fromLTRB(10, 7, 12, 7),
+      padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
       child: Row(
         children: [
           Container(
@@ -321,11 +324,11 @@ class KoyzeSheetAction extends StatelessWidget {
               color: accent.withValues(
                 alpha: AppColors.isDark(context) ? 0.18 : 0.12,
               ),
-              borderRadius: BorderRadius.circular(isDesktop ? 7 : 11),
+              borderRadius: BorderRadius.circular(dense ? 9 : 11),
             ),
             child: KoyzeIcon(icon, size: iconSize, color: accent),
           ),
-          SizedBox(width: isDesktop ? 10 : 12),
+          SizedBox(width: dense ? 10 : 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -336,22 +339,26 @@ class KoyzeSheetAction extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: danger || selected ? accent : primary,
-                    fontSize: isDesktop ? 13 : 15,
+                    color: selected && isDesktop && !danger && tone == null
+                        ? AppColors.accentTextOf(context)
+                        : danger || selected
+                        ? accent
+                        : primary,
+                    fontSize: dense ? 14 : 15,
                     height: 1.25,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     letterSpacing: -0.1,
                   ),
                 ),
                 if (subtitle != null) ...[
-                  SizedBox(height: isDesktop ? 1 : 2),
+                  SizedBox(height: dense ? 3 : 2),
                   Text(
                     subtitle!,
-                    maxLines: 1,
+                    maxLines: isDesktop ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: muted,
-                      fontSize: isDesktop ? 11.5 : 12,
+                      fontSize: isDesktop && !dense ? 13 : 12,
                       height: 1.25,
                     ),
                   ),
@@ -359,20 +366,26 @@ class KoyzeSheetAction extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) trailing!,
+          if (trailing != null) ...[
+            if (isDesktop) const SizedBox(width: 10),
+            trailing!,
+          ] else if (isDesktop && selected)
+            KoyzeIcon(CupertinoIcons.checkmark, size: 17, color: accent),
         ],
       ),
     );
 
     return Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: isDesktop ? 6 : 8,
-        vertical: 1,
+        horizontal: isDesktop ? 10 : 8,
+        vertical: isDesktop ? 2 : 1,
       ),
       child: isDesktop
           ? _DesktopSheetActionHover(
               radius: radius,
               onTap: onTap,
+              selected: selected,
+              accent: accent,
               child: row,
             )
           : GestureDetector(
@@ -387,11 +400,15 @@ class KoyzeSheetAction extends StatelessWidget {
 class _DesktopSheetActionHover extends StatelessWidget {
   const _DesktopSheetActionHover({
     required this.radius,
+    required this.selected,
+    required this.accent,
     required this.onTap,
     required this.child,
   });
 
   final BorderRadius radius;
+  final bool selected;
+  final Color accent;
   final VoidCallback? onTap;
   final Widget child;
 
@@ -400,12 +417,15 @@ class _DesktopSheetActionHover extends StatelessWidget {
     final enabled = onTap != null;
     return TvFocusable(
       canRequestFocus: enabled,
+      selected: selected,
       onTap: onTap,
       borderRadius: radius,
       builder: (context, focused, hovered) {
         return DecoratedBox(
           decoration: BoxDecoration(
-            color: (focused || hovered) && enabled
+            color: selected
+                ? accent.withValues(alpha: focused || hovered ? .18 : .10)
+                : (focused || hovered) && enabled
                 ? AppColors.fill(context)
                 : const Color(0x00000000),
             borderRadius: radius,
@@ -456,10 +476,12 @@ class KoyzeSheetTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDesktop = DesktopShellScope.isDesktopOf(context);
-    final muted = AppColors.mutedText(context);
+    final muted = isDesktop
+        ? AppColors.secondaryText(context)
+        : AppColors.mutedText(context);
     return Padding(
       padding: isDesktop
-          ? const EdgeInsets.fromLTRB(16, 12, 10, 6)
+          ? const EdgeInsets.fromLTRB(20, 16, 14, 12)
           : const EdgeInsets.fromLTRB(22, 12, 12, 8),
       child: Row(
         children: [
@@ -477,7 +499,9 @@ class KoyzeSheetTitle extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.onScaffold(context),
-                          fontSize: isDesktop ? 16 : 21,
+                          fontSize: isDesktop
+                              ? (DesktopShellScope.isTvOf(context) ? 20 : 18)
+                              : 21,
                           height: 1.15,
                           fontWeight: FontWeight.w700,
                           letterSpacing: isDesktop ? -0.25 : -0.5,
@@ -497,11 +521,13 @@ class KoyzeSheetTitle extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle!,
-                    maxLines: 1,
+                    maxLines: isDesktop ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: muted,
-                      fontSize: isDesktop ? 11.5 : 12.5,
+                      fontSize: isDesktop && DesktopShellScope.isTvOf(context)
+                          ? 14
+                          : 12.5,
                       height: 1.25,
                     ),
                   ),
@@ -522,10 +548,7 @@ class KoyzeSheetTitle extends StatelessWidget {
 
 /// 弹层右上角的圆形关闭键，与标题行、选项面板共用。
 ///
-/// 关闭是这一层面板上唯一的「离开」动作，用 [AppColors.error] 的红。
-/// 之前它和旁边的图标按钮都是同一颗次要色圆点，五个按钮排在一起时只能
-/// 靠位置去认哪颗是关——而按错的代价是丢掉一层已经填了一半的内容。
-/// 红不是「危险」，是「这是出口」：iOS 的 sheet 也把关闭和确认分成两种颜色。
+/// 桌面端只在悬停或聚焦时使用红色，避免与删除等危险操作抢色。
 class KoyzeSheetClose extends StatelessWidget {
   const KoyzeSheetClose({super.key, required this.onTap, this.tooltip});
 
@@ -536,29 +559,35 @@ class KoyzeSheetClose extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDesktop = DesktopShellScope.isDesktopOf(context);
     final error = AppColors.error;
-    final extent = isDesktop ? 28.0 : 36.0;
+    final extent = !isDesktop || DesktopShellScope.isTvOf(context)
+        ? 36.0
+        : 30.0;
     final button = TvFocusable(
       onTap: onTap,
       isCircle: true,
       semanticLabel: tooltip ?? '关闭',
-      child: Container(
-        width: extent,
-        height: extent,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: error.withValues(alpha: 0.12),
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: error.withValues(alpha: 0.24),
-            width: 0.8,
+      builder: (context, focused, hovered) {
+        final highlight = !isDesktop || focused || hovered;
+        return Container(
+          width: extent,
+          height: extent,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: highlight
+                ? error.withValues(alpha: 0.12)
+                : AppColors.fill(context),
+            shape: BoxShape.circle,
+            border: highlight
+                ? Border.all(color: error.withValues(alpha: 0.24), width: 0.8)
+                : null,
           ),
-        ),
-        child: KoyzeIcon(
-          CupertinoIcons.xmark,
-          size: isDesktop ? 14.5 : 19,
-          color: error,
-        ),
-      ),
+          child: KoyzeIcon(
+            CupertinoIcons.xmark,
+            size: isDesktop ? 14 : 19,
+            color: highlight ? error : AppColors.secondaryText(context),
+          ),
+        );
+      },
     );
     if (tooltip == null) return button;
     return CupertinoTooltip(message: tooltip!, child: button);
@@ -608,16 +637,18 @@ class KoyzeSheetHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDesktop = DesktopShellScope.isDesktopOf(context);
     final primary = AppColors.onScaffold(context);
-    final muted = AppColors.mutedText(context);
+    final muted = isDesktop
+        ? AppColors.secondaryText(context)
+        : AppColors.mutedText(context);
     final hasCover = artwork != null && artwork!.isNotEmpty;
-    final coverSize = isDesktop ? 34.0 : 40.0;
+    final coverSize = isDesktop ? 44.0 : 40.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: isDesktop
-              ? const EdgeInsets.fromLTRB(14, 10, 10, 6)
+              ? const EdgeInsets.fromLTRB(20, 16, 14, 12)
               : const EdgeInsets.fromLTRB(18, 14, 10, 8),
           child: Row(
             children: [
@@ -660,7 +691,7 @@ class KoyzeSheetHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: primary,
-                        fontSize: isDesktop ? 14 : 15,
+                        fontSize: isDesktop ? 16 : 15,
                         height: 1.25,
                         fontWeight: FontWeight.w600,
                         letterSpacing: -0.2,
@@ -674,7 +705,7 @@ class KoyzeSheetHeader extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: muted,
-                          fontSize: isDesktop ? 11.5 : 12,
+                          fontSize: isDesktop ? 12.5 : 12,
                           height: 1.25,
                         ),
                       ),
@@ -682,7 +713,10 @@ class KoyzeSheetHeader extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onClose != null) KoyzeSheetClose(onTap: onClose!),
+              if (onClose != null) ...[
+                if (isDesktop) const SizedBox(width: 12),
+                KoyzeSheetClose(onTap: onClose!),
+              ],
             ],
           ),
         ),
@@ -852,9 +886,7 @@ class _KoyzeDragToDismissState extends State<KoyzeDragToDismiss>
     // 收尾时长跟着拖拽幅度与甩动速度走：快甩时顺势迅速离开，轻拖回弹也更干脆。
     final span = (_to - _from).abs();
     final ratio = _travel <= 0 ? 1.0 : (span / _travel).clamp(0.0, 1.0);
-    final speedFactor = velocity > 700
-        ? (700 / velocity).clamp(0.5, 1.0)
-        : 1.0;
+    final speedFactor = velocity > 700 ? (700 / velocity).clamp(0.5, 1.0) : 1.0;
     _settle.duration = motionDuration(
       context,
       Duration(milliseconds: ((110 + ratio * 130) * speedFactor).round()),

@@ -9,11 +9,13 @@ import 'package:flutter/rendering.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/koyze_modal.dart';
+import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/platform/save_file_target.dart';
 import '../../../l10n/app_strings.dart';
 import '../data/play_history_store.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
+
 /// 从播放历史聚合出海报所需的全部数据。
 ///
 /// 单独提出来是为了能脱离 Flutter 直接单测：时段分桶、最常听歌手这类
@@ -133,46 +135,52 @@ class _ListeningReportDialogState extends State<_ListeningReportDialog> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final preview = RepaintBoundary(
+      key: _boundaryKey,
+      child: ListeningReportPoster(
+        data: widget.data,
+        accent: AppColors.accentOf(context),
+      ),
+    );
+    final actions = <Widget>[
+      CupertinoButton(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        onPressed: () => Navigator.pop(context),
+        child: Text(s.cancel),
+      ),
+      CupertinoButton.filled(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        onPressed: _saving ? null : _save,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const KoyzeIcon(CupertinoIcons.arrow_down_to_line, size: 18),
+            const SizedBox(width: 6),
+            Text(_saving ? s.savingNow : s.lyricShareSave),
+          ],
+        ),
+      ),
+    ];
+    if (DesktopShellScope.isDesktopOf(context)) {
+      // Scale only the preview. Its repaint boundary retains the original
+      // dimensions for PNG export, even in a short desktop window.
+      return KoyzeDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        constrainContent: true,
+        content: FittedBox(fit: BoxFit.scaleDown, child: preview),
+        actions: actions,
+      );
+    }
     return Center(
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            RepaintBoundary(
-              key: _boundaryKey,
-              child: ListeningReportPoster(
-                data: widget.data,
-                accent: AppColors.accentOf(context),
-              ),
-            ),
+            preview,
             const SizedBox(height: 16),
             KoyzeDialogActions(
               alignment: WrapAlignment.center,
-              children: [
-                CupertinoButton(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(s.cancel),
-                ),
-                CupertinoButton.filled(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 10,
-                  ),
-                  onPressed: _saving ? null : _save,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const KoyzeIcon(CupertinoIcons.arrow_down_to_line, size: 18),
-                      const SizedBox(width: 6),
-                      Text(_saving ? s.savingNow : s.lyricShareSave),
-                    ],
-                  ),
-                ),
-              ],
+              children: actions,
             ),
           ],
         ),

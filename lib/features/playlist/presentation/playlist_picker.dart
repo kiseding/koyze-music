@@ -60,6 +60,7 @@ Widget swipeToAddSong({
   actionColor: AppColors.accentOf(context),
   onAction: () => showKoyzeSheet(
     context: context,
+    isScrollControlled: DesktopShellScope.isDesktopOf(context),
     builder: (_) => _PlaylistPickerContent(song: song),
   ),
   child: child,
@@ -74,6 +75,7 @@ Future<void> showPlaylistPicker({
 }) {
   return showKoyzeSheet(
     context: context,
+    isScrollControlled: DesktopShellScope.isDesktopOf(context),
     builder: (context) => _PlaylistPickerContent(song: song),
   );
 }
@@ -142,6 +144,7 @@ class _PlaylistPickerContentState
 
   @override
   Widget build(BuildContext context) {
+    final desktop = DesktopShellScope.isDesktopOf(context);
     final playlists = ref.watch(playlistsProvider);
     final userPlaylists = playlists
         .where(
@@ -149,11 +152,21 @@ class _PlaylistPickerContentState
         )
         .toList();
 
+    Widget playlistRow(int index) {
+      final playlist = userPlaylists[index];
+      return KoyzeSheetAction(
+        icon: CupertinoIcons.list_bullet,
+        label: S.of(context).builtinPlaylistName(playlist.id, playlist.name),
+        subtitle: S.of(context).playlistSongCount(playlist.songCount),
+        onTap: () async => _addToPlaylist(playlist.id),
+      );
+    }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const KoyzeSheetGrabber(),
+        if (!desktop) const KoyzeSheetGrabber(),
         KoyzeSheetTitle(
           title: S.of(context).addToPlaylist,
           action: _buildCreateToggle(context),
@@ -234,17 +247,17 @@ class _PlaylistPickerContentState
               ),
             ),
           )
-        else
-          ...userPlaylists.map(
-            (playlist) => KoyzeSheetAction(
-              icon: CupertinoIcons.list_bullet,
-              label: S
-                  .of(context)
-                  .builtinPlaylistName(playlist.id, playlist.name),
-              subtitle: S.of(context).playlistSongCount(playlist.songCount),
-              onTap: () async => _addToPlaylist(playlist.id),
+        else if (desktop)
+          Flexible(
+            child: ListView.builder(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              itemCount: userPlaylists.length,
+              itemBuilder: (_, index) => playlistRow(index),
             ),
-          ),
+          )
+        else
+          for (var i = 0; i < userPlaylists.length; i++) playlistRow(i),
         const SizedBox(height: 6),
       ],
     );
@@ -254,7 +267,7 @@ class _PlaylistPickerContentState
   Widget _buildCreateToggle(BuildContext context) {
     final isDesktop = DesktopShellScope.isDesktopOf(context);
     final accent = AppColors.accentOf(context);
-    final extent = isDesktop ? 28.0 : 36.0;
+    final extent = isDesktop && !DesktopShellScope.isTvOf(context) ? 30.0 : 36.0;
     return TvFocusable(
       isCircle: true,
       semanticLabel: _showCreateField

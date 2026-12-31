@@ -4,6 +4,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:koyze/app.dart';
+import 'package:koyze/core/audio/playback_engine.dart' show EngineProcessingState;
 import 'package:koyze/core/logging/app_log.dart';
 import 'package:koyze/core/monitoring/monitoring_service.dart';
 import 'package:koyze/core/performance/low_memory.dart';
@@ -391,13 +392,29 @@ Future<void> _bootstrapUnsafe(
           final lyricController = DesktopLyricWindowController(
             channel: MethodChannelDesktopLyricWindowChannel(),
             storage: () => StorageService.instance,
-            lyrics: () => container.read(currentLyricLoadProvider).lyrics,
-            position: () => container.read(playerPositionProvider),
+            lyrics: () => container.read(displayLyricsProvider),
+            // 后台 playerPositionProvider 只每秒采样，悬浮窗直接取引擎位置。
+            position: () => calibratedLyricPosition(
+              lxHandler.playbackPosition,
+              container.read(lyricOffsetProvider),
+            ),
+            showWords: () =>
+                container.read(lyricWordModeProvider) != LyricWordMode.off,
+            playbackRate: () {
+              final engine = lxHandler.engine;
+              return engine.playing &&
+                      engine.processingState == EngineProcessingState.ready
+                  ? engine.speed
+                  : 0.0;
+            },
             onEnabledChanged: (enabled) async {
               container
                   .read(desktopLyricEnabledProvider.notifier)
                   .setEnabled(enabled);
             },
+            onLockedChanged: (locked) => container
+                .read(desktopLyricLockedProvider.notifier)
+                .setLocked(locked),
             onFontSizeChanged: (fontSize) async {
               container
                   .read(desktopLyricFontSizeProvider.notifier)

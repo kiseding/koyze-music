@@ -148,8 +148,11 @@ final lyricPositionProvider = Provider<Duration>((ref) {
   final position = ref.watch(playerPositionProvider);
   final offsetMs = ref.watch(lyricOffsetProvider);
   // 保留负时间，避免设置正偏移后，0:00 的首句仍立即高亮。
-  return position - Duration(milliseconds: offsetMs);
+  return calibratedLyricPosition(position, offsetMs);
 });
+
+Duration calibratedLyricPosition(Duration position, int offsetMs) =>
+    position - Duration(milliseconds: offsetMs);
 
 /// 只在换歌、歌词或模式变化时生成，避免进度更新时重复拆字。
 final displayLyricsProvider = Provider<Lyrics>((ref) {

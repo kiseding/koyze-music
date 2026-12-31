@@ -285,13 +285,30 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
               );
               // 宽度跟着最长的菜单项走。触发按钮一般只有 44dp，按它定宽
               // 会让「重命名 / 删除」这类短标签右边空出一大片。
-              final maxWidth = math.min(safe.width, isDesktop ? 260.0 : 336.0);
-              final minWidth = math.min(isDesktop ? 140.0 : 168.0, maxWidth);
+              final maxWidth = math.min(
+                safe.width,
+                isDesktop && !isTv ? 304.0 : 336.0,
+              );
+              final minWidth = math.min(
+                isTv
+                    ? 208.0
+                    : isDesktop
+                    ? 156.0
+                    : 168.0,
+                maxWidth,
+              );
               final measured = _measureContentWidth(context);
               final desired =
                   measured ??
                   math.min(
-                    math.max(anchor.width, isDesktop ? 168.0 : 200.0),
+                    math.max(
+                      anchor.width,
+                      isTv
+                          ? 244.0
+                          : isDesktop
+                          ? 206.0
+                          : 200.0,
+                    ),
                     maxWidth,
                   );
               var width = desired.clamp(minWidth, maxWidth).toDouble();
@@ -301,7 +318,12 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
                     .clamp(math.min(constraints!.minWidth, upper), upper)
                     .toDouble();
               }
-              final geometry = _KoyzeMenuGeometry(anchor, safe, anchorRadius);
+              final geometry = _KoyzeMenuGeometry(
+                anchor,
+                safe,
+                anchorRadius,
+                isDesktop ? 15 : 22,
+              );
               return CustomSingleChildLayout(
                 delegate: _KoyzeMenuLayout(geometry, width),
                 child: AnimatedBuilder(
@@ -319,11 +341,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
                     ).transform(animation.value);
                     return CustomPaint(
                       key: const ValueKey('koyze-menu-morph-surface'),
-                      painter: _KoyzeMenuShadow(
-                        clipper,
-                        shadowColor,
-                        progress,
-                      ),
+                      painter: _KoyzeMenuShadow(clipper, shadowColor, progress),
                       foregroundPainter: _KoyzeMenuBorder(
                         clipper,
                         AppGlass.hairline(context, emphasized: true).color,
@@ -343,10 +361,13 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
                         // [GlassSurface.blurBehind] 的适用场景。
                         child: GlassSurface(
                           style: AppGlassStyle.sheet,
+                          readingTint: isDesktop,
                           blurBehind: true,
                           blur: AppGlass.blurSheet,
                           color: color,
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: BorderRadius.circular(
+                            geometry.panelRadius,
+                          ),
                           // 边线与投影由外层 CustomPaint 统一按形变路径
                           // 绘制，这里不再叠一份，否则动画过程中会出现
                           // 两条错位的轮廓线。
@@ -364,7 +385,7 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
                   },
                   child: FocusTraversalGroup(
                     child: SingleChildScrollView(
-                      padding: EdgeInsets.all(isDesktop ? 5 : 8),
+                      padding: EdgeInsets.all(isDesktop && !isTv ? 6 : 8),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: _tiles(context),
@@ -401,12 +422,20 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
       final text = child.data ?? child.textSpan?.toPlainText();
       if (text == null || text.isEmpty) return null;
       final painter = TextPainter(
-        text: TextSpan(text: text, style: _menuLabelStyle.merge(child.style)),
+        text: TextSpan(
+          text: text,
+          style: _menuLabelStyle(
+            isDesktop,
+            isTv,
+            selected: true,
+          ).merge(child.style),
+        ),
         textDirection: child.textDirection ?? direction,
         textScaler: scaler,
         maxLines: 1,
       )..layout();
       widest = math.max(widest, painter.width);
+      painter.dispose();
       final selected = item is CheckedPopupMenuItem<T>
           ? item.checked
           : initialValue != null && item.value == initialValue;
@@ -443,7 +472,15 @@ class _KoyzeMenuRoute<T> extends PopupRoute<T> {
 }
 
 /// 菜单项文字的基准样式：渲染和测宽共用同一份，避免两边算出来不一样宽。
-const _menuLabelStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.w500);
+TextStyle _menuLabelStyle(bool desktop, bool tv, {required bool selected}) =>
+    TextStyle(
+      fontSize: tv
+          ? 16
+          : desktop
+          ? 13.5
+          : 14,
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    );
 
 class _KoyzeMenuTile<T> extends StatelessWidget {
   const _KoyzeMenuTile({
@@ -466,6 +503,7 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
     final primaryText = AppColors.onScaffold(context);
     final mutedText = AppColors.secondaryText(context);
     final content = item.child;
+    final tv = DesktopShellScope.isTvOf(context);
     final radius = BorderRadius.circular(isDesktop ? 9 : 14);
     return TvFocusable(
       autofocus: autofocus,
@@ -479,10 +517,14 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
           duration: motionDuration(context, MotionDuration.micro),
           curve: MotionCurve.easeOut,
           constraints: BoxConstraints(
-            minHeight: isDesktop ? 32 : math.max(44, item.height),
+            minHeight: tv
+                ? 48
+                : isDesktop
+                ? 36
+                : math.max(44, item.height),
           ),
-          padding: isDesktop
-              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
+          padding: isDesktop && !tv
+              ? const EdgeInsets.symmetric(horizontal: 11, vertical: 7)
               : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: selected
@@ -493,13 +535,17 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
           child: Opacity(
             opacity: item.enabled ? 1 : 0.42,
             child: IconTheme.merge(
-              data: IconThemeData(color: mutedText, size: isDesktop ? 16 : 21),
+              data: IconThemeData(
+                color: mutedText,
+                size: isDesktop && !tv ? 16 : 21,
+              ),
               child: DefaultTextStyle.merge(
-                style: _menuLabelStyle.copyWith(
-                  fontSize: isDesktop ? 13 : null,
-                  color: primaryText,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                ),
+                style: _menuLabelStyle(isDesktop, tv, selected: selected)
+                    .copyWith(
+                      color: isDesktop && selected
+                          ? AppColors.accentTextOf(context)
+                          : primaryText,
+                    ),
                 child: Row(
                   children: [
                     Expanded(
@@ -515,7 +561,7 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
                       KoyzeIcon(
                         CupertinoIcons.checkmark,
                         color: accent,
-                        size: isDesktop ? 15 : 19,
+                        size: isDesktop && !tv ? 15 : 19,
                       ),
                     ],
                   ],
@@ -530,11 +576,17 @@ class _KoyzeMenuTile<T> extends StatelessWidget {
 }
 
 class _KoyzeMenuGeometry {
-  const _KoyzeMenuGeometry(this.anchor, this.safe, this.radius);
+  const _KoyzeMenuGeometry(
+    this.anchor,
+    this.safe,
+    this.radius,
+    this.panelRadius,
+  );
 
   final Rect anchor;
   final Rect safe;
   final double radius;
+  final double panelRadius;
 
   Offset position(Size size) {
     final x = (anchor.right - size.width).clamp(
@@ -579,7 +631,7 @@ class _KoyzeMenuGeometry {
     final rect = Rect.lerp(origin, Offset.zero & size, progress)!;
     return RRect.fromRectAndRadius(
       rect,
-      Radius.circular(ui.lerpDouble(radius, 22, progress)!),
+      Radius.circular(ui.lerpDouble(radius, panelRadius, progress)!),
     );
   }
 }

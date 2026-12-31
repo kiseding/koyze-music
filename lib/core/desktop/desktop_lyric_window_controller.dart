@@ -16,8 +16,11 @@ final class DesktopLyricWindowController {
     required this._storage,
     required this._lyrics,
     required this._position,
+    this._showWords,
+    this._playbackRate,
     required this._onEnabledChanged,
     required this._onFontSizeChanged,
+    required this._onLockedChanged,
     this._refreshInterval = const Duration(milliseconds: 200),
   });
 
@@ -31,8 +34,13 @@ final class DesktopLyricWindowController {
   final StorageLoader _storage;
   final Lyrics Function() _lyrics;
   final Duration Function() _position;
+  final bool Function()? _showWords;
+  final double Function()? _playbackRate;
+  final Stopwatch _sampleAge = Stopwatch();
+  Duration? _lastSample;
   final Future<void> Function(bool enabled) _onEnabledChanged;
   final Future<void> Function(int fontSize) _onFontSizeChanged;
+  final void Function(bool locked) _onLockedChanged;
   final Duration _refreshInterval;
 
   Timer? _timer;
@@ -44,8 +52,7 @@ final class DesktopLyricWindowController {
   int? _x;
   int? _y;
   int? _lastFontSize;
-  String? _lastCurrent;
-  String? _lastNext;
+  ({String current, String next, _Highlight? highlight})? _lastFrame;
   Future<void> _tail = Future<void>.value();
 
   Future<void> init({
@@ -83,10 +90,11 @@ final class DesktopLyricWindowController {
     _enabled = enabled;
     _timer?.cancel();
     _timer = null;
+    _sampleAge.stop();
+    _lastSample = null;
     if (!enabled) {
       await _invokeQuietly('hide');
-      _lastCurrent = null;
-      _lastNext = null;
+      _lastFrame = null;
       _lastFontSize = null;
       _lastLocked = null;
       return;
@@ -99,7 +107,6 @@ final class DesktopLyricWindowController {
     await _invokeQuietly('show', args);
     await _pushStyle();
     await _syncLyrics();
-    _timer = Timer.periodic(_refreshInterval, (_) => unawaited(refresh()));
   }
 
   Future<void> updateStyle({required bool locked, required int fontSize}) =>
@@ -117,6 +124,8 @@ final class DesktopLyricWindowController {
     _disposed = true;
     _timer?.cancel();
     _timer = null;
+    _sampleAge.stop();
+    _lastSample = null;
     _channel.setEventHandler(null);
     await _serialize(() => _invokeQuietly('hide'), allowDisposed: true);
   }
@@ -135,17 +144,72 @@ final class DesktopLyricWindowController {
   Future<void> _syncLyrics() async {
     if (!_enabled || _disposed) return;
     final lyrics = _lyrics();
-    final index = lyrics.getCurrentLineIndex(_position());
-    final current = index >= 0 && index < lyrics.lines.length
-        ? lyrics.lines[index].text
-        : '';
-    final next = index >= 0 && index + 1 < lyrics.lines.length
+    final position = _position();
+    // 窗口已有独立的下一句预告，主行只在时间戳到达时切换。
+    final index = lyrics.getTimedLineIndex(position);
+    final line = index < 0 ? null : lyrics.lines[index];
+    final next = index + 1 < lyrics.lines.length
         ? lyrics.lines[index + 1].text
         : '';
-    if (current == _lastCurrent && next == _lastNext) return;
-    _lastCurrent = current;
-    _lastNext = next;
-    await _invokeQuietly('update', {'current': current, 'next': next});
+    final words =
+        line != null && line.hasWordTiming && (_showWords?.call() ?? true);
+    final rate = words ? _playbackRate?.call() ?? 0.0 : 0.0;
+    // 引擎的进度事件通常相隔约 100ms。只在当前句内插值，切句仍以实测
+    // 时间为准。新采样（含 seek）立即校准，暂停、缓冲时不外推。
+    if (rate <= 0 || position != _lastSample) {
+      _sampleAge
+        ..stop()
+        ..reset();
+      _lastSample = position;
+    }
+    if (rate > 0) _sampleAge.start();
+    const cap = Duration(milliseconds: 150);
+    final age = _sampleAge.elapsed;
+    final wordPosition = position + (age > cap ? cap : age) * rate;
+    final highlight = words ? _highlight(lyrics, index, wordPosition) : null;
+    final frame = (current: line?.text ?? '', next: next, highlight: highlight);
+
+    // 单次定时器避免原生窗口忙时积压帧。暂停、间奏和普通行用低频刷新。
+    _timer?.cancel();
+    final sweeping =
+        highlight != null &&
+        (highlight.fill < 1000 || highlight.end < frame.current.length) &&
+        rate > 0;
+    _timer = Timer(
+      sweeping ? const Duration(milliseconds: 33) : _refreshInterval,
+      () => unawaited(refresh()),
+    );
+    if (_lastFrame == frame) return;
+    _lastFrame = frame;
+    await _invokeQuietly('update', {
+      'current': frame.current,
+      'next': frame.next,
+      if (highlight != null) ...{
+        'wordStart': highlight.start,
+        'wordEnd': highlight.end,
+        'fill': highlight.fill,
+      },
+    });
+  }
+
+  // 与 KtvLyricLine 共用时间轴和填充算法。传 UTF-16 边界，让各端按
+  // 实际字形宽度定位扫光，混排时不能按字符数量等分整行。
+  static _Highlight? _highlight(Lyrics lyrics, int index, Duration position) {
+    final line = lyrics.lines[index];
+    final words = line.words!;
+    final active = lyrics.getCurrentWordIndex(position, index);
+    if (active < 0) return (start: 0, end: 0, fill: 0);
+    var start = 0;
+    for (var i = 0; i < active; i++) {
+      start += words[i].text.length;
+    }
+    final end = start + words[active].text.length;
+    if (end > line.text.length ||
+        !line.text.startsWith(words[active].text, start)) {
+      return null;
+    }
+    final fill = lyrics.getWordFillProgress(position, index, active);
+    return (start: start, end: end, fill: (fill * 1000).round());
   }
 
   Future<void> _pushStyle() async {
@@ -179,6 +243,8 @@ final class DesktopLyricWindowController {
         _fontSize = fontSize.clamp(minFontSize, maxFontSize);
         _lastFontSize = _fontSize;
         unawaited(_onFontSizeChanged(_fontSize));
+      case 'lock':
+        if (_enabled && !_locked) _onLockedChanged(true);
       case 'closed':
         if (_enabled) unawaited(_onEnabledChanged(false));
     }
@@ -219,3 +285,5 @@ final class DesktopLyricWindowController {
     }
   }
 }
+
+typedef _Highlight = ({int start, int end, int fill});

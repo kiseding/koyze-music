@@ -4,6 +4,12 @@ import 'package:koyze/core/widgets/koyze_sheet.dart';
 import 'package:koyze/features/sync/presentation/admin_users_sheet.dart';
 
 import '../../../test_helpers/icon_finder.dart';
+
+// FxIconButton exposes its tooltip through Semantics on Cupertino.
+Finder _tooltip(String label) => find.byWidgetPredicate(
+  (widget) => widget is Semantics && widget.properties.tooltip == label,
+);
+
 Future<void> _open(
   WidgetTester tester, {
   int count = 2,
@@ -45,12 +51,12 @@ void main() {
     await _open(tester, onDelete: (id) async => deleted.add(id));
     expect(tester.getSize(find.byType(AdminUsersSheet)).height, lessThan(250));
     expect(find.text('Admin · id=1'), findsOneWidget);
-    expect(find.byTooltip('Delete name1'), findsNothing);
+    expect(_tooltip('Delete name1'), findsNothing);
     expect(findKoyzeIcon(CupertinoIcons.trash), findsOneWidget);
     await tester.tap(find.text('name1'));
     await tester.pumpAndSettle();
     expect(deleted, isEmpty);
-    await tester.tap(find.byTooltip('Delete name2'));
+    await tester.tap(_tooltip('Delete name2'));
     await tester.pumpAndSettle();
     expect(deleted, [2]);
     expect(find.byType(AdminUsersSheet), findsNothing);
@@ -64,9 +70,9 @@ void main() {
     final title = tester.getRect(find.text('Users'));
     await tester.scrollUntilVisible(find.text('name40'), 220);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Delete name40').hitTestable(), findsOneWidget);
+    expect(_tooltip('Delete name40').hitTestable(), findsOneWidget);
     expect(tester.getRect(find.text('Users')), title);
-    expect(find.byTooltip('New user').hitTestable(), findsOneWidget);
+    expect(_tooltip('New user').hitTestable(), findsOneWidget);
   });
 
   testWidgets('空列表仍可从标题栏新建用户', (tester) async {
@@ -77,7 +83,7 @@ void main() {
       onCreate: (name, _) async => created.add(name),
     );
     expect(find.text('No data'), findsOneWidget);
-    await tester.tap(find.byTooltip('New user'));
+    await tester.tap(_tooltip('New user'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(CupertinoTextField).first, '  melody  ');
     await tester.testTextInput.receiveAction(TextInputAction.next);

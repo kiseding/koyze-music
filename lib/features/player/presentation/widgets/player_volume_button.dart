@@ -6,10 +6,12 @@ import '../../../../core/motion/motion_tokens.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/pressable.dart';
+import '../../../../core/widgets/root_shell_layout.dart';
 import '../../../../l10n/app_strings.dart';
 import '../../../settings/presentation/settings_provider.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
+
 /// Full-player volume control. Sits beside download and opens upward.
 class PlayerVolumeButton extends ConsumerStatefulWidget {
   const PlayerVolumeButton({super.key, this.horizontal = false});
@@ -116,18 +118,19 @@ class _PlayerVolumeButtonState extends ConsumerState<PlayerVolumeButton>
               // 液态玻璃着色器退化成纯虚化、直到 opacity==1 才瞬间跳回液态。
               // 改为仅让面板内部控件淡入，玻璃层从首帧即直接以液态玻璃渲染。
               child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: widget.horizontal
-                      ? const Offset(0, 0.35)
-                      : Offset.zero,
-                  end: Offset.zero,
-                ).animate(
-                  CurvedAnimation(
-                    parent: _panel,
-                    curve: MotionCurve.easeOut,
-                    reverseCurve: MotionCurve.easeIn,
-                  ),
-                ),
+                position:
+                    Tween<Offset>(
+                      begin: widget.horizontal
+                          ? const Offset(0, 0.35)
+                          : Offset.zero,
+                      end: Offset.zero,
+                    ).animate(
+                      CurvedAnimation(
+                        parent: _panel,
+                        curve: MotionCurve.easeOut,
+                        reverseCurve: MotionCurve.easeIn,
+                      ),
+                    ),
                 child: ScaleTransition(
                   alignment: widget.horizontal
                       ? Alignment.bottomRight
@@ -215,17 +218,22 @@ class _VolumePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final desktop = DesktopShellScope.isDesktopOf(context);
     final percent = (volume * 100).round();
     final percentLabel = AnimatedSwitcher(
       duration: motionDuration(context, MotionDuration.micro),
       child: Text(
-        '$percent',
+        desktop ? '$percent%' : '$percent',
         key: ValueKey<int>(percent),
         textAlign: TextAlign.center,
         maxLines: 1,
         style: TextStyle(
           color: AppColors.onScaffold(context),
-          fontSize: horizontal ? 14 : 15,
+          fontSize: desktop
+              ? 12
+              : horizontal
+              ? 14
+              : 15,
           fontWeight: FontWeight.w700,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
@@ -256,36 +264,48 @@ class _VolumePanel extends StatelessWidget {
     return KeyedSubtree(
       key: const Key('volume-panel'),
       child: GlassSurface(
-        borderRadius: BorderRadius.circular(horizontal ? 20 : 28),
+        readingTint: desktop,
+        borderRadius: BorderRadius.circular(
+          desktop
+              ? AppSpace.cardRadius
+              : horizontal
+              ? 20
+              : 28,
+        ),
         // 播放器里的音量面板也在封面之上，保留实时模糊。
         blurBehind: true,
         padding: horizontal
             ? const EdgeInsets.fromLTRB(8, 8, 12, 8)
             : const EdgeInsets.fromLTRB(8, 14, 8, 10),
-        boxShadow: [
-          BoxShadow(
-            color: CupertinoColors.black.withValues(alpha: horizontal ? 0.16 : 0.28),
-            blurRadius: horizontal ? 12 : 24,
-            offset: Offset(0, horizontal ? 4 : 10),
-          ),
-        ],
+        boxShadow: desktop
+            ? AppGlass.desktopModalShadow
+            : [
+                BoxShadow(
+                  color: CupertinoColors.black.withValues(
+                    alpha: horizontal ? 0.16 : 0.28,
+                  ),
+                  blurRadius: horizontal ? 12 : 24,
+                  offset: Offset(0, horizontal ? 4 : 10),
+                ),
+              ],
         child: FadeTransition(
           opacity: contentOpacity,
           child: horizontal
               ? SizedBox(
-                  width: _VolumeTrack.panelLength - 20,
+                  width: desktop ? 240 : _VolumeTrack.panelLength - 20,
+                  height: _VolumeTrack.hitExtent,
                   child: Row(
                     children: [
                       mute,
                       const Spacer(),
                       track,
                       const Spacer(),
-                      SizedBox(width: 34, child: percentLabel),
+                      SizedBox(width: desktop ? 42 : 34, child: percentLabel),
                     ],
                   ),
                 )
               : SizedBox(
-                  width: _VolumeTrack.hitExtent,
+                  width: desktop ? 42 : _VolumeTrack.hitExtent,
                   height: _VolumeTrack.panelLength - 24,
                   child: Column(
                     children: [

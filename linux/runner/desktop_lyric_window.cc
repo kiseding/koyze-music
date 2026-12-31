@@ -55,44 +55,79 @@ bool BoolOf(FlValue* map, const char* key, bool fallback) {
   return fl_value_get_bool(value);
 }
 
-// 用 Pango 画一行居中文字，返回实际占用的高度。
-//
-// 单独抽出来是因为两行（当前行 / 下一行）除了字号和颜色完全一样，重复写两遍
-// 只会让两处的换行策略慢慢漂移。
-double DrawLine(cairo_t* cr, const std::string& text, double center_y,
-                int font_size, double alpha, bool bold, int width) {
-  if (text.empty()) return 0;
+// Dart 字符串下标是 UTF-16 单位，Pango 使用 UTF-8 字节下标。
+int ByteOffset(const std::string& text, int units) {
+  const char* begin = text.c_str();
+  const char* p = begin;
+  while (*p && units > 0) {
+    units -= g_utf8_get_char(p) > 0xffff ? 2 : 1;
+    p = g_utf8_next_char(p);
+  }
+  return static_cast<int>(p - begin);
+}
 
+void DrawLine(cairo_t* cr, const std::string& text, double center_y,
+              int font_size, double alpha, bool bold, int width,
+              int start = 0, int end = 0, int fill = -1) {
+  if (text.empty()) return;
   PangoLayout* layout = pango_cairo_create_layout(cr);
   PangoFontDescription* desc = pango_font_description_new();
   pango_font_description_set_family(desc, "Sans");
-  pango_font_description_set_absolute_size(desc,
-                                           font_size * PANGO_SCALE);
   pango_font_description_set_weight(
-      desc, bold ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_NORMAL);
-  pango_layout_set_font_description(layout, desc);
+      desc, bold ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_SEMIBOLD);
+  pango_layout_set_single_paragraph_mode(layout, TRUE);
   pango_layout_set_text(layout, text.c_str(), -1);
-  pango_layout_set_width(layout, width * PANGO_SCALE);
-  pango_layout_set_alignment(layout, PANGO_ALIGN_CENTER);
-  // 歌词一行放不下就截断，不要折行——桌面歌词窗只有一行的高度。
-  pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
-  // 限制成一行：pango_layout_set_height 传负值是「行数」语义（正值为像素
-  // 高度），配合上面的 ellipsize 就能做到「超出即省略」而不是折行。
-  pango_layout_set_height(layout, -1);
-
-  int text_width = 0;
-  int text_height = 0;
-  pango_layout_get_pixel_size(layout, &text_width, &text_height);
-
+  auto set_size = [&](int size) {
+    pango_font_description_set_absolute_size(desc, size * PANGO_SCALE);
+    pango_layout_set_font_description(layout, desc);
+  };
+  set_size(font_size);
+  int w = 0, h = 0;
+  pango_layout_get_pixel_size(layout, &w, &h);
+  const int available = std::max(1, width - (bold ? 72 : 36));
+  if (w > available) {
+    font_size = std::max(13, font_size * available / w);
+    set_size(font_size);
+    pango_layout_set_width(layout, available * PANGO_SCALE);
+    pango_layout_set_alignment(layout, PANGO_ALIGN_CENTER);
+    pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
+    pango_layout_set_height(layout, -1);
+    pango_layout_get_pixel_size(layout, &w, &h);
+  }
   cairo_save(cr);
-  cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, alpha);
-  cairo_move_to(cr, 0, center_y - text_height / 2.0);
-  pango_cairo_show_layout(cr, layout);
+  cairo_translate(cr, (width - w) / 2.0, center_y - h / 2.0);
+  cairo_move_to(cr, 0, 0);
+  pango_cairo_layout_path(cr, layout);
+  cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+  cairo_set_line_width(cr, std::max(2.0, font_size * 0.095));
+  cairo_set_source_rgba(cr, 0.04, 0.05, 0.08, alpha * 0.85);
+  cairo_stroke_preserve(cr);
+  cairo_set_source_rgba(cr, 1, 1, 1, alpha);
+  cairo_fill_preserve(cr);
+  if (fill >= 0 && end > start) {
+    auto x_at = [&](int offset) {
+      PangoRectangle cursor{};
+      pango_layout_get_cursor_pos(layout, ByteOffset(text, offset), &cursor, nullptr);
+      return cursor.x / double(PANGO_SCALE);
+    };
+    const double left = x_at(start);
+    const double right = x_at(end);
+    const double t = fill / 1000.0;
+    const double edge = left + (right - left) * t;
+    const double feather = std::max(0.1, std::min(9.0, std::abs(right - left) * 0.28) *
+                                           std::sin(M_PI * t)) * (left > right ? -1 : 1);
+    cairo_pattern_t* sweep = cairo_pattern_create_linear(edge - feather, 0,
+                                                          edge + feather, 0);
+    cairo_pattern_add_color_stop_rgba(sweep, 0, 0.35, 1, 0.89, alpha);
+    cairo_pattern_add_color_stop_rgba(sweep, 1, 0.35, 1, 0.89, 0);
+    cairo_set_source(cr, sweep);
+    cairo_fill(cr);
+    cairo_pattern_destroy(sweep);
+  }
+  cairo_new_path(cr);
   cairo_restore(cr);
-
   pango_font_description_free(desc);
   g_object_unref(layout);
-  return text_height;
 }
 
 }  // namespace
@@ -141,11 +176,15 @@ void DesktopLyricWindow::EnsureWindow() {
 
   gtk_widget_add_events(area_, GDK_BUTTON_PRESS_MASK |
                                    GDK_BUTTON_RELEASE_MASK |
+                                   GDK_ENTER_NOTIFY_MASK |
+                                   GDK_LEAVE_NOTIFY_MASK |
                                    GDK_POINTER_MOTION_MASK |
                                    GDK_SCROLL_MASK |
                                    GDK_SMOOTH_SCROLL_MASK);
 
   g_signal_connect(area_, "draw", G_CALLBACK(OnDraw), this);
+  g_signal_connect(area_, "enter-notify-event", G_CALLBACK(OnHover), this);
+  g_signal_connect(area_, "leave-notify-event", G_CALLBACK(OnHover), this);
   g_signal_connect(area_, "button-press-event", G_CALLBACK(OnButtonPress), this);
   g_signal_connect(area_, "button-release-event", G_CALLBACK(OnButtonRelease),
                    this);
@@ -177,6 +216,7 @@ void DesktopLyricWindow::DestroyWindow() {
   gtk_widget_destroy(window_);
   window_ = nullptr;
   area_ = nullptr;
+  hovered_ = false;
   dragging_ = false;
 }
 
@@ -198,7 +238,12 @@ void DesktopLyricWindow::HandleMethodCall(FlMethodCall* method_call) {
     return;
   }
   if (g_strcmp0(method, "update") == 0) {
-    ApplyText(StringOf(args, "current"), StringOf(args, "next"));
+    current_text_ = StringOf(args, "current");
+    next_text_ = StringOf(args, "next");
+    word_start_ = static_cast<int>(IntOf(args, "wordStart", 0));
+    word_end_ = static_cast<int>(IntOf(args, "wordEnd", 0));
+    fill_ = static_cast<int>(IntOf(args, "fill", -1));
+    Redraw();
     fl_method_call_respond_success(method_call, nullptr, &error);
     return;
   }
@@ -226,17 +271,10 @@ void DesktopLyricWindow::ApplyPosition(FlValue* args) {
   const auto x = IntOf(args, "x", G_MININT);
   const auto y = IntOf(args, "y", G_MININT);
   if (x == G_MININT || y == G_MININT) return;
-  gtk_window_move(GTK_WINDOW(window_), static_cast<int>(x),
-                  static_cast<int>(y));
-}
-
-void DesktopLyricWindow::ApplyText(const std::string& current,
-                                   const std::string& next) {
-  if (current == current_text_ && next == next_text_) return;
-  current_text_ = current;
-  next_text_ = next;
-  // 文字变了才重绘；Dart 侧每秒推一次进度，但文字不变时那次推送不该触发重绘。
-  Redraw();
+  const int width = gtk_widget_get_allocated_width(window_);
+  const int height = gtk_widget_get_allocated_height(window_);
+  gtk_window_move(GTK_WINDOW(window_), static_cast<int>(x) + (kDefaultWidth - width) / 2,
+                  static_cast<int>(y) + (kDefaultHeight - height) / 2);
 }
 
 void DesktopLyricWindow::ApplyStyle(int64_t font_size, double opacity,
@@ -252,6 +290,11 @@ void DesktopLyricWindow::ApplyStyle(int64_t font_size, double opacity,
   locked_ = locked;
 
   if (window_ != nullptr) {
+    ResizeForFont();
+    if (locked_) {
+      hovered_ = false;
+      dragging_ = false;
+    }
     // 锁定后整窗穿透，鼠标事件不再落到这里。
     GdkWindow* gdk_window = gtk_widget_get_window(window_);
     if (gdk_window != nullptr) {
@@ -266,6 +309,26 @@ void DesktopLyricWindow::ApplyStyle(int64_t font_size, double opacity,
   if (changed) Redraw();
 }
 
+void DesktopLyricWindow::ResizeForFont() {
+  if (!window_) return;
+  gint x = 0, y = 0;
+  gtk_window_get_position(GTK_WINDOW(window_), &x, &y);
+  const int cx = x + gtk_widget_get_allocated_width(window_) / 2;
+  const int cy = y + gtk_widget_get_allocated_height(window_) / 2;
+  GdkMonitor* monitor = gdk_display_get_monitor_at_point(
+      gtk_widget_get_display(window_), cx, cy);
+  if (!monitor) return;
+  GdkRectangle work{};
+  gdk_monitor_get_workarea(monitor, &work);
+  const int width = std::min(work.width, font_size_ * 23 + 76);
+  const int height = std::min(work.height, 2 * ((font_size_ * 23 + 19) / 20 + 14));
+  gtk_widget_set_size_request(area_, width, height);
+  gtk_window_resize(GTK_WINDOW(window_), width, height);
+  gtk_window_move(GTK_WINDOW(window_),
+                  std::clamp(cx - width / 2, work.x, work.x + work.width - width),
+                  std::clamp(cy - height / 2, work.y, work.y + work.height - height));
+}
+
 void DesktopLyricWindow::Redraw() {
   if (area_ != nullptr) gtk_widget_queue_draw(area_);
 }
@@ -275,6 +338,9 @@ void DesktopLyricWindow::EmitPosition() {
   gint x = 0;
   gint y = 0;
   gtk_window_get_position(GTK_WINDOW(window_), &x, &y);
+  // 沿用固定尺寸时的坐标基准，重开后按中心还原。
+  x += (gtk_widget_get_allocated_width(window_) - kDefaultWidth) / 2;
+  y += (gtk_widget_get_allocated_height(window_) - kDefaultHeight) / 2;
   g_autoptr(FlValue) payload = fl_value_new_map();
   fl_value_set_string_take(payload, "x", fl_value_new_int(x));
   fl_value_set_string_take(payload, "y", fl_value_new_int(y));
@@ -318,12 +384,33 @@ gboolean DesktopLyricWindow::OnDraw(GtkWidget* widget, cairo_t* cr,
   cairo_close_path(cr);
   cairo_fill(cr);
 
-  // 当前行占上方 2/3，下一行小字压在底部做预告。
-  DrawLine(cr, self->current_text_, height * 0.42, self->font_size_,
-           self->opacity_, true, width);
-  DrawLine(cr, self->next_text_, height * 0.82,
-           std::max(kMinFontSize, self->font_size_ * 3 / 5),
-           self->opacity_ * 0.5, false, width);
+  if (self->hovered_ && !self->locked_) {
+    cairo_save(cr);
+    cairo_arc(cr, 19, 19, 13, 0, 2 * M_PI);
+    cairo_set_source_rgba(cr, 0.08, 0.09, 0.12, 0.8);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 1, 1, 1);
+    cairo_set_line_width(cr, 1.8);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_move_to(cr, 16, 19);
+    cairo_line_to(cr, 16, 16);
+    cairo_arc(cr, 19.5, 16, 3.5, M_PI, 2 * M_PI);
+    cairo_stroke(cr);
+    cairo_rectangle(cr, 14, 18, 11, 8);
+    cairo_fill(cr);
+    cairo_restore(cr);
+  }
+
+  const int size = self->font_size_;
+  const int preview = std::max(14, size * 2 / 3);
+  const double center = height / 2.0;
+  const double gap = std::max(5, size / 6);
+  const double y = self->next_text_.empty() ? center : center - preview * 0.62 - gap / 2;
+  DrawLine(cr, self->current_text_.empty() ? "Koyze" : self->current_text_,
+           y, size, self->opacity_, true, width, self->word_start_,
+           self->word_end_, self->fill_);
+  DrawLine(cr, self->next_text_, center + size * 0.62 + gap / 2, preview,
+           self->opacity_ * 0.8, false, width);
   return TRUE;
 }
 
@@ -333,7 +420,13 @@ gboolean DesktopLyricWindow::OnButtonPress(GtkWidget* widget,
   auto* self = static_cast<DesktopLyricWindow*>(user_data);
   if (self == nullptr) return FALSE;
 
+  if (self->locked_) return FALSE;
   if (event->button == 1) {
+    if (self->hovered_ && event->x >= 6 && event->x <= 32 &&
+        event->y >= 6 && event->y <= 32) {
+      self->SendEvent("lock", nullptr);
+      return TRUE;
+    }
     self->dragging_ = true;
     self->drag_x_ = event->x_root;
     self->drag_y_ = event->y_root;
@@ -352,8 +445,8 @@ gboolean DesktopLyricWindow::OnButtonPress(GtkWidget* widget,
       GdkRectangle workarea = {0, 0, 0, 0};
       gdk_monitor_get_workarea(monitor, &workarea);
       gtk_window_move(GTK_WINDOW(self->window_),
-                      workarea.x + (workarea.width - kDefaultWidth) / 2,
-                      workarea.y + workarea.height - kDefaultHeight - 48);
+                      workarea.x + (workarea.width - gtk_widget_get_allocated_width(widget)) / 2,
+                      workarea.y + workarea.height - gtk_widget_get_allocated_height(widget) - 48);
     }
     self->EmitPosition();
     return TRUE;
@@ -368,6 +461,7 @@ gboolean DesktopLyricWindow::OnButtonRelease(GtkWidget* widget,
   if (self == nullptr) return FALSE;
   if (event->button == 1 && self->dragging_) {
     self->dragging_ = false;
+    self->ResizeForFont();
     // 拖动结束时才回报位置，拖动过程中不回报：否则 Dart 侧每秒写一次
     // shared_preferences，一次拖动就是几十次磁盘写入。
     self->EmitPosition();
@@ -393,10 +487,18 @@ gboolean DesktopLyricWindow::OnMotion(GtkWidget* widget, GdkEventMotion* event,
   return TRUE;
 }
 
+gboolean DesktopLyricWindow::OnHover(GtkWidget* widget, GdkEventCrossing* event,
+                                    gpointer user_data) {
+  auto* self = static_cast<DesktopLyricWindow*>(user_data);
+  self->hovered_ = !self->locked_ && event->type == GDK_ENTER_NOTIFY;
+  self->Redraw();
+  return FALSE;
+}
+
 gboolean DesktopLyricWindow::OnScroll(GtkWidget* widget, GdkEventScroll* event,
                                       gpointer user_data) {
   auto* self = static_cast<DesktopLyricWindow*>(user_data);
-  if (self == nullptr) return FALSE;
+  if (self == nullptr || self->locked_) return FALSE;
   int delta = 0;
   if (event->direction == GDK_SCROLL_UP) {
     delta = 2;

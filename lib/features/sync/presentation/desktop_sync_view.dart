@@ -75,9 +75,10 @@ class DesktopSyncView extends ConsumerWidget {
       CloudSyncPhase.error ||
       CloudSyncPhase.conflict => ('同步异常', AppColors.error),
       CloudSyncPhase.retryScheduled => ('等待重试', AppColors.warning),
-      CloudSyncPhase.idle => session.loggedIn
-          ? ('已连接', AppColors.success)
-          : (s.notLoggedIn, AppColors.mutedText(context)),
+      CloudSyncPhase.idle =>
+        session.loggedIn
+            ? ('已连接', AppColors.success)
+            : (s.notLoggedIn, AppColors.mutedText(context)),
     };
 
     return Container(
@@ -443,8 +444,11 @@ class DesktopSyncView extends ConsumerWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: (session.loggedIn ? accent : AppColors.mutedText(context))
-                          .withValues(alpha: isDark ? 0.20 : 0.13),
+                      color:
+                          (session.loggedIn
+                                  ? accent
+                                  : AppColors.mutedText(context))
+                              .withValues(alpha: isDark ? 0.20 : 0.13),
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
@@ -647,97 +651,113 @@ class DesktopSyncView extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 14),
-            CupertinoTextField(
-              controller: userController,
+            TvTextEntry(
               focusNode: userFocus,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => passFocus.requestFocus(),
-              enableInteractiveSelection: true,
-              style: TextStyle(
-                color: AppColors.onScaffold(context),
-                fontSize: 13.5,
-              ),
-              placeholder: s.username,
-              placeholderStyle: TextStyle(
-                color: AppColors.mutedText(context),
-                fontSize: 13.5,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.scaffold(context),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: AppColors.hairline(context).withValues(alpha: 0.85),
-                  width: 0.8,
+              builder: (field) => CupertinoTextField(
+                focusNode: field,
+                controller: userController,
+
+                textInputAction: TextInputAction.next,
+                onSubmitted: (_) => passFocus.requestFocus(),
+                enableInteractiveSelection: true,
+                style: TextStyle(
+                  color: AppColors.onScaffold(context),
+                  fontSize: 13.5,
                 ),
-              ),
-              prefix: Padding(
-                padding: const EdgeInsets.only(left: 11),
-                child: KoyzeIcon(
-                  CupertinoIcons.person,
+                placeholder: s.username,
+                placeholderStyle: TextStyle(
                   color: AppColors.mutedText(context),
-                  size: 16,
+                  fontSize: 13.5,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.scaffold(context),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.hairline(context).withValues(alpha: 0.85),
+                    width: 0.8,
+                  ),
+                ),
+                prefix: Padding(
+                  padding: const EdgeInsets.only(left: 11),
+                  child: KoyzeIcon(
+                    CupertinoIcons.person,
+                    color: AppColors.mutedText(context),
+                    size: 16,
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 10),
-            CupertinoTextField(
-              controller: passController,
+            TvTextEntry(
               focusNode: passFocus,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) {
-                if (!busy) onSubmitAuth();
-              },
-              obscureText: obscurePass,
-              enableInteractiveSelection: true,
-              style: TextStyle(
-                color: AppColors.onScaffold(context),
-                fontSize: 13.5,
-              ),
-              placeholder: s.password,
-              placeholderStyle: TextStyle(
-                color: AppColors.mutedText(context),
-                fontSize: 13.5,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.scaffold(context),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: AppColors.hairline(context).withValues(alpha: 0.85),
-                  width: 0.8,
+              builder: (field) => CupertinoTextField(
+                focusNode: field,
+                controller: passController,
+
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) {
+                  if (!busy) onSubmitAuth();
+                },
+                obscureText: obscurePass,
+                enableInteractiveSelection: true,
+                style: TextStyle(
+                  color: AppColors.onScaffold(context),
+                  fontSize: 13.5,
                 ),
-              ),
-              prefix: Padding(
-                padding: const EdgeInsets.only(left: 11),
-                child: KoyzeIcon(
-                  CupertinoIcons.lock,
+                placeholder: s.password,
+                placeholderStyle: TextStyle(
                   color: AppColors.mutedText(context),
-                  size: 16,
+                  fontSize: 13.5,
                 ),
-              ),
-              suffix: Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: TvFocusable(
-                  onTap: onToggleObscurePass,
-                  isCircle: true,
-                  semanticLabel: obscurePass ? s.showPassword : s.hidePassword,
-                  builder: (context, focused, hovered) => Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: (focused || hovered)
-                          ? AppColors.fill(context)
-                          : const Color(0x00000000),
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: KoyzeIcon(
-                      obscurePass
-                          ? CupertinoIcons.eye
-                          : CupertinoIcons.eye_slash,
-                      size: 16,
-                      color: AppColors.mutedText(context),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.scaffold(context),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.hairline(context).withValues(alpha: 0.85),
+                    width: 0.8,
+                  ),
+                ),
+                prefix: Padding(
+                  padding: const EdgeInsets.only(left: 11),
+                  child: KoyzeIcon(
+                    CupertinoIcons.lock,
+                    color: AppColors.mutedText(context),
+                    size: 16,
+                  ),
+                ),
+                suffix: Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: TvFocusable(
+                    onTap: onToggleObscurePass,
+                    isCircle: true,
+                    semanticLabel: obscurePass
+                        ? s.showPassword
+                        : s.hidePassword,
+                    builder: (context, focused, hovered) => Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: (focused || hovered)
+                            ? AppColors.fill(context)
+                            : const Color(0x00000000),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: KoyzeIcon(
+                        obscurePass
+                            ? CupertinoIcons.eye
+                            : CupertinoIcons.eye_slash,
+                        size: 16,
+                        color: AppColors.mutedText(context),
+                      ),
                     ),
                   ),
                 ),
@@ -974,12 +994,7 @@ class DesktopSyncView extends ConsumerWidget {
     );
   }
 
-  Widget _buildScopeCard(
-    BuildContext context,
-    S s,
-    Color accent,
-    bool isDark,
-  ) {
+  Widget _buildScopeCard(BuildContext context, S s, Color accent, bool isDark) {
     Widget scopeBlock({
       required IconData icon,
       required Color color,

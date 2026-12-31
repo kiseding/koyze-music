@@ -6,7 +6,7 @@ enum DesktopRightDrawerTab { lyrics, queue }
 
 /// 右侧抽屉是否展开的用户显式覆盖值。
 ///
-/// 为 `null` 时按窗口宽度自适应（>= 1260dp 默认展开，较窄时默认收起）；
+/// 为 `null` 时按窗口宽度自适应（>= 1040dp 默认展开，较窄时默认收起）；
 /// 一旦用户手动点击过开关，就严格尊重用户选择。
 final desktopRightDrawerOverrideProvider = StateProvider<bool?>((ref) => null);
 
@@ -16,12 +16,12 @@ bool isDesktopRightDrawerOpen({
   required bool? userOverride,
 }) {
   if (userOverride != null) return userOverride;
-  return windowWidth >= 1260;
+  return windowWidth >= 1040;
 }
 
 /// 左侧边栏是否收起为图标模式的用户显式覆盖值。
 ///
-/// 为 `null` 时按窗口宽度自适应（< 760dp 自动收起为图标栏，否则展开）；
+/// 为 `null` 时按窗口宽度自适应（< 1000dp 自动收起为图标栏，否则展开）；
 /// 用户手动点击折叠按钮后严格尊重用户选择。
 final desktopSidebarCollapsedOverrideProvider = StateProvider<bool?>(
   (ref) => null,
@@ -33,7 +33,7 @@ bool isDesktopSidebarCollapsed({
   required bool? userOverride,
 }) {
   if (userOverride != null) return userOverride;
-  return windowWidth < 760;
+  return windowWidth < 1000;
 }
 
 /// 桌面右侧抽屉激活页签。
@@ -46,7 +46,8 @@ final desktopSearchFocusRequestProvider = StateProvider<int>((ref) => 0);
 
 /// 轻量桌面导航历史栈，支撑顶部「后退 / 前进」按钮。
 class DesktopNavHistory extends ChangeNotifier {
-  DesktopNavHistory({String initialLocation = '/'}) : _entries = [initialLocation];
+  DesktopNavHistory({String initialLocation = '/'})
+    : _entries = [initialLocation];
 
   final List<String> _entries;
   int _index = 0;

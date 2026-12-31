@@ -2,22 +2,29 @@ import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
+
+import '../../../../core/widgets/favorite_button.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/cupertino_kit.dart' show CupertinoTooltip;
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/desktop_song_context_menu.dart';
 import '../../../../core/widgets/koyze_icon.dart';
 import '../../../../core/widgets/koyze_song_tile.dart' show formatSongDuration;
 import '../../../../core/widgets/song_artwork.dart';
 import '../../../../core/widgets/tv_focusable.dart';
-import '../../../../router/app_router.dart' show rootNavigatorKey;
+import '../../../../core/widgets/root_shell_layout.dart';
+import '../../../../router/app_router.dart'
+    show rootNavigatorKey, pushPlayerRoute;
 import '../../../lyric/presentation/lyric_view.dart';
 import '../../../player/domain/music_item.dart';
 import '../../../player/presentation/player_provider.dart';
 import 'desktop_shell_state.dart';
 
-/// 桌面端右侧可折叠抽屉（宽度 296dp）：常驻实时歌词 / 待播队列。
+/// 桌面端右侧可折叠抽屉：常驻实时歌词 / 待播队列。
 class DesktopRightDrawer extends ConsumerWidget {
   const DesktopRightDrawer({
     super.key,
@@ -26,8 +33,6 @@ class DesktopRightDrawer extends ConsumerWidget {
     required this.onClose,
   });
 
-  static const double drawerWidth = 296;
-
   final DesktopRightDrawerTab activeTab;
   final ValueChanged<DesktopRightDrawerTab> onSelectTab;
   final VoidCallback onClose;
@@ -35,12 +40,10 @@ class DesktopRightDrawer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = AppColors.isDark(context);
-    final bgColor = isDark
-        ? const Color(0xFF141416)
-        : const Color(0xFFF7F7FA);
+    final song = ref.watch(currentMusicProvider);
+    final bgColor = isDark ? const Color(0xFF141416) : const Color(0xFFF1F5F6);
 
     return Container(
-      width: drawerWidth,
       decoration: BoxDecoration(
         color: bgColor,
         border: Border(
@@ -49,46 +52,55 @@ class DesktopRightDrawer extends ConsumerWidget {
       ),
       child: Column(
         children: [
-          // 顶部切换胶囊 + 收起按钮（与左侧栏顶栏 48dp 等高齐平）
-          Container(
-            height: 48,
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: AppColors.hairline(context), width: 0.7),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: AppColors.scaffold(context),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: AppColors.hairline(context),
-                      width: 0.7,
+            child: SizedBox(
+              height: MediaQuery.sizeOf(context).height < 740 ? 54 : 68,
+              child: Row(
+                children: [
+                  Flexible(
+                    child: DesktopPanelSwitch(
+                      selected: activeTab,
+                      count:
+                          ref.watch(
+                            playbackQueueProvider.select(
+                              (q) => q.valueOrNull?.length,
+                            ),
+                          ) ??
+                          ref.read(playerServiceProvider).queue.length,
+                      onToggle: () => onSelectTab(
+                        activeTab == DesktopRightDrawerTab.lyrics
+                            ? DesktopRightDrawerTab.queue
+                            : DesktopRightDrawerTab.lyrics,
+                      ),
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _SegmentPill(
-                        label: '实时歌词',
-                        selected: activeTab == DesktopRightDrawerTab.lyrics,
-                        onTap: () => onSelectTab(DesktopRightDrawerTab.lyrics),
+                  const SizedBox(width: 6),
+                  if (song != null)
+                    CupertinoTooltip(
+                      message: '专注听歌',
+                      child: TvFocusable(
+                        onTap: () => unawaited(
+                          pushPlayerRoute(
+                            rootNavigatorKey.currentContext ?? context,
+                            hasSong: true,
+                          ),
+                        ),
+                        child: SizedBox.square(
+                          dimension: 28,
+                          child: Center(
+                            child: KoyzeIcon(
+                              CupertinoIcons.arrow_up_left_arrow_down_right,
+                              size: 15,
+                              color: AppColors.mutedText(context),
+                            ),
+                          ),
+                        ),
                       ),
-                      _SegmentPill(
-                        label: '待播队列',
-                        selected: activeTab == DesktopRightDrawerTab.queue,
-                        onTap: () => onSelectTab(DesktopRightDrawerTab.queue),
-                      ),
-                    ],
-                  ),
-                ),
-                const Spacer(),
-                _CloseIconButton(onTap: onClose),
-              ],
+                    ),
+                  _CloseIconButton(onTap: onClose),
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -115,70 +127,128 @@ class _DrawerLyricsPane extends ConsumerWidget {
           child: Text(
             '播放任意歌曲后，这里会实时同步歌词',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.mutedText(context),
-            ),
+            style: TextStyle(fontSize: 13, color: AppColors.mutedText(context)),
           ),
         ),
       );
     }
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(9),
-                child: SongArtwork(
-                  song,
-                  width: 42,
-                  height: 42,
-                  deferDuringEntrance: false,
+    void open() => unawaited(
+      pushPlayerRoute(
+        rootNavigatorKey.currentContext ?? context,
+        hasSong: true,
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final side = (box.maxHeight * .34).clamp(48.0, box.maxWidth * .73);
+        return Column(
+          children: [
+            if (box.maxHeight > 310)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 12),
+                child: TvFocusable(
+                  onTap: open,
+                  semanticLabel: '专注听歌',
+                  child: Container(
+                    width: side,
+                    height: side,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x25102035),
+                          offset: Offset(0, 9),
+                          blurRadius: 20,
+                        ),
+                      ],
+                    ),
+                    child: SongArtwork(
+                      song,
+                      width: side,
+                      height: side,
+                      deferDuringEntrance: false,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            if (box.maxHeight > 140)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 12, 10),
+                child: Row(
                   children: [
-                    Text(
-                      song.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.onScaffold(context),
+                    Expanded(
+                      child: TvFocusable(
+                        onTap: open,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              song.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.onScaffold(context),
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              song.singer,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.mutedText(context),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      song.singer,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.mutedText(context),
+                    FavoriteButton(song: song, buttonExtent: 30, iconSize: 18),
+                    TvFocusable(
+                      semanticLabel: '更多歌曲操作',
+                      onTap: () {
+                        final box = context.findRenderObject()! as RenderBox;
+                        unawaited(
+                          showDesktopSongContextMenu(
+                            context: rootNavigatorKey.currentContext ?? context,
+                            ref: ref,
+                            globalPosition: box.localToGlobal(
+                              Offset(
+                                box.size.width - 20,
+                                box.size.height * .42,
+                              ),
+                            ),
+                            song: song,
+                          ),
+                        );
+                      },
+                      child: SizedBox.square(
+                        dimension: 28,
+                        child: Center(
+                          child: KoyzeIcon(
+                            CupertinoIcons.ellipsis,
+                            size: 17,
+                            color: AppColors.mutedText(context),
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-        const Expanded(
-          child: ClipRect(
-            child: LyricView(
-              isFullScreen: false,
-              horizontalPadding: 14,
+            const Expanded(
+              child: ClipRect(
+                child: LyricView(isFullScreen: false, horizontalPadding: 14),
+              ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -188,11 +258,11 @@ class _DrawerQueuePane extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // 监听播放态与当前曲目变化，确保切歌 / 队列变更时列表即时更新。
-    ref.watch(playbackStateProvider);
+    ref.watch(playbackStateProvider.select((s) => s.valueOrNull?.queueIndex));
     ref.watch(currentMusicProvider);
     final playerService = ref.watch(playerServiceProvider);
-    final queue = playerService.queue;
+    final queue =
+        ref.watch(playbackQueueProvider).valueOrNull ?? playerService.queue;
     final currentIndex = playerService.currentIndex;
 
     if (queue.isEmpty) {
@@ -201,83 +271,75 @@ class _DrawerQueuePane extends ConsumerWidget {
           padding: const EdgeInsets.all(24),
           child: Text(
             '待播队列为空',
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.mutedText(context),
-            ),
+            style: TextStyle(fontSize: 13, color: AppColors.mutedText(context)),
           ),
         ),
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-          child: Text(
-            '共 ${queue.length} 首待播',
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.mutedText(context),
-            ),
-          ),
+    final playing = currentIndex >= 0 && currentIndex < queue.length;
+    Widget caption(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 12, color: AppColors.mutedText(context)),
+      ),
+    );
+    Widget tile(int index) {
+      final item = queue[index];
+      final song = _musicFromMediaItem(item);
+      void play() => unawaited(playerService.playQueueItemAt(index, item));
+      void remove() {
+        final queue = playerService.queue;
+        if (index < queue.length &&
+            queue[index].id == item.id &&
+            index != playerService.currentIndex) {
+          unawaited(playerService.removeFromQueue(index));
+        }
+      }
+
+      return _QueueDrawerTile(
+        song: song,
+        playing: index == currentIndex,
+        onTap: play,
+        onRemove: index == currentIndex ? null : remove,
+        onContextMenu: (pos) => showDesktopSongContextMenu(
+          context: rootNavigatorKey.currentContext ?? context,
+          ref: ref,
+          globalPosition: pos,
+          song: song,
+          onPlay: play,
+          onRemove: index == currentIndex ? null : remove,
+          removeLabel: '从队列移除',
         ),
-        Expanded(
-          child: ScrollConfiguration(
-            behavior: ScrollConfiguration.of(
-              context,
-            ).copyWith(scrollbars: false),
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-              itemCount: queue.length,
-              itemExtent: 56,
-            itemBuilder: (context, index) {
-              final mediaItem = queue[index];
-              final song = _musicFromMediaItem(mediaItem);
-              final playing = index == currentIndex;
-              return _QueueDrawerTile(
-                song: song,
-                playing: playing,
-                onTap: () {
-                  final items = queue
-                      .map(_musicFromMediaItem)
-                      .toList(growable: false);
-                  unawaited(
-                    playerService.setQueue(
-                      items,
-                      startIndex: index,
-                      manualPlayName: song.name,
-                    ),
-                  );
-                },
-                onRemove: playing
-                    ? null
-                    : () => unawaited(playerService.removeFromQueue(index)),
-                onContextMenu: (pos) => showDesktopSongContextMenu(
-                  context: rootNavigatorKey.currentContext ?? context,
-                  ref: ref,
-                  globalPosition: pos,
-                  song: song,
-                  onPlay: () {
-                    final items = queue
-                        .map(_musicFromMediaItem)
-                        .toList(growable: false);
-                    unawaited(
-                      playerService.setQueue(
-                        items,
-                        startIndex: index,
-                        manualPlayName: song.name,
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
+      );
+    }
+
+    final remaining = queue.length - (playing ? 1 : 0);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (playing) ...[
+            caption('正在播放'),
+            SizedBox(height: 56, child: tile(currentIndex)),
+          ],
+          if (remaining > 0) ...[
+            caption('接下来 · $remaining 首'),
+            Expanded(
+              child: ListView.builder(
+                key: ValueKey(currentIndex),
+                padding: const EdgeInsets.only(bottom: 12),
+                itemCount: remaining,
+                itemExtent: 56,
+                itemBuilder: (context, i) =>
+                    tile(playing ? (currentIndex + 1 + i) % queue.length : i),
+              ),
             ),
-          ),
-        ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 
@@ -411,38 +473,112 @@ class _QueueDrawerTileState extends State<_QueueDrawerTile> {
   }
 }
 
-class _SegmentPill extends StatelessWidget {
-  const _SegmentPill({
-    required this.label,
+/// A single hit target prevents pointer travel when switching back and forth.
+class DesktopPanelSwitch extends StatefulWidget {
+  const DesktopPanelSwitch({
+    super.key,
     required this.selected,
-    required this.onTap,
+    required this.count,
+    required this.onToggle,
   });
+  final DesktopRightDrawerTab selected;
+  final int count;
+  final VoidCallback onToggle;
+  @override
+  State<DesktopPanelSwitch> createState() => _DesktopPanelSwitchState();
+}
 
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
+class _DesktopPanelSwitchState extends State<DesktopPanelSwitch> {
+  final _clock = Stopwatch()..start();
+  int _last = -400;
   @override
   Widget build(BuildContext context) {
-    return TvFocusable(
-      onTap: onTap,
-      selected: selected,
-      borderRadius: BorderRadius.circular(6),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.card(context) : const Color(0x00000000),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected
-                ? AppColors.onScaffold(context)
-                : AppColors.mutedText(context),
+    final lyrics = widget.selected == DesktopRightDrawerTab.lyrics;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Listener(
+        onPointerSignal: (e) {
+          if (e is! PointerScrollEvent || e.scrollDelta == Offset.zero) return;
+          final now = _clock.elapsedMilliseconds;
+          if (now - _last > 280) {
+            final delta = e.scrollDelta;
+            final forward =
+                (delta.dy.abs() > delta.dx.abs() ? delta.dy : delta.dx) > 0;
+            if (forward == lyrics) widget.onToggle();
+          }
+          _last = now;
+        },
+        child: CupertinoTooltip(
+          message: DesktopShellScope.isTvOf(context)
+              ? '按确认切换歌词和队列'
+              : '切换歌词 / 队列  Q',
+          child: TvFocusable(
+            onTap: widget.onToggle,
+            semanticLabel: lyrics ? '显示队列' : '显示歌词',
+            child: Container(
+              width: 150,
+              height: 34,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: AppColors.fill(context),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Stack(
+                children: [
+                  AnimatedAlign(
+                    duration: const Duration(milliseconds: 155),
+                    curve: Curves.easeOut,
+                    alignment: lyrics
+                        ? Alignment.centerLeft
+                        : Alignment.centerRight,
+                    child: FractionallySizedBox(
+                      widthFactor: .5,
+                      heightFactor: 1,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppColors.card(context),
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: const [
+                            BoxShadow(
+                              blurRadius: 4,
+                              offset: Offset(0, 1),
+                              color: Color(0x19111D29),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      for (final item in [
+                        ('歌词', lyrics),
+                        ('队列 ${widget.count}', !lyrics),
+                      ])
+                        Expanded(
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                item.$1,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: item.$2
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  color: item.$2
+                                      ? AppColors.onScaffold(context)
+                                      : AppColors.mutedText(context),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

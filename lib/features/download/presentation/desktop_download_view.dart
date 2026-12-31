@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_summary_banner.dart';
 import '../../../core/widgets/koyze_icon.dart';
 import '../../../core/widgets/koyze_menu.dart';
 import '../../../core/widgets/koyze_modal.dart';
@@ -21,7 +22,7 @@ import 'download_provider.dart';
 
 /// 桌面端专属「下载管理」工作台：
 /// - 顶部标题行（下载目录快捷入口 + 播放全部 / 全部暂停 / 全部继续 / 全部重试 / 清空菜单）
-/// - 紧凑 4 指标概览条（当前速率 / 已下载体量 / 总体进度 / 异常与暂停状态）
+/// - 当前速率、已下载体量和总体进度，异常与暂停任务可批量操作
 /// - 筛选分段胶囊 + 实时搜索框
 /// - 与桌面曲库统一风格的表格化任务列表（真实封面、音质徽章、行内进度/大小、悬停操作）
 class DesktopDownloadView extends ConsumerStatefulWidget {
@@ -65,7 +66,12 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
 
   List<DownloadTask> _applyFilters(List<DownloadTask> tasks) {
     final Iterable<DownloadTask> byTab = switch (widget.tabIndex) {
-      0 => tasks.where((t) => t.status != DownloadStatus.completed),
+      0 => tasks.where(
+        (t) =>
+            t.status != DownloadStatus.completed &&
+            t.status != DownloadStatus.failed,
+      ),
+      3 => tasks.where((t) => t.status == DownloadStatus.failed),
       1 => tasks.where((t) => t.status == DownloadStatus.completed),
       _ => tasks,
     };
@@ -168,7 +174,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
 
     final totalCount = tasks.length;
     final completedCount = completedTasks.length;
-    final activeCount = totalCount - completedCount;
+    final activeCount = totalCount - completedCount - failedTasks.length;
     final runningCount = downloadingTasks.length + pendingTasks.length;
     final totalSpeed = downloadingTasks.fold<int>(0, (sum, t) => sum + t.speed);
     final totalDownloaded = completedTasks.fold<int>(
@@ -187,7 +193,6 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
             0.0,
             1320.0,
           );
-          final wideStats = contentW >= 740;
           final showQualityCol = contentW >= 620;
           final showProgressCol = contentW >= 720;
 
@@ -203,7 +208,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1320),
                       child: Padding(
-                        padding: EdgeInsets.fromLTRB(hPad, 22, hPad, 16),
+                        padding: EdgeInsets.fromLTRB(hPad, 6, hPad, 16),
                         child: Wrap(
                           alignment: WrapAlignment.spaceBetween,
                           crossAxisAlignment: WrapCrossAlignment.center,
@@ -220,7 +225,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                                     Text(
                                       s.downloadsTitle,
                                       style: TextStyle(
-                                        fontSize: 22,
+                                        fontSize: maxW < 700 ? 23 : 27,
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: -0.4,
                                         color: AppColors.onScaffold(context),
@@ -271,7 +276,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                                 if (completedTasks.isNotEmpty)
                                   _DesktopActionPill(
                                     icon: CupertinoIcons.play_fill,
-                                    label: '播放全部',
+                                    label: '播放已完成',
                                     primary: true,
                                     onTap: () =>
                                         widget.onPlayTask(completedTasks.first),
@@ -285,7 +290,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                                 if (pausedTasks.isNotEmpty)
                                   _DesktopActionPill(
                                     icon: CupertinoIcons.play_arrow_solid,
-                                    label: '全部继续',
+                                    label: '全部继续 (${pausedTasks.length})',
                                     onTap: _resumeAllPaused,
                                   ),
                                 if (failedTasks.isNotEmpty)
@@ -314,7 +319,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                   ),
                 ),
 
-                // 顶部 4 指标概览条（仅存在任务时展示，紧凑不挤占列表视野）
+                // 顶部概览条（仅存在任务时展示，紧凑不挤占列表视野）
                 if (totalCount > 0)
                   SliverToBoxAdapter(
                     child: Center(
@@ -322,17 +327,25 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                         constraints: const BoxConstraints(maxWidth: 1320),
                         child: Padding(
                           padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 18),
-                          child: _DesktopStatsStrip(
-                            wide: wideStats,
-                            speedText: widget.formatSpeed(totalSpeed),
-                            isDownloading: downloadingTasks.isNotEmpty,
-                            activeCount: activeCount,
-                            completedCount: completedCount,
-                            totalCount: totalCount,
-                            downloadedText: widget.formatSize(totalDownloaded),
+                          child: DesktopSummaryBanner(
+                            metrics: [
+                              (
+                                CupertinoIcons.arrow_down_circle,
+                                s.downloadSpeed,
+                                widget.formatSpeed(totalSpeed),
+                              ),
+                              (
+                                CupertinoIcons.folder,
+                                s.downloaded,
+                                widget.formatSize(totalDownloaded),
+                              ),
+                              (
+                                CupertinoIcons.check_mark_circled,
+                                '完成进度',
+                                '$completedCount / $totalCount',
+                              ),
+                            ],
                             progress: overallProgress,
-                            pausedCount: pausedTasks.length,
-                            failedCount: failedTasks.length,
                           ),
                         ),
                       ),
@@ -398,7 +411,9 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  '在任意歌曲右键菜单或全屏播放器中点击下载，离线音频会统一保存在这里',
+                                  DesktopShellScope.isTvOf(context)
+                                      ? '选中歌曲，长按确认键打开菜单，选择「下载到本地」'
+                                      : '在任意歌曲右键菜单或全屏播放器中点击下载，离线音频会统一保存在这里',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 12.5,
@@ -430,6 +445,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                               _FilterTabBar(
                                 selectedIndex: widget.tabIndex,
                                 activeCount: activeCount,
+                                failedCount: failedTasks.length,
                                 completedCount: completedCount,
                                 totalCount: totalCount,
                                 onSelect: widget.onTabChanged,
@@ -437,60 +453,64 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                               SizedBox(
                                 width: contentW >= 620 ? 236 : contentW,
                                 height: 32,
-                                child: CupertinoTextField(
-                                  controller: _searchController,
-                                  onChanged: (v) => setState(() => _query = v),
-                                  placeholder: '筛选歌名 / 歌手 / 专辑…',
-                                  placeholderStyle: TextStyle(
-                                    fontSize: 12.5,
-                                    color: AppColors.mutedText(context),
-                                  ),
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: AppColors.onScaffold(context),
-                                  ),
-                                  prefix: Padding(
-                                    padding: const EdgeInsets.only(left: 10),
-                                    child: KoyzeIcon(
-                                      CupertinoIcons.search,
-                                      size: 14,
+                                child: TvTextEntry(
+                                  builder: (field) => CupertinoTextField(
+                                    focusNode: field,
+                                    controller: _searchController,
+                                    onChanged: (v) =>
+                                        setState(() => _query = v),
+                                    placeholder: '筛选歌名 / 歌手 / 专辑…',
+                                    placeholderStyle: TextStyle(
+                                      fontSize: 12.5,
                                       color: AppColors.mutedText(context),
                                     ),
-                                  ),
-                                  suffix: _query.isEmpty
-                                      ? null
-                                      : GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () {
-                                            _searchController.clear();
-                                            setState(() => _query = '');
-                                          },
-                                          child: Padding(
-                                            padding: const EdgeInsets.only(
-                                              right: 8,
-                                            ),
-                                            child: KoyzeIcon(
-                                              CupertinoIcons
-                                                  .xmark_circle_fill,
-                                              size: 14,
-                                              color: AppColors.mutedText(
-                                                context,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.onScaffold(context),
+                                    ),
+                                    prefix: Padding(
+                                      padding: const EdgeInsets.only(left: 10),
+                                      child: KoyzeIcon(
+                                        CupertinoIcons.search,
+                                        size: 14,
+                                        color: AppColors.mutedText(context),
+                                      ),
+                                    ),
+                                    suffix: _query.isEmpty
+                                        ? null
+                                        : TvFocusable(
+                                            semanticLabel: '清空筛选',
+                                            onTap: () {
+                                              _searchController.clear();
+                                              setState(() => _query = '');
+                                            },
+                                            child: Padding(
+                                              padding: const EdgeInsets.only(
+                                                right: 8,
+                                              ),
+                                              child: KoyzeIcon(
+                                                CupertinoIcons
+                                                    .xmark_circle_fill,
+                                                size: 14,
+                                                color: AppColors.mutedText(
+                                                  context,
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.card(context),
-                                    borderRadius: BorderRadius.circular(9),
-                                    border: Border.all(
-                                      color: AppColors.hairline(
-                                        context,
-                                      ).withValues(alpha: 0.8),
-                                      width: 0.75,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.card(context),
+                                      borderRadius: BorderRadius.circular(9),
+                                      border: Border.all(
+                                        color: AppColors.hairline(
+                                          context,
+                                        ).withValues(alpha: 0.8),
+                                        width: 0.75,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -921,221 +941,18 @@ class _ManageMenuButton extends StatelessWidget {
   }
 }
 
-class _DesktopStatsStrip extends StatelessWidget {
-  const _DesktopStatsStrip({
-    required this.wide,
-    required this.speedText,
-    required this.isDownloading,
-    required this.activeCount,
-    required this.completedCount,
-    required this.totalCount,
-    required this.downloadedText,
-    required this.progress,
-    required this.pausedCount,
-    required this.failedCount,
-  });
-
-  final bool wide;
-  final String speedText;
-  final bool isDownloading;
-  final int activeCount;
-  final int completedCount;
-  final int totalCount;
-  final String downloadedText;
-  final double progress;
-  final int pausedCount;
-  final int failedCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final accent = AppColors.accentOf(context);
-    final cards = [
-      _StatTile(
-        icon: CupertinoIcons.arrow_down_circle_fill,
-        iconColor: isDownloading ? accent : AppColors.mutedText(context),
-        label: s.downloadSpeed,
-        value: speedText,
-        footnote: activeCount > 0 ? '队列中 $activeCount 项' : '当前空闲',
-        valueColor: isDownloading ? accent : null,
-      ),
-      _StatTile(
-        icon: CupertinoIcons.checkmark_seal_fill,
-        iconColor: AppColors.success,
-        label: s.downloaded,
-        value: '$completedCount 首',
-        footnote: '共占 $downloadedText',
-      ),
-      _StatTile(
-        icon: CupertinoIcons.chart_bar_fill,
-        iconColor: accent,
-        label: '总体进度',
-        value: '${(progress * 100).round()}%',
-        progress: progress,
-        footnote: '$completedCount / $totalCount ${s.done}',
-      ),
-      _StatTile(
-        icon: failedCount > 0
-            ? CupertinoIcons.exclamationmark_triangle_fill
-            : (pausedCount > 0
-                  ? CupertinoIcons.pause_circle_fill
-                  : CupertinoIcons.shield_lefthalf_fill),
-        iconColor: failedCount > 0
-            ? AppColors.error
-            : (pausedCount > 0 ? AppColors.warning : AppColors.success),
-        label: '任务状态',
-        value: failedCount > 0
-            ? '$failedCount 项失败'
-            : (pausedCount > 0 ? '$pausedCount 项已暂停' : '全部正常'),
-        footnote: failedCount > 0 && pausedCount > 0
-            ? '另有 $pausedCount 项已暂停'
-            : (failedCount > 0
-                  ? '可点击右上角一键重试'
-                  : (pausedCount > 0 ? '可一键恢复下载' : '无异常任务')),
-        valueColor: failedCount > 0
-            ? AppColors.error
-            : (pausedCount > 0 ? AppColors.warning : null),
-      ),
-    ];
-
-    if (wide) {
-      return Row(
-        children: [
-          for (var i = 0; i < cards.length; i++) ...[
-            if (i > 0) const SizedBox(width: 12),
-            Expanded(child: cards[i]),
-          ],
-        ],
-      );
-    }
-
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(child: cards[0]),
-            const SizedBox(width: 10),
-            Expanded(child: cards[1]),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(child: cards[2]),
-            const SizedBox(width: 10),
-            Expanded(child: cards[3]),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    required this.value,
-    required this.footnote,
-    this.progress,
-    this.valueColor,
-  });
-
-  final IconData icon;
-  final Color iconColor;
-  final String label;
-  final String value;
-  final String footnote;
-  final double? progress;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = AppColors.accentOf(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.hairline(context).withValues(alpha: 0.78),
-          width: 0.75,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              KoyzeIcon(icon, size: 13.5, color: iconColor),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.mutedText(context),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              fontFeatures: AppText.tabular,
-              letterSpacing: -0.3,
-              color: valueColor ?? AppColors.onScaffold(context),
-            ),
-          ),
-          const SizedBox(height: 6),
-          if (progress != null) ...[
-            CupertinoLinearProgress(
-              value: progress!,
-              backgroundColor: AppColors.fill2(context),
-              color: accent,
-              minHeight: 4,
-              borderRadius: BorderRadius.circular(3),
-            ),
-            const SizedBox(height: 4),
-          ],
-          Text(
-            footnote,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              fontFeatures: AppText.tabular,
-              color: AppColors.mutedText(context),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _FilterTabBar extends StatelessWidget {
   const _FilterTabBar({
     required this.selectedIndex,
     required this.activeCount,
+    required this.failedCount,
     required this.completedCount,
     required this.totalCount,
     required this.onSelect,
   });
 
   final int selectedIndex;
-  final int activeCount;
+  final int activeCount, failedCount;
   final int completedCount;
   final int totalCount;
   final ValueChanged<int> onSelect;
@@ -1145,11 +962,12 @@ class _FilterTabBar extends StatelessWidget {
     final s = S.of(context);
     final accent = AppColors.accentOf(context);
     final isDark = AppColors.isDark(context);
-    final items = [
-      (s.activeHeader(activeCount), activeCount),
-      (s.finishedHeader(completedCount), completedCount),
-      ('${s.all} ($totalCount)', totalCount),
-    ];
+    final items = {
+      2: '${s.all} ($totalCount)',
+      0: s.activeHeader(activeCount),
+      1: s.finishedHeader(completedCount),
+      3: '${s.failed} ($failedCount)',
+    };
 
     return Container(
       padding: const EdgeInsets.all(3),
@@ -1161,11 +979,11 @@ class _FilterTabBar extends StatelessWidget {
           width: 0.75,
         ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
         children: [
-          for (var i = 0; i < items.length; i++)
+          for (final i in items.keys)
             TvFocusable(
+              semanticLabel: items[i],
               onTap: () => onSelect(i),
               selected: selectedIndex == i,
               borderRadius: BorderRadius.circular(7.5),
@@ -1174,8 +992,8 @@ class _FilterTabBar extends StatelessWidget {
                 final highlighted = focused || hovered;
                 return AnimatedContainer(
                   duration: const Duration(milliseconds: 120),
-                  height: 26,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  height: DesktopShellScope.isTvOf(context) ? 36 : 26,
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
                   decoration: BoxDecoration(
                     color: selected
                         ? accent.withValues(alpha: isDark ? 0.22 : 0.14)
@@ -1184,16 +1002,20 @@ class _FilterTabBar extends StatelessWidget {
                               : const Color(0x00000000)),
                     borderRadius: BorderRadius.circular(7.5),
                   ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    items[i].$1,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      fontFeatures: AppText.tabular,
-                      color: selected
-                          ? (isDark ? AppColors.white : accent)
-                          : AppColors.secondaryText(context),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      items[i]!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        fontFeatures: AppText.tabular,
+                        color: selected
+                            ? (isDark ? AppColors.white : accent)
+                            : AppColors.secondaryText(context),
+                      ),
                     ),
                   ),
                 );
@@ -1248,6 +1070,7 @@ class _DesktopDownloadTaskRow extends ConsumerWidget {
               : task.singer);
 
     return TvFocusable(
+      semanticLabel: task.name,
       onTap: isCompleted ? onPlay : null,
       borderRadius: BorderRadius.circular(10),
       builder: (context, focused, hovered) {
@@ -1463,7 +1286,10 @@ class _DesktopDownloadTaskRow extends ConsumerWidget {
                 width: 124,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
-                  children: _buildRowActions(context, active),
+                  children: _buildRowActions(
+                    context,
+                    active || DesktopShellScope.isTvOf(context),
+                  ),
                 ),
               ),
             ],

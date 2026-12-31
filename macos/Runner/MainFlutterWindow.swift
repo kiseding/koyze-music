@@ -97,7 +97,7 @@ class MainFlutterWindow: NSWindow {
 }
 
 /// macOS 原生悬浮桌面歌词窗：无边框透明非激活 NSPanel，支持跨桌面/全屏置顶、
-/// 拖拽定位、滚轮调字号、悬停底板与关闭键、以及锁定鼠标穿透。
+/// 拖拽定位、滚轮调字号、悬停底板、锁定与关闭键、以及锁定鼠标穿透。
 private final class MacDesktopLyricWindow {
   private static let channelName = "koyze/desktop_lyric"
   private static let defaultWidth: CGFloat = 760
@@ -108,8 +108,6 @@ private final class MacDesktopLyricWindow {
   private let channel: FlutterMethodChannel
   private var panel: NSPanel?
   private var lyricView: MacDesktopLyricView?
-  private var currentText: String = ""
-  private var nextText: String = ""
   private var fontSize: CGFloat = 28
   private var opacity: CGFloat = 0.92
   private var locked: Bool = false
@@ -145,9 +143,11 @@ private final class MacDesktopLyricWindow {
       result(nil)
     case "update":
       if let args = args {
-        currentText = (args["current"] as? String) ?? ""
-        nextText = (args["next"] as? String) ?? ""
-        lyricView?.update(current: currentText, next: nextText)
+        lyricView?.update(
+          current: args["current"] as? String ?? "",
+          next: args["next"] as? String ?? "",
+          highlight: LyricHighlight(args)
+        )
       }
       result(nil)
     case "setStyle":
@@ -204,11 +204,17 @@ private final class MacDesktopLyricWindow {
 
     let view = MacDesktopLyricView(frame: NSRect(origin: .zero, size: frame.size))
     view.autoresizingMask = [.width, .height]
-    view.onPositionChanged = { [weak self] origin in
-      self?.emit(event: "position", payload: [
-        "x": Int(origin.x.rounded()),
-        "y": Int(origin.y.rounded()),
+    view.onPositionChanged = { [weak self] in
+      guard let self = self, let panel = self.panel else { return }
+      self.resizePanel()
+      // 旧版保存的是默认尺寸的左下角。用同一基准存中心，缩放和重开都不漂移。
+      self.emit(event: "position", payload: [
+        "x": Int((panel.frame.midX - Self.defaultWidth / 2).rounded()),
+        "y": Int((panel.frame.midY - Self.defaultHeight / 2).rounded()),
       ])
+    }
+    view.onRequestLock = { [weak self] in
+      self?.emit(event: "lock", payload: [:])
     }
     view.onFontSizeDelta = { [weak self] delta in
       guard let self = self else { return }
@@ -226,7 +232,7 @@ private final class MacDesktopLyricWindow {
     floatingPanel.contentView = view
     panel = floatingPanel
     lyricView = view
-    view.update(current: currentText, next: nextText)
+    view.wantsLayer = true
     applyStyle()
   }
 
@@ -240,30 +246,37 @@ private final class MacDesktopLyricWindow {
   private func applyStyle() {
     panel?.ignoresMouseEvents = locked
     panel?.alphaValue = opacity
+    resizePanel()
     lyricView?.fontSize = fontSize
     lyricView?.locked = locked
     lyricView?.needsDisplay = true
   }
 
   private func applyPosition(_ args: [String: Any]) {
+    guard let x = args["x"] as? NSNumber, let y = args["y"] as? NSNumber else { return }
+    let center = NSPoint(x: CGFloat(x.doubleValue) + Self.defaultWidth / 2,
+                         y: CGFloat(y.doubleValue) + Self.defaultHeight / 2)
+    guard NSScreen.screens.contains(where: { $0.frame.contains(center) }) else { return }
+    resizePanel(around: center)
+  }
+
+  private func resizePanel(around anchor: NSPoint? = nil) {
     guard let panel = panel else { return }
-    guard
-      let x = (args["x"] as? NSNumber)?.doubleValue,
-      let y = (args["y"] as? NSNumber)?.doubleValue
-    else { return }
-    var origin = NSPoint(x: CGFloat(x), y: CGFloat(y))
-    let screens = NSScreen.screens
-    if !screens.isEmpty {
-      let targetRect = NSRect(origin: origin, size: panel.frame.size)
-      let visible = screens.contains { $0.visibleFrame.intersects(targetRect) }
-      if !visible, let primary = (NSScreen.main ?? screens.first)?.visibleFrame {
-        origin = NSPoint(
-          x: primary.midX - panel.frame.width / 2,
-          y: primary.minY + 64
-        )
-      }
-    }
-    panel.setFrameOrigin(origin)
+    let center = anchor ?? NSPoint(x: panel.frame.midX, y: panel.frame.midY)
+    let screen = NSScreen.screens.first { $0.frame.contains(center) } ?? panel.screen ?? NSScreen.main
+    guard let visible = screen?.visibleFrame else { return }
+    let frame = Self.lyricFrame(fontSize: fontSize, center: center, visible: visible)
+    if frame != panel.frame { panel.setFrame(frame, display: true) }
+  }
+
+  static func lyricFrame(fontSize: CGFloat, center: NSPoint, visible: NSRect) -> NSRect {
+    let width = min(visible.width, 24 * fontSize + 88)
+    let height = min(visible.height, 2 * ceil(fontSize * 1.15 + 14))
+    return NSRect(
+      x: min(visible.maxX - width, max(visible.minX, round(center.x - width / 2))),
+      y: min(visible.maxY - height, max(visible.minY, round(center.y - height / 2))),
+      width: width, height: height
+    )
   }
 
   private func emit(event: String, payload: [String: Any]) {
@@ -274,22 +287,138 @@ private final class MacDesktopLyricWindow {
   }
 }
 
+private struct LyricHighlight {
+  let start: Int
+  let end: Int
+  let fill: CGFloat
+
+  init?(_ args: [String: Any]) {
+    guard let start = args["wordStart"] as? Int, let end = args["wordEnd"] as? Int,
+          let fill = args["fill"] as? Int else { return nil }
+    self.start = start
+    self.end = end
+    self.fill = min(1, max(0, CGFloat(fill) / 1000))
+  }
+}
+
+// 字形排版只随文本和字号变化。逐字刷新复用同一条 CTLine，避免字距抖动。
+private struct LyricRun {
+  private static let sweep: CGGradient = {
+    let lit = NSColor(srgbRed: 0.35, green: 1, blue: 0.89, alpha: 1)
+    return CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+      colors: [lit.cgColor, lit.withAlphaComponent(0).cgColor] as CFArray, locations: nil)!
+  }()
+
+  let line: CTLine
+  let width: CGFloat
+  let height: CGFloat
+  let descent: CGFloat
+  let size: CGFloat
+
+  init(_ text: String, size: CGFloat, bold: Bool, maxWidth: CGFloat) {
+    func makeLine(_ points: CGFloat, _ string: String) -> CTLine {
+      CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: [
+        .font: NSFont.systemFont(ofSize: points, weight: bold ? .bold : .semibold),
+        NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+      ]))
+    }
+    var run = makeLine(size, text)
+    let natural = CGFloat(CTLineGetTypographicBounds(run, nil, nil, nil))
+    let fitted = min(size, max(13, floor(size * maxWidth / max(natural, 1))))
+    if fitted < size { run = makeLine(fitted, text) }
+    if CTLineGetTypographicBounds(run, nil, nil, nil) > maxWidth {
+      run = CTLineCreateTruncatedLine(run, maxWidth, .end, makeLine(fitted, "…")) ?? run
+    }
+    var ascent: CGFloat = 0, below: CGFloat = 0
+    width = CGFloat(CTLineGetTypographicBounds(run, &ascent, &below, nil))
+    height = ceil(ascent + below)
+    descent = below
+    line = run
+    self.size = fitted
+  }
+
+  func draw(_ context: CGContext, x: CGFloat, y: CGFloat, color: NSColor,
+            highlight: LyricHighlight? = nil) {
+    context.saveGState()
+    defer { context.restoreGState() }
+    context.translateBy(x: x - width / 2, y: y + descent)
+    context.textMatrix = .identity
+    context.setLineJoin(.round)
+    context.setLineWidth(max(2, size * 0.095))
+    context.setStrokeColor(NSColor(white: 0.04, alpha: 0.82).cgColor)
+    context.setFillColor(color.cgColor)
+    context.setShadow(offset: CGSize(width: 0, height: -1.5), blur: 4,
+                      color: NSColor(white: 0, alpha: 0.85).cgColor)
+    context.setTextDrawingMode(.fillStroke)
+    context.textPosition = .zero
+    CTLineDraw(line, context)
+    // 再填一次保留笔画原有粗细，深色描边只留在字外。
+    context.setShadow(offset: .zero, blur: 0, color: nil)
+    context.setTextDrawingMode(.fill)
+    context.textPosition = .zero
+    CTLineDraw(line, context)
+    guard let highlight = highlight, highlight.end > 0 else { return }
+    let start = CTLineGetOffsetForStringIndex(line, highlight.start, nil)
+    let end = CTLineGetOffsetForStringIndex(line, highlight.end, nil)
+    let edge = start + (end - start) * highlight.fill
+    let feather = min(9, abs(end - start) * 0.28) * sin(.pi * highlight.fill)
+    let rtl = end < start
+    context.textPosition = .zero
+    context.setTextDrawingMode(.clip)
+    CTLineDraw(line, context)
+    let radius = max(0.1, feather) * (rtl ? -1 : 1)
+    context.drawLinearGradient(Self.sweep, start: CGPoint(x: edge - radius, y: 0),
+      end: CGPoint(x: edge + radius, y: 0),
+      options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+  }
+}
+
 private final class MacDesktopLyricView: NSView {
-  var fontSize: CGFloat = 28
+  var fontSize: CGFloat = 28 {
+    didSet { if fontSize != oldValue { resetLayout() } }
+  }
+  private var primary: LyricRun?
+  private var secondary: LyricRun?
+  private var highlight: LyricHighlight?
   var locked: Bool = false {
     didSet {
       if locked {
+        dragOffset = nil
         isHovered = false
       }
+      lockButton.isHidden = locked || !isHovered
     }
   }
-  var onPositionChanged: ((NSPoint) -> Void)?
+  var onPositionChanged: (() -> Void)?
+  var onRequestLock: (() -> Void)?
   var onFontSizeDelta: ((CGFloat) -> Void)?
   var onRequestClose: (() -> Void)?
 
   private var currentText: String = ""
   private var nextText: String = ""
-  private var isHovered: Bool = false
+  private var isHovered = false {
+    didSet { lockButton.isHidden = locked || !isHovered }
+  }
+
+  private lazy var lockButton: NSButton = {
+    let button = NSButton(frame: NSRect(x: 6, y: bounds.maxY - 32, width: 26, height: 26))
+    button.autoresizingMask = [.maxXMargin, .minYMargin]
+    button.isBordered = false
+    button.imagePosition = .imageOnly
+    button.image = NSImage(systemSymbolName: "lock.open", accessibilityDescription: "锁定桌面歌词")
+    button.contentTintColor = .white
+    button.toolTip = "锁定桌面歌词，点击播放栏「词」旁的锁可解锁"
+    button.target = self
+    button.action = #selector(lockLyric)
+    button.isHidden = true
+    addSubview(button)
+    return button
+  }()
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    resetLayout()
+  }
   private var trackingAreaRef: NSTrackingArea?
   private var dragOffset: NSPoint?
 
@@ -297,10 +426,26 @@ private final class MacDesktopLyricView: NSView {
     NSRect(x: bounds.maxX - 30, y: bounds.maxY - 30, width: 22, height: 22)
   }
 
-  func update(current: String, next: String) {
-    if currentText == current && nextText == next { return }
-    currentText = current
-    nextText = next
+  private func resetLayout() {
+    primary = nil
+    secondary = nil
+    needsDisplay = true
+  }
+
+  func update(current: String, next: String, highlight: LyricHighlight?) {
+    if currentText != current || nextText != next {
+      if currentText != current && !currentText.isEmpty &&
+          !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        let transition = CATransition()
+        transition.type = .fade
+        transition.duration = 0.16
+        layer?.add(transition, forKey: "lyricLine")
+      }
+      currentText = current
+      nextText = next
+      resetLayout()
+    }
+    self.highlight = highlight
     needsDisplay = true
   }
 
@@ -354,9 +499,7 @@ private final class MacDesktopLyricView: NSView {
   }
 
   override func mouseUp(with event: NSEvent) {
-    if dragOffset != nil, let origin = window?.frame.origin {
-      onPositionChanged?(origin)
-    }
+    if dragOffset != nil { onPositionChanged?() }
     dragOffset = nil
   }
 
@@ -381,17 +524,23 @@ private final class MacDesktopLyricView: NSView {
     menu.addItem(inc)
     menu.addItem(dec)
     menu.addItem(.separator())
+    let lock = NSMenuItem(title: "锁定桌面歌词", action: #selector(lockLyric), keyEquivalent: "")
+    lock.target = self
+    menu.addItem(lock)
     menu.addItem(close)
     NSMenu.popUpContextMenu(menu, with: event, for: self)
   }
 
   @objc private func increaseFont() { onFontSizeDelta?(2) }
   @objc private func decreaseFont() { onFontSizeDelta?(-2) }
+  @objc private func lockLyric() {
+    if !locked { onRequestLock?() }
+  }
   @objc private func closeLyric() { onRequestClose?() }
 
   override func draw(_ dirtyRect: NSRect) {
-    NSColor.clear.set()
-    bounds.fill()
+    guard let context = NSGraphicsContext.current?.cgContext else { return }
+    context.clear(bounds)
 
     if isHovered && !locked {
       let pill = NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 2), xRadius: 16, yRadius: 16)
@@ -405,6 +554,7 @@ private final class MacDesktopLyricView: NSView {
       let closePath = NSBezierPath(ovalIn: closeButtonRect)
       NSColor(calibratedWhite: 1.0, alpha: 0.16).setFill()
       closePath.fill()
+      NSBezierPath(ovalIn: lockButton.frame.insetBy(dx: 2, dy: 2)).fill()
       let xAttrs: [NSAttributedString.Key: Any] = [
         .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
         .foregroundColor: NSColor(calibratedWhite: 1.0, alpha: 0.92),
@@ -417,61 +567,22 @@ private final class MacDesktopLyricView: NSView {
       ))
     }
 
-    let primaryText = currentText.isEmpty ? "Koyze" : currentText
-    let secondaryText = nextText
-
-    let paragraph = NSMutableParagraphStyle()
-    paragraph.alignment = .center
-    paragraph.lineBreakMode = .byTruncatingTail
-
-    let shadow = NSShadow()
-    shadow.shadowColor = NSColor(calibratedWhite: 0.0, alpha: 0.85)
-    shadow.shadowOffset = NSSize(width: 0, height: -1.5)
-    shadow.shadowBlurRadius = 5.0
-
-    let primaryFont = NSFont.systemFont(ofSize: fontSize, weight: .bold)
-    let secondarySize = max(13, (fontSize * 0.60).rounded())
-    let secondaryFont = NSFont.systemFont(ofSize: secondarySize, weight: .medium)
-
-    let primaryAttrs: [NSAttributedString.Key: Any] = [
-      .font: primaryFont,
-      .foregroundColor: NSColor.white,
-      .paragraphStyle: paragraph,
-      .shadow: shadow,
-    ]
-    let secondaryAttrs: [NSAttributedString.Key: Any] = [
-      .font: secondaryFont,
-      .foregroundColor: NSColor(calibratedWhite: 1.0, alpha: 0.72),
-      .paragraphStyle: paragraph,
-      .shadow: shadow,
-    ]
-
-    let horizontalPad: CGFloat = 34
-    let drawWidth = max(40, bounds.width - horizontalPad * 2)
-    let primaryStr = NSAttributedString(string: primaryText, attributes: primaryAttrs)
-    let primaryHeight = min(primaryStr.size().height + 4, bounds.height * 0.62)
-
-    if secondaryText.isEmpty {
-      let y = (bounds.height - primaryHeight) / 2
-      primaryStr.draw(in: NSRect(x: horizontalPad, y: y, width: drawWidth, height: primaryHeight))
-    } else {
-      let secondaryStr = NSAttributedString(string: secondaryText, attributes: secondaryAttrs)
-      let secondaryHeight = min(secondaryStr.size().height + 4, bounds.height * 0.36)
-      let gap: CGFloat = 4
-      let totalHeight = primaryHeight + gap + secondaryHeight
-      let bottomY = (bounds.height - totalHeight) / 2
-      secondaryStr.draw(in: NSRect(
-        x: horizontalPad,
-        y: bottomY,
-        width: drawWidth,
-        height: secondaryHeight
-      ))
-      primaryStr.draw(in: NSRect(
-        x: horizontalPad,
-        y: bottomY + secondaryHeight + gap,
-        width: drawWidth,
-        height: primaryHeight
-      ))
+    let width = max(40, bounds.width - 68)
+    if primary == nil {
+      primary = LyricRun(currentText.isEmpty ? "Koyze" : currentText,
+                         size: fontSize, bold: true, maxWidth: width)
+      if !nextText.isEmpty {
+        secondary = LyricRun(nextText, size: max(13, round((primary?.size ?? fontSize) * 0.68)),
+                             bold: false, maxWidth: width)
+      }
     }
+    guard let primary = primary else { return }
+    let gap = max(5, round(fontSize * 0.17))
+    let previewHeight = secondary.map { $0.height + gap } ?? 0
+    let bottom = round((bounds.height - primary.height - previewHeight) / 2)
+    primary.draw(context, x: bounds.midX, y: bottom + previewHeight,
+                 color: .white, highlight: highlight)
+    secondary?.draw(context, x: bounds.midX, y: bottom,
+                    color: NSColor(white: 0.92, alpha: 0.88))
   }
 }

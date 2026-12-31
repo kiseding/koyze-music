@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../theme/app_colors.dart';
+import 'root_shell_layout.dart';
+import 'tv_focusable.dart';
 
 /// iOS 26 液态玻璃滑块（基于 `liquid_glass_widgets` 的 [GlassSlider]）。
 ///
@@ -66,7 +68,7 @@ class KoyzeGlassSlider extends StatelessWidget {
           onChangeEnd: onChangeEnd,
         );
         if (!enabled) return slider;
-        return GestureDetector(
+        final track = GestureDetector(
           behavior: HitTestBehavior.translucent,
           onTapUp: (details) {
             final next = _valueForLocalX(
@@ -78,6 +80,21 @@ class KoyzeGlassSlider extends StatelessWidget {
             onChangeEnd?.call(next);
           },
           child: slider,
+        );
+        if (!DesktopShellScope.isTvOf(context)) return track;
+        return TvAdjustableTrack(
+          onStep: (direction) {
+            final steps = divisions != null && divisions! > 0 ? divisions! : 20;
+            final next = (clamped + direction * (max - min) / steps).clamp(
+              min,
+              max,
+            );
+            if (next == clamped) return;
+            onChangeStart?.call(clamped);
+            onChanged!(next);
+            onChangeEnd?.call(next);
+          },
+          child: track,
         );
       },
     );

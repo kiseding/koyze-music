@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/koyze_icon.dart';
 import '../../../core/widgets/tv_focusable.dart';
+import '../../../core/widgets/root_shell_layout.dart';
 import '../domain/settings_search.dart';
 import 'settings_entry.dart';
 
@@ -37,6 +38,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
 
   @override
   Widget build(BuildContext context) {
+    final tv = DesktopShellScope.isTvOf(context);
     final sections = widget.sections;
     if (sections.isEmpty) return const SizedBox.shrink();
     final isSearching = _query.trim().isNotEmpty;
@@ -47,9 +49,9 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final horizontalPad = constraints.maxWidth >= 980 ? 32.0 : 20.0;
-        final columnCount = constraints.maxWidth >= 860
+        final columnCount = constraints.maxWidth >= (tv ? 1120 : 860)
             ? 3
-            : (constraints.maxWidth >= 500 ? 2 : 1);
+            : (constraints.maxWidth >= (tv ? 620 : 500) ? 2 : 1);
 
         return Align(
           alignment: Alignment.topCenter,
@@ -80,55 +82,60 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
                       const Spacer(),
                       SizedBox(
                         width: 230,
-                        height: 28,
-                        child: CupertinoTextField(
-                          controller: _searchController,
-                          placeholder: '筛选设置项…',
-                          placeholderStyle: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.mutedText(context),
-                          ),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.onScaffold(context),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          prefix: Padding(
-                            padding: const EdgeInsets.only(left: 8),
-                            child: KoyzeIcon(
-                              CupertinoIcons.search,
-                              size: 13,
+                        height: tv ? 38 : 28,
+                        child: TvTextEntry(
+                          builder: (field) => CupertinoTextField(
+                            focusNode: field,
+                            controller: _searchController,
+                            placeholder: '筛选设置项…',
+                            placeholderStyle: TextStyle(
+                              fontSize: 12,
                               color: AppColors.mutedText(context),
                             ),
-                          ),
-                          suffix: _query.isEmpty
-                              ? null
-                              : GestureDetector(
-                                  onTap: () {
-                                    _searchController.clear();
-                                    setState(() => _query = '');
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(right: 6),
-                                    child: KoyzeIcon(
-                                      CupertinoIcons.clear_circled_solid,
-                                      size: 13,
-                                      color: AppColors.mutedText(context),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.onScaffold(context),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            prefix: Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: KoyzeIcon(
+                                CupertinoIcons.search,
+                                size: 13,
+                                color: AppColors.mutedText(context),
+                              ),
+                            ),
+                            suffix: _query.isEmpty
+                                ? null
+                                : TvFocusable(
+                                    semanticLabel: '清空筛选',
+                                    onTap: () {
+                                      _searchController.clear();
+                                      setState(() => _query = '');
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: KoyzeIcon(
+                                        CupertinoIcons.clear_circled_solid,
+                                        size: 13,
+                                        color: AppColors.mutedText(context),
+                                      ),
                                     ),
                                   ),
-                                ),
-                          decoration: BoxDecoration(
-                            color: AppColors.card(context),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: AppColors.hairline(context),
-                              width: 0.6,
+                            decoration: BoxDecoration(
+                              color: AppColors.card(context),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: AppColors.hairline(context),
+                                width: 0.6,
+                              ),
                             ),
+                            onChanged: (value) =>
+                                setState(() => _query = value),
                           ),
-                          onChanged: (value) => setState(() => _query = value),
                         ),
                       ),
                     ],
@@ -333,6 +340,7 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
   @override
   Widget build(BuildContext context) {
     final entry = widget.entry;
+    final tv = DesktopShellScope.isTvOf(context);
     final clickable = entry.onTap != null || entry.isToggle;
     final accent = AppColors.accentOf(context);
     final iconColor = entry.iconTone ?? accent;
@@ -376,6 +384,7 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
     }
 
     return TvFocusable(
+      semanticLabel: entry.title,
       canRequestFocus: clickable,
       onTap: entry.isToggle
           ? () => entry.onToggle!(!(entry.toggleValue ?? false))
@@ -383,7 +392,7 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
       borderRadius: BorderRadius.circular(8),
       builder: (context, focused, hovered) {
         return Container(
-          constraints: const BoxConstraints(minHeight: 38),
+          constraints: BoxConstraints(minHeight: tv ? 52 : 38),
           color: (focused || hovered) && clickable
               ? AppColors.fill(context).withValues(alpha: 0.5)
               : const Color(0x00000000),
@@ -416,7 +425,7 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: tv ? 15 : 12.5,
                               fontWeight: FontWeight.w500,
                               height: 1.2,
                               color: AppColors.onScaffold(context),
@@ -455,7 +464,7 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
               ),
               if (trailing != null) ...[
                 const SizedBox(width: 10),
-                trailing,
+                ExcludeFocus(excluding: tv && entry.isToggle, child: trailing),
               ],
             ],
           ),

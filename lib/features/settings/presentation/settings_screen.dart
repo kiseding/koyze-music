@@ -32,6 +32,7 @@ import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/storage/storage_service.dart';
 import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../core/widgets/sleep_timer_sheet.dart';
 import '../../../core/windows/windows_close_handler.dart';
 import 'settings_provider.dart';
@@ -2839,24 +2840,16 @@ class _SettingsOptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
-    // 选中态学 Origo 的菜单：整行铺一层很淡的强调色，文字转强调色，
-    // 右侧只留一个勾。原来那颗"实心绿方块 + 黑勾"在玻璃上太重，
-    // 也把行尾压得比行首还显眼。
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
-      child: Opacity(
-        opacity: enabled ? 1.0 : 0.45,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: enabled ? onTap : null,
-          child: AnimatedContainer(
+    final desktop = DesktopShellScope.isDesktopOf(context);
+    final radius = BorderRadius.circular(desktop ? 10 : 14);
+    Widget tile(bool active) => AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
               decoration: BoxDecoration(
                 color: selected
                     ? accent.withValues(alpha: isDark ? 0.14 : 0.10)
-                    : const Color(0x00000000),
-                borderRadius: BorderRadius.circular(14),
+                    : active ? AppColors.fill(context) : const Color(0x00000000),
+                borderRadius: radius,
                 // 选中态只加一道极细的强调色描边：玻璃底上放大色块会脏，
                 // 一道 0.9pt 的边就足够把这一行从列表里拎出来。
                 border: Border.all(
@@ -2896,7 +2889,7 @@ class _SettingsOptionTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: selected
-                                ? accent
+                                ? (desktop ? AppColors.accentTextOf(context) : accent)
                                 : AppColors.onScaffold(context),
                             fontSize: 14.5,
                             height: 1.15,
@@ -2912,7 +2905,7 @@ class _SettingsOptionTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: AppColors.secondaryText(context),
-                            fontSize: 11.5,
+                            fontSize: desktop ? 12.5 : 11.5,
                             height: 1.25,
                           ),
                         ),
@@ -2932,8 +2925,24 @@ class _SettingsOptionTile extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-        ),
+            );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
+      child: Opacity(
+        opacity: enabled ? 1.0 : 0.45,
+        child: desktop
+            ? TvFocusable(
+                borderRadius: radius,
+                semanticLabel: name,
+                selected: selected,
+                onTap: enabled ? onTap : null,
+                builder: (_, focused, hovered) => tile(enabled && (hovered || focused)),
+              )
+            : GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: enabled ? onTap : null,
+                child: tile(false),
+              ),
       ),
     );
   }

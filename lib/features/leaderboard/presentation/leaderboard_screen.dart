@@ -202,7 +202,8 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
                             }
                           }
 
-                          if (visible.isEmpty) {
+                          if (visible.isEmpty &&
+                              (!isDesktopShell || widget.standalone)) {
                             return Center(
                               child: Text(
                                 S.of(context).chartsHidden,
@@ -267,6 +268,16 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
     Map<String, String> fullNames,
   ) {
     final sections = _groupByPlatform(visible, categoryByKey);
+    if (DesktopShellScope.isDesktopOf(context) && !widget.standalone) {
+      return DesktopLeaderboardView(
+        platforms: _platformsOf(sections),
+        names: names,
+        icons: icons,
+        fullNames: fullNames,
+        charts: [for (final section in sections) ...section.allCards],
+        onOpenSettings: () => showLeaderboardSettingsSheet(context),
+      );
+    }
     // 侧栏模式（横屏 / 桌面）才用左右分栏，但窗口拉窄时两栏会互相挤，
     // 这时退回单列：左栏最窄也要 240，右栏再留 300 才装得下歌名。
     final useColumns = isLandscapeShell && contentWidth >= 480;
@@ -523,28 +534,6 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
     final bottomInset = widget.standalone
         ? MediaQuery.paddingOf(context).bottom
         : RootShellLayout.obscuredBottomOf(context);
-
-    // 桌面主壳走专属的焦点杂志风 Bento + 封面方卡墙布局，
-    // 平板 / 车机横屏与移动端竖屏继续保持各自原布局。
-    if (isDesktop && !widget.standalone) {
-      return DesktopLeaderboardView(
-        platforms: platforms,
-        selectedPlatform: _resolvePlatformFilter(platforms),
-        counts: _chartCountByPlatform(sections),
-        names: names,
-        icons: icons,
-        fullNames: fullNames,
-        charts: charts,
-        bottomInset: bottomInset,
-        onSelectPlatform: (platform) {
-          _platformStripOffset.value = 0;
-          setState(() => _platformFilter = platform);
-        },
-        onOpenCategory: (chart) => _openCategory(context, chart),
-        onPlayCategory: (chart) => _playLeaderboard(ref, chart),
-        onOpenSettings: () => showLeaderboardSettingsSheet(context),
-      );
-    }
 
     final Widget scrollView = NotificationListener<ScrollNotification>(
       onNotification: (notification) {

@@ -26,8 +26,7 @@ import '../../../player/presentation/player_provider.dart';
 import '../../../settings/presentation/settings_provider.dart';
 import 'desktop_shell_state.dart';
 
-/// 桌面端悬浮液态玻璃播控条（与 Koyze 移动端 MiniPlayer 共用同款
-/// [LiquidGlassSurface.controlBar] 折射材质与精致细轨道进度/音量滑杆）。
+/// 贯穿桌面窗口的底部播放条。
 class DesktopPlaybackBar extends ConsumerStatefulWidget {
   const DesktopPlaybackBar({
     super.key,
@@ -37,12 +36,7 @@ class DesktopPlaybackBar extends ConsumerStatefulWidget {
     this.popoverOverlayKey,
   });
 
-  static const double barHeight = 72;
-  static const double bottomMargin = 14;
-  static const double horizontalMargin = 20;
-
-  /// 页面底部需要预留的安全滚动距离，确保列表末项不被悬浮玻璃栏挡住。
-  static const double floatingObstruction = barHeight + bottomMargin + 16;
+  static const double barHeight = 78;
 
   final bool drawerOpen;
   final DesktopRightDrawerTab drawerTab;
@@ -64,7 +58,9 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
     final isPlaying = ref.watch(isPlayingProvider).value ?? false;
     final playMode = ref.watch(playModeProvider);
     final volume = ref.watch(playbackVolumeProvider);
+    final tv = DesktopShellScope.isTvOf(context);
     final supportsDesktopLyric =
+        !tv &&
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.windows ||
             defaultTargetPlatform == TargetPlatform.linux ||
@@ -72,50 +68,120 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
     final desktopLyricEnabled = supportsDesktopLyric
         ? ref.watch(desktopLyricEnabledProvider)
         : false;
+    final desktopLyricLocked =
+        desktopLyricEnabled && ref.watch(desktopLyricLockedProvider);
     final playerService = ref.watch(playerServiceProvider);
     final platformNames = ref.watch(platformDisplayNamesProvider);
     final accent = AppColors.accentOf(context);
     final platformBadge = currentMusic == null
         ? null
-        : (platformNames[currentMusic.platform] ?? currentMusic.platform).trim();
+        : (platformNames[currentMusic.platform] ?? currentMusic.platform)
+              .trim();
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 980),
-        child: SizedBox(
-          height: DesktopPlaybackBar.barHeight,
-          child: LiquidGlassSurface.controlBar(
-            context,
-            borderRadius: BorderRadius.circular(24),
-            floating: true,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final maxWidth = constraints.maxWidth;
-                  final compact = maxWidth < 760;
-                  final tight = maxWidth < 580;
-                  final veryTight = maxWidth < 460;
-                  final showBadge = maxWidth >= 840;
-                  final sectionGap = tight ? 8.0 : 12.0;
-                  final controlGap = veryTight ? 6.0 : (tight ? 8.0 : 14.0);
-                  final leftWidth = veryTight
-                      ? 104.0
-                      : (tight ? 128.0 : (compact ? 168.0 : 226.0));
-                  final rightRow = Row(
-                    mainAxisSize: tight ? MainAxisSize.min : MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      if (currentMusic != null) ...[
-                        FavoriteButton(
-                          song: currentMusic,
-                          iconSize: 17.5,
-                          buttonExtent: 30,
-                        ),
-                        SizedBox(width: tight ? 2 : 4),
-                      ],
-                      _DrawerTogglePill(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.card(context),
+        border: Border(
+          top: BorderSide(color: AppColors.hairline(context), width: .6),
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final inset = constraints.maxWidth < 580 ? 8.0 : 16.0;
+          final maxWidth = constraints.maxWidth - inset * 2;
+          final compact = maxWidth < 816;
+          final tight = maxWidth < 580;
+          final veryTight = maxWidth < 460;
+          final showLabels = maxWidth >= (tv ? 816 : 1000);
+          final showBadge =
+              !supportsDesktopLyric &&
+              maxWidth >= 840 &&
+              platformBadge != null &&
+              platformBadge.isNotEmpty;
+          final showLock = desktopLyricEnabled && maxWidth >= 620;
+          final sectionGap = veryTight
+              ? 4.0
+              : tight
+              ? 6.0
+              : 12.0;
+          final controlGap = veryTight
+              ? (maxWidth < 365 ? 2.0 : 7.0)
+              : tight
+              ? 7.0
+              : 14.0;
+          // Reserve both wings symmetrically where possible. Below that
+          // threshold keep the controls reachable and give the title the rest.
+          final button = tv ? 36.0 : 28.0;
+          final drawerWidth = showLabels
+              ? (tv ? 116.0 : 136.0)
+              : button * 2 + 4;
+          final volumeWidth = compact
+              ? button
+              : tv
+              ? button * 3
+              : button + 82;
+          final lyricWidth = !supportsDesktopLyric || veryTight
+              ? 0.0
+              : showLock
+              ? 66.0
+              : 36.0;
+          final rightMin =
+              drawerWidth + (tight ? 4 : 10) + volumeWidth + lyricWidth;
+          final transport =
+              (tv ? 41.0 : 36.0) + (veryTight ? 2 : 4) * (button + controlGap);
+          final free = maxWidth - sectionGap * 2 - transport;
+          final wing = (maxWidth * .285).clamp(rightMin, 352.0);
+          final rightWidth = tight
+              ? rightMin
+              : wing.clamp(rightMin, (free / 2).clamp(rightMin, 352.0));
+          final leftWidth = tight
+              ? (maxWidth * .36).clamp(
+                  0.0,
+                  (free - rightWidth).clamp(0.0, maxWidth),
+                )
+              : rightWidth;
+          final coverSize = leftWidth < 148 ? 40.0 : 48.0;
+          final rightRow = Row(
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (supportsDesktopLyric && !veryTight) ...[
+                _DesktopLyricToggleButton(
+                  enabled: desktopLyricEnabled,
+                  onTap: () => ref
+                      .read(desktopLyricEnabledProvider.notifier)
+                      .setEnabled(!desktopLyricEnabled),
+                ),
+                if (showLock) ...[
+                  const SizedBox(width: 2),
+                  _BarIconButton(
+                    icon: desktopLyricLocked
+                        ? CupertinoIcons.lock_fill
+                        : CupertinoIcons.lock_open,
+                    size: 15,
+                    color: desktopLyricLocked
+                        ? accent
+                        : AppColors.mutedText(context),
+                    tooltip: desktopLyricLocked ? '解锁桌面歌词' : '锁定桌面歌词',
+                    onTap: () => ref
+                        .read(desktopLyricLockedProvider.notifier)
+                        .setLocked(!desktopLyricLocked),
+                  ),
+                ],
+                const SizedBox(width: 8),
+              ],
+              Container(
+                width: drawerWidth,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: AppColors.fill(context),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _DrawerTogglePill(
+                        label: showLabels ? '歌词' : null,
                         icon: CupertinoIcons.text_quote,
                         tooltip: '实时歌词',
                         active:
@@ -125,8 +191,10 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
                           DesktopRightDrawerTab.lyrics,
                         ),
                       ),
-                      SizedBox(width: tight ? 2 : 4),
-                      _DrawerTogglePill(
+                    ),
+                    Expanded(
+                      child: _DrawerTogglePill(
+                        label: showLabels ? '队列' : null,
                         icon: kPlayQueueIcon,
                         tooltip: '待播队列',
                         active:
@@ -136,184 +204,225 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
                           DesktopRightDrawerTab.queue,
                         ),
                       ),
-                      SizedBox(width: tight ? 4 : 8),
-                      _VolumeHoverControl(
-                        volume: volume.clamp(0.0, 1.0),
-                        showPopoverOnHover: compact,
-                        popoverOverlayKey: widget.popoverOverlayKey,
-                        onToggleMute: () {
-                          final notifier = ref.read(
-                            playbackVolumeProvider.notifier,
-                          );
-                          if (volume > 0.001) {
-                            _preMuteVolume = volume;
-                            notifier.setVolume(0);
-                          } else {
-                            notifier.setVolume(_preMuteVolume ?? 0.75);
-                          }
-                        },
-                        onVolumeChanged: (value) => ref
-                            .read(playbackVolumeProvider.notifier)
-                            .setVolume(value),
-                      ),
-                      if (!compact) ...[
-                        const SizedBox(width: 6),
-                        SizedBox(
-                          width: 76,
-                          child: _DesktopGlassTrackSlider(
-                            value: volume.clamp(0.0, 1.0),
-                            enabled: true,
-                            onChanged: (value) => ref
-                                .read(playbackVolumeProvider.notifier)
-                                .setVolume(value),
-                          ),
-                        ),
-                      ],
-                    ],
-                  );
-                  return Row(
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: tight ? 4 : 10),
+              if (tv && !compact)
+                _BarIconButton(
+                  icon: CupertinoIcons.minus,
+                  size: 16,
+                  tooltip: '降低音量',
+                  color: AppColors.secondaryText(context),
+                  onTap: () => ref
+                      .read(playbackVolumeProvider.notifier)
+                      .setVolume((volume - .05).clamp(0.0, 1.0)),
+                ),
+              _VolumeHoverControl(
+                volume: volume.clamp(0.0, 1.0),
+                showPopoverOnHover: compact,
+                popoverOverlayKey: widget.popoverOverlayKey,
+                onToggleMute: () {
+                  final notifier = ref.read(playbackVolumeProvider.notifier);
+                  if (volume > 0.001) {
+                    _preMuteVolume = volume;
+                    notifier.setVolume(0);
+                  } else {
+                    notifier.setVolume(_preMuteVolume ?? 0.75);
+                  }
+                },
+                onVolumeChanged: (value) =>
+                    ref.read(playbackVolumeProvider.notifier).setVolume(value),
+              ),
+              if (tv && !compact)
+                _BarIconButton(
+                  icon: CupertinoIcons.plus,
+                  size: 16,
+                  tooltip: '提高音量',
+                  color: AppColors.secondaryText(context),
+                  onTap: () => ref
+                      .read(playbackVolumeProvider.notifier)
+                      .setVolume((volume + .05).clamp(0.0, 1.0)),
+                ),
+              if (!compact && !tv) ...[
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 76,
+                  child: _DesktopGlassTrackSlider(
+                    value: volume.clamp(0.0, 1.0),
+                    enabled: true,
+                    onChanged: (value) => ref
+                        .read(playbackVolumeProvider.notifier)
+                        .setVolume(value),
+                  ),
+                ),
+              ],
+            ],
+          );
+          return Padding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            child: Row(
+              children: [
+                // 左：封面（带全屏播放器起飞锚点）+ 曲目信息 + 收藏
+                SizedBox(
+                  width: leftWidth,
+                  child: Row(
                     children: [
-                      // 左：封面（带全屏播放器起飞锚点）+ 曲目信息 + 收藏
-                      SizedBox(
-                        width: leftWidth,
+                      Flexible(
                         child: _NowPlayingSummary(
                           song: currentMusic,
+                          coverSize: coverSize,
                           onOpenPlayer: () {
                             if (currentMusic == null) return;
                             final navContext =
                                 rootNavigatorKey.currentContext ?? context;
-                            unawaited(pushPlayerRoute(navContext, hasSong: true));
+                            unawaited(
+                              pushPlayerRoute(navContext, hasSong: true),
+                            );
                           },
                         ),
                       ),
-                      SizedBox(width: sectionGap),
-                      // 中：克制播控三键 + 细轨道可拖拽液态进度条
-                      Expanded(
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 440),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    if (!veryTight) ...[
-                                      _BarIconButton(
-                                        icon: playModeIcon(playMode),
-                                        size: 15.5,
-                                        color: playMode == PlayMode.sequential
-                                            ? AppColors.mutedText(context)
-                                            : accent,
-                                        onTap: () => applyPlayMode(
-                                          playerService,
-                                          nextPlayMode(playMode),
-                                        ),
-                                      ),
-                                      SizedBox(width: controlGap),
-                                    ],
-                                    _BarIconButton(
-                                      icon: CupertinoIcons.backward_end_fill,
-                                      size: 18,
-                                      fontWeight: FontWeight.w100,
-                                      color: AppColors.playbackIcon(context),
-                                      tooltip: '上一首',
-                                      onTap: () =>
-                                          unawaited(playerService.previous()),
-                                    ),
-                                    SizedBox(width: controlGap),
-                                    PlayPulseButton(
-                                      isPlaying: isPlaying,
-                                      enabled: currentMusic != null,
-                                      mini: true,
-                                      size: 34,
-                                      iconSize: 18.5,
-                                      semanticLabel: isPlaying ? '暂停' : '播放',
-                                      onPressed: () =>
-                                          unawaited(playerService.togglePlay()),
-                                    ),
-                                    SizedBox(width: controlGap),
-                                    _BarIconButton(
-                                      icon: CupertinoIcons.forward_end_fill,
-                                      size: 18,
-                                      fontWeight: FontWeight.w100,
-                                      color: AppColors.playbackIcon(context),
-                                      tooltip: '下一首',
-                                      onTap: () =>
-                                          unawaited(playerService.next()),
-                                    ),
-                                    if (!veryTight) ...[
-                                      SizedBox(width: controlGap),
-                                      if (supportsDesktopLyric)
-                                        _DesktopLyricToggleButton(
-                                          enabled: desktopLyricEnabled,
-                                          onTap: () => ref
-                                              .read(
-                                                desktopLyricEnabledProvider
-                                                    .notifier,
-                                              )
-                                              .setEnabled(!desktopLyricEnabled),
-                                        )
-                                      else if (!tight &&
-                                          showBadge &&
-                                          platformBadge != null &&
-                                          platformBadge.isNotEmpty)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.fill(context),
-                                            borderRadius: BorderRadius.circular(
-                                              6,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            platformBadge,
-                                            style: TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: AppColors.secondaryText(
-                                                context,
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                      else
-                                        const SizedBox(width: 28),
-                                    ],
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                _DesktopSeekRow(song: currentMusic),
-                              ],
+                      if (showBadge)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 68),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.fill(context),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              platformBadge,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.secondaryText(context),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      SizedBox(width: sectionGap),
-                      // 右：收藏 + 歌词/队列抽屉胶囊 + 精致细轨道音量滑杆
-                      if (tight)
-                        rightRow
-                      else
-                        SizedBox(
-                          width: compact ? 136.0 : 228.0,
-                          child: rightRow,
+                      if (currentMusic != null &&
+                          !veryTight &&
+                          leftWidth >= 140) ...[
+                        const SizedBox(width: 6),
+                        FavoriteButton(
+                          song: currentMusic,
+                          iconSize: 17.5,
+                          buttonExtent: 30,
                         ),
+                        SizedBox(width: tight ? 2 : 4),
+                      ],
                     ],
-                  );
-                },
-              ),
+                  ),
+                ),
+                SizedBox(width: sectionGap),
+                // 中：克制播控三键 + 细轨道可拖拽液态进度条
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 540),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (!veryTight) ...[
+                                _BarIconButton(
+                                  icon: CupertinoIcons.shuffle,
+                                  tooltip: playMode == PlayMode.shuffle
+                                      ? '关闭随机播放'
+                                      : '随机播放',
+                                  size: 15.5,
+                                  color: playMode != PlayMode.shuffle
+                                      ? AppColors.mutedText(context)
+                                      : accent,
+                                  onTap: () => applyPlayMode(
+                                    playerService,
+                                    playMode == PlayMode.shuffle
+                                        ? PlayMode.sequential
+                                        : PlayMode.shuffle,
+                                  ),
+                                ),
+                                SizedBox(width: controlGap),
+                              ],
+                              _BarIconButton(
+                                icon: CupertinoIcons.backward_end_fill,
+                                size: 18,
+                                fontWeight: FontWeight.w100,
+                                color: AppColors.playbackIcon(context),
+                                tooltip: '上一首',
+                                onTap: () =>
+                                    unawaited(playerService.previous()),
+                              ),
+                              SizedBox(width: controlGap),
+                              PlayPulseButton(
+                                isPlaying: isPlaying,
+                                enabled: currentMusic != null,
+                                mini: true,
+                                size: tv ? 41 : 36,
+                                iconSize: tv ? 22 : 18.5,
+                                semanticLabel: isPlaying ? '暂停' : '播放',
+                                onPressed: () =>
+                                    unawaited(playerService.togglePlay()),
+                              ),
+                              SizedBox(width: controlGap),
+                              _BarIconButton(
+                                icon: CupertinoIcons.forward_end_fill,
+                                size: 18,
+                                fontWeight: FontWeight.w100,
+                                color: AppColors.playbackIcon(context),
+                                tooltip: '下一首',
+                                onTap: () => unawaited(playerService.next()),
+                              ),
+                              if (!veryTight) ...[
+                                SizedBox(width: controlGap),
+                                _BarIconButton(
+                                  icon: playMode == PlayMode.repeatOne
+                                      ? CupertinoIcons.repeat_1
+                                      : CupertinoIcons.repeat,
+                                  tooltip: playMode == PlayMode.repeatOne
+                                      ? '关闭单曲循环'
+                                      : '单曲循环',
+                                  size: 16,
+                                  color: playMode == PlayMode.repeatOne
+                                      ? accent
+                                      : AppColors.mutedText(context),
+                                  onTap: () => applyPlayMode(
+                                    playerService,
+                                    playMode == PlayMode.repeatOne
+                                        ? PlayMode.sequential
+                                        : PlayMode.repeatOne,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          _DesktopSeekRow(song: currentMusic),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(width: sectionGap),
+                // 右：桌面歌词、侧栏切换和音量
+                SizedBox(width: rightWidth, child: rightRow),
+              ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-/// 窄宽模式下隐藏内联音量滑杆时，鼠标悬停在音量图标上向上弹出液态玻璃纵向音量条。
 class _VolumeHoverControl extends StatefulWidget {
   const _VolumeHoverControl({
     required this.volume,
@@ -335,8 +444,8 @@ class _VolumeHoverControl extends StatefulWidget {
 
 class _VolumeHoverControlState extends State<_VolumeHoverControl>
     with SingleTickerProviderStateMixin {
-  static const double _popoverWidth = 42;
-  static const double _popoverHeight = 146;
+  static const double _popoverWidth = 48;
+  static const double _popoverHeight = 158;
   // 喇叭图标顶边距播控条顶边约 22px，再往上留 8px 呼吸缝隙，共 30px 透明悬停桥，
   // 既让音量气泡浮在播控条上方不被遮挡，又保证鼠标笔直上移时不断开悬停。
   static const double _bridgeHeight = 30;
@@ -462,8 +571,7 @@ class _VolumeHoverControlState extends State<_VolumeHoverControl>
     final anchorBox =
         _anchorKey.currentContext?.findRenderObject() as RenderBox?;
     final overlay = _resolveOverlay();
-    final overlayBox =
-        overlay?.context.findRenderObject() as RenderBox?;
+    final overlayBox = overlay?.context.findRenderObject() as RenderBox?;
     if (anchorBox == null ||
         !anchorBox.attached ||
         overlayBox == null ||
@@ -513,7 +621,8 @@ class _VolumeHoverControlState extends State<_VolumeHoverControl>
                 alignment: Alignment.bottomCenter,
                 child: SizedBox(
                   width: _popoverWidth,
-                  height: _popoverHeight,
+                  height: (overlaySize.height - bottom - _bridgeHeight - 8)
+                      .clamp(72.0, _popoverHeight),
                   child: LiquidGlassSurface.controlBar(
                     overlayContext,
                     borderRadius: BorderRadius.circular(18),
@@ -525,13 +634,13 @@ class _VolumeHoverControlState extends State<_VolumeHoverControl>
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Text(
-                              '${(volume * 100).round()}',
+                              '${(volume * 100).round()}%',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
                                 fontFeatures: AppText.tabular,
-                                color: AppColors.secondaryText(overlayContext),
+                                color: AppColors.onScaffold(overlayContext),
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -645,15 +754,21 @@ class _DesktopVerticalGlassTrackSliderState
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapDown: (details) {
-              widget.onChanged(_ratioForLocalY(details.localPosition.dy, height));
+              widget.onChanged(
+                _ratioForLocalY(details.localPosition.dy, height),
+              );
             },
             onVerticalDragStart: (details) {
               setState(() => _dragging = true);
               widget.onDragStateChanged?.call(true);
-              widget.onChanged(_ratioForLocalY(details.localPosition.dy, height));
+              widget.onChanged(
+                _ratioForLocalY(details.localPosition.dy, height),
+              );
             },
             onVerticalDragUpdate: (details) {
-              widget.onChanged(_ratioForLocalY(details.localPosition.dy, height));
+              widget.onChanged(
+                _ratioForLocalY(details.localPosition.dy, height),
+              );
             },
             onVerticalDragEnd: (_) {
               setState(() => _dragging = false);
@@ -742,6 +857,7 @@ class _DesktopGlassTrackSlider extends StatefulWidget {
     this.onChangeStart,
     required this.onChanged,
     this.onChangeEnd,
+    this.onRemoteStep,
   });
 
   final double value;
@@ -749,6 +865,7 @@ class _DesktopGlassTrackSlider extends StatefulWidget {
   final ValueChanged<double>? onChangeStart;
   final ValueChanged<double> onChanged;
   final ValueChanged<double>? onChangeEnd;
+  final ValueChanged<int>? onRemoteStep;
 
   @override
   State<_DesktopGlassTrackSlider> createState() =>
@@ -785,6 +902,15 @@ class _DesktopGlassTrackSliderState extends State<_DesktopGlassTrackSlider> {
             (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
           return KeyEventResult.ignored;
         }
+        if (widget.onRemoteStep != null &&
+            DesktopShellScope.isTvOf(context) &&
+            (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
+                event.logicalKey == LogicalKeyboardKey.arrowRight)) {
+          widget.onRemoteStep!(
+            event.logicalKey == LogicalKeyboardKey.arrowLeft ? -10 : 10,
+          );
+          return KeyEventResult.handled;
+        }
         if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
           final next = (ratio - 0.05).clamp(0.0, 1.0);
           widget.onChangeStart?.call(next);
@@ -818,112 +944,115 @@ class _DesktopGlassTrackSliderState extends State<_DesktopGlassTrackSlider> {
           builder: (context, constraints) {
             final width = constraints.maxWidth;
             return MouseRegion(
-          cursor: widget.enabled
-              ? SystemMouseCursors.click
-              : SystemMouseCursors.basic,
-          onEnter: (_) => setState(() => _hover = true),
-          onExit: (_) => setState(() => _hover = false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: !widget.enabled
-                ? null
-                : (details) {
-                    final next = _ratioForLocalX(
-                      details.localPosition.dx,
-                      width,
-                    );
-                    widget.onChangeStart?.call(next);
-                    widget.onChanged(next);
-                    widget.onChangeEnd?.call(next);
-                  },
-            onHorizontalDragStart: !widget.enabled
-                ? null
-                : (details) {
-                    final next = _ratioForLocalX(
-                      details.localPosition.dx,
-                      width,
-                    );
-                    setState(() => _dragging = true);
-                    widget.onChangeStart?.call(next);
-                    widget.onChanged(next);
-                  },
-            onHorizontalDragUpdate: !widget.enabled
-                ? null
-                : (details) {
-                    final next = _ratioForLocalX(
-                      details.localPosition.dx,
-                      width,
-                    );
-                    widget.onChanged(next);
-                  },
-            onHorizontalDragEnd: !widget.enabled
-                ? null
-                : (_) {
-                    setState(() => _dragging = false);
-                    widget.onChangeEnd?.call(ratio);
-                  },
-            onHorizontalDragCancel: !widget.enabled
-                ? null
-                : () {
-                    setState(() => _dragging = false);
-                    widget.onChangeEnd?.call(ratio);
-                  },
-            child: SizedBox(
-              height: 18,
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.centerLeft,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 120),
-                    height: trackHeight,
-                    width: width,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0x28FFFFFF)
-                          : const Color(0x1F000000),
-                      borderRadius: BorderRadius.circular(trackHeight / 2),
-                    ),
-                  ),
-                  AnimatedContainer(
-                    duration: _dragging
-                        ? Duration.zero
-                        : const Duration(milliseconds: 120),
-                    height: trackHeight,
-                    width: (width * ratio).clamp(0.0, width),
-                    decoration: BoxDecoration(
-                      color: widget.enabled
-                          ? accent
-                          : accent.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(trackHeight / 2),
-                    ),
-                  ),
-                  if (widget.enabled && active)
-                    Positioned(
-                      left: (width * ratio - 5.5).clamp(0.0, (width - 11).clamp(0.0, width)),
-                      child: Container(
-                        width: 11,
-                        height: 11,
+              cursor: widget.enabled
+                  ? SystemMouseCursors.click
+                  : SystemMouseCursors.basic,
+              onEnter: (_) => setState(() => _hover = true),
+              onExit: (_) => setState(() => _hover = false),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: !widget.enabled
+                    ? null
+                    : (details) {
+                        final next = _ratioForLocalX(
+                          details.localPosition.dx,
+                          width,
+                        );
+                        widget.onChangeStart?.call(next);
+                        widget.onChanged(next);
+                        widget.onChangeEnd?.call(next);
+                      },
+                onHorizontalDragStart: !widget.enabled
+                    ? null
+                    : (details) {
+                        final next = _ratioForLocalX(
+                          details.localPosition.dx,
+                          width,
+                        );
+                        setState(() => _dragging = true);
+                        widget.onChangeStart?.call(next);
+                        widget.onChanged(next);
+                      },
+                onHorizontalDragUpdate: !widget.enabled
+                    ? null
+                    : (details) {
+                        final next = _ratioForLocalX(
+                          details.localPosition.dx,
+                          width,
+                        );
+                        widget.onChanged(next);
+                      },
+                onHorizontalDragEnd: !widget.enabled
+                    ? null
+                    : (_) {
+                        setState(() => _dragging = false);
+                        widget.onChangeEnd?.call(ratio);
+                      },
+                onHorizontalDragCancel: !widget.enabled
+                    ? null
+                    : () {
+                        setState(() => _dragging = false);
+                        widget.onChangeEnd?.call(ratio);
+                      },
+                child: SizedBox(
+                  height: 18,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 120),
+                        height: trackHeight,
+                        width: width,
                         decoration: BoxDecoration(
-                          color: CupertinoColors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: accent.withValues(alpha: 0.7),
-                            width: 1.4,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: accent.withValues(alpha: 0.35),
-                              blurRadius: 6,
-                            ),
-                          ],
+                          color: isDark
+                              ? const Color(0x28FFFFFF)
+                              : const Color(0x1F000000),
+                          borderRadius: BorderRadius.circular(trackHeight / 2),
                         ),
                       ),
-                    ),
-                ],
+                      AnimatedContainer(
+                        duration: _dragging
+                            ? Duration.zero
+                            : const Duration(milliseconds: 120),
+                        height: trackHeight,
+                        width: (width * ratio).clamp(0.0, width),
+                        decoration: BoxDecoration(
+                          color: widget.enabled
+                              ? accent
+                              : accent.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(trackHeight / 2),
+                        ),
+                      ),
+                      if (widget.enabled && active)
+                        Positioned(
+                          left: (width * ratio - 5.5).clamp(
+                            0.0,
+                            (width - 11).clamp(0.0, width),
+                          ),
+                          child: Container(
+                            width: 11,
+                            height: 11,
+                            decoration: BoxDecoration(
+                              color: CupertinoColors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: accent.withValues(alpha: 0.7),
+                                width: 1.4,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: accent.withValues(alpha: 0.35),
+                                  blurRadius: 6,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
             );
           },
         ),
@@ -935,8 +1064,10 @@ class _DesktopGlassTrackSliderState extends State<_DesktopGlassTrackSlider> {
 class _NowPlayingSummary extends StatefulWidget {
   const _NowPlayingSummary({
     required this.song,
+    required this.coverSize,
     required this.onOpenPlayer,
   });
+  final double coverSize;
 
   final MusicItem? song;
   final VoidCallback onOpenPlayer;
@@ -951,16 +1082,20 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
   @override
   Widget build(BuildContext context) {
     final song = widget.song;
+    final tv = DesktopShellScope.isTvOf(context);
+    final size = widget.coverSize;
+    final gap = size < 48 ? 8.0 : 12.0;
+    final corners = BorderRadius.circular(size < 48 ? 10 : 13);
     if (song == null) {
       return Row(
         children: [
           Container(
             key: miniPlayerCoverKey,
-            width: 48,
-            height: 48,
+            width: size,
+            height: size,
             decoration: BoxDecoration(
               color: AppColors.fill(context),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: corners,
             ),
             alignment: Alignment.center,
             child: KoyzeIcon(
@@ -969,7 +1104,7 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
               color: AppColors.mutedText(context),
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: gap),
           Expanded(
             child: Text(
               '暂未播放',
@@ -986,30 +1121,27 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
       );
     }
 
-    final subtitle = song.album.trim().isNotEmpty
-        ? '${song.singer} · ${song.album}'
-        : song.singer;
-
     return TvFocusable(
       onTap: widget.onOpenPlayer,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: corners,
       semanticLabel: '${song.name}，打开全屏播放器',
       builder: (context, focused, hovered) {
         final active = _hoverCover || focused || hovered;
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               MouseRegion(
                 cursor: SystemMouseCursors.click,
                 onEnter: (_) => setState(() => _hoverCover = true),
                 onExit: (_) => setState(() => _hoverCover = false),
                 child: AnimatedScale(
-                  scale: active ? 1.04 : 1.0,
+                  scale: active ? 1.025 : 1.0,
                   duration: const Duration(milliseconds: 140),
                   child: SizedBox.square(
                     key: miniPlayerCoverKey,
-                    dimension: 48,
+                    dimension: size,
                     child: AnimatedBuilder(
                       animation: Listenable.merge([
                         playerRouteProgress,
@@ -1024,13 +1156,14 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
                         child: child,
                       ),
                       child: Stack(
+                        fit: StackFit.expand,
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: corners,
                             child: SongArtwork(
                               song,
-                              width: 48,
-                              height: 48,
+                              width: size,
+                              height: size,
                               deferDuringEntrance: false,
                             ),
                           ),
@@ -1039,7 +1172,7 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   color: const Color(0x66000000),
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: corners,
                                 ),
                                 child: const Center(
                                   child: KoyzeIcon(
@@ -1056,8 +1189,8 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
                   ),
                 ),
               ),
-              const SizedBox(width: 11),
-              Expanded(
+              SizedBox(width: gap),
+              Flexible(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1066,19 +1199,22 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
                       song.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppText.cardTitle(AppColors.onScaffold(context))
-                          .copyWith(fontSize: 14, height: 1.2),
+                      style: AppText.cardTitle(
+                        AppColors.onScaffold(context),
+                      ).copyWith(fontSize: tv ? 16 : 14.5, height: 1.22),
                     ),
-                    const SizedBox(height: 2.5),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.secondaryText(context),
+                    if (song.singer.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        song.singer,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: tv ? 14 : 12.5,
+                          color: AppColors.secondaryText(context),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -1127,70 +1263,81 @@ class _DesktopSeekRowState extends ConsumerState<_DesktopSeekRow> {
     final shownPosition = _dragRatio != null && totalMs > 0
         ? Duration(milliseconds: (_dragRatio! * totalMs).round())
         : Duration(seconds: posSecs);
+    final tv = DesktopShellScope.isTvOf(context);
     final timeStyle = TextStyle(
-      fontSize: 11,
+      fontSize: tv ? 12 : 11.5,
       fontFeatures: AppText.tabular,
-      color: AppColors.mutedText(context),
+      color: AppColors.secondaryText(context),
     );
     final canScrub = song != null && totalMs > 0;
 
-    return Row(
-      children: [
-        SizedBox(
-          width: 36,
-          child: Text(_fmt(shownPosition), style: timeStyle),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: _DesktopGlassTrackSlider(
-            value: ratio,
-            enabled: canScrub,
-            onChangeStart: (value) async {
-              _wasPlayingBeforeScrub =
-                  ref.read(isPlayingProvider).value ?? false;
-              setState(() => _dragRatio = value);
-              _scrubToken = await ref.read(beginScrubProvider)();
-            },
-            onChanged: (value) => setState(() => _dragRatio = value),
-            onChangeEnd: (value) async {
-              final target = Duration(
-                milliseconds: (value * totalMs).round(),
-              );
-              final token = _scrubToken;
-              final resumeAfter = _wasPlayingBeforeScrub;
-              _scrubToken = null;
-              setState(() => _dragRatio = null);
-              if (token != null) {
-                await ref.read(finishScrubProvider)(
-                  token,
-                  target,
-                  resumeAfter: resumeAfter,
-                );
-              } else {
-                await ref.read(seekProvider)(target);
-              }
-            },
+    return LayoutBuilder(
+      builder: (context, box) {
+        final longTime = total.inMinutes >= 100;
+        final timeWidth = longTime ? 52.0 : 38.0;
+        final showTimes = box.maxWidth >= timeWidth * 2 + 82;
+        Widget timestamp(Duration value, Alignment alignment) => SizedBox(
+          width: timeWidth,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: alignment,
+            child: Text(_fmt(value), maxLines: 1, style: timeStyle),
           ),
-        ),
-        const SizedBox(width: 6),
-        SizedBox(
-          width: 36,
-          child: Text(
-            _fmt(total),
-            textAlign: TextAlign.right,
-            style: timeStyle,
-          ),
-        ),
-      ],
+        );
+        return Row(
+          children: [
+            if (showTimes) ...[
+              timestamp(shownPosition, Alignment.centerRight),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: _DesktopGlassTrackSlider(
+                value: ratio,
+                enabled: canScrub,
+                onRemoteStep: (seconds) {
+                  final ms = ((posSecs + seconds) * 1000).clamp(0, totalMs);
+                  unawaited(ref.read(seekProvider)(Duration(milliseconds: ms)));
+                },
+                onChangeStart: (value) async {
+                  _wasPlayingBeforeScrub =
+                      ref.read(isPlayingProvider).value ?? false;
+                  setState(() => _dragRatio = value);
+                  _scrubToken = await ref.read(beginScrubProvider)();
+                },
+                onChanged: (value) => setState(() => _dragRatio = value),
+                onChangeEnd: (value) async {
+                  final target = Duration(
+                    milliseconds: (value * totalMs).round(),
+                  );
+                  final token = _scrubToken;
+                  final resumeAfter = _wasPlayingBeforeScrub;
+                  _scrubToken = null;
+                  setState(() => _dragRatio = null);
+                  if (token != null) {
+                    await ref.read(finishScrubProvider)(
+                      token,
+                      target,
+                      resumeAfter: resumeAfter,
+                    );
+                  } else {
+                    await ref.read(seekProvider)(target);
+                  }
+                },
+              ),
+            ),
+            if (showTimes) ...[
+              const SizedBox(width: 8),
+              timestamp(total, Alignment.centerLeft),
+            ],
+          ],
+        );
+      },
     );
   }
 }
 
 class _DesktopLyricToggleButton extends StatelessWidget {
-  const _DesktopLyricToggleButton({
-    required this.enabled,
-    required this.onTap,
-  });
+  const _DesktopLyricToggleButton({required this.enabled, required this.onTap});
 
   final bool enabled;
   final VoidCallback onTap;
@@ -1270,8 +1417,8 @@ class _BarIconButtonState extends State<_BarIconButton> {
       semanticLabel: widget.tooltip,
       builder: (context, focused, hovered) {
         return Container(
-          width: 28,
-          height: 28,
+          width: DesktopShellScope.isTvOf(context) ? 36 : 28,
+          height: DesktopShellScope.isTvOf(context) ? 36 : 28,
           decoration: BoxDecoration(
             color: (focused || hovered)
                 ? AppColors.fill(context)
@@ -1298,13 +1445,15 @@ class _DrawerTogglePill extends StatefulWidget {
     required this.icon,
     required this.active,
     required this.onTap,
-    this.tooltip,
+    required this.tooltip,
+    required this.label,
   });
 
   final IconData icon;
   final bool active;
   final VoidCallback onTap;
-  final String? tooltip;
+  final String tooltip;
+  final String? label;
 
   @override
   State<_DrawerTogglePill> createState() => _DrawerTogglePillState();
@@ -1313,32 +1462,67 @@ class _DrawerTogglePill extends StatefulWidget {
 class _DrawerTogglePillState extends State<_DrawerTogglePill> {
   @override
   Widget build(BuildContext context) {
-    final accent = AppColors.accentOf(context);
-    final fg = widget.active ? accent : AppColors.secondaryText(context);
-    final button = TvFocusable(
-      onTap: widget.onTap,
-      isCircle: true,
-      selected: widget.active,
-      semanticLabel: widget.tooltip,
-      builder: (context, focused, hovered) {
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          width: 28,
-          height: 28,
+    final icon = widget.icon;
+    final label = widget.label;
+    final tooltip = widget.tooltip;
+    final active = widget.active;
+    final onTap = widget.onTap;
+    final tv = DesktopShellScope.isTvOf(context);
+    final radius = BorderRadius.circular(10);
+    final ink = active
+        ? AppColors.accentTextOf(context)
+        : AppColors.secondaryText(context);
+    return CupertinoTooltip(
+      message: tooltip,
+      child: TvFocusable(
+        onTap: onTap,
+        borderRadius: radius,
+        selected: active,
+        semanticLabel: tooltip,
+        builder: (context, focused, hovered) => AnimatedContainer(
+          duration: const Duration(milliseconds: 130),
+          height: tv ? 36 : 28,
           decoration: BoxDecoration(
-            color: widget.active
-                ? accent.withValues(alpha: 0.16)
-                : ((focused || hovered)
-                      ? AppColors.fill(context)
-                      : const Color(0x00000000)),
-            borderRadius: BorderRadius.circular(14),
+            color: active
+                ? AppColors.cardSurface(context)
+                : focused || hovered
+                ? AppColors.fill(context)
+                : const Color(0x00000000),
+            borderRadius: radius,
+            boxShadow: active
+                ? const [
+                    BoxShadow(
+                      color: Color(0x16000000),
+                      blurRadius: 4,
+                      offset: Offset(0, 1),
+                    ),
+                  ]
+                : null,
           ),
-          alignment: Alignment.center,
-          child: KoyzeIcon(widget.icon, size: 15.5, color: fg),
-        );
-      },
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (!tv || label == null)
+                KoyzeIcon(icon, size: tv ? 18 : 15, color: ink),
+              if (label != null) ...[
+                if (!tv) const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: tv ? 15 : 12.5,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
-    if (widget.tooltip == null) return button;
-    return CupertinoTooltip(message: widget.tooltip!, child: button);
   }
 }

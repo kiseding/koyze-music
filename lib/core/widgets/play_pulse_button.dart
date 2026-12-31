@@ -20,6 +20,7 @@ class PlayPulseButton extends StatefulWidget {
   final double iconSize;
   final bool enabled;
   final bool mini;
+  final bool autofocus;
   final String? semanticLabel;
 
   const PlayPulseButton({
@@ -30,6 +31,7 @@ class PlayPulseButton extends StatefulWidget {
     this.iconSize = 34,
     this.enabled = true,
     this.mini = false,
+    this.autofocus = false,
     this.semanticLabel,
   });
 
@@ -274,6 +276,7 @@ class _PlayPulseButtonState extends State<PlayPulseButton>
       onTap: onActivate,
       child: FocusableActionDetector(
         focusNode: _focusNode,
+        autofocus: widget.autofocus,
         enabled: onActivate != null,
         mouseCursor: onActivate == null
             ? SystemMouseCursors.basic

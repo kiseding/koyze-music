@@ -104,8 +104,7 @@ const double _snapshotTakeoverWindow = 0.25;
 /// 晚到也不必丢弃（1.0 时本来就不用位图，留给关闭时复用）。
 const double _snapshotTakeoverCeiling = 0.9;
 
-double _playbackQueueSheetInitialSize(BuildContext context, int itemCount) {
-  final screenHeight = MediaQuery.sizeOf(context).height;
+double _playbackQueueSheetInitialSize(double screenHeight, int itemCount) {
   if (screenHeight <= 0) return 0.58;
   // 标题区用统一的 [KoyzeSheetTitle]，高度比原来的「把手 + 标题行」矮一截；
   // 少掉的那段全部还给列表，面板本身再比之前高一档。
@@ -481,7 +480,16 @@ class _PlayerProgress extends ConsumerWidget {
                           adjusted(effectivePos, -10),
                         )
                       : null,
-                  child: ExcludeSemantics(child: interactiveTrack),
+                  child: ExcludeSemantics(
+                    child: DesktopShellScope.isTvOf(context) && hasDuration
+                        ? TvAdjustableTrack(
+                            onStep: (step) => ref.read(seekProvider)(
+                              adjusted(effectivePos, step * 10),
+                            ),
+                            child: interactiveTrack,
+                          )
+                        : interactiveTrack,
+                  ),
                 );
               },
             );
@@ -3871,6 +3879,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           if (!showSideActions) SizedBox(width: transportGap),
           PlayPulseButton(
             key: _controlsPlayKey,
+            autofocus: DesktopShellScope.isTvOf(context),
             isPlaying: isPlaying,
             onPressed: playerService.togglePlay,
             size: spacious ? 72 : (tightCompact ? 54 : 64),
@@ -4308,30 +4317,42 @@ void showPlaybackQueue(BuildContext context, PlayerService playerService) {
       final itemCount = playerService.currentLazyPlaylistSongCount > 0
           ? playerService.currentLazyPlaylistSongCount
           : queue.length;
-      final sheetSize = _playbackQueueSheetInitialSize(context, itemCount);
-      return DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: sheetSize,
-        minChildSize: 0.18,
-        maxChildSize: sheetSize,
-        snap: true,
-        builder: (context, scrollController) => GlassSurface(
-          style: AppGlassStyle.sheet,
-          borderRadius: BorderRadius.circular(koyzeSheetRadius),
-          blurBehind: true,
-          emphasized: true,
-          // 弹层是独立路由，不能复用下层播放器的采样键。
-          shareBackdrop: false,
-          boxShadow: const <BoxShadow>[],
-          child: _PlaybackQueueSheet(
-            queue: queue,
-            currentIndex: currentIndex,
-            playerService: playerService,
-            lazyPlaylistId: playerService.currentLazyPlaylistId,
-            dragScrollController: scrollController,
+      final desktop = DesktopShellScope.isDesktopOf(context);
+      Widget queuePanel(double height) {
+        final sheetSize = _playbackQueueSheetInitialSize(height, itemCount);
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: sheetSize,
+          minChildSize: desktop ? sheetSize : 0.18,
+          maxChildSize: sheetSize,
+          snap: !desktop,
+          builder: (context, scrollController) => GlassSurface(
+            style: AppGlassStyle.sheet,
+            readingTint: desktop,
+            borderRadius: BorderRadius.circular(
+              desktop ? AppSpace.cardRadius : koyzeSheetRadius,
+            ),
+            blurBehind: true,
+            emphasized: true,
+            // 弹层是独立路由，不能复用下层播放器的采样键。
+            shareBackdrop: false,
+            boxShadow: desktop
+                ? AppGlass.desktopModalShadow
+                : const <BoxShadow>[],
+            child: _PlaybackQueueSheet(
+              queue: queue,
+              currentIndex: currentIndex,
+              playerService: playerService,
+              lazyPlaylistId: playerService.currentLazyPlaylistId,
+              dragScrollController: scrollController,
+            ),
           ),
-        ),
-      );
+        );
+      }
+
+      if (!desktop) return queuePanel(MediaQuery.sizeOf(context).height);
+      // The desktop panel is height-capped independently of the window.
+      return LayoutBuilder(builder: (_, box) => queuePanel(box.maxHeight));
     },
   );
 }

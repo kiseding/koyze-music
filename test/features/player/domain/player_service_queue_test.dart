@@ -70,6 +70,22 @@ void main() {
     },
   );
 
+  test('selecting an existing queue item preserves the source and ignores stale menu actions', () async {
+    audioHandler = handler;
+    final service = PlayerService();
+    final songs = [
+      for (final id in ['one', 'two'])
+        MusicItem(id: id, name: id, singer: '', source: 'test'),
+    ];
+    await service.setQueue(songs, leaderboardId: 'rank');
+    final target = service.queue[1];
+    await service.playQueueItemAt(1, target);
+    expect(service.currentIndex, 1);
+    expect(service.nowPlayingLeaderboardId, 'rank');
+    await service.playQueueItemAt(0, target);
+    expect(service.currentIndex, 1);
+  });
+
   test(
     'refreshQueuePlaybackResolution clears stale urls but keeps the playing item',
     () async {

@@ -1,0 +1,150 @@
+import 'package:audio_service/audio_service.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/cupertino_kit.dart';
+import 'package:koyze/core/widgets/play_pulse_button.dart';
+import 'package:koyze/core/storage/storage_service.dart';
+import 'package:koyze/features/home/presentation/desktop/desktop_playback_bar.dart';
+import 'package:koyze/features/home/presentation/desktop/desktop_right_drawer.dart';
+import 'package:koyze/features/home/presentation/desktop/desktop_shell_state.dart';
+import 'package:koyze/features/leaderboard/presentation/leaderboard_provider.dart';
+import 'package:koyze/features/player/domain/music_item.dart';
+import 'package:koyze/features/player/domain/player_service.dart';
+import 'package:koyze/features/player/presentation/player_provider.dart';
+import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
+import 'package:koyze/features/settings/presentation/settings_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _QueuePlayer extends PlayerService {
+  final jumps = <int>[];
+  @override
+  List<MediaItem> get queue => const [
+    MediaItem(id: '0', title: '甲'),
+    MediaItem(id: '1', title: '乙'),
+    MediaItem(id: '2', title: '丙'),
+  ];
+  @override
+  int get currentIndex => 1;
+  @override
+  Future<void> playQueueItemAt(int index, MediaItem expected) async {
+    expect(queue[index], same(expected));
+    jumps.add(index);
+  }
+}
+
+void main() {
+  testWidgets('当前歌曲固定在队列上方，点歌沿用原队列序号', (tester) async {
+    final player = _QueuePlayer();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          playerServiceProvider.overrideWithValue(player),
+          playbackQueueProvider.overrideWith(
+            (ref) => Stream.value(player.queue),
+          ),
+          playbackStateProvider.overrideWith((ref) => const Stream.empty()),
+          currentMusicProvider.overrideWithValue(null),
+        ],
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(
+            child: SizedBox(
+              width: 240,
+              child: DesktopRightDrawer(
+                activeTab: DesktopRightDrawerTab.queue,
+                onSelectTab: (_) {},
+                onClose: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('队列 3'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('乙')).dy,
+      lessThan(tester.getTopLeft(find.text('丙')).dy),
+    );
+    await tester.tap(find.text('丙'));
+    await tester.tap(find.text('甲'));
+    expect(player.jumps, [2, 0]);
+  });
+  testWidgets('有正在播放的歌曲和桌面歌词锁时，播控栏可以随窗口缩放', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      DesktopLyricEnabledNotifier.storageKey: true,
+    });
+    StorageService.resetInstanceForTesting();
+    final song = MusicItem(
+      id: 'track',
+      name: '测试歌曲',
+      singer: '测试歌手',
+      album: '测试专辑',
+      source: 'src',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          playerServiceProvider.overrideWithValue(_QueuePlayer()),
+          currentMusicProvider.overrideWithValue(song),
+          platformDisplayNamesProvider.overrideWithValue(const {}),
+          playModeProvider.overrideWithValue(PlayMode.sequential),
+          isPlayingProvider.overrideWithValue(const AsyncData(false)),
+          durationProvider.overrideWithValue(
+            const AsyncData(Duration(minutes: 3)),
+          ),
+          favoriteSongsProvider.overrideWith((ref) async => [song]),
+        ],
+        child: CupertinoApp(
+          home: CupertinoPageScaffold(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                height: DesktopPlaybackBar.barHeight,
+                child: DesktopPlaybackBar(
+                  drawerOpen: true,
+                  drawerTab: DesktopRightDrawerTab.queue,
+                  onToggleDrawerTab: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final width in [
+      1440.0,
+      1088.0,
+      848.0,
+      740.0,
+      652.0,
+      612.0,
+      492.0,
+      420.0,
+      320.0,
+    ]) {
+      await tester.binding.setSurfaceSize(Size(width, 640));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'width $width');
+      expect(find.text('测试歌曲'), findsOneWidget);
+      if (width >= 652) {
+        expect(
+          tester.getCenter(find.byType(PlayPulseButton)).dx,
+          closeTo(width / 2, 1),
+        );
+      }
+      expect(find.text('测试歌手'), findsOneWidget);
+      expect(find.textContaining('测试专辑'), findsNothing);
+      if (width >= 652) {
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is CupertinoTooltip && w.message == '锁定桌面歌词',
+          ),
+          findsOneWidget,
+          reason: 'width $width',
+        );
+      }
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+}

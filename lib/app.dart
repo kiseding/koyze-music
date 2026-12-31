@@ -115,6 +115,7 @@ class _LxMusicAppState extends ConsumerState<LxMusicApp>
     final language = ref.watch(appLanguageProvider);
     final forceLandscape = ref.watch(landscapeShellProvider);
     final landscapeScale = ref.watch(landscapeScaleProvider);
+    final isTv = ref.watch(tvModeProvider);
     // 首次进入子页之前加载导航偏好，无需先打开设置页。
     ref.watch(pageTransitionStyleProvider.notifier);
     final simplifyEffects = ref.watch(simplifyEffectsProvider);
@@ -189,6 +190,7 @@ class _LxMusicAppState extends ConsumerState<LxMusicApp>
         // region 在更上层，仍然优先。
         final framed = KoyzeSystemBars(
           child: CompactHighResolutionFrame(
+            isTv: isTv,
             forceLandscape: forceLandscape,
             landscapeScale: landscapeScale,
             child: WindowsCaptionFrame(

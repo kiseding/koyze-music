@@ -10,12 +10,54 @@ import 'root_shell_layout.dart';
 /// 遥控器确认键 / 键盘回车与空格触发激活的通用快捷键映射。
 const Map<ShortcutActivator, Intent> kTvActivateShortcuts =
     <ShortcutActivator, Intent>{
-      SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
-      SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-      SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
-      SingleActivator(LogicalKeyboardKey.gameButtonA): ActivateIntent(),
-      SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      SingleActivator(LogicalKeyboardKey.select, includeRepeats: false):
+          ActivateIntent(),
+      SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false):
+          ActivateIntent(),
+      SingleActivator(LogicalKeyboardKey.numpadEnter, includeRepeats: false):
+          ActivateIntent(),
+      SingleActivator(LogicalKeyboardKey.gameButtonA, includeRepeats: false):
+          ActivateIntent(),
+      SingleActivator(LogicalKeyboardKey.space, includeRepeats: false):
+          ActivateIntent(),
     };
+
+/// Leave fully visible rows still. Centering every focused chip also scrolls
+/// its vertical parent, making horizontal navigation move the whole page.
+void revealTvFocus(BuildContext context) {
+  final box = context.findRenderObject();
+  if (box is! RenderBox || !box.attached || !box.hasSize) return;
+  for (final axis in Axis.values) {
+    final scroll = Scrollable.maybeOf(context, axis: axis);
+    if (scroll == null || !scroll.position.hasContentDimensions) continue;
+    final viewport = scroll.context.findRenderObject();
+    if (viewport is! RenderBox || !viewport.hasSize) continue;
+    final rect = MatrixUtils.transformRect(
+      box.getTransformTo(viewport),
+      Offset.zero & box.size,
+    );
+    final horizontal = axis == Axis.horizontal;
+    final start = horizontal ? rect.left : rect.top;
+    final end = horizontal ? rect.right : rect.bottom;
+    final extent = horizontal ? viewport.size.width : viewport.size.height;
+    if (start >= 0 && end <= extent) continue;
+    unawaited(
+      scroll.position.ensureVisible(
+        box,
+        duration: motionDuration(context, const Duration(milliseconds: 120)),
+        curve: Curves.easeOutCubic,
+        alignment: .45,
+      ),
+    );
+  }
+}
+
+bool isTvConfirm(LogicalKeyboardKey key) =>
+    key == LogicalKeyboardKey.select ||
+    key == LogicalKeyboardKey.enter ||
+    key == LogicalKeyboardKey.numpadEnter ||
+    key == LogicalKeyboardKey.gameButtonA ||
+    key == LogicalKeyboardKey.space;
 
 /// 是否应当在当前交互模式下绘制显式遥控器焦点外环。
 ///
@@ -46,6 +88,7 @@ class TvFocusable extends StatefulWidget {
     this.focusNode,
     this.autofocus = false,
     this.canRequestFocus = true,
+    this.readOnly = false,
     this.borderRadius = const BorderRadius.all(Radius.circular(10)),
     this.isCircle = false,
     this.focusScale = 1.0,
@@ -68,6 +111,9 @@ class TvFocusable extends StatefulWidget {
   final FocusNode? focusNode;
   final bool autofocus;
   final bool canRequestFocus;
+
+  /// Allow the remote to scroll through non-interactive statistics.
+  final bool readOnly;
   final BorderRadius borderRadius;
   final bool isCircle;
   final double focusScale;
@@ -85,6 +131,30 @@ class _TvFocusableState extends State<TvFocusable> {
   bool _focused = false;
   bool _hovered = false;
 
+  Timer? _hold;
+
+  @override
+  void dispose() {
+    _hold?.cancel();
+    super.dispose();
+  }
+
+  // Many remotes have no menu key. Defer a single press until release so a
+  // long press never starts playback before showing the song menu.
+  KeyEventResult _onConfirm(FocusNode node, KeyEvent event) {
+    if (!isTvConfirm(event.logicalKey)) return KeyEventResult.ignored;
+    if (event is KeyDownEvent) {
+      _hold?.cancel();
+      _hold = Timer(const Duration(milliseconds: 500), () {
+        if (mounted && _focused) _triggerContextMenu();
+      });
+    } else if (event is KeyUpEvent && (_hold?.isActive ?? false)) {
+      _hold?.cancel();
+      (widget.onTap ?? _triggerContextMenu)();
+    }
+    return KeyEventResult.handled;
+  }
+
   void _triggerContextMenu() {
     final callback = widget.onContextMenu;
     if (callback == null) return;
@@ -99,34 +169,26 @@ class _TvFocusableState extends State<TvFocusable> {
 
   void _handleFocusChange(bool hasFocus) {
     if (_focused == hasFocus) return;
+    if (!hasFocus) _hold?.cancel();
     setState(() => _focused = hasFocus);
     widget.onFocusChange?.call(hasFocus);
     if (hasFocus &&
         widget.ensureVisibleOnFocus &&
         DesktopShellScope.isTvOf(context)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        unawaited(
-          Scrollable.ensureVisible(
-            context,
-            duration: motionDuration(
-              context,
-              const Duration(milliseconds: 160),
-            ),
-            curve: Curves.easeOutCubic,
-            alignment: 0.42,
-          ),
-        );
+        if (mounted && _focused) revealTvFocus(context);
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isTv = DesktopShellScope.isTvOf(context);
     final enabled =
         widget.canRequestFocus &&
-        (widget.onTap != null || widget.onContextMenu != null);
-    final isTv = DesktopShellScope.isTvOf(context);
+        (widget.onTap != null ||
+            widget.onContextMenu != null ||
+            (isTv && widget.readOnly));
     final accent = AppColors.accentOf(context);
     final resolvedCursor =
         widget.cursor ??
@@ -148,10 +210,13 @@ class _TvFocusableState extends State<TvFocusable> {
           ? BoxDecoration(
               shape: widget.isCircle ? BoxShape.circle : BoxShape.rectangle,
               borderRadius: widget.isCircle ? null : widget.borderRadius,
-              border: Border.all(color: accent, width: 2.2),
+              border: Border.all(
+                color: AppColors.onScaffold(context),
+                width: 2.6,
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: accent.withValues(alpha: 0.34),
+                  color: accent.withValues(alpha: 0.18),
                   blurRadius: 12,
                   spreadRadius: 0.5,
                 ),
@@ -170,8 +235,9 @@ class _TvFocusableState extends State<TvFocusable> {
       );
     }
 
+    final holdForMenu = isTv && enabled && widget.onContextMenu != null;
     final shortcuts = <ShortcutActivator, Intent>{
-      ...kTvActivateShortcuts,
+      if (!holdForMenu) ...kTvActivateShortcuts,
       if (widget.onContextMenu != null) ...const <ShortcutActivator, Intent>{
         SingleActivator(LogicalKeyboardKey.contextMenu): TvContextMenuIntent(),
         SingleActivator(LogicalKeyboardKey.info): TvContextMenuIntent(),
@@ -199,6 +265,9 @@ class _TvFocusableState extends State<TvFocusable> {
       focusNode: widget.focusNode,
       autofocus: widget.autofocus,
       enabled: enabled,
+      // TV rows expose their secondary actions in the long-press menu.
+      // Skip nested hover-only controls such as an invisible favorite button.
+      descendantsAreTraversable: !holdForMenu,
       mouseCursor: resolvedCursor,
       onShowHoverHighlight: (hovered) {
         if (_hovered != hovered && mounted) {
@@ -219,6 +288,13 @@ class _TvFocusableState extends State<TvFocusable> {
       ),
     );
 
+    if (holdForMenu) {
+      interactive = Focus(
+        canRequestFocus: false,
+        onKeyEvent: _onConfirm,
+        child: interactive,
+      );
+    }
     if (widget.semanticLabel != null || widget.selected != null) {
       interactive = Semantics(
         label: widget.semanticLabel,
@@ -230,5 +306,111 @@ class _TvFocusableState extends State<TvFocusable> {
     }
 
     return interactive;
+  }
+}
+
+/// A dedicated slider row. Left/right adjust it, up/down leave the row.
+class TvAdjustableTrack extends StatefulWidget {
+  const TvAdjustableTrack({
+    super.key,
+    required this.onStep,
+    required this.child,
+  });
+  final ValueChanged<int> onStep;
+  final Widget child;
+
+  @override
+  State<TvAdjustableTrack> createState() => _TvAdjustableTrackState();
+}
+
+class _TvAdjustableTrackState extends State<TvAdjustableTrack> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    descendantsAreTraversable: false,
+    onFocusChange: (focused) => setState(() => _focused = focused),
+    onKeyEvent: (_, event) {
+      if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+        return KeyEventResult.ignored;
+      }
+      final key = event.logicalKey;
+      if (key != LogicalKeyboardKey.arrowLeft &&
+          key != LogicalKeyboardKey.arrowRight) {
+        return KeyEventResult.ignored;
+      }
+      widget.onStep(key == LogicalKeyboardKey.arrowLeft ? -1 : 1);
+      return KeyEventResult.handled;
+    },
+    child: DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(9),
+        border: _focused
+            ? Border.all(color: AppColors.onScaffold(context), width: 2)
+            : null,
+      ),
+      child: widget.child,
+    ),
+  );
+}
+
+/// Moving past a search/filter field must not bring up the TV keyboard.
+/// OK starts editing. Back returns focus to the same field.
+class TvTextEntry extends StatefulWidget {
+  const TvTextEntry({super.key, required this.builder, this.focusNode});
+  final Widget Function(FocusNode node) builder;
+  final FocusNode? focusNode;
+
+  static bool finishEditing() {
+    final entry = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorStateOfType<_TvTextEntryState>();
+    if (entry == null) return false;
+    entry._frame.requestFocus();
+    return true;
+  }
+
+  @override
+  State<TvTextEntry> createState() => _TvTextEntryState();
+}
+
+class _TvTextEntryState extends State<TvTextEntry> {
+  final _frame = FocusNode(debugLabel: 'tv-field');
+  final _editor = FocusNode();
+  bool _focused = false;
+
+  @override
+  void dispose() {
+    _frame.dispose();
+    _editor.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final field = widget.focusNode ?? _editor;
+    final child = widget.builder(field);
+    if (!DesktopShellScope.isTvOf(context)) return child;
+    return Focus(
+      focusNode: _frame,
+      onFocusChange: (value) => setState(() => _focused = value),
+      onKeyEvent: (node, event) {
+        if (!node.hasPrimaryFocus || !isTvConfirm(event.logicalKey)) {
+          return KeyEventResult.ignored;
+        }
+        if (event is KeyDownEvent) field.requestFocus();
+        return KeyEventResult.handled;
+      },
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: _focused
+              ? Border.all(color: AppColors.onScaffold(context), width: 2.5)
+              : null,
+        ),
+        child: child,
+      ),
+    );
   }
 }

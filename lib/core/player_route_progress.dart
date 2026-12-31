@@ -82,9 +82,8 @@ bool playerRouteDismissLocked = false;
 
 /// 全屏播放器路由是否正挂载在 Navigator 中。
 ///
-/// 由 `_PlayerTransitionRoute` 在 `didPush` / `didPop`(锁定收尾) / `dispose`
-/// 同步维护，用于与 [IndependentSideRail] 在同一帧切换右侧主壳的约束来源，
-/// 避免关闭收尾时因路由已摘除而外层侧栏延后一帧才恢复导致的界面跳动。
+/// 推入时置为 true，反向动画结束或手势收拢后 pop 时置为 false，dispose 兜底。
+/// 外层侧栏必须与底页过渡在同一帧切换布局约束。
 final ValueNotifier<bool> playerRouteMounted = ValueNotifier<bool>(false);
 
 void setPlayerRouteMounted(bool mounted) {

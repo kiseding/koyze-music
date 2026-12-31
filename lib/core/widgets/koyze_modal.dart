@@ -7,7 +7,9 @@ import '../performance/low_memory.dart';
 import '../player_route_progress.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
+import 'koyze_sheet.dart' show KoyzeSheetClose;
 import 'root_shell_layout.dart';
+import 'tv_focusable.dart';
 
 /// Koyze 的模态语言：一层压暗 + 一块浮在上面的玻璃面板。
 ///
@@ -43,26 +45,17 @@ Future<T?> showKoyzeDialog<T>({
       scrim: scrim,
       reduce: reduce,
       isDesktop: isDesktop,
-      // 这里必须自己补一层 Material。`RawDialogRoute` 不会给页面包
-      // Material，而 `MaterialApp` 装在根部的是 debug 用的 `_errorTextStyle`
-      // ——红色等宽字，外加一条黄色双下划线。弹窗内容只要没自带 Material，
-      // 这套兜底样式就会 merge 到每一行文字上。
       pageBuilder: (dialogContext, _, _) {
-        Widget built = capturedThemes.wrap(builder(dialogContext));
-        if (isDesktop) {
-          final media = MediaQuery.of(dialogContext);
-          built = DesktopShellScope(
+        // The route lives above the shell. Build nested pickers inside the
+        // captured scope so they see the same theme and input mode.
+        if (!isDesktop) return capturedThemes.wrap(builder(dialogContext));
+        return capturedThemes.wrap(
+          DesktopShellScope(
             isDesktopShell: true,
             isTv: isTv,
-            child: MediaQuery(
-              data: isTv
-                  ? media
-                  : media.copyWith(textScaler: const TextScaler.linear(0.88)),
-              child: built,
-            ),
-          );
-        }
-        return built;
+            child: Builder(builder: builder),
+          ),
+        );
       },
     ),
   );
@@ -158,10 +151,7 @@ class _KoyzeDialogRoute<T> extends RawDialogRoute<T> {
     Widget child,
   ) {
     if (reduce) {
-      return Stack(
-        fit: StackFit.expand,
-        children: [scrimLayer(scrim), child],
-      );
+      return Stack(fit: StackFit.expand, children: [scrimLayer(scrim), child]);
     }
     _ensureCurves(animation);
     final pop = _pop!;
@@ -173,8 +163,18 @@ class _KoyzeDialogRoute<T> extends RawDialogRoute<T> {
         final t = pop.value;
         final f = veil.value.clamp(0.0, 1.0);
         final reversing = animation.status == AnimationStatus.reverse;
-        final scale = reversing ? 0.94 + 0.06 * t : 0.92 + 0.08 * t;
-        final dy = (reversing ? 10.0 : 16.0) * (1 - t);
+        final scale = isDesktop
+            ? .97 + .03 * t
+            : reversing
+            ? 0.94 + 0.06 * t
+            : 0.92 + 0.08 * t;
+        final dy =
+            (isDesktop
+                ? 5.0
+                : reversing
+                ? 10.0
+                : 16.0) *
+            (1 - t);
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -182,9 +182,7 @@ class _KoyzeDialogRoute<T> extends RawDialogRoute<T> {
             // 全屏离屏采样。全 App 只有播放器保留背景模糊。
             Positioned.fill(
               child: IgnorePointer(
-                child: ColoredBox(
-                  color: scrim.withValues(alpha: scrim.a * f),
-                ),
+                child: ColoredBox(color: scrim.withValues(alpha: scrim.a * f)),
               ),
             ),
             Opacity(
@@ -229,6 +227,7 @@ class KoyzeDialog extends StatelessWidget {
     this.actionsPadding,
     this.actionsAlignment = MainAxisAlignment.end,
     this.scrollable = false,
+    this.constrainContent = false,
     this.maxWidth = 400,
     this.backgroundColor,
     this.shape,
@@ -244,6 +243,11 @@ class KoyzeDialog extends StatelessWidget {
   final EdgeInsetsGeometry? actionsPadding;
   final MainAxisAlignment actionsAlignment;
   final bool scrollable;
+
+  /// Give self-scrolling forms and fitted previews the remaining height
+  /// inside a desktop dialog instead of nesting them in another scroll view.
+  final bool constrainContent;
+
   final double maxWidth;
 
   /// Tint hint for the glass base. A solid fill would hide the blurred page
@@ -257,82 +261,199 @@ class KoyzeDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDesktop = DesktopShellScope.isDesktopOf(context);
-    final radius = shape != null ? _radius(shape) : (isDesktop ? 15.0 : 26.0);
-    final effectiveMaxWidth = isDesktop ? math.min(maxWidth, 336.0) : maxWidth;
-    final media = MediaQuery.sizeOf(context);
-    // 键盘弹起时要把面板整体顶上去，否则带输入框的弹窗会被输入法盖住。
+    final tv = DesktopShellScope.isTvOf(context);
+    final radius = shape != null
+        ? _radius(shape)
+        : (isDesktop ? AppSpace.cardRadius : 26.0);
+    final media = MediaQuery.of(context);
     final insets = insetPadding.resolve(Directionality.of(context));
-    final mediaPadding = MediaQuery.paddingOf(context);
-    final padding = insets.add(
-      EdgeInsets.only(
-        left: mediaPadding.left,
-        right: mediaPadding.right,
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
-      ),
-    );
-    final rawMaxHeight = (media.height - padding.vertical).clamp(
-      160.0,
-      media.height,
-    );
-    final maxHeight = isDesktop ? math.min(rawMaxHeight, 480.0) : rawMaxHeight;
-    final body = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (icon != null) ...[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _IconBadge(icon: icon!, compact: isDesktop),
-          ),
-          SizedBox(height: isDesktop ? 10 : 14),
-        ],
-        if (title != null)
-          DefaultTextStyle.merge(
+    final available = media.viewInsets.deflateSize(media.size);
+    final outer = isDesktop
+        ? EdgeInsets.fromLTRB(
+            math.min(insets.left, available.width < 520 ? 12 : 24),
+            math.min(insets.top, available.height < 480 ? 10 : 24),
+            math.min(insets.right, available.width < 520 ? 12 : 24),
+            math.min(insets.bottom, available.height < 480 ? 10 : 24),
+          ).add(media.padding).add(media.viewInsets)
+        : insets.add(
+            EdgeInsets.only(
+              left: media.padding.left,
+              right: media.padding.right,
+              bottom: media.viewInsets.bottom,
+            ),
+          );
+    final maxHeight = isDesktop
+        ? (tv ? 720.0 : 660.0)
+        : math.max(112.0, media.size.height - outer.vertical - 48);
+    final hasActions = actions?.isNotEmpty ?? false;
+    final header = title == null
+        ? null
+        : DefaultTextStyle.merge(
             style: TextStyle(
               color: AppColors.onScaffold(context),
-              fontSize: isDesktop ? 15.5 : 17,
+              fontSize: tv
+                  ? 20
+                  : isDesktop
+                  ? 18
+                  : 17,
               height: 1.25,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.2,
             ),
             child: title!,
-          ),
-        if (title != null && content != null)
-          SizedBox(height: isDesktop ? 6 : 8),
-        if (content != null)
-          DefaultTextStyle.merge(
+          );
+    final description = content == null
+        ? null
+        : DefaultTextStyle.merge(
             style: TextStyle(
-              color: AppColors.mutedText(context),
-              fontSize: isDesktop ? 13 : 13.5,
-              height: 1.4,
+              color: isDesktop
+                  ? AppColors.secondaryText(context)
+                  : AppColors.mutedText(context),
+              fontSize: tv
+                  ? 16
+                  : isDesktop
+                  ? 14
+                  : 13.5,
+              height: isDesktop ? 1.45 : 1.4,
               fontWeight: FontWeight.w400,
             ),
             child: content!,
-          ),
-        if (actions != null && actions!.isNotEmpty) ...[
-          SizedBox(height: isDesktop ? 14 : 20),
-          KoyzeDialogActions(
+          );
+    final buttons = hasActions
+        ? KoyzeDialogActions(
             alignment: _wrapAlignment(actionsAlignment),
             padding: actionsPadding,
             children: actions!,
-          ),
-        ],
-      ],
-    );
-    final padded = Padding(
-      padding:
-          contentPadding ??
-          (isDesktop
-              ? const EdgeInsets.fromLTRB(16, 16, 16, 14)
-              : const EdgeInsets.fromLTRB(22, 22, 22, 18)),
-      child: body,
+          )
+        : null;
+
+    Widget scroll(Widget child) => SingleChildScrollView(
+      physics: scrollable ? null : const ClampingScrollPhysics(),
+      child: child,
     );
 
+    Widget mobileBody() => scroll(
+      Padding(
+        padding: contentPadding ?? const EdgeInsets.fromLTRB(22, 22, 22, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (icon != null) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _IconBadge(icon: icon!),
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (header != null) header,
+            if (header != null && description != null)
+              const SizedBox(height: 8),
+            if (description != null) description,
+            if (buttons != null) ...[const SizedBox(height: 20), buttons],
+          ],
+        ),
+      ),
+    );
+
+    Widget desktopBody(BuildContext context, BoxConstraints box) {
+      final gap = box.maxWidth < 360
+          ? 16.0
+          : tv
+          ? 24.0
+          : 20.0;
+      final hasHeader = header != null || icon != null;
+      final showClose =
+          header != null && ModalRoute.of(context)?.barrierDismissible == true;
+      final bodyEmpty = description == null && buttons == null;
+      final top = hasHeader
+          ? Padding(
+              padding: EdgeInsets.fromLTRB(
+                gap,
+                showClose ? 14 : gap,
+                showClose ? 14 : gap,
+                bodyEmpty ? gap : 0,
+              ),
+              child: Row(
+                children: [
+                  if (icon != null) ...[
+                    _IconBadge(icon: icon!, compact: true),
+                    const SizedBox(width: 12),
+                  ],
+                  if (header != null) Expanded(child: header),
+                  if (showClose) ...[
+                    const SizedBox(width: 12),
+                    KoyzeSheetClose(
+                      onTap: () => Navigator.of(context).maybePop(),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          : null;
+      final body = description == null
+          ? null
+          : Padding(
+              padding:
+                  contentPadding ??
+                  EdgeInsets.fromLTRB(gap, hasHeader ? 12 : gap, gap, gap),
+              child: description,
+            );
+      final footer = buttons == null
+          ? null
+          : Container(
+              margin: EdgeInsets.only(top: body == null && hasHeader ? 16 : 0),
+              padding: EdgeInsets.symmetric(
+                horizontal: gap,
+                vertical: tv ? 14 : 12,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.onScaffold(
+                  context,
+                ).withValues(alpha: AppColors.isDark(context) ? .035 : .022),
+                border: Border(
+                  top: BorderSide(
+                    color: AppColors.hairline(context),
+                    width: .6,
+                  ),
+                ),
+              ),
+              child: buttons,
+            );
+      // On a very short window or with large accessibility text, let the
+      // entire dialog scroll so wrapped actions never crowd out the form.
+      final pin =
+          (constrainContent &&
+              !hasHeader &&
+              !hasActions &&
+              box.maxHeight >= 210) ||
+          (box.maxHeight >= media.textScaler.scale(280) &&
+              (box.maxWidth >= 340 ||
+                  box.maxHeight >= media.textScaler.scale(390)));
+      final column = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (top != null) top,
+          if (body != null)
+            if (pin)
+              Flexible(child: constrainContent ? body : scroll(body))
+            else
+              body,
+          if (footer != null) footer,
+        ],
+      );
+      return pin ? column : scroll(column);
+    }
+
     return Padding(
-      padding: padding,
+      padding: outer,
       child: Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: effectiveMaxWidth),
+          constraints: BoxConstraints(
+            maxWidth: tv ? maxWidth * 1.16 : maxWidth,
+            maxHeight: maxHeight,
+          ),
           child: SizedBox(
             width: double.infinity,
             child: Semantics(
@@ -345,6 +466,7 @@ class KoyzeDialog extends StatelessWidget {
                 // iOS modal material: the page remains visible through the
                 // blur; the edge, not a heavy drop shadow, defines the panel.
                 style: AppGlassStyle.sheet,
+                readingTint: isDesktop,
                 borderRadius: BorderRadius.circular(radius),
                 emphasized: true,
                 color: backgroundColor,
@@ -353,30 +475,11 @@ class KoyzeDialog extends StatelessWidget {
                   width: 0.7,
                 ),
                 boxShadow: isDesktop
-                    ? const [
-                        BoxShadow(
-                          color: Color(0x36000000),
-                          blurRadius: 24,
-                          offset: Offset(0, 10),
-                        ),
-                      ]
+                    ? AppGlass.desktopModalShadow
                     : const <BoxShadow>[],
-                child: scrollable
-                    ? ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: maxHeight - 48,
-                        ),
-                        child: SingleChildScrollView(child: padded),
-                      )
-                    : ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: maxHeight - 48,
-                        ),
-                        child: SingleChildScrollView(
-                          physics: const ClampingScrollPhysics(),
-                          child: padded,
-                        ),
-                      ),
+                child: isDesktop
+                    ? LayoutBuilder(builder: desktopBody)
+                    : mobileBody(),
               ),
             ),
           ),
@@ -413,15 +516,44 @@ class KoyzeDialogActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final desktop = DesktopShellScope.isDesktopOf(context);
+    final tv = DesktopShellScope.isTvOf(context);
+    final firstEnabled = children
+        .whereType<CupertinoButton>()
+        .where((b) => b.onPressed != null)
+        .firstOrNull;
+    final buttons = Padding(
       padding: padding ?? EdgeInsets.zero,
       child: Wrap(
         alignment: alignment,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
+        spacing: desktop ? 10 : 8,
         runSpacing: 8,
-        children: children,
+        children: [
+          for (final action in children)
+            if (tv && action is CupertinoButton)
+              TvFocusable(
+                autofocus: action == firstEnabled,
+                onTap: action.onPressed,
+                child: ExcludeFocus(child: action),
+              )
+            else
+              action,
+        ],
       ),
+    );
+    if (!desktop) return buttons;
+    final theme = CupertinoTheme.of(context);
+    return CupertinoTheme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.copyWith(
+          actionTextStyle: theme.textTheme.actionTextStyle.copyWith(
+            fontSize: tv ? 16 : 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      child: buttons,
     );
   }
 }

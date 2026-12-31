@@ -657,6 +657,18 @@ class PlayerService {
     return (audioHandler as LxAudioHandler).currentQueueIndex;
   }
 
+  /// 从现有队列切歌，保留分页窗口和榜单来源。菜单打开期间队列可能已变更。
+  Future<void> playQueueItemAt(int index, MediaItem expected) async {
+    final items = queue;
+    if (index < 0 ||
+        index >= items.length ||
+        !identical(items[index], expected)) {
+      return;
+    }
+    _notifyManualPlay(expected.title);
+    await audioHandler.skipToQueueItem(index);
+  }
+
   /// 原位调整已载入的条目，保留重复歌曲和分页加载器。
   Future<void> queueNextAt(int index, MediaItem expected) async {
     final items = List<MediaItem>.of(queue);

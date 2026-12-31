@@ -16,10 +16,12 @@ import '../../../../core/widgets/koyze_icon.dart';
 import '../../../../core/widgets/koyze_song_tile.dart'
     show formatSongDuration, formatSongSubtitle, watchIsCurrentSong;
 import '../../../../core/widgets/song_artwork.dart';
+import '../../../../core/widgets/root_shell_layout.dart';
 import '../../../../core/widgets/tv_focusable.dart';
 import '../../../../router/app_router.dart';
 import '../../../../router/app_routes.dart';
 import '../../../leaderboard/presentation/leaderboard_provider.dart';
+import '../../../leaderboard/presentation/desktop_chart_cards.dart';
 import '../../../player/domain/music_item.dart';
 import '../../../player/presentation/player_provider.dart';
 import '../../../playlist/presentation/playlist_provider.dart';
@@ -40,14 +42,7 @@ bool isNewSongsLeaderboardCategory(LeaderboardCategory category) {
       lower.contains('new music');
 }
 
-/// 桌面端音乐发现首页（方案 C · 精选横幅节拍流）：
-/// 1. 今日精选 · 猜你喜欢克制横幅（三封扇形叠层 + 口味摘要 + 一键播放 / 换一批 / 全部）
-/// 2. 热门榜单（按已导入平台分签，不做聚合，3 卡横向精选）
-/// 3. 常听歌手（中段穿插圆形高清头像带，打破连续曲目列表疲劳）
-/// 4. 各平台新歌速递（仅当平台提供新歌类榜单时展示，清爽 3–4 列无框轻列表）
-///
-/// 个人收藏、最近播放、本地与 NAS、下载管理与自建歌单全部归入左侧「库」与歌单树，
-/// 首页零重复，四区视觉形态完全差异化，保持大屏舒展留白与节奏感。
+/// Desktop discovery uses the configured sources, listening history and personal recommendations.
 class DesktopHomeView extends ConsumerStatefulWidget {
   const DesktopHomeView({super.key});
 
@@ -56,6 +51,7 @@ class DesktopHomeView extends ConsumerStatefulWidget {
 }
 
 class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
+  int _chartOffset = 0, _recentOffset = 0;
   String? _selectedChartPlatform;
   String? _selectedNewSongPlatform;
 
@@ -72,8 +68,7 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(leaderboardCategoriesProvider);
     final displayNames = ref.watch(platformDisplayNamesProvider);
-    final unavailable = ref.watch(leaderboardUnavailableProvider);
-    final layout = ref.watch(leaderboardLayoutProvider);
+    final visibleCategories = ref.watch(desktopVisibleChartsProvider);
     final recommendationsAsync = ref.watch(recommendationProvider);
     final favoriteSongs =
         ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
@@ -82,7 +77,8 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
         .watch(playHistoryStoreProvider)
         .topArtists(StatsRange.all, limit: 8);
     final recSongs = [
-      for (final r in recommendationsAsync.valueOrNull ?? const <RecommendedSong>[])
+      for (final r
+          in recommendationsAsync.valueOrNull ?? const <RecommendedSong>[])
         r.song,
     ];
     final topArtists = _resolveTopArtists(
@@ -96,36 +92,29 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
       ...recSongs,
     ]);
 
-    final hiddenKeys = {
-      for (final item in layout)
-        if (item.hidden) item.key,
-    };
-
-    final allCategories = categoriesAsync.valueOrNull ?? const <LeaderboardCategory>[];
-    final visibleCategories = [
-      for (final c in allCategories)
-        if (c.platform != null &&
-            c.platform!.isNotEmpty &&
-            !unavailable.contains(c.id) &&
-            !hiddenKeys.contains('category:${c.id}') &&
-            !hiddenKeys.contains('platform:${c.platform}'))
-          c,
-    ];
-
-    // 按导入顺序聚合各平台榜单（不做跨平台混合聚合）
     final byPlatform = <String, List<LeaderboardCategory>>{};
     for (final c in visibleCategories) {
-      final pid = c.platform!;
-      byPlatform.putIfAbsent(pid, () => []).add(c);
+      byPlatform.putIfAbsent(c.platform!, () => []).add(c);
     }
-    final platformIds = byPlatform.keys.toList(growable: false);
-
-    final activeChartPlatform =
-        (_selectedChartPlatform != null &&
-            byPlatform.containsKey(_selectedChartPlatform))
-        ? _selectedChartPlatform!
-        : (platformIds.isNotEmpty ? platformIds.first : null);
-
+    final platformIds = byPlatform.keys.toList();
+    final activeChartPlatform = platformIds.contains(_selectedChartPlatform)
+        ? _selectedChartPlatform
+        : null;
+    final recent =
+        ref
+            .watch(
+              playlistSongsPageProvider(
+                const PlaylistSongsPageRequest(
+                  playlistId: 'recent',
+                  pageIndex: 0,
+                  pageSize: 20,
+                ),
+              ),
+            )
+            .valueOrNull
+            ?.songs ??
+        const <MusicItem>[];
+    final now = DateTime.now();
     // 扫描哪些已导入平台提供新歌类榜单
     final newSongChartsByPlatform = <String, LeaderboardCategory>{};
     for (final pid in platformIds) {
@@ -148,37 +137,48 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxW = constraints.maxWidth;
-        // 阶梯式自适应列数：
-        // - 热门榜单：3 列 (>= 680) → 2 列 (>= 460) → 1 列 (< 460)
-        // - 新歌榜 / 猜你喜欢：4 列 (>= 1220) → 3 列 (>= 780) → 2 列 (>= 500) → 1 列 (< 500)
-        final chartColumns = maxW >= 680 ? 3 : (maxW >= 460 ? 2 : 1);
-        final songColumns = maxW >= 1220
+        final tv = DesktopShellScope.isTvOf(context);
+        final songColumns = maxW >= (tv ? 1440 : 1220)
             ? 4
-            : (maxW >= 780 ? 3 : (maxW >= 500 ? 2 : 1));
+            : (maxW >= (tv ? 1000 : 780)
+                  ? 3
+                  : (maxW >= (tv ? 590 : 500) ? 2 : 1));
         final horizontalPad = maxW >= 1040 ? 34.0 : (maxW >= 680 ? 24.0 : 18.0);
         return Align(
           alignment: Alignment.topCenter,
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              horizontalPad,
-              22,
-              horizontalPad,
-              116,
-            ),
+            padding: EdgeInsets.fromLTRB(horizontalPad, 6, horizontalPad, 32),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1360),
+              constraints: const BoxConstraints(maxWidth: 1280),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. 今日精选 · 猜你喜欢克制横幅
-                  _buildDailyMixBannerSection(
-                    context,
-                    recommendationsAsync: recommendationsAsync,
-                    topArtists: topArtists,
-                    wideBanner: maxW >= 680,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '发现音乐',
+                          style: TextStyle(
+                            color: AppColors.onScaffold(context),
+                            fontSize: maxW < 700 ? 23 : 27,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        tv && maxW >= 520
+                            ? '确认打开或播放  ·  长按确认查看更多'
+                            : '${now.month} 月 ${now.day} 日   星期${'一二三四五六日'[now.weekday - 1]}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.mutedText(context),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 32),
-                  // 2. 热门榜单（按平台分签，无聚合，3 卡横向精选）
+                  const SizedBox(height: 14),
+                  _buildMixes(recSongs, favoriteSongs, recent),
+                  const SizedBox(height: 20),
                   _buildLeaderboardSection(
                     context,
                     platformIds: platformIds,
@@ -186,9 +186,56 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
                     byPlatform: byPlatform,
                     displayNames: displayNames,
                     isLoading: categoriesAsync.isLoading && platformIds.isEmpty,
-                    chartColumns: chartColumns,
                   ),
-                  const SizedBox(height: 32),
+                  if (recent.isNotEmpty) ...[
+                    const SizedBox(height: 22),
+                    _recentShelf(recent),
+                  ],
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '为你推荐',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onScaffold(context),
+                          ),
+                        ),
+                      ),
+                      _SectionLink(
+                        label: '换一批',
+                        onTap: () => unawaited(
+                          ref.read(recommendationProvider.notifier).refresh(),
+                        ),
+                      ),
+                      _SectionLink(
+                        label: '全部 ›',
+                        muted: true,
+                        onTap: () => context.push(AppRoutes.recommend),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (recommendationsAsync.isLoading && recSongs.isEmpty)
+                    const _InlineLoadingStrip()
+                  else if (recSongs.isNotEmpty)
+                    _MultiColumnSongGrid(
+                      songs: recSongs.take(songColumns * 3).toList(),
+                      queue: recSongs,
+                      numbered: false,
+                      columns: songColumns,
+                    )
+                  else
+                    Text(
+                      '听歌或收藏歌曲后，这里会更新你的推荐',
+                      style: TextStyle(
+                        color: AppColors.mutedText(context),
+                        fontSize: 13,
+                      ),
+                    ),
+                  const SizedBox(height: 24),
                   // 3. 常听歌手（中段穿插圆形头像带，打破连续列表疲劳）
                   _buildTopArtistsSection(
                     context,
@@ -223,90 +270,346 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
     required Map<String, List<LeaderboardCategory>> byPlatform,
     required Map<String, String> displayNames,
     required bool isLoading,
-    required int chartColumns,
   }) {
-    final maxCharts = chartColumns == 2 ? 2 : 3;
-    final activeCharts = activePlatform == null
-        ? const <LeaderboardCategory>[]
-        : byPlatform[activePlatform]!.take(maxCharts).toList(growable: false);
+    final byId = {
+      for (final charts in byPlatform.values)
+        for (final c in charts) c.id: c,
+    };
+    final saved = ref
+        .watch(desktopSavedChartsProvider)
+        .map((id) => byId[id])
+        .whereType<LeaderboardCategory>()
+        .toList();
+    final featured = activePlatform != null
+        ? byPlatform[activePlatform]!
+        : saved.isNotEmpty
+        ? saved
+        : [
+            for (final group in byPlatform.values) group.first,
+            for (final group in byPlatform.values) ...group.skip(1),
+          ];
+    final offset = _chartOffset < featured.length ? _chartOffset : 0;
+    final preview = featured.skip(offset).take(3).toList();
+    void select(String? id) => setState(() {
+      _selectedChartPlatform = id;
+      _chartOffset = 0;
+    });
+    void openAll() {
+      ref.read(desktopChartFilterProvider.notifier).state = (
+        platform: activePlatform,
+        saved: false,
+      );
+      selectRootBranch(1);
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          runSpacing: 10,
-          spacing: 12,
+        Row(
+          children: [
+            Text(
+              '热门榜单',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.onScaffold(context),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    if (platformIds.isNotEmpty)
+                      ChartChip(
+                        saved.isEmpty ? '精选' : '常看',
+                        selected: activePlatform == null,
+                        onTap: () => select(null),
+                      ),
+                    for (final id in platformIds) ...[
+                      const SizedBox(width: 4),
+                      ChartChip(
+                        displayNames[id] ?? id,
+                        selected: id == activePlatform,
+                        onTap: () => select(id),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (featured.length > 3)
+              TvFocusable(
+                semanticLabel: '换一组榜单',
+                onTap: () => setState(
+                  () => _chartOffset = offset + 3 >= featured.length
+                      ? 0
+                      : offset + 3,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(7),
+                  child: KoyzeIcon(
+                    CupertinoIcons.refresh,
+                    size: 15,
+                    color: AppColors.mutedText(context),
+                  ),
+                ),
+              ),
+            _SectionLink(label: '全部榜单 ›', muted: true, onTap: openAll),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (isLoading)
+          const _InlineLoadingStrip()
+        else if (preview.isEmpty)
+          _EmptyPromptCard(
+            title: '暂无可用榜单',
+            subtitle: '导入平台配置，或在榜单管理中显示想看的榜单',
+            actionLabel:
+                platformIds.isEmpty &&
+                    ref
+                            .watch(leaderboardCategoriesProvider)
+                            .valueOrNull
+                            ?.isNotEmpty ==
+                        true
+                ? '榜单管理'
+                : '前往配置平台',
+            onAction: () => context.push(
+              ref.read(leaderboardCategoriesProvider).valueOrNull?.isNotEmpty ==
+                      true
+                  ? AppRoutes.leaderboardSettings
+                  : AppRoutes.platformApis,
+            ),
+          )
+        else
+          DesktopChartGroup(charts: preview, names: displayNames, home: true),
+      ],
+    );
+  }
+
+  Widget _buildMixes(
+    List<MusicItem> recommendations,
+    List<MusicItem> favorites,
+    List<MusicItem> recent,
+  ) {
+    final date = DateTime.now();
+    final daily = [...recommendations];
+    if (daily.isEmpty) daily.addAll(favorites);
+    if (daily.isEmpty) daily.addAll(recent);
+    daily.shuffle(math.Random(date.year * 10000 + date.month * 100 + date.day));
+    final picks = daily.take(20).toList();
+    final cover = picks.firstOrNull;
+    final second =
+        recommendations
+            .where((song) => song.identityKey != cover?.identityKey)
+            .firstOrNull ??
+        recent.lastOrNull ??
+        favorites.lastOrNull ??
+        recommendations.firstOrNull;
+    void more() => context.push(AppRoutes.recommend);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compact =
+            MediaQuery.sizeOf(context).height < 590 || box.maxWidth < 680;
+        final height = compact ? 146.0 : 190.0;
+        final first = _MixCard(
+          daily: true,
+          cover: cover,
+          compact: compact,
+          onTap: () {
+            if (picks.isEmpty) {
+              more();
+              return;
+            }
+            unawaited(
+              ref.read(playerServiceProvider).playPlaylist(picks, index: 0),
+            );
+          },
+        );
+        final other = _MixCard(
+          daily: false,
+          cover: second,
+          compact: compact,
+          onTap: more,
+        );
+        if (box.maxWidth < 460) {
+          return Column(
+            children: [
+              SizedBox(height: height, child: first),
+              const SizedBox(height: 10),
+              SizedBox(height: height, child: other),
+            ],
+          );
+        }
+        return SizedBox(
+          height: height,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 56, child: first),
+              SizedBox(width: compact ? 12 : 16),
+              Expanded(flex: 44, child: other),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _recentShelf(List<MusicItem> recent) {
+    final ink = AppColors.onScaffold(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final capacity = box.maxWidth < 440
+            ? 3
+            : box.maxWidth < 580
+            ? 4
+            : box.maxWidth < 1050
+            ? 5
+            : 7;
+        final count = math.min(recent.length, capacity);
+        final offset = math.min(
+          _recentOffset,
+          math.max(0, recent.length - count),
+        );
+        final gap = box.maxWidth < 700 ? 12.0 : 16.0;
+        final side = (box.maxWidth - (capacity - 1) * gap) / capacity;
+        return Column(
           children: [
             Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '热门榜单',
+                  '继续收听',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                    color: AppColors.onScaffold(context),
+                    color: ink,
                   ),
                 ),
-                if (platformIds.isNotEmpty) ...[
-                  const SizedBox(width: 14),
-                  _PlatformSegmentedTabs(
-                    platformIds: platformIds,
-                    activeId: activePlatform,
-                    displayNames: displayNames,
-                    onSelect: (id) =>
-                        setState(() => _selectedChartPlatform = id),
+                const Spacer(),
+                if (recent.length > count)
+                  for (final dir in [-1, 1])
+                    TvFocusable(
+                      semanticLabel: dir < 0 ? '上一组' : '下一组',
+                      onTap: () => setState(() {
+                        _recentOffset = dir < 0
+                            ? (offset == 0
+                                  ? recent.length - count
+                                  : math.max(0, offset - count))
+                            : (offset + count >= recent.length
+                                  ? 0
+                                  : math.min(
+                                      recent.length - count,
+                                      offset + count,
+                                    ));
+                      }),
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        alignment: Alignment.center,
+                        margin: const EdgeInsets.only(left: 7),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.hairline(context),
+                          ),
+                        ),
+                        child: KoyzeIcon(
+                          dir < 0
+                              ? CupertinoIcons.chevron_left
+                              : CupertinoIcons.chevron_right,
+                          size: 13,
+                          color: AppColors.mutedText(context),
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (var i = 0; i < count; i++) ...[
+                  if (i > 0) SizedBox(width: gap),
+                  SizedBox(
+                    width: side,
+                    child: Builder(
+                      builder: (context) {
+                        final song = recent[i + offset];
+                        void play() => unawaited(
+                          ref
+                              .read(playerServiceProvider)
+                              .playPlaylist(recent, index: i + offset),
+                        );
+                        return TvFocusable(
+                          onTap: play,
+                          semanticLabel: song.name,
+                          onContextMenu: (p) => showDesktopSongContextMenu(
+                            context: context,
+                            ref: ref,
+                            globalPosition: p,
+                            song: song,
+                            onPlay: play,
+                          ),
+                          builder: (context, focused, hovered) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: SizedBox(
+                                  height: math.min(194.0, side),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      SongArtwork(song, cacheWidth: 380),
+                                      if (focused || hovered)
+                                        const ColoredBox(
+                                          color: Color(0x35101826),
+                                          child: Center(
+                                            child: KoyzeIcon(
+                                              CupertinoIcons.play_circle_fill,
+                                              size: 34,
+                                              color: CupertinoColors.white,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                song.name,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: ink,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                song.singer,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.mutedText(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ],
               ],
             ),
-            _SectionLink(
-              label: '完整榜单 ›',
-              onTap: () => selectRootBranch(1),
-            ),
           ],
-        ),
-        const SizedBox(height: 16),
-        if (isLoading)
-          const _InlineLoadingStrip()
-        else if (activeCharts.isEmpty)
-          _EmptyPromptCard(
-            title: '尚未导入平台榜单配置',
-            subtitle: '导入平台 JSON 后，这里会自动按平台呈现热门榜单与新歌榜',
-            actionLabel: '前往配置平台',
-            onAction: () => context.push(AppRoutes.platformApis),
-          )
-        else if (chartColumns >= 2)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = 0; i < activeCharts.length; i++) ...[
-                if (i > 0) const SizedBox(width: 16),
-                Expanded(
-                  child: _DesktopChartCard(
-                    category: activeCharts[i],
-                    dotColor: _chartDotColor(context, i),
-                  ),
-                ),
-              ],
-            ],
-          )
-        else
-          Column(
-            children: [
-              for (var i = 0; i < activeCharts.length; i++) ...[
-                if (i > 0) const SizedBox(height: 14),
-                _DesktopChartCard(
-                  category: activeCharts[i],
-                  dotColor: _chartDotColor(context, i),
-                ),
-              ],
-            ],
-          ),
-      ],
+        );
+      },
     );
   }
 
@@ -333,8 +636,8 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
           runSpacing: 10,
           spacing: 12,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   '新歌速递',
@@ -398,248 +701,6 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
             columns: columns,
           ),
       ],
-    );
-  }
-
-  /// 方案 C 首区：低矮克制的「今日精选 · 猜你喜欢」横幅。
-  Widget _buildDailyMixBannerSection(
-    BuildContext context, {
-    required AsyncValue<List<RecommendedSong>> recommendationsAsync,
-    required List<RankedItem> topArtists,
-    required bool wideBanner,
-  }) {
-    final allRecs =
-        recommendationsAsync.valueOrNull ?? const <RecommendedSong>[];
-    final allSongs = [for (final r in allRecs) r.song];
-    final coverSongs = allSongs.take(3).toList(growable: false);
-    final isDark = AppColors.isDark(context);
-    final accent = AppColors.accentOf(context);
-    final accentText = AppColors.accentTextOf(context);
-
-    final featuredArtistNames = <String>[
-      for (final a in topArtists.take(3)) a.title,
-    ];
-    if (featuredArtistNames.isEmpty && allSongs.isNotEmpty) {
-      final seen = <String>{};
-      for (final s in allSongs) {
-        final name = s.singer.trim();
-        if (name.isNotEmpty && seen.add(name)) {
-          featuredArtistNames.add(name);
-          if (featuredArtistNames.length == 3) break;
-        }
-      }
-    }
-    final subtitleText = featuredArtistNames.isNotEmpty
-        ? '包含 ${featuredArtistNames.join('、')} 等你偏爱的声音'
-        : '多听或收藏几首喜欢的歌曲，每日精选会更懂你的口味';
-
-    void onShuffle() {
-      unawaited(ref.read(recommendationProvider.notifier).refresh());
-    }
-
-    void onPlayAll() {
-      if (allSongs.isEmpty) {
-        context.push(AppRoutes.recommend);
-        return;
-      }
-      unawaited(
-        ref.read(playerServiceProvider).playPlaylist(allSongs, index: 0),
-      );
-    }
-
-    final actionButtons = Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        _SecondaryBannerPillButton(
-          icon: CupertinoIcons.refresh,
-          label: '换一批',
-          onTap: onShuffle,
-        ),
-        _PrimaryPillButton(
-          icon: CupertinoIcons.play_fill,
-          label: '立即播放',
-          onTap: onPlayAll,
-        ),
-        const SizedBox(width: 2),
-        _SectionLink(
-          label: '全部 ›',
-          muted: true,
-          onTap: () => context.push(AppRoutes.recommend),
-        ),
-      ],
-    );
-
-    return TvFocusable(
-      onTap: () => context.push(AppRoutes.recommend),
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: wideBanner ? 20 : 16,
-            vertical: 16,
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.card(context),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: accent.withValues(alpha: isDark ? 0.24 : 0.18),
-              width: 0.8,
-            ),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                accent.withValues(alpha: isDark ? 0.15 : 0.09),
-                AppColors.card(context).withValues(alpha: 0.96),
-                AppColors.card(context),
-              ],
-              stops: const [0.0, 0.48, 1.0],
-            ),
-          ),
-          child: wideBanner
-              ? Row(
-                  children: [
-                    _MiniFannedCovers(
-                      songs: coverSongs,
-                      accent: accent,
-                    ),
-                    const SizedBox(width: 18),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2.5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: accent.withValues(
-                                    alpha: isDark ? 0.22 : 0.14,
-                                  ),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  '每日为你挑选',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: accentText,
-                                  ),
-                                ),
-                              ),
-                              if (allSongs.isNotEmpty) ...[
-                                const SizedBox(width: 8),
-                                Text(
-                                  '${allSongs.length} 首私人定制',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.mutedText(context),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '猜你喜欢',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 18.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.35,
-                              color: AppColors.onScaffold(context),
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            subtitleText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.mutedText(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    actionButtons,
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        _MiniFannedCovers(
-                          songs: coverSongs,
-                          accent: accent,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: accent.withValues(
-                                    alpha: isDark ? 0.22 : 0.14,
-                                  ),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  '每日为你挑选',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: accentText,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                allSongs.isNotEmpty
-                                    ? '猜你喜欢 · ${allSongs.length} 首'
-                                    : '猜你喜欢',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.onScaffold(context),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                subtitleText,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.mutedText(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    actionButtons,
-                  ],
-                ),
-        ),
     );
   }
 
@@ -769,503 +830,253 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
       ],
     );
   }
-
-  Color _chartDotColor(BuildContext context, int index) {
-    return switch (index % 3) {
-      0 => const Color(0xFFE0526C),
-      1 => AppColors.accentOf(context),
-      _ => const Color(0xFF3E8EE0),
-    };
-  }
 }
 
-class _DesktopChartCard extends ConsumerStatefulWidget {
-  const _DesktopChartCard({
-    required this.category,
-    required this.dotColor,
+class _MixCard extends StatelessWidget {
+  const _MixCard({
+    required this.daily,
+    required this.cover,
+    required this.compact,
+    required this.onTap,
   });
-
-  final LeaderboardCategory category;
-  final Color dotColor;
-
-  @override
-  ConsumerState<_DesktopChartCard> createState() => _DesktopChartCardState();
-}
-
-class _DesktopChartCardState extends ConsumerState<_DesktopChartCard> {
-  bool _hoverHeader = false;
-  bool _hoverPlay = false;
-
+  final bool daily, compact;
+  final MusicItem? cover;
+  final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    final category = widget.category;
-    final dotColor = widget.dotColor;
-    final songsAsync = ref.watch(leaderboardSongsProvider(category.id));
-    final allSongs = songsAsync.valueOrNull ?? const <MusicItem>[];
-    final topSongs = allSongs.take(4).toList(growable: false);
-    final leadSong = topSongs.isNotEmpty ? topSongs[0] : null;
-    final secondSong = topSongs.length > 1 ? topSongs[1] : null;
-    final isDark = AppColors.isDark(context);
-    final baseCard = AppColors.card(context).withValues(
-      alpha: isDark ? 0.72 : 0.94,
-    );
-
-    void openDetail() => context.push(
-      AppRoutes.leaderboardDetailUri(
-        id: category.id,
-        name: category.name,
-      ),
-    );
-
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: baseCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.hairline(context).withValues(alpha: 0.7),
-          width: 0.6,
+    final title = daily ? '每日推荐' : '猜你喜欢';
+    final shade = daily ? const Color(0xff11433d) : const Color(0xff762e36);
+    return TvFocusable(
+      onTap: onTap,
+      semanticLabel: title,
+      borderRadius: BorderRadius.circular(17),
+      builder: (context, focused, hovered) => Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(17),
+          gradient: LinearGradient(
+            begin: Alignment.bottomLeft,
+            end: Alignment.topRight,
+            colors: [
+              shade,
+              daily ? const Color(0xff628a70) : const Color(0xffdc7949),
+            ],
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 顶部榜单氛围头图条：叠层榜首封面 + 渐变染色背景 + 圆形快捷播放键
-          TvFocusable(
-            onTap: openDetail,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            onFocusChange: (focused) {
-              if (_hoverHeader != focused && mounted) {
-                setState(() => _hoverHeader = focused);
-              }
-            },
-            builder: (context, focused, hovered) => AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      dotColor.withValues(
-                        alpha: isDark
-                            ? (_hoverHeader ? 0.28 : 0.20)
-                            : (_hoverHeader ? 0.19 : 0.13),
-                      ),
-                      dotColor.withValues(alpha: isDark ? 0.04 : 0.02),
-                    ],
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final artSide = math.min(box.maxWidth * .33, box.maxHeight * .73);
+            final showCover = daily && box.maxWidth >= 275;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (cover != null)
+                  Opacity(
+                    opacity: daily ? .48 : .35,
+                    child: SongArtwork(
+                      cover!,
+                      cacheWidth: 760,
+                      placeholder: const SizedBox.shrink(),
+                    ),
+                  ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        shade.withValues(alpha: .95),
+                        shade.withValues(alpha: .23),
+                      ],
+                    ),
                   ),
                 ),
-                child: Row(
-                  children: [
-                    _StackedChartArtwork(
-                      leadSong: leadSong,
-                      secondSong: secondSong,
-                      fallbackCoverUrl: category.coverUrl,
-                      accentColor: dotColor,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                if (!daily) const CustomPaint(painter: _WavePainter()),
+                if (showCover)
+                  Positioned(
+                    right: box.maxWidth * .12,
+                    top: (box.maxHeight - artSide) / 2,
+                    child: Transform.rotate(
+                      angle: .17,
+                      child: Stack(
+                        clipBehavior: Clip.none,
                         children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  category.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.25,
-                                    color: AppColors.onScaffold(context),
-                                  ),
+                          Positioned(
+                            left: artSide * .33,
+                            child: Container(
+                              width: artSide,
+                              height: artSide,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: SweepGradient(
+                                  colors: [
+                                    Color(0xff161818),
+                                    Color(0xff4a4947),
+                                    Color(0xff121413),
+                                    Color(0xff545451),
+                                    Color(0xff161818),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              KoyzeIcon(
-                                CupertinoIcons.chevron_right,
-                                size: 12,
-                                color: AppColors.mutedText(context),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            leadSong != null
-                                ? 'No.1 ${leadSong.name}'
-                                : (allSongs.isNotEmpty
-                                      ? '${allSongs.length} 首上榜曲目'
-                                      : '实时热榜'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.secondaryText(context),
                             ),
+                          ),
+                          Container(
+                            width: artSide,
+                            height: artSide,
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              color: shade,
+                              borderRadius: BorderRadius.circular(6),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x61000000),
+                                  blurRadius: 16,
+                                  offset: Offset(0, 7),
+                                ),
+                              ],
+                            ),
+                            child: cover == null
+                                ? const Center(
+                                    child: KoyzeIcon(
+                                      CupertinoIcons.music_note_2,
+                                      color: CupertinoColors.white,
+                                      size: 35,
+                                    ),
+                                  )
+                                : SongArtwork(cover!, cacheWidth: 360),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    TvFocusable(
-                      isCircle: true,
-                      canRequestFocus: allSongs.isNotEmpty,
-                      onTap: allSongs.isEmpty
-                          ? null
-                          : () => unawaited(
-                              ref.read(playerServiceProvider).playPlaylist(
-                                allSongs,
-                                index: 0,
-                              ),
-                            ),
-                      onFocusChange: (focused) {
-                        if (_hoverPlay != focused && mounted) {
-                          setState(() => _hoverPlay = focused);
-                        }
-                      },
-                      builder: (context, focused, hovered) => AnimatedScale(
-                        scale: (_hoverPlay || focused || hovered) && allSongs.isNotEmpty ? 1.08 : 1.0,
-                          duration: const Duration(milliseconds: 120),
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: allSongs.isNotEmpty
-                                  ? dotColor
-                                  : dotColor.withValues(alpha: 0.35),
-                              shape: BoxShape.circle,
-                              boxShadow: allSongs.isNotEmpty
-                                  ? [
-                                      BoxShadow(
-                                        color: dotColor.withValues(
-                                          alpha: _hoverPlay ? 0.45 : 0.28,
-                                        ),
-                                        blurRadius: _hoverPlay ? 12 : 8,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            alignment: Alignment.center,
-                            child: const KoyzeIcon(
-                              CupertinoIcons.play_fill,
-                              size: 13.5,
-                              color: CupertinoColors.white,
-                            ),
-                          ),
-                        ),
-                    ),
-                  ],
-                ),
-              ),
-          ),
-          SizedBox(
-            height: 0.5,
-            child: ColoredBox(
-              color: AppColors.hairline(context).withValues(alpha: 0.6),
-            ),
-          ),
-          // 榜单名次行（去掉重复小封面，用排位数字 + 歌名歌手 + 悬停收藏 + 时长拉开层次）
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-            child: songsAsync.isLoading && topSongs.isEmpty
-                ? const SizedBox(
-                    height: 156,
-                    child: Center(child: CupertinoActivityIndicator(radius: 10)),
-                  )
-                : topSongs.isEmpty
-                ? SizedBox(
-                    height: 156,
-                    child: Center(
-                      child: Text(
-                        '暂无曲目',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.mutedText(context),
-                        ),
-                      ),
-                    ),
-                  )
-                : Column(
+                  ),
+                Padding(
+                  padding: EdgeInsets.only(
+                    left: compact ? 16 : 24,
+                    right: showCover ? box.maxWidth * .48 : 12,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (var rank = 0; rank < topSongs.length; rank++)
-                        _ChartRankRow(
-                          rank: rank + 1,
-                          song: topSongs[rank],
-                          accentColor: dotColor,
-                          onTap: () => unawaited(
-                            ref.read(playerServiceProvider).playPlaylist(
-                              allSongs,
-                              index: rank,
-                            ),
+                      Row(
+                        children: [
+                          KoyzeIcon(
+                            daily
+                                ? CupertinoIcons.waveform
+                                : CupertinoIcons.sparkles,
+                            color: CupertinoColors.white,
+                            size: 13,
                           ),
-                          onContextMenu: (pos) => showDesktopSongContextMenu(
-                            context: context,
-                            ref: ref,
-                            globalPosition: pos,
-                            song: topSongs[rank],
-                            onPlay: () => unawaited(
-                              ref.read(playerServiceProvider).playPlaylist(
-                                allSongs,
-                                index: rank,
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              daily ? 'DAILY MIX' : 'FOR YOU',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                color: Color(0xddffffff),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.5,
                               ),
                             ),
                           ),
+                        ],
+                      ),
+                      SizedBox(height: compact ? 7 : 12),
+                      Text(
+                        title,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: compact ? 22 : 27,
+                          letterSpacing: -.6,
+                          fontWeight: FontWeight.w800,
+                          color: CupertinoColors.white,
                         ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StackedChartArtwork extends StatelessWidget {
-  const _StackedChartArtwork({
-    required this.leadSong,
-    required this.secondSong,
-    required this.fallbackCoverUrl,
-    required this.accentColor,
-  });
-
-  final MusicItem? leadSong;
-  final MusicItem? secondSong;
-  final String? fallbackCoverUrl;
-  final Color accentColor;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget primaryCover;
-    if (leadSong != null) {
-      primaryCover = SongArtwork(
-        leadSong!,
-        width: 48,
-        height: 48,
-        deferDuringEntrance: false,
-      );
-    } else if (fallbackCoverUrl != null && fallbackCoverUrl!.isNotEmpty) {
-      primaryCover = ArtworkImage(
-        fallbackCoverUrl!,
-        width: 48,
-        height: 48,
-        fit: BoxFit.cover,
-      );
-    } else {
-      primaryCover = Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [accentColor, accentColor.withValues(alpha: 0.5)],
-          ),
-        ),
-        alignment: Alignment.center,
-        child: const KoyzeIcon(
-          CupertinoIcons.chart_bar_fill,
-          size: 20,
-          color: CupertinoColors.white,
-        ),
-      );
-    }
-
-    return SizedBox(
-      width: 55,
-      height: 48,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          if (secondSong != null)
-            Positioned(
-              left: 13,
-              top: 4,
-              child: Opacity(
-                opacity: 0.72,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: SongArtwork(
-                    secondSong!,
-                    width: 40,
-                    height: 40,
-                    deferDuringEntrance: false,
-                  ),
-                ),
-              ),
-            ),
-          Positioned(
-            left: 0,
-            top: 0,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x33000000),
-                    blurRadius: 8,
-                    offset: Offset(2, 3),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: primaryCover,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChartRankRow extends ConsumerStatefulWidget {
-  const _ChartRankRow({
-    required this.rank,
-    required this.song,
-    required this.accentColor,
-    required this.onTap,
-    required this.onContextMenu,
-  });
-
-  final int rank;
-  final MusicItem song;
-  final Color accentColor;
-  final VoidCallback onTap;
-  final ValueChanged<Offset> onContextMenu;
-
-  @override
-  ConsumerState<_ChartRankRow> createState() => _ChartRankRowState();
-}
-
-class _ChartRankRowState extends ConsumerState<_ChartRankRow> {
-  @override
-  Widget build(BuildContext context) {
-    final isPlaying = watchIsCurrentSong(ref, widget.song);
-    final isFavorite = ref.watch(
-      favoriteSongsProvider.select(
-        (async) =>
-            isFavoriteMusic(widget.song, async.valueOrNull ?? const []),
-      ),
-    );
-    final accent = AppColors.accentOf(context);
-    final duration = formatSongDuration(widget.song.effectiveDuration);
-    final rankColor = switch (widget.rank) {
-      1 => widget.accentColor,
-      2 || 3 => AppColors.onScaffold(context).withValues(alpha: 0.85),
-      _ => AppColors.mutedText(context),
-    };
-
-    return TvFocusable(
-      onTap: widget.onTap,
-      onContextMenu: widget.onContextMenu,
-      borderRadius: BorderRadius.circular(9),
-      builder: (context, focused, hovered) {
-        final active = focused || hovered;
-        final showFav = active || isPlaying || isFavorite;
-        return Container(
-          margin: const EdgeInsets.only(bottom: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-          decoration: BoxDecoration(
-            color: isPlaying
-                ? accent.withValues(alpha: 0.14)
-                : (active ? AppColors.fill(context) : const Color(0x00000000)),
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 22,
-                child: Center(
-                  child: isPlaying
-                      ? KoyzeIcon(
-                          CupertinoIcons.waveform,
-                          size: 13.5,
-                          color: accent,
-                        )
-                      : (active
-                            ? KoyzeIcon(
-                                CupertinoIcons.play_fill,
-                                size: 12.5,
-                                color: widget.accentColor,
-                              )
-                            : Text(
-                                '${widget.rank}',
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        daily ? '根据你的听歌偏好精选' : '从收藏出发，发现新歌',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xeaffffff),
+                        ),
+                      ),
+                      SizedBox(height: compact ? 13 : 20),
+                      AnimatedScale(
+                        duration: const Duration(milliseconds: 140),
+                        scale: focused || hovered ? 1.04 : 1,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: CupertinoColors.white,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              KoyzeIcon(
+                                daily
+                                    ? CupertinoIcons.play_fill
+                                    : CupertinoIcons.chevron_right,
+                                size: 13,
+                                color: shade,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                daily && cover != null ? '播放全部' : '查看推荐',
                                 style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: widget.rank <= 3
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                  fontFeatures: AppText.tabular,
-                                  color: rankColor,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: shade,
                                 ),
-                              )),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.song.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: isPlaying
-                            ? accent
-                            : AppColors.onScaffold(context),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      widget.song.singer,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.mutedText(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              IgnorePointer(
-                ignoring: !showFav,
-                child: Opacity(
-                  opacity: showFav ? 1.0 : 0.0,
-                  child: FavoriteButton(
-                    song: widget.song,
-                    isFavorite: isFavorite,
-                    iconSize: 15.5,
-                    buttonExtent: 26,
-                  ),
-                ),
-              ),
-              if (duration.isNotEmpty) ...[
-                const SizedBox(width: 6),
-                Text(
-                  duration,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontFeatures: AppText.tabular,
-                    color: AppColors.mutedText(context),
+                    ],
                   ),
                 ),
               ],
-            ],
-          ),
-        );
-      },
+            );
+          },
+        ),
+      ),
     );
   }
+}
+
+class _WavePainter extends CustomPainter {
+  const _WavePainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final paint = Paint()
+      ..color = const Color(0x36ffffff)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .8;
+    for (var i = 0; i < 20; i++) {
+      final d = h * i / 52;
+      final path = Path()
+        ..moveTo(w * .32, h * .67)
+        ..cubicTo(w * .52, h * .24 + d, w * .46, h * 1.18 - d, w * .75, h * .57)
+        ..cubicTo(
+          w * .88,
+          h * .3 + d,
+          w * .92,
+          h * .08 + d,
+          w * 1.1,
+          h * .42 + d,
+        );
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter oldDelegate) => false;
 }
 
 class _MultiColumnSongGrid extends StatelessWidget {
@@ -1356,10 +1167,9 @@ class _DesktopCleanSongRow extends ConsumerStatefulWidget {
 class _DesktopCleanSongRowState extends ConsumerState<_DesktopCleanSongRow> {
   void _play() {
     unawaited(
-      ref.read(playerServiceProvider).playPlaylist(
-        widget.queue,
-        index: widget.queueIndex,
-      ),
+      ref
+          .read(playerServiceProvider)
+          .playPlaylist(widget.queue, index: widget.queueIndex),
     );
   }
 
@@ -1368,8 +1178,7 @@ class _DesktopCleanSongRowState extends ConsumerState<_DesktopCleanSongRow> {
     final isPlaying = watchIsCurrentSong(ref, widget.song);
     final isFavorite = ref.watch(
       favoriteSongsProvider.select(
-        (async) =>
-            isFavoriteMusic(widget.song, async.valueOrNull ?? const []),
+        (async) => isFavoriteMusic(widget.song, async.valueOrNull ?? const []),
       ),
     );
     final accent = AppColors.accentOf(context);
@@ -1537,8 +1346,7 @@ class _PlatformSegmentedTabs extends StatelessWidget {
         borderRadius: BorderRadius.circular(9),
         border: Border.all(color: AppColors.hairline(context), width: 0.7),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
         children: [
           for (final id in platformIds)
             TvFocusable(
@@ -1546,27 +1354,27 @@ class _PlatformSegmentedTabs extends StatelessWidget {
               selected: id == activeId,
               borderRadius: BorderRadius.circular(6.5),
               child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 140),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+                duration: const Duration(milliseconds: 140),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: id == activeId ? accent : const Color(0x00000000),
+                  borderRadius: BorderRadius.circular(6.5),
+                ),
+                child: Text(
+                  displayNames[id] ?? id,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: id == activeId
+                        ? FontWeight.w600
+                        : FontWeight.w500,
+                    color: id == activeId
+                        ? CupertinoColors.white
+                        : AppColors.secondaryText(context),
                   ),
-                  decoration: BoxDecoration(
-                    color: id == activeId ? accent : const Color(0x00000000),
-                    borderRadius: BorderRadius.circular(6.5),
-                  ),
-                  child: Text(
-                    displayNames[id] ?? id,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: id == activeId
-                          ? FontWeight.w600
-                          : FontWeight.w500,
-                      color: id == activeId
-                          ? CupertinoColors.white
-                          : AppColors.secondaryText(context),
-                    ),
-                  ),
+                ),
               ),
             ),
         ],
@@ -1652,47 +1460,45 @@ class _ArtistAvatarButtonState extends ConsumerState<_ArtistAvatarButton> {
         if (_hover != focused && mounted) setState(() => _hover = focused);
       },
       builder: (context, focused, hovered) => SizedBox(
-          width: 72,
-          child: Column(
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                width: 56,
-                height: 56,
-                foregroundDecoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: _hover
-                      ? Border.all(color: accent, width: 2)
-                      : null,
-                ),
-                child: ClipOval(
-                  child: avatarUrl != null
-                      ? ArtworkImage(
-                          avatarUrl,
-                          width: 56,
-                          height: 56,
-                          fit: BoxFit.cover,
-                          deferDuringEntrance: false,
-                          placeholder: fallbackBadge,
-                          errorBuilder: (_, _, _) => fallbackBadge,
-                        )
-                      : fallbackBadge,
-                ),
+        width: 72,
+        child: Column(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              width: 56,
+              height: 56,
+              foregroundDecoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: _hover ? Border.all(color: accent, width: 2) : null,
               ),
-              const SizedBox(height: 8),
-              Text(
-                widget.artist.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: _hover ? accent : AppColors.onScaffold(context),
-                ),
+              child: ClipOval(
+                child: avatarUrl != null
+                    ? ArtworkImage(
+                        avatarUrl,
+                        width: 56,
+                        height: 56,
+                        fit: BoxFit.cover,
+                        deferDuringEntrance: false,
+                        placeholder: fallbackBadge,
+                        errorBuilder: (_, _, _) => fallbackBadge,
+                      )
+                    : fallbackBadge,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              widget.artist.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: _hover ? accent : AppColors.onScaffold(context),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1717,192 +1523,26 @@ class _PrimaryPillButton extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       focusScale: 1.04,
       child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: BoxDecoration(
-            color: accent,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              KoyzeIcon(icon, size: 12.5, color: CupertinoColors.white),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: CupertinoColors.white,
-                ),
-              ),
-            ],
-          ),
-      ),
-    );
-  }
-}
-
-class _SecondaryBannerPillButton extends StatefulWidget {
-  const _SecondaryBannerPillButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  State<_SecondaryBannerPillButton> createState() =>
-      _SecondaryBannerPillButtonState();
-}
-
-class _SecondaryBannerPillButtonState
-    extends State<_SecondaryBannerPillButton> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return TvFocusable(
-      onTap: widget.onTap,
-      borderRadius: BorderRadius.circular(18),
-      focusScale: 1.04,
-      onFocusChange: (focused) {
-        if (_hover != focused && mounted) setState(() => _hover = focused);
-      },
-      builder: (context, focused, hovered) => AnimatedContainer(
-          duration: const Duration(milliseconds: 130),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: _hover ? AppColors.fill(context) : AppColors.scaffold(context).withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: AppColors.hairline(context).withValues(alpha: 0.85),
-              width: 0.75,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              KoyzeIcon(
-                widget.icon,
-                size: 12.5,
-                color: AppColors.secondaryText(context),
-              ),
-              const SizedBox(width: 5),
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.onScaffold(context),
-                ),
-              ),
-            ],
-          ),
-      ),
-    );
-  }
-}
-
-/// 横幅左侧的紧凑三封扇形叠层，展示今日精选主视觉。
-class _MiniFannedCovers extends StatelessWidget {
-  const _MiniFannedCovers({required this.songs, required this.accent});
-
-  final List<MusicItem> songs;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = AppColors.isDark(context);
-    if (songs.isEmpty) {
-      return Container(
-        width: 64,
-        height: 64,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [accent, accent.withValues(alpha: 0.55)],
-          ),
-          borderRadius: BorderRadius.circular(14),
+          color: accent,
+          borderRadius: BorderRadius.circular(18),
         ),
-        alignment: Alignment.center,
-        child: const KoyzeIcon(
-          CupertinoIcons.sparkles,
-          size: 26,
-          color: CupertinoColors.white,
-        ),
-      );
-    }
-
-    Widget coverBox(MusicItem song, double size, double radius, double dim) {
-      return Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          border: Border.all(
-            color: CupertinoColors.white.withValues(alpha: isDark ? 0.24 : 0.65),
-            width: 0.9,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x36000000),
-              blurRadius: 10,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            SongArtwork(
-              song,
-              width: size,
-              height: size,
-              cacheWidth: 160,
-              deferDuringEntrance: false,
+            KoyzeIcon(icon, size: 12.5, color: CupertinoColors.white),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: CupertinoColors.white,
+              ),
             ),
-            if (dim > 0)
-              ColoredBox(color: CupertinoColors.black.withValues(alpha: dim)),
           ],
         ),
-      );
-    }
-
-    return SizedBox(
-      width: 96,
-      height: 66,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          if (songs.length >= 3)
-            Positioned(
-              left: 38,
-              top: 10,
-              child: Transform.rotate(
-                angle: 0.11,
-                child: coverBox(songs[2], 48, 9, 0.26),
-              ),
-            ),
-          if (songs.length >= 2)
-            Positioned(
-              left: 20,
-              top: 5,
-              child: Transform.rotate(
-                angle: 0.055,
-                child: coverBox(songs[1], 56, 10, 0.12),
-              ),
-            ),
-          Positioned(
-            left: 0,
-            top: 1,
-            child: coverBox(songs[0], 64, 12, 0),
-          ),
-        ],
       ),
     );
   }

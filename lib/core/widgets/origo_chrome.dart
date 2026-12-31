@@ -7,6 +7,7 @@ import '../theme/effect_policy.dart';
 import '../theme/glass_config.dart';
 import 'glass_backdrop.dart';
 import 'route_animation_gate.dart';
+import 'tv_focusable.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
 /// Shared chrome surface for floating controls.
@@ -152,8 +153,8 @@ class KoyzeChoicePill extends StatelessWidget {
             AppGlass.hairline(context, emphasized: selected),
           ),
         ),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: TvFocusable(
+          borderRadius: radius,
           onTap: onPressed,
           child: Padding(
             padding:

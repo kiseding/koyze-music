@@ -9,6 +9,7 @@ import '../../../core/animations/micro_animations.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_summary_banner.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
@@ -16,11 +17,13 @@ import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/landscape_split_pane.dart';
 import '../../../core/widgets/origo_chrome.dart';
 import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../data/play_history_store.dart';
 import 'listening_report_poster.dart';
 import 'play_history_provider.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
+
 class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
 
@@ -62,6 +65,148 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     final topAlbums = store.topAlbums(_range);
     final hourlySeconds = store.hourlySeconds(_range);
     final favoriteHour = store.favoriteHour(_range);
+
+    if (DesktopShellScope.isDesktopOf(context)) {
+      final strings = S.of(context);
+      final hasHistory = store.entries.isNotEmpty;
+      return ColoredBox(
+        color: AppColors.scaffold(context),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1320),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final pad = box.maxWidth >= 880 ? 30.0 : 18.0;
+                final charts = Column(
+                  children: [
+                    _buildHeatmap(heatmap),
+                    const SizedBox(height: 14),
+                    _buildHourChart(hourlySeconds, favoriteHour),
+                  ],
+                );
+                final top = _buildTopSection(
+                  context,
+                  topSongs,
+                  topArtists,
+                  topAlbums,
+                );
+                return ListView(
+                  padding: EdgeInsets.fromLTRB(pad, 6, pad, 24 + bottomInset),
+                  children: [
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        Text(
+                          strings.listeningStats,
+                          style: TextStyle(
+                            fontSize: box.maxWidth < 700 ? 23 : 27,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.onScaffold(context),
+                          ),
+                        ),
+                        if (hasHistory)
+                          CupertinoButton(
+                            sizeStyle: CupertinoButtonSize.small,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            color: AppColors.accentOf(
+                              context,
+                            ).withValues(alpha: .12),
+                            onPressed: () => showListeningReportSheet(
+                              context,
+                              buildListeningReportData(store, _range),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                KoyzeIcon(
+                                  CupertinoIcons.photo,
+                                  size: 15,
+                                  color: AppColors.accentTextOf(context),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  strings.statsPosterGenerate,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.accentTextOf(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (!hasHistory)
+                      SizedBox(
+                        height: box.maxHeight * .65,
+                        child: _buildEmpty(context),
+                      )
+                    else ...[
+                      const SizedBox(height: 14),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 320),
+                          child: _buildRangeSelector(),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      DesktopSummaryBanner(
+                        metrics: [
+                          (
+                            CupertinoIcons.headphones,
+                            strings.listenTime,
+                            _fmtDuration(summary.totalSec),
+                          ),
+                          (
+                            CupertinoIcons.play_fill,
+                            strings.playCount,
+                            '${summary.totalPlays}',
+                          ),
+                          (
+                            CupertinoIcons.calendar,
+                            strings.activeDays,
+                            '${summary.activeDays}',
+                          ),
+                          (
+                            CupertinoIcons.music_note,
+                            strings.trackCount,
+                            '${summary.uniqueSongs}',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      if (box.maxWidth >= 620)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: charts),
+                            const SizedBox(width: 16),
+                            Expanded(child: top),
+                          ],
+                        )
+                      else ...[
+                        charts,
+                        const SizedBox(height: 14),
+                        top,
+                      ],
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+    }
 
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
@@ -337,12 +482,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         decoration: BoxDecoration(
           color: count == 0
               ? AppColors.fill(context)
-              : AppColors.accentOf(context).withValues(
-                  alpha: 0.35 + 0.65 * (count / maxCount),
-                ),
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(3),
-          ),
+              : AppColors.accentOf(
+                  context,
+                ).withValues(alpha: 0.35 + 0.65 * (count / maxCount)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
         ),
         height: count == 0 ? 4 : 8 + 44 * (count / maxCount),
       ),
@@ -355,6 +498,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         .map((d) => d.$2)
         .reduce((a, b) => a > b ? a : b)
         .clamp(1, 1 << 30);
+    final shortRange =
+        DesktopShellScope.isDesktopOf(context) && days.length <= 10;
     return GlassSurface(
       style: AppGlassStyle.regular,
       solidBehind: true,
@@ -396,61 +541,108 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 50,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                // 全范围（all）的热力图最长 740 天；一排 Expanded 每格
-                // 被压到 3px 以下必然 RenderFlex 溢出。格子太挤时改成
-                // 横向滚动：每格固定 7px，内容不变。
-                final perDay = days.isEmpty
-                    ? double.infinity
-                    : constraints.maxWidth / days.length;
-                final cells = [
-                  for (final (_, count) in days)
-                    Expanded(child: _heatmapCell(count, maxCount)),
-                ];
-                if (perDay >= 7) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: cells,
-                  );
-                }
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: days.length * 7.0,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: cells,
+          if (shortRange)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final (day, count) in days)
+                  Expanded(
+                    child: Column(
+                      children: [
+                        FittedBox(
+                          child: Text(
+                            '$count',
+                            style: TextStyle(
+                              color: AppColors.secondaryText(context),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Container(
+                          width: 21,
+                          height: 2 + 76 * count / maxCount,
+                          decoration: BoxDecoration(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(4),
+                            ),
+                            color: AppColors.accentOf(
+                              context,
+                            ).withValues(alpha: count == maxCount ? 1 : .45),
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        FittedBox(
+                          child: Text(
+                            '${day.month}/${day.day}',
+                            style: TextStyle(
+                              color: AppColors.mutedText(context),
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              },
+              ],
+            )
+          else ...[
+            SizedBox(
+              height: 50,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // 全范围（all）的热力图最长 740 天；一排 Expanded 每格
+                  // 被压到 3px 以下必然 RenderFlex 溢出。格子太挤时改成
+                  // 横向滚动：每格固定 7px，内容不变。
+                  final perDay = days.isEmpty
+                      ? double.infinity
+                      : constraints.maxWidth / days.length;
+                  final cells = [
+                    for (final (_, count) in days)
+                      Expanded(child: _heatmapCell(count, maxCount)),
+                  ];
+                  if (perDay >= 7) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: cells,
+                    );
+                  }
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                      width: days.length * 7.0,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: cells,
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-          const SizedBox(height: 5),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _fmtAxisDate(days.first.$1, longRange: days.length > 180),
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: AppColors.mutedText(context),
-                  fontFeatures: AppText.tabular,
+            const SizedBox(height: 5),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _fmtAxisDate(days.first.$1, longRange: days.length > 180),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.mutedText(context),
+                    fontFeatures: AppText.tabular,
+                  ),
                 ),
-              ),
-              Text(
-                _fmtAxisDate(days.last.$1, longRange: days.length > 180),
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: AppColors.mutedText(context),
-                  fontFeatures: AppText.tabular,
+                Text(
+                  _fmtAxisDate(days.last.$1, longRange: days.length > 180),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: AppColors.mutedText(context),
+                    fontFeatures: AppText.tabular,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -458,6 +650,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
   Widget _buildHourChart(List<double> hours, int? favorite) {
     if (hours.every((value) => value <= 0)) return const SizedBox.shrink();
+    final desktop = DesktopShellScope.isDesktopOf(context);
     final peak = hours.fold<double>(0, (a, b) => a > b ? a : b);
     final axisStyle = TextStyle(
       fontSize: 10.5,
@@ -508,7 +701,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 44,
+            height: desktop ? 86 : 44,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -517,15 +710,20 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 1),
                       child: Container(
-                        height: hours[i] <= 0 ? 3 : 8 + 36 * (hours[i] / peak),
+                        height: hours[i] <= 0
+                            ? 3
+                            : 8 + (desktop ? 78 : 36) * (hours[i] / peak),
                         decoration: BoxDecoration(
                           color: hours[i] <= 0
                               ? AppColors.fill(context)
-                              : AppColors.accentOf(context).withValues(
-                                  alpha: i == favorite
-                                      ? 1.0
-                                      : 0.40 + 0.50 * (hours[i] / peak),
-                                ),
+                              : (desktop
+                                        ? const Color(0xff527bc6)
+                                        : AppColors.accentOf(context))
+                                    .withValues(
+                                      alpha: i == favorite
+                                          ? 1.0
+                                          : 0.40 + 0.50 * (hours[i] / peak),
+                                    ),
                           borderRadius: const BorderRadius.vertical(
                             top: Radius.circular(2.5),
                           ),
@@ -558,6 +756,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     List<RankedItem> artists,
     List<RankedItem> albums,
   ) {
+    Widget readable(Widget child) => DesktopShellScope.isTvOf(context)
+        ? TvFocusable(readOnly: true, child: child)
+        : child;
     final items = switch (_tab) {
       0 => songs,
       1 => artists,
@@ -684,87 +885,91 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                         endIndent: 14,
                         color: AppColors.hairline(context),
                       ),
-                    Stack(
-                      children: [
-                        Positioned.fill(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: FractionallySizedBox(
-                              widthFactor: (item.playCount / maxPlays)
-                                  .clamp(0.06, 1.0),
-                              heightFactor: 1.0,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: accent.withValues(
-                                    alpha: index < 3
-                                        ? (isDark ? 0.09 : 0.07)
-                                        : (isDark ? 0.045 : 0.035),
+                    readable(
+                      Stack(
+                        children: [
+                          Positioned.fill(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FractionallySizedBox(
+                                widthFactor: (item.playCount / maxPlays).clamp(
+                                  0.06,
+                                  1.0,
+                                ),
+                                heightFactor: 1.0,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(
+                                      alpha: index < 3
+                                          ? (isDark ? 0.09 : 0.07)
+                                          : (isDark ? 0.045 : 0.035),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        CupertinoListTile(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          leading: SizedBox(
-                            width: 26,
-                            child: Text(
-                              '${index + 1}',
-                              textAlign: TextAlign.center,
+                          CupertinoListTile(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            leading: SizedBox(
+                              width: 26,
+                              child: Text(
+                                '${index + 1}',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: index < 3
+                                      ? accentText
+                                      : AppColors.mutedText(context),
+                                  fontFeatures: AppText.tabular,
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: index < 3
-                                    ? accentText
-                                    : AppColors.mutedText(context),
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.onScaffold(context),
+                              ),
+                            ),
+                            subtitle: Text(
+                              _tab == 0
+                                  ? item.subtitle
+                                  : S
+                                        .of(context)
+                                        .statSubtitle(
+                                          item.subtitle,
+                                          item.playCount,
+                                        ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.mutedText(context),
                                 fontFeatures: AppText.tabular,
                               ),
                             ),
+                            trailing: _tab == 0
+                                ? Text(
+                                    S.of(context).statPlayCount(item.playCount),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.secondaryText(context),
+                                      fontFeatures: AppText.tabular,
+                                    ),
+                                  )
+                                : null,
                           ),
-                          title: Text(
-                            item.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.onScaffold(context),
-                            ),
-                          ),
-                          subtitle: Text(
-                            _tab == 0
-                                ? item.subtitle
-                                : S
-                                      .of(context)
-                                      .statSubtitle(
-                                        item.subtitle,
-                                        item.playCount,
-                                      ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.mutedText(context),
-                              fontFeatures: AppText.tabular,
-                            ),
-                          ),
-                          trailing: _tab == 0
-                              ? Text(
-                                  S.of(context).statPlayCount(item.playCount),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.secondaryText(context),
-                                    fontFeatures: AppText.tabular,
-                                  ),
-                                )
-                              : null,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ],

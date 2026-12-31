@@ -610,8 +610,11 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/stats',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const StatsScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const StatsScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/terms',
@@ -806,14 +809,15 @@ class _PlayerTransitionRoute extends PageRoute<void> {
     final media = MediaQuery.of(context);
     final pinLeft = pinRightPane ? railScope.fullRailWidth : 0.0;
     final pinTop = pinRightPane ? railScope.desktopTopInset : 0.0;
+    final pinBottom = pinRightPane ? railScope.desktopBottomInset : 0.0;
     final pinRight = pinRightPane ? railScope.desktopRightInset : 0.0;
     // 窄横屏或桌面三栏壳下全屏播放器接管整窗时，底层主壳仍锁定在原有中间窗格
-    // 的 (left, top, right) 尺寸与安全区，打开/关闭全程零跳变、零重排。
+    // 的四边及安全区，避免收起时重新布局。
     final Widget pinnedChild = pinRightPane
         ? ColoredBox(
             color: AppColors.scaffold(context),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(pinLeft, pinTop, pinRight, 0),
+              padding: EdgeInsets.fromLTRB(pinLeft, pinTop, pinRight, pinBottom),
               child: MediaQuery(
                 data: media.copyWith(
                   size: Size(
@@ -821,17 +825,20 @@ class _PlayerTransitionRoute extends PageRoute<void> {
                       0.0,
                       media.size.width,
                     ),
-                    (media.size.height - pinTop).clamp(0.0, media.size.height),
+                    (media.size.height - pinTop - pinBottom)
+                        .clamp(0.0, media.size.height),
                   ),
                   padding: media.padding.copyWith(
                     left: 0,
                     top: pinTop > 0 ? 0 : media.padding.top,
                     right: pinRight > 0 ? 0 : media.padding.right,
+                    bottom: pinBottom > 0 ? 0 : media.padding.bottom,
                   ),
                   viewPadding: media.viewPadding.copyWith(
                     left: 0,
                     top: pinTop > 0 ? 0 : media.viewPadding.top,
                     right: pinRight > 0 ? 0 : media.viewPadding.right,
+                    bottom: pinBottom > 0 ? 0 : media.viewPadding.bottom,
                   ),
                 ),
                 child: child,
@@ -910,12 +917,23 @@ class _PlayerTransitionRoute extends PageRoute<void> {
     if (playerRouteDismissLocked) {
       controller?.reverseDuration = Duration.zero;
       setPlayerRouteMounted(false);
+    } else {
+      // Flutter 在反向动画到零的同一帧撤销底页的 delegatedTransition。
+      // 等 dispose 才恢复外层窗格会让底页短暂占满全窗。
+      controller?.addStatusListener(_onClosingStatus);
     }
     return super.didPop(result);
   }
 
+  void _onClosingStatus(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed) {
+      setPlayerRouteMounted(false);
+    }
+  }
+
   @override
   void dispose() {
+    controller?.removeStatusListener(_onClosingStatus);
     setPlayerRouteMounted(false);
     if (!playerRouteDismissLocked) {
       if (SchedulerBinding.instance.schedulerPhase !=

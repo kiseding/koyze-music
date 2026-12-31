@@ -632,11 +632,10 @@ class _ScheduleEditorState extends ConsumerState<_ScheduleEditor> {
     var tempHour = _hour;
     var tempMinute = _minute;
     final s = S.of(context);
-    final confirmed = await showCupertinoModalPopup<bool>(
-      context: context,
-      builder: (popupContext) => Container(
+    final desktop = DesktopShellScope.isDesktopOf(context);
+    Widget timePicker(BuildContext popupContext) => Container(
         height: 260,
-        color: AppColors.dialogBg(popupContext),
+        color: desktop ? null : AppColors.dialogBg(popupContext),
         child: SafeArea(
           top: false,
           child: Column(
@@ -671,8 +670,14 @@ class _ScheduleEditorState extends ConsumerState<_ScheduleEditor> {
             ],
           ),
         ),
-      ),
-    );
+      );
+    final confirmed = desktop
+        ? await showKoyzeSheet<bool>(
+            context: context, isScrollControlled: true, builder: timePicker,
+          )
+        : await showCupertinoModalPopup<bool>(
+            context: context, builder: timePicker,
+          );
     if (confirmed != true || !mounted) return;
     setState(() {
       _hour = tempHour;

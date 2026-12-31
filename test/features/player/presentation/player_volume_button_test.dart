@@ -1,10 +1,15 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/root_shell_layout.dart';
 import 'package:koyze/features/player/presentation/widgets/player_volume_button.dart';
 
 void main() {
-  Future<void> open(WidgetTester tester, {required bool horizontal}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    required bool horizontal,
+    bool desktop = false,
+  }) async {
     tester.view.physicalSize = horizontal
         ? const Size(900, 400)
         : const Size(400, 900);
@@ -14,7 +19,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         child: CupertinoApp(
-          home: CupertinoPageScaffold(child: Center(child: PlayerVolumeButton(horizontal: horizontal)),
+          home: CupertinoPageScaffold(
+            child: DesktopShellScope(
+              isDesktopShell: desktop,
+              child: Center(child: PlayerVolumeButton(horizontal: horizontal)),
+            ),
           ),
         ),
       ),
@@ -62,4 +71,20 @@ void main() {
     expect(panel.bottom, lessThanOrEqualTo(button.top + 1));
     expect(panel.right, closeTo(button.right, 8));
   });
+
+  testWidgets(
+    'desktop volume uses the percentage label without shortening the track',
+    (tester) async {
+      await open(tester, horizontal: true, desktop: true);
+      final panel = tester.getRect(find.byKey(const Key('volume-panel')));
+      final percent = tester.getRect(find.textContaining('%'));
+      final track = tester.getRect(
+        find.byKey(const Key('volume-track-horizontal')),
+      );
+      expect(track.width, 144);
+      expect(percent.left, greaterThan(track.right));
+      expect(percent.right, lessThanOrEqualTo(panel.right));
+      expect(panel.height, 52);
+    },
+  );
 }

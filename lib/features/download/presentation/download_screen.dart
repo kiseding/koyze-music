@@ -33,6 +33,7 @@ class DownloadScreen extends ConsumerStatefulWidget {
 }
 
 class _DownloadScreenState extends ConsumerState<DownloadScreen> {
+  int _desktopTabIndex = 2; // 桌面端默认显示全部，另提供失败筛选。
   int _tabIndex = 0; // 0: 进行中, 1: 已完成, 2: 全部
 
   List<DownloadTask> _filterTasks(List<DownloadTask> tasks) {
@@ -56,10 +57,10 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
     if (DesktopShellScope.isDesktopOf(context)) {
       return DesktopDownloadView(
         tasks: tasks,
-        tabIndex: _tabIndex,
+        tabIndex: _desktopTabIndex,
         onTabChanged: (index) {
-          if (_tabIndex != index) {
-            setState(() => _tabIndex = index);
+          if (_desktopTabIndex != index) {
+            setState(() => _desktopTabIndex = index);
           }
         },
         onPlayTask: (task) => _playDownloaded(ref, task),

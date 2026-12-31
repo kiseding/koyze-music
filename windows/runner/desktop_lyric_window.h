@@ -30,6 +30,7 @@ class DesktopLyricWindow {
   void ApplyUpdate(const flutter::EncodableMap& args);
   void ApplyStyle(const flutter::EncodableMap& args);
   void ApplyPosition(const flutter::EncodableMap& args);
+  void ResizeForFont();
   void Redraw();
   void EmitEvent(const char* event,
                  const flutter::EncodableMap* payload = nullptr);
@@ -42,9 +43,13 @@ class DesktopLyricWindow {
   HWND window_ = nullptr;
   std::wstring current_;
   std::wstring next_;
+  int word_start_ = 0;
+  int word_end_ = 0;
+  int fill_ = -1;
   int font_size_ = 28;
   double opacity_ = 0.9;
   bool locked_ = false;
+  bool hovered_ = false;
   bool dragging_ = false;
   POINT drag_origin_{};
   POINT window_origin_{};

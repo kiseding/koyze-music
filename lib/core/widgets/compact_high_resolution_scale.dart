@@ -154,7 +154,13 @@ double resolveAppFrameScale({
   required double devicePixelRatio,
   required bool isLandscape,
   required LandscapeUiScale landscapeScale,
+  bool isTv = false,
 }) {
+  // Keep TV controls readable at couch distance, including high-DPI panels.
+  // Explicit user scale settings still take precedence.
+  if (isTv && isLandscape && landscapeScale == LandscapeUiScale.auto) {
+    return math.max(1.0, logicalSize.shortestSide / 540);
+  }
   if (!isLandscape || landscapeScale == LandscapeUiScale.auto) {
     return compactHighResolutionScale(
       platform: platform,
@@ -219,11 +225,13 @@ class CompactHighResolutionFrame extends StatelessWidget {
     super.key,
     required this.child,
     this.forceLandscape = false,
+    this.isTv = false,
     this.landscapeScale = LandscapeUiScale.auto,
   });
 
   final Widget child;
   final bool forceLandscape;
+  final bool isTv;
   final LandscapeUiScale landscapeScale;
 
   @override
@@ -242,6 +250,7 @@ class CompactHighResolutionFrame extends StatelessWidget {
       devicePixelRatio: media.devicePixelRatio,
       isLandscape: isLandscape,
       landscapeScale: landscapeScale,
+      isTv: isTv,
     );
     final wrappedChild = AppFrameRawViewportScope(
       rawLogicalSize: media.size,
