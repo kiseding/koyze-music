@@ -15,6 +15,7 @@ import '../../../core/widgets/landscape_split_pane.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../player/presentation/player_provider.dart';
 import '../domain/download_task.dart';
+import 'desktop_download_view.dart';
 import 'download_provider.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/koyze_menu.dart';
@@ -52,6 +53,24 @@ class _DownloadScreenState extends ConsumerState<DownloadScreen> {
   @override
   Widget build(BuildContext context) {
     final tasks = ref.watch(downloadTasksProvider);
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return DesktopDownloadView(
+        tasks: tasks,
+        tabIndex: _tabIndex,
+        onTabChanged: (index) {
+          if (_tabIndex != index) {
+            setState(() => _tabIndex = index);
+          }
+        },
+        onPlayTask: (task) => _playDownloaded(ref, task),
+        onPauseAll: () => _pauseAll(ref),
+        onClearCompleted: () => _clearCompleted(context, ref),
+        onClearFailed: () => _clearFailed(context, ref),
+        formatSpeed: _formatSpeed,
+        formatSize: _formatSize,
+      );
+    }
+
     final filtered = _filterTasks(tasks);
 
     final completedCount = tasks

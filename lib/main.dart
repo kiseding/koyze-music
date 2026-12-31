@@ -383,7 +383,10 @@ Future<void> _bootstrapUnsafe(
           );
           disposals.register(mediaSession.dispose);
           unawaited(mediaSession.init());
+        }
 
+        // 桌面端独立悬浮歌词窗（Windows / Linux / macOS 三端统一走 koyze/desktop_lyric）。
+        if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
           container.read(currentLyricLoadProvider);
           final lyricController = DesktopLyricWindowController(
             channel: MethodChannelDesktopLyricWindowChannel(),

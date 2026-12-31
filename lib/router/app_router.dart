@@ -426,8 +426,11 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/download',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const DownloadScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const DownloadScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       // 由「本地音乐目录」页面里那一行下载目录进入：它列的是"这个库由哪些
@@ -598,8 +601,11 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/sync',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const SyncScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const SyncScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/stats',

@@ -1,4 +1,6 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 
 import 'app_colors.dart';
 import 'app_theme_mode.dart';
@@ -8,10 +10,30 @@ export 'app_theme_mode.dart';
 
 /// 原生 iOS Cupertino 主题构建器。
 ///
-/// 字体不指定 `fontFamily` / `fontFamilyFallback`，跟随系统字体：拉丁字形与中文
-/// 回退字形都由各平台原生字体引擎解析，避免跨端强制套用 PingFang / HarmonyOS 等
-/// 字体导致风格不一致。
+/// 非 Windows 端不指定 `fontFamily` / `fontFamilyFallback`，跟随系统字体由原生
+/// 字体引擎解析；Windows 端因为 `CupertinoSystemText` 不存在会回退到宋体
+/// (`SimSun`)，因此显式指定 Windows 黑体（`Microsoft YaHei UI`，并回退
+/// `Microsoft YaHei` / `SimHei` / `Segoe UI`），与桌面歌词窗保持一致。
 abstract final class AppTheme {
+  static const String windowsFontFamily = 'Microsoft YaHei UI';
+  static const List<String> windowsFontFallback = <String>[
+    'Microsoft YaHei',
+    'SimHei',
+    'Segoe UI',
+    'sans-serif',
+  ];
+
+  static bool get _useWindowsSansFont =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  static TextStyle _applyPlatformFont(TextStyle style) {
+    if (!_useWindowsSansFont) return style;
+    return style.copyWith(
+      fontFamily: windowsFontFamily,
+      fontFamilyFallback: windowsFontFallback,
+    );
+  }
+
   static CupertinoThemeData darkTheme({
     Color seedColor = AppThemes.defaultAccentColor,
   }) => _build(seedColor, Brightness.dark);
@@ -61,32 +83,40 @@ abstract final class AppTheme {
       applyThemeToAll: true,
       textTheme: CupertinoTextThemeData(
         primaryColor: seedColor,
-        textStyle: baseText.textStyle.copyWith(color: textColor, fontSize: 15),
-        actionTextStyle: baseText.actionTextStyle.copyWith(
-          color: seedColor,
-          fontSize: 16,
+        textStyle: _applyPlatformFont(
+          baseText.textStyle.copyWith(color: textColor, fontSize: 15),
         ),
-        tabLabelTextStyle: baseText.tabLabelTextStyle.copyWith(
-          color: secondaryColor,
-          fontSize: 10,
+        actionTextStyle: _applyPlatformFont(
+          baseText.actionTextStyle.copyWith(color: seedColor, fontSize: 16),
         ),
-        navTitleTextStyle: baseText.navTitleTextStyle.copyWith(
-          color: textColor,
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
+        tabLabelTextStyle: _applyPlatformFont(
+          baseText.tabLabelTextStyle.copyWith(
+            color: secondaryColor,
+            fontSize: 10,
+          ),
         ),
-        navLargeTitleTextStyle: baseText.navLargeTitleTextStyle.copyWith(
-          color: textColor,
-          fontSize: 32,
-          fontWeight: FontWeight.w700,
+        navTitleTextStyle: _applyPlatformFont(
+          baseText.navTitleTextStyle.copyWith(
+            color: textColor,
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-        navActionTextStyle: baseText.navActionTextStyle.copyWith(
-          color: seedColor,
-          fontSize: 16,
+        navLargeTitleTextStyle: _applyPlatformFont(
+          baseText.navLargeTitleTextStyle.copyWith(
+            color: textColor,
+            fontSize: 32,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        pickerTextStyle: baseText.pickerTextStyle.copyWith(color: textColor),
-        dateTimePickerTextStyle: baseText.dateTimePickerTextStyle.copyWith(
-          color: textColor,
+        navActionTextStyle: _applyPlatformFont(
+          baseText.navActionTextStyle.copyWith(color: seedColor, fontSize: 16),
+        ),
+        pickerTextStyle: _applyPlatformFont(
+          baseText.pickerTextStyle.copyWith(color: textColor),
+        ),
+        dateTimePickerTextStyle: _applyPlatformFont(
+          baseText.dateTimePickerTextStyle.copyWith(color: textColor),
         ),
       ),
     );

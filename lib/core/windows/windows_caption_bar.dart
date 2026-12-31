@@ -51,7 +51,7 @@ class WindowsCaptionFrame extends StatelessWidget {
 /// Koyze 定制 Windows 标题栏：
 /// - 常规页面：与桌面侧栏一致的极简底色 + 左侧品牌标 + 中间整条拖拽区 + 右侧胶囊控制簇
 /// - 全屏播放器：底色、底边线与左侧品牌随展开进度平滑淡出，仅保留悬浮半透明控制胶囊与顶缘拖拽
-/// - 窗口态（24px 圆角）与最大化态（直角）自动调整左右安全边距，确保绝不被圆角裁切
+/// - 窗口态（Windows 11 原生 DWM 抗锯齿圆角）与最大化态（直角）自动调整左右安全边距
 class WindowsCaptionBar extends StatelessWidget {
   const WindowsCaptionBar({
     super.key,

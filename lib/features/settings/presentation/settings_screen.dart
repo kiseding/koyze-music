@@ -1186,7 +1186,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   .setEnabled(value);
             },
           ),
-          if (Platform.isWindows || Platform.isLinux)
+          if (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
             group(
               title: s.desktopLyricWindow,
               icon: CupertinoIcons.desktopcomputer,

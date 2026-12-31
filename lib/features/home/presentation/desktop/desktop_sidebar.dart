@@ -5,8 +5,9 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme_mode.dart';
 import '../../../../core/theme/app_tokens.dart';
-import '../../../../core/widgets/app_notification.dart';
+import '../../../../core/theme/theme_reveal.dart';
 import '../../../../core/widgets/cupertino_kit.dart';
 import '../../../../core/widgets/koyze_brand_icon.dart';
 import '../../../../core/widgets/koyze_icon.dart';
@@ -19,10 +20,11 @@ import '../../../download/presentation/download_provider.dart';
 import '../../../playlist/domain/playlist.dart';
 import '../../../playlist/presentation/playlist_provider.dart';
 import '../../../playlist/presentation/playlist_screen.dart';
+import '../../../settings/presentation/settings_provider.dart';
 import '../../../sync/presentation/cloud_sync_provider.dart';
 
 /// 桌面端左侧常驻导航栏（直通窗口顶部，支持展开态与紧凑图标模式切换）：
-/// - 顶栏组：Koyze 品牌 + 侧栏展开/收起按钮，其下为「云同步」入口
+/// - 顶栏组：Koyze 品牌 + 侧栏展开/收起按钮，其下为等宽并排的「云同步 / 切换主题」快捷卡
 /// - 发现：首页 / 搜索 / 排行榜 / 猜你喜欢 / AI 音乐助手
 /// - 库：收藏列表 / 最近播放 / 本地音乐
 /// - 自建歌单：支持导入与新建，直接展开用户歌单树
@@ -110,6 +112,35 @@ class DesktopSidebar extends ConsumerWidget {
       unawaited(PlaylistScreen.showImportPlaylistDialog(navContext, ref));
     }
 
+    void openCreatePlaylist() {
+      final navContext = rootNavigatorKey.currentContext ?? context;
+      unawaited(PlaylistScreen.showCreatePlaylistDialog(navContext, ref));
+    }
+
+    void toggleTheme() {
+      final notifier = ref.read(themeModeProvider.notifier);
+      final next = isDark ? ThemeMode.light : ThemeMode.dark;
+      unawaited(
+        ThemeRevealController.instance.transition(
+          apply: () => unawaited(notifier.setThemeMode(next)),
+        ),
+      );
+    }
+
+    final syncIsSyncing = syncState.phase == CloudSyncPhase.syncing;
+    final syncIsError =
+        syncState.phase == CloudSyncPhase.error ||
+        syncState.phase == CloudSyncPhase.conflict;
+    final syncActive = currentPath == AppRoutes.sync;
+    final syncIconColor = syncIsError
+        ? AppColors.error
+        : (isLoggedIn || syncActive
+              ? AppColors.accentOf(context)
+              : AppColors.secondaryText(context));
+    final syncDotColor = (isLoggedIn || syncIsSyncing || syncIsError)
+        ? syncStatusColor
+        : null;
+
     final isWindowsCaptionHost =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
@@ -185,19 +216,70 @@ class DesktopSidebar extends ConsumerWidget {
               ),
               Padding(
                 padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 10),
-                child: _SidebarCloudSyncCard(
-                  title: syncCardTitle,
-                  subtitle: syncSubtitle,
-                  loggedIn: isLoggedIn,
-                  statusColor: syncStatusColor,
-                  isSyncing: syncState.phase == CloudSyncPhase.syncing,
-                  isError:
-                      syncState.phase == CloudSyncPhase.error ||
-                      syncState.phase == CloudSyncPhase.conflict,
-                  active: currentPath == AppRoutes.sync,
-                  collapsed: isCollapsed,
-                  onTap: () => onPushLocation(AppRoutes.sync),
-                ),
+                child: isCollapsed
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _SidebarQuickCard(
+                            tooltip: '$syncCardTitle · $syncSubtitle',
+                            icon: isLoggedIn || syncActive
+                                ? CupertinoIcons.cloud_fill
+                                : CupertinoIcons.cloud,
+                            iconColor: syncIconColor,
+                            statusDotColor: syncDotColor,
+                            label: '云同步',
+                            active: syncActive,
+                            collapsed: true,
+                            onTap: () => onPushLocation(AppRoutes.sync),
+                          ),
+                          const SizedBox(height: 5),
+                          _SidebarQuickCard(
+                            tooltip: isDark ? '切换为浅色主题' : '切换为深色主题',
+                            icon: isDark
+                                ? CupertinoIcons.moon_stars_fill
+                                : CupertinoIcons.sun_max_fill,
+                            iconColor: isDark
+                                ? const Color(0xFF93C5FD)
+                                : const Color(0xFFF59E0B),
+                            label: isDark ? '深色' : '浅色',
+                            collapsed: true,
+                            onTap: toggleTheme,
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Expanded(
+                            child: _SidebarQuickCard(
+                              tooltip: '$syncCardTitle · $syncSubtitle',
+                              icon: isLoggedIn || syncActive
+                                  ? CupertinoIcons.cloud_fill
+                                  : CupertinoIcons.cloud,
+                              iconColor: syncIconColor,
+                              statusDotColor: syncDotColor,
+                              label: '云同步',
+                              active: syncActive,
+                              collapsed: false,
+                              onTap: () => onPushLocation(AppRoutes.sync),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _SidebarQuickCard(
+                              tooltip: isDark ? '切换为浅色主题' : '切换为深色主题',
+                              icon: isDark
+                                  ? CupertinoIcons.moon_stars_fill
+                                  : CupertinoIcons.sun_max_fill,
+                              iconColor: isDark
+                                  ? const Color(0xFF93C5FD)
+                                  : const Color(0xFFF59E0B),
+                              label: isDark ? '深色' : '浅色',
+                              collapsed: false,
+                              onTap: toggleTheme,
+                            ),
+                          ),
+                        ],
+                      ),
               ),
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: gutter),
@@ -309,7 +391,7 @@ class DesktopSidebar extends ConsumerWidget {
                       label: '新建歌单',
                       collapsed: true,
                       active: false,
-                      onTap: () => _showCreatePlaylistDialog(context, ref),
+                      onTap: openCreatePlaylist,
                     ),
                   ] else ...[
                     const SizedBox(height: 13),
@@ -325,8 +407,7 @@ class DesktopSidebar extends ConsumerWidget {
                           ),
                           const SizedBox(width: 2),
                           _SidebarAddButton(
-                            onTap: () =>
-                                _showCreatePlaylistDialog(context, ref),
+                            onTap: openCreatePlaylist,
                           ),
                         ],
                       ),
@@ -475,121 +556,53 @@ class DesktopSidebar extends ConsumerWidget {
       ),
     );
   }
-
-  Future<void> _showCreatePlaylistDialog(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final controller = TextEditingController();
-    final navContext = rootNavigatorKey.currentContext ?? context;
-    final name = await showCupertinoDialog<String>(
-      context: navContext,
-      builder: (dialogContext) {
-        return CupertinoAlertDialog(
-          title: const Text('新建歌单'),
-          content: Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: CupertinoTextField(
-              controller: controller,
-              autofocus: true,
-              placeholder: '输入歌单名称',
-              onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
-            ),
-          ),
-          actions: [
-            CupertinoDialogAction(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('取消'),
-            ),
-            CupertinoDialogAction(
-              isDefaultAction: true,
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(controller.text),
-              child: const Text('创建'),
-            ),
-          ],
-        );
-      },
-    );
-    controller.dispose();
-    final trimmed = name?.trim() ?? '';
-    if (trimmed.isEmpty) return;
-    await ref.read(createPlaylistProvider)(trimmed);
-    showAppNotification('已创建歌单「$trimmed」');
-  }
 }
 
-class _SidebarCloudSyncCard extends StatelessWidget {
-  const _SidebarCloudSyncCard({
-    required this.title,
-    required this.subtitle,
-    required this.loggedIn,
-    required this.statusColor,
-    required this.isSyncing,
-    required this.isError,
-    required this.active,
+class _SidebarQuickCard extends StatelessWidget {
+  const _SidebarQuickCard({
+    required this.tooltip,
+    required this.icon,
+    required this.iconColor,
+    required this.label,
     required this.collapsed,
     required this.onTap,
+    this.statusDotColor,
+    this.active = false,
   });
 
-  final String title;
-  final String subtitle;
-  final bool loggedIn;
-  final Color statusColor;
-  final bool isSyncing;
-  final bool isError;
-  final bool active;
+  final String tooltip;
+  final IconData icon;
+  final Color iconColor;
+  final String label;
   final bool collapsed;
   final VoidCallback onTap;
+  final Color? statusDotColor;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
     final accent = AppColors.accentOf(context);
-    final badgeBg = loggedIn
-        ? accent.withValues(alpha: isDark ? 0.20 : 0.13)
-        : AppColors.fill(context);
-    final badgeIconColor = isError
-        ? AppColors.error
-        : (loggedIn || active ? accent : AppColors.secondaryText(context));
-    final showStatusDot = loggedIn || isSyncing || isError;
+    final dotBorderColor = isDark
+        ? const Color(0xFF1B1B20)
+        : CupertinoColors.white;
 
-    Widget buildIconBadge({required double size, required double iconSize}) {
+    Widget buildIcon({required double size}) {
       return Stack(
         clipBehavior: Clip.none,
         children: [
-          Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: badgeBg,
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: KoyzeIcon(
-              loggedIn || active
-                  ? CupertinoIcons.cloud_fill
-                  : CupertinoIcons.cloud,
-              size: iconSize,
-              color: badgeIconColor,
-            ),
-          ),
-          if (showStatusDot)
+          KoyzeIcon(icon, size: size, color: iconColor),
+          if (statusDotColor != null)
             Positioned(
-              right: -1,
-              bottom: -1,
+              right: -3,
+              top: -2,
               child: Container(
-                width: 8,
-                height: 8,
+                width: 6.5,
+                height: 6.5,
                 decoration: BoxDecoration(
-                  color: statusColor,
+                  color: statusDotColor,
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isDark
-                        ? const Color(0xFF1B1B1F)
-                        : CupertinoColors.white,
-                    width: 1.4,
-                  ),
+                  border: Border.all(color: dotBorderColor, width: 1.1),
                 ),
               ),
             ),
@@ -599,11 +612,12 @@ class _SidebarCloudSyncCard extends StatelessWidget {
 
     if (collapsed) {
       return CupertinoTooltip(
-        message: '$title · $subtitle',
+        message: tooltip,
         child: Center(
           child: TvFocusable(
             onTap: onTap,
             selected: active,
+            semanticLabel: label,
             borderRadius: BorderRadius.circular(10),
             builder: (context, focused, hovered) {
               final highlighted = focused || hovered;
@@ -633,7 +647,7 @@ class _SidebarCloudSyncCard extends StatelessWidget {
                   ),
                 ),
                 alignment: Alignment.center,
-                child: buildIconBadge(size: 24, iconSize: 13.5),
+                child: buildIcon(size: 16),
               );
             },
           ),
@@ -641,94 +655,71 @@ class _SidebarCloudSyncCard extends StatelessWidget {
       );
     }
 
-    return TvFocusable(
-      onTap: onTap,
-      selected: active,
-      borderRadius: BorderRadius.circular(11),
-      builder: (context, focused, hovered) {
-        final highlighted = focused || hovered;
-        final cardBg = active
-            ? accent.withValues(alpha: isDark ? 0.16 : 0.10)
-            : (highlighted
-                  ? (isDark
-                        ? const Color(0xFF24242A)
-                        : CupertinoColors.white)
-                  : (isDark
-                        ? const Color(0xFF1B1B20)
-                        : CupertinoColors.white.withValues(alpha: 0.88)));
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6.5),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(
-              color: active
-                  ? accent.withValues(alpha: 0.45)
-                  : AppColors.hairline(
-                      context,
-                    ).withValues(alpha: isDark ? 0.75 : 0.92),
-              width: 0.75,
+    return CupertinoTooltip(
+      message: tooltip,
+      child: TvFocusable(
+        onTap: onTap,
+        selected: active,
+        semanticLabel: label,
+        borderRadius: BorderRadius.circular(10),
+        builder: (context, focused, hovered) {
+          final highlighted = focused || hovered;
+          final cardBg = active
+              ? accent.withValues(alpha: isDark ? 0.16 : 0.10)
+              : (highlighted
+                    ? (isDark
+                          ? const Color(0xFF24242A)
+                          : CupertinoColors.white)
+                    : (isDark
+                          ? const Color(0xFF1B1B20)
+                          : CupertinoColors.white.withValues(alpha: 0.88)));
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            height: 35,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: active
+                    ? accent.withValues(alpha: 0.45)
+                    : AppColors.hairline(
+                        context,
+                      ).withValues(alpha: isDark ? 0.75 : 0.92),
+                width: 0.75,
+              ),
+              boxShadow: isDark
+                  ? null
+                  : const [
+                      BoxShadow(
+                        color: Color(0x09000000),
+                        blurRadius: 6,
+                        offset: Offset(0, 1.5),
+                      ),
+                    ],
             ),
-            boxShadow: isDark
-                ? null
-                : const [
-                    BoxShadow(
-                      color: Color(0x09000000),
-                      blurRadius: 6,
-                      offset: Offset(0, 1.5),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                buildIcon(size: 14.5),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: active ? accent : AppColors.onScaffold(context),
                     ),
-                  ],
-          ),
-          child: Row(
-            children: [
-              buildIconBadge(size: 28, iconSize: 14),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        height: 1.2,
-                        color: active ? accent : AppColors.onScaffold(context),
-                      ),
-                    ),
-                    const SizedBox(height: 1.5),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w500,
-                        height: 1.2,
-                        color: isError || isSyncing
-                            ? statusColor
-                            : AppColors.mutedText(context),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              KoyzeIcon(
-                CupertinoIcons.chevron_right,
-                size: 11.5,
-                color: highlighted || active
-                    ? (active ? accent : AppColors.secondaryText(context))
-                    : AppColors.mutedText(context).withValues(alpha: 0.75),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

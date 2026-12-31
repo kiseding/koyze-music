@@ -1,9 +1,13 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/app_theme.dart';
 
 void main() {
-  test('全局主题使用系统字体，不强制自定义字体回退链', () {
+  test('非 Windows 端全局主题使用系统字体，不强制自定义字体回退链', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final themes = <CupertinoThemeData>[
       AppTheme.darkTheme(),
       AppTheme.lightTheme(),
@@ -47,6 +51,31 @@ void main() {
             expect(fallback, isNot(contains(banned)));
           }
         }
+      }
+    }
+  });
+
+  test('Windows 端显式使用黑体（Microsoft YaHei UI + SimHei 回退），避免落回宋体', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final themes = <CupertinoThemeData>[
+      AppTheme.darkTheme(),
+      AppTheme.lightTheme(),
+    ];
+    for (final theme in themes) {
+      final tt = theme.textTheme;
+      for (final style in [
+        tt.textStyle,
+        tt.actionTextStyle,
+        tt.tabLabelTextStyle,
+        tt.navTitleTextStyle,
+        tt.navLargeTitleTextStyle,
+        tt.navActionTextStyle,
+        tt.pickerTextStyle,
+        tt.dateTimePickerTextStyle,
+      ]) {
+        expect(style.fontFamily, AppTheme.windowsFontFamily);
+        expect(style.fontFamilyFallback, containsAll(['Microsoft YaHei', 'SimHei']));
       }
     }
   });

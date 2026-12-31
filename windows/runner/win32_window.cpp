@@ -18,8 +18,8 @@ namespace {
 #ifndef DWMWA_NCRENDERING_POLICY
 #define DWMWA_NCRENDERING_POLICY 2
 #endif
-#ifndef DWMNCRP_DISABLED
-#define DWMNCRP_DISABLED 1
+#ifndef DWMNCRP_ENABLED
+#define DWMNCRP_ENABLED 2
 #endif
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
@@ -45,7 +45,6 @@ namespace {
 #endif
 
 constexpr DWORD kDwmCornerRound = 2;
-constexpr int kCornerRadiusDip = 24;
 constexpr int kResizeBorderDip = 6;
 
 struct ChildHook {
@@ -56,13 +55,14 @@ struct ChildHook {
 std::unordered_map<HWND, ChildHook> g_child_hooks;
 
 void EnableImmersiveFrame(HWND window) {
-  // 负边距会把整窗变成玻璃。鼠标停在右上角时，DWM 仍会在系统按钮的位置
-  // 涂一条灰色悬停带。边距清零，并关掉非客户区绘制。
-  const MARGINS margins = {0, 0, 0, 0};
-  DwmExtendFrameIntoClientArea(window, &margins);
-  const DWORD nc_policy = DWMNCRP_DISABLED;
+  // 启用 DWM 非客户区合成并延展 1px 边距，让 Windows 11 使用硬件抗锯齿圆角
+  // （DWMWCP_ROUND）与原生柔和阴影，避免 GDI 区域裁剪带来的 1-bit 锯齿。
+  // 原生系统按钮已在 RemoveNativeCaption 中拆除，不会在右上角画出灰色悬停带。
+  const DWORD nc_policy = DWMNCRP_ENABLED;
   DwmSetWindowAttribute(window, DWMWA_NCRENDERING_POLICY, &nc_policy,
                         sizeof(nc_policy));
+  const MARGINS margins = {0, 0, 0, 1};
+  DwmExtendFrameIntoClientArea(window, &margins);
   const COLORREF border = DWMWA_COLOR_NONE;
   DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, &border, sizeof(border));
   const COLORREF caption = DWMWA_COLOR_NONE;
@@ -70,30 +70,6 @@ void EnableImmersiveFrame(HWND window) {
   const DWORD corner = kDwmCornerRound;
   DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &corner,
                         sizeof(corner));
-}
-
-// 去掉 WS_CAPTION 后，DWM 的圆角偏好经常不生效。用区域把四角裁圆。
-// 最大化时清掉区域，让窗口贴齐工作区。
-void ApplyRoundedCorners(HWND window) {
-  if (!window) {
-    return;
-  }
-  if (IsZoomed(window)) {
-    SetWindowRgn(window, nullptr, TRUE);
-    return;
-  }
-  RECT rect{};
-  if (!GetWindowRect(window, &rect)) {
-    return;
-  }
-  const int width = rect.right - rect.left;
-  const int height = rect.bottom - rect.top;
-  const int diameter = MulDiv(kCornerRadiusDip * 2, GetDpiForWindow(window), 96);
-  HRGN region =
-      CreateRoundRectRgn(0, 0, width + 1, height + 1, diameter, diameter);
-  if (region) {
-    SetWindowRgn(window, region, TRUE);
-  }
 }
 
 LRESULT BorderHitTest(HWND hwnd, LPARAM lparam) {
@@ -174,7 +150,6 @@ void RemoveNativeCaption(HWND window) {
   SetWindowPos(window, nullptr, 0, 0, 0, 0,
                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
                    SWP_FRAMECHANGED);
-  ApplyRoundedCorners(window);
 }
 
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
@@ -408,7 +383,6 @@ Win32Window::MessageHandler(HWND hwnd,
         MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
                    rect.bottom - rect.top, TRUE);
       }
-      ApplyRoundedCorners(hwnd);
       return 0;
     }
 
@@ -480,8 +454,6 @@ Win32Window::MessageHandler(HWND hwnd,
         }
         return 0;
       }
-      // 盖住 Windows 在顶边悬停时画的一像素高亮。
-      params->rgrc[0].top -= 1;
       return 0;
     }
   }

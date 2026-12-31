@@ -60,6 +60,12 @@ class PlaylistScreen extends ConsumerStatefulWidget {
     WidgetRef ref,
   ) => _PlaylistScreenState._showImportDialog(context, ref);
 
+  /// 供桌面端侧栏等外部入口直接唤起统一的「新建歌单」弹窗。
+  static Future<void> showCreatePlaylistDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) => _PlaylistScreenState._showCreateDialog(context, ref);
+
   @override
   ConsumerState<PlaylistScreen> createState() => _PlaylistScreenState();
 }
@@ -1120,14 +1126,33 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     );
   }
 
-  void _showCreateDialog(BuildContext context, WidgetRef ref) {
+  static Future<void> _showCreateDialog(BuildContext context, WidgetRef ref) {
     final nameController = TextEditingController();
     final descController = TextEditingController();
     final nameFocus = FocusNode();
     final descFocus = FocusNode();
     var keyboardRequested = false;
 
-    showKoyzeDialog(
+    Future<void> submit(BuildContext dialogContext) async {
+      final name = nameController.text.trim();
+      if (name.isEmpty) return;
+      final desc = descController.text.trim();
+      try {
+        await ref.read(createPlaylistProvider)(
+          name,
+          description: desc.isEmpty ? null : desc,
+        );
+        if (dialogContext.mounted) Navigator.pop(dialogContext);
+      } catch (error) {
+        if (!dialogContext.mounted) return;
+        showAppNotification(
+          '${S.of(context).createFailed}: $error',
+          type: AppNotificationType.error,
+        );
+      }
+    }
+
+    return showKoyzeDialog(
       context: context,
       builder: (dialogContext) {
         if (!keyboardRequested) {
@@ -1171,6 +1196,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                 controller: descController,
                 focusNode: descFocus,
                 textInputAction: TextInputAction.done,
+                onSubmitted: (_) async => submit(dialogContext),
                 style: TextStyle(color: AppColors.onScaffold(dialogContext)),
                 placeholder: S.of(context).descriptionOptional,
                 placeholderStyle: TextStyle(
@@ -1198,25 +1224,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
             ),
             CupertinoButton.filled(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              onPressed: () async {
-                if (nameController.text.isNotEmpty) {
-                  try {
-                    await ref.read(createPlaylistProvider)(
-                      nameController.text,
-                      description: descController.text.isEmpty
-                          ? null
-                          : descController.text,
-                    );
-                    if (dialogContext.mounted) Navigator.pop(dialogContext);
-                  } catch (error) {
-                    if (!dialogContext.mounted) return;
-                    showAppNotification(
-                      '${S.of(context).createFailed}: $error',
-                      type: AppNotificationType.error,
-                    );
-                  }
-                }
-              },
+              onPressed: () async => submit(dialogContext),
               child: Text(S.of(dialogContext).create),
             ),
           ],

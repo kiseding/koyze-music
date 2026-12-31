@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,6 +64,14 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
     final isPlaying = ref.watch(isPlayingProvider).value ?? false;
     final playMode = ref.watch(playModeProvider);
     final volume = ref.watch(playbackVolumeProvider);
+    final supportsDesktopLyric =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS);
+    final desktopLyricEnabled = supportsDesktopLyric
+        ? ref.watch(desktopLyricEnabledProvider)
+        : false;
     final playerService = ref.watch(playerServiceProvider);
     final platformNames = ref.watch(platformDisplayNamesProvider);
     final accent = AppColors.accentOf(context);
@@ -233,9 +242,20 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
                                       onTap: () =>
                                           unawaited(playerService.next()),
                                     ),
-                                    if (!tight) ...[
+                                    if (!veryTight) ...[
                                       SizedBox(width: controlGap),
-                                      if (showBadge &&
+                                      if (supportsDesktopLyric)
+                                        _DesktopLyricToggleButton(
+                                          enabled: desktopLyricEnabled,
+                                          onTap: () => ref
+                                              .read(
+                                                desktopLyricEnabledProvider
+                                                    .notifier,
+                                              )
+                                              .setEnabled(!desktopLyricEnabled),
+                                        )
+                                      else if (!tight &&
+                                          showBadge &&
                                           platformBadge != null &&
                                           platformBadge.isNotEmpty)
                                         Container(
@@ -261,7 +281,7 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
                                           ),
                                         )
                                       else
-                                        const SizedBox(width: 24),
+                                        const SizedBox(width: 28),
                                     ],
                                   ],
                                 ),
@@ -1162,6 +1182,60 @@ class _DesktopSeekRowState extends ConsumerState<_DesktopSeekRow> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _DesktopLyricToggleButton extends StatelessWidget {
+  const _DesktopLyricToggleButton({
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AppColors.accentOf(context);
+    final tooltip = enabled ? '关闭桌面歌词' : '显示桌面歌词';
+    return CupertinoTooltip(
+      message: tooltip,
+      child: TvFocusable(
+        onTap: onTap,
+        isCircle: true,
+        selected: enabled,
+        semanticLabel: tooltip,
+        builder: (context, focused, hovered) {
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: enabled
+                  ? accent.withValues(alpha: 0.16)
+                  : ((focused || hovered)
+                        ? AppColors.fill(context)
+                        : const Color(0x00000000)),
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              '词',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.05,
+                fontWeight: enabled ? FontWeight.w700 : FontWeight.w600,
+                color: enabled
+                    ? accent
+                    : ((focused || hovered)
+                          ? AppColors.onScaffold(context)
+                          : AppColors.mutedText(context)),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

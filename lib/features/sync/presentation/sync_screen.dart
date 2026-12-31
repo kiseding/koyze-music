@@ -14,6 +14,7 @@ import '../../cloud/domain/cloud_api_client.dart';
 import '../../settings/presentation/settings_section_card.dart';
 import 'admin_users_sheet.dart';
 import 'cloud_sync_provider.dart';
+import 'desktop_sync_view.dart';
 import 'sync_server_field.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/koyze_sheet.dart';
@@ -54,6 +55,33 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(cloudSessionProvider);
+    if (DesktopShellScope.isDesktopOf(context)) {
+      final sync = ref.watch(cloudSyncProvider);
+      return DesktopSyncView(
+        session: session,
+        sync: sync,
+        userController: _userCtrl,
+        passController: _passCtrl,
+        userFocus: _userFocus,
+        passFocus: _passFocus,
+        isLoginMode: _isLoginMode,
+        obscurePass: _obscurePass,
+        busy: _busy,
+        message: _message,
+        messageIsError: _messageIsError,
+        onToggleLoginMode: (login) {
+          if (_isLoginMode != login) setState(() => _isLoginMode = login);
+        },
+        onToggleObscurePass: () => setState(() => _obscurePass = !_obscurePass),
+        onEditServerUrl: _editServerUrl,
+        onSubmitAuth: _submitAuth,
+        onRunSync: _runSync,
+        onLogout: _logout,
+        onOpenAdminUsers: _openAdminUsers,
+        onDismissMessage: () => setState(() => _message = null),
+        formatTimestamp: _fmtTimestamp,
+      );
+    }
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(title: S.of(context).syncTitle),
@@ -665,18 +693,18 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
           S.of(context).logOutHint,
           style: TextStyle(color: AppColors.mutedText(context), fontSize: 12),
         ),
-        onTap: _busy
-            ? null
-            : () async {
-                await ref.read(cloudSessionProvider.notifier).logout();
-                if (!mounted) return;
-                setState(() {
-                  _message = S.of(context).loggedOut;
-                  _messageIsError = false;
-                });
-              },
+        onTap: _busy ? null : _logout,
       ),
     );
+  }
+
+  Future<void> _logout() async {
+    await ref.read(cloudSessionProvider.notifier).logout();
+    if (!mounted) return;
+    setState(() {
+      _message = S.of(context).loggedOut;
+      _messageIsError = false;
+    });
   }
 
   Widget _buildAdminSection() {
