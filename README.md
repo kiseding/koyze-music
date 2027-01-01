@@ -27,23 +27,29 @@ Koyze 使用 Flutter 构建，把在线音乐平台的**元数据**（搜索、�
 
 ## 界面预览
 
-下图为早期版本在 HarmonyOS 7.0 x86_64 模拟器上的首页实拍（浅色主题），未做裁剪或合成，仅用于展示信息架构。当前版本已重做搜索、榜单、平台接口与播放器，实际界面以安装版本为准。
+以下为 macOS 客户端实机截图，点击图片可查看原图。
 
-<p align="center"><img src="docs/screenshots/01-home.png" width="176" alt="首页"></p>
+| 发现音乐与待播队列 | 全屏播放器与逐字歌词 |
+| :---: | :---: |
+| [![发现音乐与待播队列](docs/screenshots/macos-home.png)](docs/screenshots/macos-home.png) | [![全屏播放器与逐字歌词](docs/screenshots/macos-player.png)](docs/screenshots/macos-player.png) |
+| **排行榜** | **猜你喜欢** |
+| [![排行榜](docs/screenshots/macos-charts.png)](docs/screenshots/macos-charts.png) | [![猜你喜欢](docs/screenshots/macos-recommend.png)](docs/screenshots/macos-recommend.png) |
+| **歌手详情** | **设置** |
+| [![歌手详情](docs/screenshots/macos-artist.png)](docs/screenshots/macos-artist.png) | [![设置](docs/screenshots/macos-settings.png)](docs/screenshots/macos-settings.png) |
 
 ## 下载
 
-前往 [Releases](https://github.com/kiseding/koyze-music/releases) 获取当前版本 `v0.2.7` 的构建产物。安装后可在「设置 → 关于 → 检查更新」查看本版完整更新说明。
+前往 [Releases](https://github.com/kiseding/koyze-music/releases) 获取当前版本 `v0.2.8` 的构建产物。安装后可在「设置 → 关于 → 检查更新」查看本版完整更新说明。
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | `Koyze-0.2.7-arm64-v8a.apk`<br>`Koyze-0.2.7-armeabi-v7a.apk`<br>`Koyze-0.2.7-x86_64.apk` | 按 ABI 拆分，已签名。旧版用户可在应用内检查更新。手动升级请下载对应架构的完整 APK，`.kzd` 差分包不能直接安装 |
-| Android TV | `Koyze-0.2.7-tv-arm64-v8a.apk`<br>`Koyze-0.2.7-tv-armeabi-v7a.apk`<br>`Koyze-0.2.7-tv-x86_64.apk` | 电视/盒子专用构建（`KOYZE_TV=true`），复用桌面端布局并默认启用遥控器焦点导航与 Leanback TV 横幅 |
+| Android | `Koyze-0.2.8-arm64-v8a.apk`<br>`Koyze-0.2.8-armeabi-v7a.apk`<br>`Koyze-0.2.8-x86_64.apk` | 按 ABI 拆分，已签名。旧版用户可在应用内检查更新。手动升级请下载对应架构的完整 APK，`.kzd` 差分包不能直接安装 |
+| Android TV | `Koyze-0.2.8-tv-arm64-v8a.apk`<br>`Koyze-0.2.8-tv-armeabi-v7a.apk`<br>`Koyze-0.2.8-tv-x86_64.apk` | 电视/盒子专用构建（`KOYZE_TV=true`），复用桌面端布局并默认启用遥控器焦点导航与 Leanback TV 横幅 |
 | Windows | `Koyze-Windows-x64.zip` | 免安装压缩包，解压后运行 `Koyze.exe` |
 | macOS | `Koyze-macOS.zip` | 未签名 `Koyze.app`，首次打开需在“隐私与安全性”中放行 |
 | Linux | `Koyze-Linux-x64.tar.gz` | 便携包，解压后运行 `koyze` |
 | iOS | `Koyze-Apple-ID-Sideload.ipa` | 未签名，需自行用 Apple ID 侧载；不含小组件与 Live Activity 扩展 |
-| HarmonyOS | `Koyze-0.2.7-ohos-arm64.hap`<br>`Koyze-0.2.7-ohos-x64.hap` | 已用发布证书签名，可直接 `hdc install`。真机用 arm64，x86_64 模拟器用 x64 |
+| HarmonyOS | `Koyze-0.2.8-ohos-arm64.hap`<br>`Koyze-0.2.8-ohos-x64.hap` | 已用发布证书签名，可直接 `hdc install`。真机用 arm64，x86_64 模拟器用 x64 |
 | Web | 源码自带 `webapp/` | 见下方 [Web](#web) 构建章节，自行编译托管 |
 | 校验 | `SHA256SUMS.txt`<br>`SHA256SUMS.<平台>.txt` | 全部产物的 SHA-256；另附按平台拆分的校验文件（android / android-tv / ios / macos / windows / linux / harmonyos） |
 
