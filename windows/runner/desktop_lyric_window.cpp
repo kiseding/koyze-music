@@ -407,7 +407,7 @@ LRESULT CALLBACK DesktopLyricWindow::WindowProc(HWND hwnd, UINT message,
         }
         return 0;
       }
-      break;
+      return DefWindowProcW(hwnd, message, wparam, lparam);
     case WM_MOUSEMOVE:
       // 色键透明区域收不到鼠标消息，跨过文字和按钮之间的空隙仍需保留按钮。
       if (!self->locked_ && !self->hovered_) {
