@@ -526,7 +526,7 @@ class MusicSourceService {
     final candidateSourceIds =
         _enabledCustomSourceIds?.call() ??
         _customSourceService.enabledSources.map((source) => source.id).toList();
-    // 音源检测结论：这个平台上明确取不到链的脚本直接跳过，只有超时的排到最后。
+    // 样本检测只调整尝试顺序，保留当前歌曲的所有候选音源。
     final sourceIds =
         sourceCheckPolicy?.order(candidateSourceIds, platform) ??
         candidateSourceIds;

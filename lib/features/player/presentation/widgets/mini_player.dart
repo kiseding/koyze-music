@@ -499,7 +499,7 @@ Widget miniPlayerSurface(
   context,
   floating: floating,
   borderRadius: BorderRadius.circular(
-    floating && !compactFloating ? 24 : kMiniBarRadius,
+    floating && !compactFloating ? kMiniBarFloatingRadius : kMiniBarRadius,
   ),
   quality: quality,
   child: child,

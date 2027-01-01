@@ -199,8 +199,19 @@ Future<T?> showKoyzeMenu<T>({
     isDesktop: isDesktop,
     isTv: isTv,
   );
+  // 侧栏和队列位于页面 Navigator 外，弹出路由本身无法恢复它们的焦点。
+  final origin = isTv ? FocusManager.instance.primaryFocus : null;
   final result = await navigator.push<T>(route);
   await route.completed;
+  if (result == null &&
+      navigator.mounted &&
+      origin != null &&
+      origin.context?.mounted == true &&
+      origin.canRequestFocus &&
+      !origin.hasFocus &&
+      (ModalRoute.isCurrentOf(origin.context!) ?? true)) {
+    origin.requestFocus();
+  }
   route.selectedCallback?.call();
   return result;
 }

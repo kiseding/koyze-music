@@ -10,6 +10,8 @@
 #include <flutter/standard_method_codec.h>
 #include <windows.h>
 
+#include "taskbar_controls.h"
+
 #include <atomic>
 #include <memory>
 #include <string>
@@ -61,6 +63,7 @@ class DesktopMedia {
   // 对象放进一个普通结构体，再对那层壳分配。
   void* state_ = nullptr;
   HWND window_ = nullptr;
+  TaskbarControls taskbar_;
   std::shared_ptr<std::atomic<bool>> alive_ =
       std::make_shared<std::atomic<bool>>(true);
 

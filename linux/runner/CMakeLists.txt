@@ -23,6 +23,7 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
-target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
+pkg_check_modules(LYRIC_FONTS REQUIRED IMPORTED_TARGET fontconfig pangoft2>=1.38)
+target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK PkgConfig::LYRIC_FONTS)
 
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")

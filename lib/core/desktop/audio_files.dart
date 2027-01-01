@@ -57,7 +57,7 @@ Future<List<MusicItem>> localAudioItems(Iterable<String> paths) async {
   return items;
 }
 
-String audioDesktopEntry(String executable) {
+String _desktopCommand(String executable) {
   if (executable.contains(RegExp(r'[\r\n]'))) {
     throw ArgumentError.value(executable);
   }
@@ -65,14 +65,75 @@ String audioDesktopEntry(String executable) {
       .replaceAll('%', '%%')
       .replaceAllMapped(RegExp(r'[\\"$`]'), (m) => '\\${m[0]}')
       .replaceAll('\\', r'\\');
+  return '"$escaped"';
+}
+
+String audioDesktopEntry(String executable) {
   return '''[Desktop Entry]
 Type=Application
 Name=Koyze
 NoDisplay=true
 Terminal=false
-Exec="$escaped" %F
+Exec=${_desktopCommand(executable)} %F
 MimeType=${audioMimeTypes.values.join(';')};
 ''';
+}
+
+const _managedLauncher = 'X-Koyze-Generated=true';
+
+String linuxLauncherEntry(String executable, String icon) {
+  final command = _desktopCommand(executable);
+  if (icon.contains(RegExp(r'[\r\n]'))) throw ArgumentError.value(icon);
+  final entry = StringBuffer('''[Desktop Entry]
+Type=Application
+Name=Koyze
+$_managedLauncher
+Icon=${icon.replaceAll('\\', r'\\')}
+StartupWMClass=com.koyze.app
+Categories=AudioVideo;Audio;Player;
+Exec=$command %F
+Actions=Previous;PlayPause;Next;
+''');
+  for (final (action, label, zh, symbol) in const [
+    ('Previous', 'Previous', '上一首', 'media-skip-backward'),
+    ('PlayPause', 'Play / Pause', '播放 / 暂停', 'media-playback-start'),
+    ('Next', 'Next', '下一首', 'media-skip-forward'),
+  ]) {
+    entry.write('''
+[Desktop Action $action]
+Name=$label
+Name[zh]=$zh
+Icon=$symbol
+Exec=$command --media-action $action
+''');
+  }
+  return entry.toString();
+}
+
+/// The portable Linux archive has no installer. Leave user-owned launchers alone.
+Future<void> ensureLinuxLauncher() async {
+  if (!Platform.isLinux) return;
+  final env = Platform.environment;
+  final home = env['HOME'];
+  if (home == null) return;
+  final data = env['XDG_DATA_HOME'];
+  final base = data != null && data.startsWith('/') ? data : '$home/.local/share';
+  final file = File('$base/applications/com.koyze.app.desktop');
+  try {
+    final executable = env['APPIMAGE'] ?? Platform.resolvedExecutable;
+    final icon = env.containsKey('APPIMAGE')
+        ? 'com.koyze.app'
+        : '${File(executable).parent.path}/data/app_icon.png';
+    final entry = linuxLauncherEntry(executable, icon);
+    if (await file.exists()) {
+      final old = await file.readAsString();
+      if (!old.split('\n').contains(_managedLauncher) || old == entry) return;
+    }
+    await file.parent.create(recursive: true);
+    await file.writeAsString(entry);
+  } on FileSystemException {
+    // Read-only home directories still support MPRIS.
+  }
 }
 
 Future<void> associateAudio([String? extension]) async {

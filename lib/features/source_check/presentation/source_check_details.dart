@@ -18,9 +18,26 @@ String formatSourceCheckTime(DateTime time) {
   return '${local.month}/${local.day} ${two(local.hour)}:${two(local.minute)}';
 }
 
+String sourceCheckStatus(S s, SourceCheckReport report) {
+  if (report.perPlatform.isNotEmpty) {
+    return s.sourceCheckSummary(
+      report.okPlatformCount,
+      report.perPlatform.length,
+      formatSourceCheckTime(report.testedAt),
+    );
+  }
+  if (report.scriptFailed) return s.sourceCheckScriptFailed;
+  if (report.skippedPlatforms.isEmpty) return s.sourceCheckNoDeclared;
+  return s.sourceCheckSkipped(
+    report.skippedPlatforms
+        .map((id) => ImportedPlatformRegistry.displayName(id) ?? id)
+        .join(s.en ? ', ' : '、'),
+  );
+}
+
 /// 检测完成后的明细：每个平台、每一档音质实际跑出来的结果。
 ///
-/// 卡片上只有一句「2/4 个平台可用」，用户想知道到底哪一档慢了、报了什么错时，
+/// 卡片上只有一句「2/4 个平台有样本通过」，用户想知道到底哪一档慢了、报了什么错时，
 /// 从右侧的问号点进来。内容全部来自 [SourceCheckReport]，不发新请求。
 ///
 /// 和「快捷功能设置」同一套弹层：底部升起、`KoyzeSheetTitle` 大标题 + 圆形
@@ -86,11 +103,7 @@ class SourceCheckDetailsPanel extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  s.sourceCheckSummary(
-                    report.okPlatformCount,
-                    platforms.length,
-                    formatSourceCheckTime(report.testedAt),
-                  ),
+                  sourceCheckStatus(s, report),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -112,7 +125,7 @@ class SourceCheckDetailsPanel extends ConsumerWidget {
           if (platforms.isNotEmpty) const SizedBox(height: 14),
           for (final platform in platforms)
             _platformCard(context, platform, nameOf),
-          if (skipped.isNotEmpty) ...[
+          if (platforms.isNotEmpty && skipped.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(
               s.sourceCheckSkipped(skipped.map(nameOf).join(s.en ? ', ' : '、')),
@@ -133,6 +146,7 @@ class SourceCheckDetailsPanel extends ConsumerWidget {
     SourceCheckPlatformReport platform,
     String Function(String) nameOf,
   ) {
+    final s = S.of(context);
     final results = platform.qualities.entries.toList(growable: false);
     final verdict = platform.anyOk
         ? SourceCheckVerdict.ok
@@ -170,11 +184,16 @@ class SourceCheckDetailsPanel extends ConsumerWidget {
                 const SourceCheckVipBadge(),
               ],
               const SizedBox(width: 8),
-              _VerdictPill(verdict: verdict),
+              _VerdictPill(verdict: verdict, partial: platform.partiallyAvailable, limited: platform.rateLimited),
             ],
           ),
           for (final entry in results)
             _qualityRow(context, entry.key, entry.value),
+          for (final (index, result) in platform.alternates.indexed)
+            _qualityRow(
+              context, result.quality, result,
+              labelOverride: '${s.sourceCheckAlternate} ${index + 1}',
+            ),
           if (platform.vipResult case final vip?)
             _qualityRow(
               context,
@@ -197,6 +216,7 @@ class SourceCheckDetailsPanel extends ConsumerWidget {
     final tone = _toneOf(result.verdict);
 
     final meta = <String>[
+      if (labelOverride != null && quality.isNotEmpty) s.qualityText(quality),
       '${result.latencyMs} ms',
       if (result.sizeMb case final sizeMb?) '${_formatSize(sizeMb)} MB',
       if (result.extension case final extension? when extension.isNotEmpty)
@@ -324,15 +344,19 @@ class SourceCheckVipBadge extends StatelessWidget {
 }
 
 class _VerdictPill extends StatelessWidget {
-  const _VerdictPill({required this.verdict});
+  const _VerdictPill({required this.verdict, required this.partial, required this.limited});
+
+  final bool limited;
+
+  final bool partial;
 
   final SourceCheckVerdict verdict;
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final tone = SourceCheckDetailsPanel._toneOf(verdict);
-    final label = switch (verdict) {
+    final tone = partial ? AppColors.warning : SourceCheckDetailsPanel._toneOf(verdict);
+    final label = limited && verdict != SourceCheckVerdict.ok ? s.sourceCheckLimited : partial ? s.sourceCheckVerdictPartial : switch (verdict) {
       SourceCheckVerdict.ok => s.sourceCheckVerdictOk,
       SourceCheckVerdict.softFail => s.sourceCheckVerdictSoft,
       SourceCheckVerdict.hardFail => s.sourceCheckVerdictHard,

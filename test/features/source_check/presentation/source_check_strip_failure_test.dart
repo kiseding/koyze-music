@@ -81,7 +81,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          sourceCheckRunnerProvider.overrideWithValue(throwingRunner()),
+          sourceCheckSessionRunnerProvider.overrideWithValue(throwingRunner()),
         ],
         child: CupertinoApp(
           locale: const Locale('zh'),
@@ -103,9 +103,9 @@ void main() {
     await tester.tap(find.text('开始检测'));
     await tester.pumpAndSettle();
 
-    // 报告落盘后状态变成「没有样本曲，未测」，而不是原地不动。
+    // 报告落盘后状态变成「无法检测（没有样本曲）」，而不是原地不动。
     expect(find.text('未检测'), findsNothing);
-    expect(find.textContaining('没有样本曲，未测'), findsOneWidget);
+    expect(find.textContaining('无法检测（没有样本曲）'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

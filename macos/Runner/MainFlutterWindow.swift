@@ -38,6 +38,10 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    isOpaque = false
+    backgroundColor = .clear
+    contentView?.wantsLayer = true
+    AppDelegate.bindMedia(flutterViewController.engine.binaryMessenger)
     AppDelegate.bindFiles(flutterViewController.engine.binaryMessenger)
     desktopLyricWindow = MacDesktopLyricWindow(
       mainWindow: self, binaryMessenger: flutterViewController.engine.binaryMessenger
@@ -69,7 +73,8 @@ class MainFlutterWindow: NSWindow {
 
     super.awakeFromNib()
     for event in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
-                  NSWindow.didBecomeKeyNotification, NSWindow.didExitFullScreenNotification] {
+                  NSWindow.didBecomeKeyNotification, NSWindow.didEnterFullScreenNotification,
+                  NSWindow.didExitFullScreenNotification] {
       NotificationCenter.default.addObserver(self, selector: #selector(alignWindowButtons),
                                              name: event, object: self)
     }
@@ -78,6 +83,15 @@ class MainFlutterWindow: NSWindow {
 
   // 与 Flutter 侧栏的 52pt 标题行共用纵向中心。保留系统按钮及其点击区域。
   @objc private func alignWindowButtons() {
+    // 普通窗口与 Flutter 主面板共用 17pt 圆角，系统全屏时铺满屏幕。
+    if let layer = contentView?.layer {
+      let radius: CGFloat = styleMask.contains(.fullScreen) ? 0 : 17
+      if layer.cornerRadius != radius {
+        layer.cornerRadius = radius
+        layer.masksToBounds = radius > 0
+        invalidateShadow()
+      }
+    }
     guard !styleMask.contains(.fullScreen),
           let close = standardWindowButton(.closeButton),
           let minimize = standardWindowButton(.miniaturizeButton),
@@ -423,7 +437,16 @@ private struct LyricRun {
     context.setLineWidth(max(2, size * 0.095))
     context.setStrokeColor(NSColor(white: 0.04, alpha: 0.82).cgColor)
     let blur = visual?.blur ?? 0
-    func paint(_ ink: NSColor, outline: Bool, softness: CGFloat = 0) {
+    func drawOutline() {
+      context.saveGState()
+      context.setShadow(offset: CGSize(width: 0, height: -1.5), blur: 4,
+                        color: NSColor(white: 0, alpha: 0.85).cgColor)
+      context.setTextDrawingMode(.stroke)
+      context.textPosition = .zero
+      CTLineDraw(line, context)
+      context.restoreGState()
+    }
+    func paint(_ ink: NSColor, softness: CGFloat = 0) {
       context.saveGState()
       defer { context.restoreGState() }
       let radius = max(softness, blur)
@@ -434,13 +457,6 @@ private struct LyricRun {
                           blur: radius, color: ink.cgColor)
         context.textPosition = CGPoint(x: -4096, y: 0)
       } else {
-        if outline {
-          context.setShadow(offset: CGSize(width: 0, height: -1.5), blur: 4,
-                            color: NSColor(white: 0, alpha: 0.85).cgColor)
-          context.setTextDrawingMode(.fillStroke)
-          context.textPosition = .zero
-          CTLineDraw(line, context)
-        }
         context.setShadow(offset: .zero, blur: 0, color: nil)
         context.textPosition = .zero
       }
@@ -448,7 +464,8 @@ private struct LyricRun {
       CTLineDraw(line, context)
     }
     guard let visual = visual, let h = visual.highlight, h.end > 0 else {
-      paint(color, outline: true)
+      if blur == 0 { drawOutline() }
+      paint(color)
       return
     }
     let start = CTLineGetOffsetForStringIndex(line, h.start, nil)
@@ -475,36 +492,34 @@ private struct LyricRun {
       let mist = visual.mist ? (upcoming ? 2.1 : active ? 2.1 * (1 - h.fill) : 0) : 0
       if active && visual.glow > 0 {
         context.saveGState()
-        context.setShadow(offset: .zero, blur: 3 + 8 * visual.glow,
+        context.setShadow(offset: CGSize(width: 4096, height: 0), blur: 3 + 8 * visual.glow,
                           color: visual.edge.withAlphaComponent(visual.glow).cgColor)
         context.setFillColor(visual.edge.cgColor)
         context.setTextDrawingMode(.fill)
-        context.textPosition = .zero
+        context.textPosition = CGPoint(x: -4096, y: 0)
         CTLineDraw(line, context)
         context.restoreGState()
       }
-      paint(color, outline: true, softness: mist)
-      if upcoming { return }
-      if !active {
-        paint(visual.accent, outline: false)
+      if max(blur, mist) == 0 { drawOutline() }
+      if !active || h.fill == 0 || h.fill == 1 {
+        let lit = active ? h.fill == 1 : !upcoming
+        paint(lit ? visual.accent : color, softness: mist)
         return
       }
       let radius = max(0.1, min(9, (hi - lo) * 0.28) * sin(.pi * h.fill)) * (end < start ? -1 : 1)
-      // 混排文字会拆成多个 字形段，先合并字形遮罩再沿进度着色。
-      context.beginTransparencyLayer(auxiliaryInfo: nil)
-      context.textPosition = .zero
-      context.setFillColor(NSColor.white.cgColor)
-      context.setTextDrawingMode(.fill)
-      CTLineDraw(line, context)
-      context.setBlendMode(.sourceIn)
-      let colors = [visual.accent.cgColor, visual.edge.cgColor,
-                    visual.edge.withAlphaComponent(0).cgColor]
-      if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                                   colors: colors as CFArray, locations: [0, 0.55, 1]) {
-        context.drawLinearGradient(gradient, start: CGPoint(x: edge - radius, y: 0),
-          end: CGPoint(x: edge + radius, y: 0),
-          options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+      // 已唱和未唱共用一次字形遮罩，避免抗锯齿边缘露出白色底字。
+      let colors = [visual.accent.cgColor, visual.edge.cgColor, color.cgColor]
+      guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                      colors: colors as CFArray, locations: [0, 0.55, 1]) else {
+        paint(color, softness: mist)
+        return
       }
+      context.beginTransparencyLayer(auxiliaryInfo: nil)
+      paint(.white, softness: mist)
+      context.setBlendMode(.sourceIn)
+      context.drawLinearGradient(gradient, start: CGPoint(x: edge - radius, y: 0),
+        end: CGPoint(x: edge + radius, y: 0),
+        options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
       context.endTransparencyLayer()
     }
     drawSection(active: false, upcoming: false)

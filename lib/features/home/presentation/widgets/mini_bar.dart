@@ -11,6 +11,7 @@ import '../../../../core/widgets/root_shell_layout.dart';
 /// 起飞，所以壳层和播放页共用同一份数字。
 const double kMiniBarHeight = 66;
 const double kMiniBarRadius = 20;
+const double kMiniBarFloatingRadius = 24;
 const double kMiniBarSideMargin = 12;
 const double kMiniBarBottomGap = 8;
 

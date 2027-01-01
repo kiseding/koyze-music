@@ -6,7 +6,8 @@
 /// * `Singers[].name` —— `[]` 表示「这一层是数组，逐项取后面的路径」，
 ///   多个结果拼成 `A/B`（歌手列表），空值自动丢掉；
 /// * `data.info[0]` —— 方括号里是数字时取指定下标；
-/// * `data.name || data.title` —— 候选路径，按顺序取第一个非空值。
+/// * `data.name || data.title` —— 候选路径，按顺序取第一个非空值；
+/// * `data.id|stripPrefix:TAG_` —— 仅移除一次指定的字面前缀，保留前导零。
 ///
 /// 只认识对象与数组，不认识 JSONPath 的过滤、通配等语法：接口目录里没用到，
 /// 多支持一种语法就多一处要解释的行为。
@@ -30,8 +31,24 @@ List<String> splitPlatformApiPaths(String path) {
 List<Object?> readPlatformApiValues(Object? root, String path) {
   final trimmed = path.trim();
   if (trimmed.isEmpty) return [root];
-  final segments = trimmed.split('.').where((s) => s.isNotEmpty).toList();
-  return _read(root, segments);
+  const marker = '|stripPrefix:';
+  final separator = trimmed.indexOf(marker);
+  final field = separator < 0
+      ? trimmed
+      : trimmed.substring(0, separator).trim();
+  if (field.isEmpty) return const [];
+  final segments = field.split('.').where((s) => s.isNotEmpty).toList();
+  final values = _read(root, segments);
+  if (separator < 0) return values;
+  final prefix = trimmed.substring(separator + marker.length);
+  if (prefix.isEmpty) return const [];
+  return [
+    for (final value in values)
+      if (value != prefix)
+        value is String && value.startsWith(prefix)
+            ? value.substring(prefix.length)
+            : value,
+  ];
 }
 
 List<Object?> _read(Object? node, List<String> segments) {

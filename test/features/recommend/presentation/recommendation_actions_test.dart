@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassContainer;
 import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/theme/app_theme.dart';
 import 'package:koyze/core/widgets/app_notification.dart';
@@ -35,6 +36,10 @@ List<RecommendedSong> _songs() => [
 ];
 
 void main() {
+  Finder aiAction() => find.byWidgetPredicate(
+    (w) => w is FxIconButton && w.tooltip == '让 AI 改进猜你喜欢',
+  );
+
   testWidgets('桌面猜你喜欢使用共享歌曲表格并保留推荐理由和反馈操作', (tester) async {
     await _pumpScreen(tester, const AiConfig(), desktop: true);
     expect(find.byType(DesktopSongTable), findsOneWidget);
@@ -58,7 +63,7 @@ void main() {
     expect(find.byType(FavoriteButton), findsOneWidget);
     expect(findKoyzeIcon(CupertinoIcons.play_circle), findsNothing);
 
-    final aiButton = find.byTooltip('让 AI 改进猜你喜欢');
+    final aiButton = aiAction();
     expect(aiButton, findsOneWidget);
     expect(find.text('让 AI 改进猜你喜欢'), findsNothing);
     await tester.tap(aiButton);
@@ -78,25 +83,26 @@ void main() {
     );
     await _pumpScreen(tester, config, apiKey: 'test-key');
 
-    final button = tester.widget<FxIconButton>(
-      find.widgetWithIcon(FxIconButton, CupertinoIcons.sparkles),
+    final button = tester.widget<FxIconButton>(aiAction());
+    expect(
+      find.descendant(
+        of: aiAction(),
+        matching: findKoyzeIcon(CupertinoIcons.sparkles),
+      ),
+      findsOneWidget,
     );
     expect(
       button.color,
       AppColors.accentOf(tester.element(find.byType(RecommendationScreen))),
     );
 
-    final padding = tester.widget<Padding>(
-      find
-          .ancestor(
-            of: find.byTooltip('让 AI 改进猜你喜欢'),
-            matching: find.byType(Padding),
-          )
-          .first,
+    final screen = tester.getRect(find.byType(RecommendationScreen));
+    final actions = find.ancestor(
+      of: aiAction(),
+      matching: find.byType(GlassContainer),
     );
-    expect(padding.padding, const EdgeInsets.only(right: 16));
-
-    await tester.tap(find.byTooltip('让 AI 改进猜你喜欢'));
+    expect(screen.right - tester.getRect(actions).right, 16);
+    await tester.tap(aiAction());
     await tester.pump();
     final container = ProviderScope.containerOf(
       tester.element(find.byType(RecommendationScreen)),

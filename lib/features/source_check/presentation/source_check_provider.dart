@@ -31,7 +31,7 @@ final sourceCheckStoreProvider = Provider<SourceCheckStore>(
 /// 挂在 provider 上而不是页面里，是因为播放链路在用户还没打开检测页时就要用到它，
 /// 所以这里主动把上次的结果读回来一次；同时监听音源脚本和平台配置变更，
 /// 一旦某个脚本或平台被更新，立即清掉对应的旧检测结论，避免先前的
-/// `hardFail` 结论在更新后继续把新配置拦截 7 天。
+/// `hardFail` 结论在更新后继续降低新配置的优先级。
 final sourceCheckPolicyProvider = Provider<SourceCheckPolicy>((ref) {
   final policy = SourceCheckPolicy();
   final store = ref.watch(sourceCheckStoreProvider);
@@ -171,7 +171,11 @@ List<String> sourceCheckQueriesFor(PlatformApi api) => <String>[
 /// 那里超时/失败要如实展示给用户，不能被检测悄悄吞掉。
 const Duration sourceCheckSampleSearchTimeout = Duration(seconds: 8);
 
-final sourceCheckRunnerProvider = Provider<SourceCheckRunner>((ref) {
+final sourceCheckSessionRunnerProvider = Provider<SourceCheckRunner>(
+  _createSourceCheckRunner,
+);
+
+SourceCheckRunner _createSourceCheckRunner(Ref ref) {
   Future<SourceCheckSample?> searchSample(
     String platform,
     List<String> queries,
@@ -218,10 +222,51 @@ final sourceCheckRunnerProvider = Provider<SourceCheckRunner>((ref) {
 
   return SourceCheckRunner(
     service: ref.watch(customSourceServiceProvider),
+    minimumInterval: const Duration(seconds: 1),
     findSample: (platform) async {
       final entry = ImportedPlatformRegistry.get(platform);
       if (entry == null) return null;
       return searchSample(platform, sourceCheckQueriesFor(entry.api));
+    },
+    findAlternates: (platform) async {
+      final entry = ImportedPlatformRegistry.get(platform);
+      if (entry == null) return const [];
+      final sources = ref.read(musicSourceServiceProvider);
+      final manager = sources.platformManager;
+      final candidates = <SourceCheckSample>[];
+      void collect(List<MusicItem> songs) {
+        for (final song in songs) {
+          if (song.isPlayable && song.platform == platform) {
+            candidates.add(SourceCheckSample.fromMusicItem(song));
+          }
+        }
+      }
+
+      // 榜单和搜索独立限时，任何一条路径失效都不能丢掉另一条路径的结果。
+      try {
+        final boards = await manager.getLeaderboardCategories(platform)
+            .timeout(const Duration(seconds: 2));
+        if (boards.isNotEmpty && identical(ImportedPlatformRegistry.get(platform), entry)) {
+          collect(await manager.getLeaderboardSongs(platform, boards.first.id, limit: 10)
+              .timeout(const Duration(seconds: 4)));
+        }
+      } catch (error) {
+        AppLog.instance.record('source_check',
+          'chart sample unavailable: platform=$platform error=${error.runtimeType}');
+      }
+      if (!identical(ImportedPlatformRegistry.get(platform), entry)) return const [];
+      final query = sourceCheckFallbackQueries.reversed.firstWhere(
+        (q) => !entry.api.checkQuery.contains(q) && !entry.api.vipCheckQuery.contains(q),
+        orElse: () => sourceCheckFallbackQueries.last,
+      );
+      try {
+        collect(await sources.search(query, customSourceId: platform, limit: 5)
+            .timeout(const Duration(seconds: 4)));
+      } catch (error) {
+        AppLog.instance.record('source_check',
+          'search sample unavailable: platform=$platform error=${error.runtimeType}');
+      }
+      return identical(ImportedPlatformRegistry.get(platform), entry) ? candidates : const [];
     },
     findVipSample: (platform) async {
       final entry = ImportedPlatformRegistry.get(platform);
@@ -230,7 +275,7 @@ final sourceCheckRunnerProvider = Provider<SourceCheckRunner>((ref) {
       return searchSample(platform, [vipQuery]);
     },
   );
-});
+}
 
 @immutable
 class SourceCheckState {
@@ -348,7 +393,7 @@ class SourceCheckController extends BuildlessNotifier<SourceCheckState> {
       ),
     );
 
-    final runner = ref.read(sourceCheckRunnerProvider);
+    final runner = ref.refresh(sourceCheckSessionRunnerProvider);
     final List<SourceCheckReport> reports;
     try {
       reports = await runner.runAll(
@@ -402,7 +447,7 @@ class SourceCheckController extends BuildlessNotifier<SourceCheckState> {
       ),
     );
 
-    final runner = ref.read(sourceCheckRunnerProvider);
+    final runner = ref.refresh(sourceCheckSessionRunnerProvider);
     SourceCheckReport? report;
     try {
       report = await runner.runScript(

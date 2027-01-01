@@ -205,6 +205,11 @@ final class AppLog with WidgetsBindingObserver {
     record('lifecycle', 'memory pressure', level: AppLogLevel.warning);
   }
 
+  /// 检测报告持久化前移除完整地址（包括路径中的签名）和凭据。
+  String redactDiagnostic(String value) => _redact(
+    value.replaceAll(RegExp(r'https?://\S+', caseSensitive: false), '[URL]'),
+  );
+
   String _redact(String value) {
     var redacted = value
         .replaceAllMapped(

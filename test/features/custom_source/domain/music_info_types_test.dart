@@ -7,6 +7,34 @@ import 'package:koyze/features/custom_source/domain/lx_source_capabilities.dart'
 import 'package:koyze/features/player/domain/music_item.dart';
 
 void main() {
+  test('unrelated request filters never rewrite script IDs', () {
+    addTearDown(ImportedPlatformRegistry.clearForTesting);
+    final song = MusicItem(
+      id: 'TRACK_001234', songmid: 'TRACK_001234', name: 'Song',
+      singer: 'Artist', source: 'demo', platform: 'demo',
+    );
+    expect(buildLxMobileMusicInfo(song, 'demo')['songmid'], 'TRACK_001234');
+    ImportedPlatformRegistry.upsert(ImportedPlatform(
+      api: const PlatformApi(
+        platformId: 'demo', name: 'Example', shortName: 'Ex',
+        baseUrl: 'https://example.com', userAgent: 'Koyze', referer: '',
+        calls: [
+          PlatformApiCall(
+            method: PlatformApiMethod.get, url: '/lyric',
+            query: {'musicId': '{songmid|digits}'},
+          ),
+        ],
+      ),
+      importedAt: DateTime.utc(2026),
+    ));
+    final info = buildLxMobileMusicInfo(song, 'demo');
+    expect(info['songmid'], 'TRACK_001234');
+    expect(info['id'], 'TRACK_001234');
+    final mixed = song.copyWith(id: 'other', songmid: '004a6b');
+    expect(buildLxMobileMusicInfo(mixed, 'demo')['songmid'], '004a6b');
+    expect(buildLxMobileMusicInfo(mixed, 'demo')['id'], 'other');
+  });
+
   test('the requested quality stays at the front of LX types', () {
     for (final info in <Map<String, dynamic>>[
       {},

@@ -104,3 +104,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Desktop typefaces (Windows and Linux)
+Inter Variable 4.001, The Inter Project Authors
+https://github.com/google/fonts/tree/main/ofl/inter
+Source Han Sans CN Variable 2.005, Adobe
+https://github.com/adobe-fonts/source-han-sans/tree/release/Variable/TTF/Subset
+Both fonts are distributed unmodified under SIL Open Font License 1.1.
+See native/fonts/Inter-OFL.txt and native/fonts/SourceHanSans-OFL.txt
+(data/fonts in the installed desktop application).

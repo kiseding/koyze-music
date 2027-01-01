@@ -34,7 +34,7 @@ abstract final class AppTheme {
     'sans-serif',
   ];
 
-  static TextStyle _applyPlatformFont(TextStyle style) {
+  static TextStyle _platformStyle(TextStyle style, List<String> desktopFonts) {
     if (kIsWeb) return style;
     final platform = defaultTargetPlatform;
     if (platform != TargetPlatform.windows &&
@@ -42,9 +42,14 @@ abstract final class AppTheme {
       return style;
     }
     final windows = platform == TargetPlatform.windows;
+    final families = [
+      ...desktopFonts,
+      windows ? windowsFontFamily : linuxFontFamily,
+      ...(windows ? windowsFontFallback : linuxFontFallback),
+    ];
     return style.copyWith(
-      fontFamily: windows ? windowsFontFamily : linuxFontFamily,
-      fontFamilyFallback: windows ? windowsFontFallback : linuxFontFallback,
+      fontFamily: families.first,
+      fontFamilyFallback: families.sublist(1),
       // Cupertino 的默认字距针对 SF 设计。保留字形自身的间距与字偶调整。
       letterSpacing: 0,
       leadingDistribution: TextLeadingDistribution.even,
@@ -74,14 +79,22 @@ abstract final class AppTheme {
     required ThemeMode mode,
     required Brightness platformBrightness,
     Color seedColor = AppThemes.defaultAccentColor,
+    List<String> desktopFonts = const [],
   }) {
     return _build(
       seedColor,
       resolveBrightness(mode: mode, platformBrightness: platformBrightness),
+      desktopFonts,
     );
   }
 
-  static CupertinoThemeData _build(Color seedColor, Brightness brightness) {
+  static CupertinoThemeData _build(
+    Color seedColor,
+    Brightness brightness, [
+    List<String> desktopFonts = const [],
+  ]) {
+    TextStyle applyPlatformFont(TextStyle style) =>
+        _platformStyle(style, desktopFonts);
     final isDark = brightness == Brightness.dark;
     final textColor = isDark ? AppColors.textPrimary : AppColors.lightText;
     final secondaryColor = isDark
@@ -100,39 +113,39 @@ abstract final class AppTheme {
       applyThemeToAll: true,
       textTheme: CupertinoTextThemeData(
         primaryColor: seedColor,
-        textStyle: _applyPlatformFont(
+        textStyle: applyPlatformFont(
           baseText.textStyle.copyWith(color: textColor, fontSize: 15),
         ),
-        actionTextStyle: _applyPlatformFont(
+        actionTextStyle: applyPlatformFont(
           baseText.actionTextStyle.copyWith(color: seedColor, fontSize: 16),
         ),
-        tabLabelTextStyle: _applyPlatformFont(
+        tabLabelTextStyle: applyPlatformFont(
           baseText.tabLabelTextStyle.copyWith(
             color: secondaryColor,
             fontSize: 10,
           ),
         ),
-        navTitleTextStyle: _applyPlatformFont(
+        navTitleTextStyle: applyPlatformFont(
           baseText.navTitleTextStyle.copyWith(
             color: textColor,
             fontSize: 17,
             fontWeight: FontWeight.w600,
           ),
         ),
-        navLargeTitleTextStyle: _applyPlatformFont(
+        navLargeTitleTextStyle: applyPlatformFont(
           baseText.navLargeTitleTextStyle.copyWith(
             color: textColor,
             fontSize: 32,
             fontWeight: FontWeight.w700,
           ),
         ),
-        navActionTextStyle: _applyPlatformFont(
+        navActionTextStyle: applyPlatformFont(
           baseText.navActionTextStyle.copyWith(color: seedColor, fontSize: 16),
         ),
-        pickerTextStyle: _applyPlatformFont(
+        pickerTextStyle: applyPlatformFont(
           baseText.pickerTextStyle.copyWith(color: textColor),
         ),
-        dateTimePickerTextStyle: _applyPlatformFont(
+        dateTimePickerTextStyle: applyPlatformFont(
           baseText.dateTimePickerTextStyle.copyWith(color: textColor),
         ),
       ),

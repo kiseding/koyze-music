@@ -49,6 +49,7 @@ class LxSourceCapabilities {
   static const supportedActions = {'musicUrl', 'lyric', 'pic'};
   static const supportedQualities = {
     '128k',
+    '192k',
     '320k',
     'flac',
     'flac24bit',
@@ -128,9 +129,8 @@ class LxSourceCapabilities {
       return requested;
     }
     const order = ['hires', 'flac24bit', 'flac', '320k', '192k', '128k'];
-    const fallbackOrder = ['hires', 'flac24bit', 'flac', '320k', '128k'];
     final requestedIndex = order.indexOf(requested);
-    final candidates = fallbackOrder
+    final candidates = order
         .where(declared.contains)
         .toList(growable: false);
     if (candidates.isEmpty) return null;

@@ -58,6 +58,13 @@ class SourceCheckResult {
   /// 从文件头嗅出来的扩展名，例如 `.flac`。
   final String? extension;
 
+  static final _rateLimit = RegExp(
+    r'\b429\b|too many requests|rate[ -]?limit|限流|请求过速|(?:请求|操作|访问)(?:过于|太|过)?频繁',
+    caseSensitive: false,
+  );
+
+  static bool isRateLimit(String message) => _rateLimit.hasMatch(message);
+  bool get rateLimited => !ok && isRateLimit(message);
   bool get ok => verdict == SourceCheckVerdict.ok;
 
   double? get sizeMb =>
@@ -95,6 +102,7 @@ class SourceCheckPlatformReport {
     required this.platform,
     required this.qualities,
     required this.testedAt,
+    this._alternates,
     this.vipResult,
   });
 
@@ -108,20 +116,33 @@ class SourceCheckPlatformReport {
   /// 由平台配置 `vipCheckQuery` 触发的 VIP 曲目检测结果；平台未声明时为 null。
   final SourceCheckResult? vipResult;
 
-  bool get tested => qualities.isNotEmpty || vipResult != null;
+  /// 换曲复测不覆盖首个样本的失败原因和耗时。
+  final List<SourceCheckResult>? _alternates;
+  List<SourceCheckResult> get alternates => _alternates ?? const [];
+
+  Iterable<SourceCheckResult> get regularResults => qualities.values.followedBy(alternates);
+
+  bool get tested => regularResults.isNotEmpty || vipResult != null;
 
   bool get vipTested => vipResult != null;
 
   bool get vipOk => vipResult?.ok == true;
 
   bool get anyOk =>
-      qualities.values.any((r) => r.verdict == SourceCheckVerdict.ok) || vipOk;
+      regularResults.any((r) => r.ok) || vipOk;
 
-  bool get anySoft =>
-      qualities.values.any((r) => r.verdict == SourceCheckVerdict.softFail) ||
+  /// VIP 单独展示，失败不影响普通音质；仅 VIP 成功也不能标为全档可用。
+  bool get partiallyAvailable =>
+      anyOk && qualities.values.any((result) => !result.ok);
+
+  bool get rateLimited =>
+      regularResults.any((r) => r.rateLimited) || vipResult?.rateLimited == true;
+
+  bool get anySoft => rateLimited ||
+      regularResults.any((r) => r.verdict == SourceCheckVerdict.softFail) ||
       vipResult?.verdict == SourceCheckVerdict.softFail;
 
-  /// 声明的音质全部明确失败 —— 播放这个平台时可以跳过这个脚本。
+  /// 样本均未通过，不代表平台上的其他歌曲也无法播放。
   bool get allHardFail => tested && !anyOk && !anySoft;
 
   /// 没有成功，但至少有一档只是超时 —— 排到最后而不是跳过。
@@ -129,7 +150,7 @@ class SourceCheckPlatformReport {
 
   /// 最快的可用音质延迟，用于在「都可用」时排序。
   int? get bestLatencyMs {
-    final ok = qualities.values
+    final ok = regularResults
         .where((r) => r.verdict == SourceCheckVerdict.ok)
         .map((r) => r.latencyMs)
         .toList(growable: false);
@@ -140,6 +161,7 @@ class SourceCheckPlatformReport {
     'platform': platform,
     'testedAt': testedAt.toIso8601String(),
     'qualities': qualities.map((key, value) => MapEntry(key, value.toJson())),
+    if (alternates.isNotEmpty) 'alternates': [for (final r in alternates) r.toJson()],
     if (vipResult != null) 'vip': vipResult!.toJson(),
   };
 
@@ -165,6 +187,11 @@ class SourceCheckPlatformReport {
       testedAt:
           DateTime.tryParse(json['testedAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
+      alternates: [
+        if (json['alternates'] case final List results)
+          for (final result in results.whereType<Map<String, dynamic>>())
+            SourceCheckResult.fromJson(result),
+      ],
       vipResult: vipResult,
     );
   }

@@ -1471,6 +1471,8 @@ class CustomSourceEngine {
     } catch (e) {
       _pendingRequests.remove(reqId);
       _eventController.add({'type': 'error', 'message': '请求失败: $e'});
+      // 检测需要区分脚本异常、超时和真正的空结果。正常播放仍允许回退。
+      if (rethrowTimeout) rethrow;
       return null;
     }
 
@@ -1735,7 +1737,7 @@ class CustomSourceEngine {
       });
       return null;
     } catch (e) {
-      if (rethrowTimeout && e is TimeoutException) rethrow;
+      if (rethrowTimeout) rethrow;
       debugPrint(
         '[LX] getMusicUrlDetailed failed source=${music.source} id=${music.id}: $e',
       );

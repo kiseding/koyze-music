@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/desktop_type.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/desktop_song_table.dart';
@@ -328,11 +329,14 @@ class _DailyMixHeroBanner extends StatelessWidget {
                           const SizedBox(height: 10),
                           Text(
                             S.of(context).forYou,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.4,
-                              color: CupertinoColors.white,
+                            style: DesktopType.pageTitle(
+                              context,
+                              const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.4,
+                                color: CupertinoColors.white,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 4),

@@ -55,23 +55,25 @@ class SourceCheckRunner {
     MediaProbe? probe,
     this.samples = const {},
     this.findSample,
+    this.findAlternates,
+    this.minimumInterval = Duration.zero,
     this.vipSamples = const {},
     this.findVipSample,
     this.firstTimeout = const Duration(seconds: 8),
     this.retryTimeout = const Duration(seconds: 25),
-    this.qualitiesPerPlatform = 2,
   }) : probe = probe ?? HttpMediaProbe();
 
   /// 取链走的是应用真实的脚本执行链路，检测结果才有意义。
   final CustomSourceService service;
+  final Duration minimumInterval;
   final MediaProbe probe;
   final Map<String, SourceCheckSample> samples;
   final Future<SourceCheckSample?> Function(String platform)? findSample;
+  final Future<List<SourceCheckSample>> Function(String platform)? findAlternates;
   final Map<String, SourceCheckSample> vipSamples;
   final Future<SourceCheckSample?> Function(String platform)? findVipSample;
   final Duration firstTimeout;
   final Duration retryTimeout;
-  final int qualitiesPerPlatform;
 
   /// 样本曲时长对应的体积下限（约 64 kbps）。低于它基本是试听片段或人声提示音。
   static const int _minimumBytesPerSecond = 8000;
@@ -166,8 +168,10 @@ class SourceCheckRunner {
     } on _SourceCheckCancelled {
       return null;
     }
-    final tested = resolvedSamples.keys;
-    final skipped = declared.where((id) => !resolvedSamples.containsKey(id)).toList(growable: false);
+    final tested = declared.where(
+      (id) => resolvedSamples.containsKey(id) || resolvedVipSamples.containsKey(id),
+    ).toList(growable: false);
+    final skipped = declared.where((id) => !tested.contains(id)).toList(growable: false);
     if (tested.isEmpty) {
       return SourceCheckReport(
         sourceId: source.id,
@@ -178,7 +182,7 @@ class SourceCheckRunner {
       );
     }
 
-    // 每个平台实际要测的音质：声明的按高→低排序，最多测 [qualitiesPerPlatform] 档；
+    // 每个平台实际要测的音质：声明的按高→低排序，默认测完全部声明音质；
     // 一档都没声明时测「默认音质」（空串）。若平台 JSON 声明了 vipCheckQuery，
     // 额外追加 1 次 VIP 曲目完整音频探测。
     final plan = <String, List<String>>{};
@@ -188,11 +192,10 @@ class SourceCheckRunner {
         platform,
         sourceCheckQualityOrder,
       );
-      final qualities = declaredQualities.isEmpty
-          ? const ['']
-          : declaredQualities.take(qualitiesPerPlatform).toList(growable: false);
+      final qualities = declaredQualities.isEmpty ? const [''] : declaredQualities;
       plan[platform] = qualities;
-      total += qualities.length + (resolvedVipSamples.containsKey(platform) ? 1 : 0);
+      if (resolvedSamples.containsKey(platform)) total += qualities.length;
+      if (resolvedVipSamples.containsKey(platform)) total++;
     }
 
     var doneItems = 0;
@@ -207,81 +210,113 @@ class SourceCheckRunner {
       ),
     );
 
+    // 一个脚本可能为所有平台共用同一配额。慢请求本身已占用的时间不再重复等待。
+    final clock = Stopwatch()..start();
+    var nextRequest = Duration.zero;
+    Future<SourceCheckResult> check(
+      SourceCheckSample song, String quality, String label,
+    ) async {
+      void notify() => onProgress?.call(SourceCheckProgress(
+        done: doneItems,
+        total: total,
+        current: '${song.platform} · $label',
+        currentSourceId: source.id,
+        reports: done,
+      ));
+      notify();
+      final wait = nextRequest - clock.elapsed;
+      if (wait > Duration.zero) {
+        await _awaitCancel(Future<void>.delayed(wait), cancelSignal: cancelSignal);
+      }
+      if (cancelled()) throw const _SourceCheckCancelled();
+      nextRequest = clock.elapsed + minimumInterval;
+      final result = await _checkOne(
+        source: source,
+        platform: song.platform,
+        quality: quality,
+        sample: song,
+        cancelSignal: cancelSignal,
+      );
+      if (result.rateLimited) {
+        nextRequest = clock.elapsed + const Duration(seconds: 5);
+      }
+      doneItems++;
+      notify();
+      return result;
+    }
+
     try {
       for (final platform in tested) {
         if (cancelled()) break;
-        final sample = resolvedSamples[platform]!;
+        final sample = resolvedSamples[platform];
+        final vipSample = resolvedVipSamples[platform];
         final qualities = <String, SourceCheckResult>{};
-        for (final quality in plan[platform]!) {
-          if (cancelled()) break;
-          onProgress?.call(
-            SourceCheckProgress(
-              done: doneItems,
-              total: total,
-              current: '$platform · ${quality.isEmpty ? 'default' : quality}',
-              currentSourceId: source.id,
-              reports: done,
-            ),
-          );
-          qualities[quality] = await _checkOne(
-            source: source,
-            platform: platform,
-            quality: quality,
-            sample: sample,
-            cancelSignal: cancelSignal,
-          );
-          doneItems++;
-          onProgress?.call(
-            SourceCheckProgress(
-              done: doneItems,
-              total: total,
-              current: '$platform · ${quality.isEmpty ? 'default' : quality}',
-              currentSourceId: source.id,
-              reports: done,
-            ),
-          );
+        final alternates = <SourceCheckResult>[];
+        final tiers = plan[platform]!;
+        final standard = tiers.contains('320k') ? '320k' : tiers.last;
+        var limited = false;
+        if (sample != null) {
+          for (final quality in tiers) {
+            if (cancelled()) break;
+            final result = await check(
+              sample, quality, quality.isEmpty ? 'default' : quality,
+            );
+            qualities[quality] = result;
+            if (result.rateLimited) {
+              limited = true;
+              total -= tiers.length - qualities.length;
+              break;
+            }
+          }
+        }
+        final fallback = findAlternates;
+        if (!cancelled() && !limited && fallback != null && sample != null &&
+            !qualities.values.any((result) => result.ok)) {
+          List<SourceCheckSample> candidates = const [];
+          try {
+            candidates = await _awaitCancel(
+              fallback(platform),
+              cancelSignal: cancelSignal,
+              timeout: const Duration(seconds: 12),
+            );
+          } on _SourceCheckCancelled {
+            rethrow;
+          } catch (error) {
+            AppLog.instance.record('source_check',
+              'alternate lookup failed: platform=$platform error=${error.runtimeType}',
+              level: AppLogLevel.warning,
+            );
+          }
+          final ids = {sample.songmid, vipSample?.songmid};
+          final names = {sample.name.trim(), vipSample?.name.trim()};
+          for (final other in candidates) {
+            if (cancelled() || alternates.length >= 2) break;
+            if (other.platform != platform || other.songmid.isEmpty ||
+                !ids.add(other.songmid) || !names.add(other.name.trim())) {
+              continue;
+            }
+            total++;
+            final result = await check(other, standard, other.name);
+            alternates.add(result);
+            limited = result.rateLimited;
+            if (result.ok || limited) break;
+          }
         }
         SourceCheckResult? vipResult;
-        final vipSample = resolvedVipSamples[platform];
-        if (!cancelled() && vipSample != null) {
-          // 优先沿用常规检测已跑通的那档音质，否则取最高声明音质。
-          final vipQuality =
-              qualities.entries
-                  .where((entry) => entry.value.ok)
-                  .map((entry) => entry.key)
-                  .firstOrNull ??
-              plan[platform]!.first;
-          onProgress?.call(
-            SourceCheckProgress(
-              done: doneItems,
-              total: total,
-              current: '$platform · VIP',
-              currentSourceId: source.id,
-              reports: done,
-            ),
-          );
-          vipResult = await _checkOne(
-            source: source,
-            platform: platform,
-            quality: vipQuality,
-            sample: vipSample,
-            cancelSignal: cancelSignal,
-          );
-          doneItems++;
-          onProgress?.call(
-            SourceCheckProgress(
-              done: doneItems,
-              total: total,
-              current: '$platform · VIP',
-              currentSourceId: source.id,
-              reports: done,
-            ),
-          );
+        if (vipSample != null && !cancelled()) {
+          if (limited) {
+            total--;
+          } else {
+            final vipQuality = qualities.values
+                .where((result) => result.ok).firstOrNull?.quality ?? standard;
+            vipResult = await check(vipSample, vipQuality, 'VIP');
+          }
         }
         if (qualities.isNotEmpty || vipResult != null) {
           perPlatform[platform] = SourceCheckPlatformReport(
             platform: platform,
             qualities: qualities,
+            alternates: alternates,
             testedAt: DateTime.now(),
             vipResult: vipResult,
           );
@@ -375,7 +410,7 @@ class SourceCheckRunner {
           quality: quality,
           verdict: SourceCheckVerdict.softFail,
           latencyMs: stopwatch.elapsedMilliseconds,
-          message: '取链接超时（8 秒 + 25 秒重试均未返回）',
+          message: '取链接超时，重试后仍未成功',
         );
       } catch (error) {
         if (error is _SourceCheckCancelled) rethrow;
@@ -410,7 +445,7 @@ class SourceCheckRunner {
       return SourceCheckResult(
         platform: platform,
         quality: quality,
-        verdict: probed.timedOut
+        verdict: probed.timedOut || SourceCheckResult.isRateLimit(probed.message)
             ? SourceCheckVerdict.softFail
             : SourceCheckVerdict.hardFail,
         latencyMs: latency,
@@ -452,16 +487,29 @@ class SourceCheckRunner {
     SourceCheckSample sample,
     String quality, {
     required Duration timeout,
-  }) {
-    return service.getMusicUrlDetailed(
-      source.id,
-      sample.toMusicItem(source.id),
-      quality: quality,
-      requireEnabled: false,
-      timeout: timeout,
-      rethrowTimeout: true,
-    );
+  }) async {
+    try {
+      return await service.getMusicUrlDetailed(
+        source.id,
+        sample.toMusicItem(source.id),
+        quality: quality,
+        requireEnabled: false,
+        timeout: timeout,
+        rethrowTimeout: true,
+      );
+    } catch (error) {
+      // JS 桥传回的是字符串，原始 TimeoutException 类型已丢失。
+      if (error is! TimeoutException && _scriptTimeout.hasMatch(error.toString())) {
+        throw TimeoutException('脚本请求超时');
+      }
+      rethrow;
+    }
   }
+
+  static final _scriptTimeout = RegExp(
+    r'\b(?:timeout(?:exception|error)?|timed\s+out|etimedout|esockettimedout)\b|超时',
+    caseSensitive: false,
+  );
 
   SourceCheckResult _hardFail(
     String platform,
@@ -469,15 +517,17 @@ class SourceCheckRunner {
     Object error,
     int latencyMs,
   ) {
-    var message = error.toString();
+    var message = AppLog.instance.redactDiagnostic(error.toString());
     if (message.startsWith('Exception: ')) {
       message = message.substring('Exception: '.length);
     }
+    final limited = SourceCheckResult.isRateLimit(message);
+    if (limited && message.length > 160) message = 'Rate limited · $message';
     if (message.length > 160) message = '${message.substring(0, 160)}…';
     return SourceCheckResult(
       platform: platform,
       quality: quality,
-      verdict: SourceCheckVerdict.hardFail,
+      verdict: limited ? SourceCheckVerdict.softFail : SourceCheckVerdict.hardFail,
       latencyMs: latencyMs,
       message: message,
     );

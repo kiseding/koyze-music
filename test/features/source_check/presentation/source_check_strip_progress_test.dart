@@ -93,6 +93,33 @@ class _HangingSearchService extends MusicSourceService {
   }) => Completer<List<MusicItem>>().future;
 }
 
+class _SampleSearch extends MusicSourceService {
+  _SampleSearch() : super(_CapsService());
+
+  @override
+  Future<List<MusicItem>> search(
+    String keyword, {
+    String? customSourceId,
+    int page = 1,
+    int limit = 20,
+    String type = 'music',
+  }) async => [
+    _sample.toMusicItem('tx').copyWith(id: keyword, name: keyword, songmid: keyword),
+  ];
+}
+
+class _NoMatch extends _CapsService {
+  @override
+  Future<({String url, String? type})?> getMusicUrlDetailed(
+    String sourceId,
+    MusicItem music, {
+    String quality = '320k',
+    bool requireEnabled = true,
+    Duration? timeout,
+    bool rethrowTimeout = false,
+  }) async => null;
+}
+
 class _OkProbe implements MediaProbe {
   @override
   Future<MediaProbeResult> probe(
@@ -138,13 +165,32 @@ void main() {
     ]);
   });
 
+  testWidgets('真实检测入口在无榜单时仍通过搜索换曲并保存复测结果', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final search = _SampleSearch();
+    final container = ProviderContainer(overrides: [
+      customSourceServiceProvider.overrideWithValue(_NoMatch()),
+      musicSourceServiceProvider.overrideWithValue(search),
+    ]);
+    addTearDown(container.dispose);
+    addTearDown(search.dispose);
+    final controller = container.read(sourceCheckControllerProvider.notifier);
+    await tester.pump();
+    final work = controller.runSource(buildSource('src-1'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await work;
+    final report = container.read(sourceCheckControllerProvider).book.forSource('src-1')!;
+    expect(report.forPlatform('tx')!.alternates, hasLength(1));
+  });
+
   testWidgets('测试阶段显示细进度，取消立即生效', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final source = buildSource('src-1');
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          sourceCheckRunnerProvider.overrideWithValue(
+          sourceCheckSessionRunnerProvider.overrideWithValue(
             SourceCheckRunner(
               service: _HangingFetchService(),
               probe: _OkProbe(),
@@ -179,7 +225,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          sourceCheckRunnerProvider.overrideWithValue(
+          sourceCheckSessionRunnerProvider.overrideWithValue(
             SourceCheckRunner(
               service: _CapsService(),
               probe: _OkProbe(),
@@ -205,7 +251,7 @@ void main() {
     // 放行取样，让整次检测跑完。
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('个平台可用'), findsOneWidget);
+    expect(find.textContaining('个平台有样本通过'), findsOneWidget);
     expect(find.text('重新检测'), findsOneWidget);
   });
 
@@ -230,6 +276,6 @@ void main() {
     await tester.pump(const Duration(seconds: 8));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('没有样本曲，未测'), findsOneWidget);
+    expect(find.textContaining('无法检测（没有样本曲）'), findsOneWidget);
   });
 }

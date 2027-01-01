@@ -163,6 +163,20 @@ final class DesktopLyricWindowController with WidgetsBindingObserver {
         if (_enabled) await _pushStyle();
       });
 
+  ({String directory, String path, String family})? _font;
+
+  Future<void> updateFont({
+    required String directory,
+    required String path,
+    required String family,
+  }) => _serialize(() async {
+    final next = (directory: directory, path: path, family: family);
+    if (_font == next) return;
+    _font = next;
+    _lastFontSize = null;
+    await _pushStyle();
+  });
+
   Future<void> updateVisuals(LyricVisuals visuals) => _serialize(() async {
     _visuals = visuals;
     await _syncLyrics();
@@ -307,6 +321,11 @@ final class DesktopLyricWindowController with WidgetsBindingObserver {
       'fontSize': fontSize,
       'opacity': 0.9,
       'locked': _locked,
+      if (_font case final font?) ...{
+        'fontDirectory': font.directory,
+        'fontPath': font.path,
+        'fontFamily': font.family,
+      },
       if (_menu case final menu?) ...{
         'increaseLabel': menu.lyricsLarger,
         'decreaseLabel': menu.lyricsSmaller,

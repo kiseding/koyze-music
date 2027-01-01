@@ -202,7 +202,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   /// 所以统一让出一个状态栏 + 工具栏。以前收藏 / 最近 / 本地这三个只让 4pt
   /// （它们那时没有磨砂栏、body 也不延伸到栏下），现在并入同一套。
   double _listTopInset(BuildContext context) {
-    return koyzeAppBarExtent(context);
+    return koyzeAppBarExtent(
+      context,
+      toolbarHeight: songListToolbarHeight(context),
+    );
   }
 
   PageRange _pageRangeFor(int itemCount) {
@@ -416,6 +419,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       child: CupertinoPageScaffold(
         backgroundColor: AppColors.scaffold(context),
         navigationBar: KoyzePageAppBar(
+            toolbarHeight: songListToolbarHeight(context),
             showDesktopDivider: _isEditing,
             // 普通浏览态不传 leading，直接使用 KoyzePageAppBar 默认的 36x36
             // 圆形液态玻璃返回键 + SF Symbols 图标；多选/编辑态使用同款玻璃 × 键。
@@ -1268,6 +1272,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               physics: const NeverScrollableScrollPhysics(),
               padding: koyzeAppBarContentPadding(
                 context,
+                toolbarHeight: songListToolbarHeight(context),
                 extra: 12,
                 bottom: 88,
               ),

@@ -62,6 +62,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get miniLyricsTooltip => '实时歌词';
 
   @override
+  String get expandPlaybackPanel => '展开播放侧栏';
+
+  @override
+  String get collapsePlaybackPanel => '收起播放侧栏';
+
+  @override
   String get miniQueueTooltip => '待播队列';
 
   @override
@@ -371,6 +377,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get darkModeSubtitle => '';
+
+  @override
+  String get desktopFont => '界面字体';
+
+  @override
+  String get desktopFontKoyze => 'Koyze 默认字体';
+
+  @override
+  String get desktopFontSystem => '系统字体';
+
+  @override
+  String get desktopFontCustom => '自定义字体';
+
+  @override
+  String get desktopFontSystemHint => '使用本机字体，不加载内置字体';
+
+  @override
+  String get desktopFontKoyzeHint => 'Inter 搭配思源黑体，适合中英文混排';
 
   @override
   String get themeModeRow => '主题';
@@ -2707,7 +2731,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String sourceCheckSummary(int ok, int total, String time) {
-    return '$ok/$total 个平台可用 · $time';
+    return '$ok/$total 个平台有样本通过 · $time';
   }
 
   @override
@@ -2723,10 +2747,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sourceCheckVerdictOk => '可用';
 
   @override
-  String get sourceCheckVerdictSoft => '超时';
+  String get sourceCheckLimited => '请求受限';
 
   @override
-  String get sourceCheckVerdictHard => '失败';
+  String get sourceCheckAlternate => '换曲复测';
+
+  @override
+  String get sourceCheckVerdictPartial => '部分可用';
+
+  @override
+  String get sourceCheckVerdictSoft => '响应超时';
+
+  @override
+  String get sourceCheckVerdictHard => '样本未通过';
 
   @override
   String get sourceCheckDefaultQuality => '默认音质';
@@ -2736,7 +2769,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String sourceCheckSkipped(String platforms) {
-    return '没有样本曲，未测：$platforms';
+    return '无法检测（没有样本曲）：$platforms';
   }
 
   @override
@@ -3570,6 +3603,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get songInfoAlbum => '专辑';
+
+  @override
+  String get tvSongMenuHint => '长按确定\n打开菜单';
 
   @override
   String get songInfoDuration => '时长';

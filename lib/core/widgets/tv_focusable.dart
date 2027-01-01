@@ -288,10 +288,11 @@ class _TvFocusableState extends State<TvFocusable> {
       ),
     );
 
-    if (holdForMenu) {
+    // 多选会临时禁用长按菜单。保持子树层级稳定，避免移除当前歌曲的焦点节点。
+    if (isTv) {
       interactive = Focus(
         canRequestFocus: false,
-        onKeyEvent: _onConfirm,
+        onKeyEvent: holdForMenu ? _onConfirm : null,
         child: interactive,
       );
     }

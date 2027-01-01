@@ -10,7 +10,7 @@ void main() {
     expect(policy.order(['a', 'b'], 'tx', now: now), equals(['a', 'b']));
   });
 
-  test('hard failures are dropped, soft failures sink to the end', () {
+  test('sample failures move to the end without blocking playback', () {
     final policy = SourceCheckPolicy(
       book: SourceCheckBook.empty
           .withReport(
@@ -26,7 +26,7 @@ void main() {
 
     expect(
       policy.order(['a', 'b', 'c'], 'tx', now: now),
-      equals(['c', 'b']),
+      equals(['c', 'b', 'a']),
     );
     expect(policy.isHardFail('a', 'tx', now: now), isTrue);
     expect(policy.isSoftFail('b', 'tx', now: now), isTrue);

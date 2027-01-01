@@ -23,6 +23,7 @@ import '../../../lyric/presentation/lyric_view.dart';
 import '../../../player/domain/music_item.dart';
 import '../../../player/presentation/player_provider.dart';
 import 'desktop_shell_state.dart';
+import 'desktop_toolbar.dart';
 
 /// 桌面端右侧可折叠抽屉：常驻实时歌词 / 待播队列。
 class DesktopRightDrawer extends ConsumerWidget {
@@ -41,7 +42,9 @@ class DesktopRightDrawer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = AppColors.isDark(context);
     final song = ref.watch(currentMusicProvider);
-    final bgColor = DesktopShellScope.isTvOf(context)
+    final isTv = DesktopShellScope.isTvOf(context);
+    final windowHeight = MediaQuery.sizeOf(context).height;
+    final bgColor = isTv
         ? (isDark ? const Color(0xFF141416) : const Color(0xFFF1F5F6))
         : AppColors.desktopPanel(context);
 
@@ -55,9 +58,14 @@ class DesktopRightDrawer extends ConsumerWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.only(
+              left: 12,
+              right: DesktopToolbar.rightInset,
+            ),
             child: SizedBox(
-              height: MediaQuery.sizeOf(context).height < 740 ? 54 : 62,
+              height: isTv && windowHeight < 450
+                  ? 54
+                  : DesktopToolbar.heightFor(windowHeight),
               child: Row(
                 children: [
                   Flexible(
@@ -100,7 +108,7 @@ class DesktopRightDrawer extends ConsumerWidget {
                         ),
                       ),
                     ),
-                  _CloseIconButton(onTap: onClose),
+                  DesktopPanelToggle(open: true, onTap: onClose),
                 ],
               ),
             ),
@@ -387,6 +395,7 @@ class _QueueDrawerTileState extends State<_QueueDrawerTile> {
     final accent = AppColors.accentOf(context);
     final duration = formatSongDuration(widget.song.effectiveDuration);
     return TvFocusable(
+      semanticLabel: widget.song.name,
       onTap: widget.onTap,
       onContextMenu: widget.onContextMenu,
       borderRadius: BorderRadius.circular(9),
@@ -584,46 +593,6 @@ class _DesktopPanelSwitchState extends State<DesktopPanelSwitch> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _CloseIconButton extends StatefulWidget {
-  const _CloseIconButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  State<_CloseIconButton> createState() => _CloseIconButtonState();
-}
-
-class _CloseIconButtonState extends State<_CloseIconButton> {
-  @override
-  Widget build(BuildContext context) {
-    return TvFocusable(
-      onTap: widget.onTap,
-      semanticLabel: '关闭右侧栏',
-      borderRadius: BorderRadius.circular(8),
-      builder: (context, focused, hovered) {
-        final active = focused || hovered;
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: active ? AppColors.fill(context) : const Color(0x00000000),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          alignment: Alignment.center,
-          child: KoyzeIcon(
-            CupertinoIcons.xmark,
-            size: 13.5,
-            color: active
-                ? AppColors.onScaffold(context)
-                : AppColors.mutedText(context),
-          ),
-        );
-      },
     );
   }
 }

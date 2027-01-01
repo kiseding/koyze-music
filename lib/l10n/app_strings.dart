@@ -68,6 +68,8 @@ class S {
   String get lyricsSmaller => _l10n.lyricsSmaller;
   String get lyricsSettings => _l10n.lyricsSettings;
   String get miniLyricsTooltip => _l10n.miniLyricsTooltip;
+  String get expandPlaybackPanel => _l10n.expandPlaybackPanel;
+  String get collapsePlaybackPanel => _l10n.collapsePlaybackPanel;
   String get miniQueueTooltip => _l10n.miniQueueTooltip;
   String get miniVolumeDown => _l10n.miniVolumeDown;
   String get miniVolumeUp => _l10n.miniVolumeUp;
@@ -173,6 +175,12 @@ class S {
   String get language => _l10n.language;
   String get darkMode => _l10n.darkMode;
   String get darkModeSubtitle => _l10n.darkModeSubtitle;
+  String get desktopFont => _l10n.desktopFont;
+  String get desktopFontKoyze => _l10n.desktopFontKoyze;
+  String get desktopFontSystem => _l10n.desktopFontSystem;
+  String get desktopFontCustom => _l10n.desktopFontCustom;
+  String get desktopFontSystemHint => _l10n.desktopFontSystemHint;
+  String get desktopFontKoyzeHint => _l10n.desktopFontKoyzeHint;
   String get themeModeRow => _l10n.themeModeRow;
   String get lightMode => _l10n.lightMode;
   String get lightModeSubtitle => _l10n.lightModeSubtitle;
@@ -246,6 +254,7 @@ class S {
   String get songInfoTitle => _l10n.songInfoTitle;
   String get songInfoArtist => _l10n.songInfoArtist;
   String get songInfoAlbum => _l10n.songInfoAlbum;
+  String get tvSongMenuHint => _l10n.tvSongMenuHint;
   String get songInfoDuration => _l10n.songInfoDuration;
   String get songInfoFormat => _l10n.songInfoFormat;
   String get songInfoBitrate => _l10n.songInfoBitrate;
@@ -1181,6 +1190,9 @@ class S {
   String get sourceCheckDetailsOpen => _l10n.sourceCheckDetailsOpen;
   String get sourceCheckDetailsIntro => _l10n.sourceCheckDetailsIntro;
   String get sourceCheckVerdictOk => _l10n.sourceCheckVerdictOk;
+  String get sourceCheckLimited => _l10n.sourceCheckLimited;
+  String get sourceCheckAlternate => _l10n.sourceCheckAlternate;
+  String get sourceCheckVerdictPartial => _l10n.sourceCheckVerdictPartial;
   String get sourceCheckVerdictSoft => _l10n.sourceCheckVerdictSoft;
   String get sourceCheckVerdictHard => _l10n.sourceCheckVerdictHard;
   String get sourceCheckDefaultQuality => _l10n.sourceCheckDefaultQuality;

@@ -24,6 +24,9 @@ import '../../../core/theme/app_themes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/cover_palette_provider.dart';
 import '../../../core/theme/theme_reveal.dart';
+import '../../../core/theme/desktop_fonts.dart';
+import '../../../core/theme/desktop_type.dart';
+import '../../lyric/domain/lyric_font.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/compact_high_resolution_scale.dart';
 import '../../../core/widgets/cupertino_kit.dart';
@@ -860,6 +863,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               builder: (_) => const _ThemeModePickerDialog(),
             ),
           ),
+          if (DesktopType.enabled(context))
+            SettingsEntry(
+              title: s.desktopFont,
+              subtitle: _desktopFontName(
+                s,
+                ref.watch(desktopFontProvider).valueOrNull,
+              ),
+              icon: CupertinoIcons.textformat,
+              iconTone: toneAppearance,
+              keywords: const ['字体', 'font', 'Inter', '思源黑体', 'ttf', 'otf'],
+              onTap: () => showKoyzeSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => const _DesktopFontPicker(),
+              ),
+            ),
           SettingsEntry(
             title: s.themeColor,
             // 跟随封面是强调色的一种来源，开关收进了强调色面板（见
@@ -2025,6 +2044,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         flowingBackdropProvider,
         carModePreferenceProvider,
         lyricFontProvider,
+        if (DesktopType.supported) desktopFontProvider,
       ]) {
         ref.invalidate(provider);
       }
@@ -3216,6 +3236,110 @@ String qualityName(AudioQualityOption quality, {Locale? locale}) {
       return en ? 'Master (FLAC 24-bit)' : '臻品母带 (FLAC 24bit)';
     case AudioQualityOption.hires:
       return 'Hi-Res';
+  }
+}
+
+String _desktopFontName(S s, DesktopFont? font) => switch (font?.mode) {
+  DesktopFontMode.system => s.desktopFontSystem,
+  DesktopFontMode.custom => font!.custom!.displayName,
+  _ => s.desktopFontKoyze,
+};
+
+class _DesktopFontPicker extends ConsumerStatefulWidget {
+  const _DesktopFontPicker();
+
+  @override
+  ConsumerState<_DesktopFontPicker> createState() => _DesktopFontPickerState();
+}
+
+class _DesktopFontPickerState extends ConsumerState<_DesktopFontPicker> {
+  bool _busy = false;
+
+  Future<void> _choose(DesktopFontMode mode) async {
+    if (_busy) return;
+    final s = S.of(context);
+    setState(() => _busy = true);
+    try {
+      File? file;
+      if (mode == DesktopFontMode.custom) {
+        final result = await FilePicker.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: kLyricFontExtensions.toList(),
+        );
+        if (!mounted || result == null || result.files.isEmpty) return;
+        final path = result.files.single.path;
+        if (path == null) {
+          throw const LyricFontException(LyricFontIssue.unavailablePath);
+        }
+        file = File(path);
+      }
+      await ref.read(desktopFontProvider.notifier).select(mode, file: file);
+      if (mounted) Navigator.pop(context);
+    } on Object catch (error) {
+      if (!mounted) return;
+      final message = switch (error) {
+        InputLimitException() => s.lyricFontTooLarge,
+        LyricFontException(:final issue) => switch (issue) {
+          LyricFontIssue.unsupportedFormat => s.lyricFontUnsupported,
+          LyricFontIssue.tooLarge => s.lyricFontTooLarge,
+          LyricFontIssue.emptyFile => s.lyricFontEmpty,
+          LyricFontIssue.invalidData => s.lyricFontInvalid,
+          LyricFontIssue.unavailablePath => s.lyricFontReadFailed,
+          LyricFontIssue.loadFailed => s.lyricFontLoadFailed,
+        },
+        FileSystemException() => s.lyricFontReadFailed,
+        _ => s.lyricFontLoadFailed,
+      };
+      showAppNotification(message, type: AppNotificationType.error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = ref.watch(desktopFontProvider);
+    final s = S.of(context);
+    final options = [
+      (
+        DesktopFontMode.koyze,
+        CupertinoIcons.textformat,
+        s.desktopFontKoyze,
+        s.desktopFontKoyzeHint,
+      ),
+      (
+        DesktopFontMode.system,
+        CupertinoIcons.desktopcomputer,
+        s.desktopFontSystem,
+        s.desktopFontSystemHint,
+      ),
+      (
+        DesktopFontMode.custom,
+        CupertinoIcons.folder,
+        s.desktopFontCustom,
+        current.valueOrNull?.custom?.displayName ?? s.lyricFontFormats,
+      ),
+    ];
+    return _SettingsOptionPanel(
+      title: s.desktopFont,
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 8),
+        children: [
+          for (final option in options)
+            _SettingsOptionTile(
+              icon: option.$2,
+              name: option.$3,
+              description: option.$4,
+              selected: current.valueOrNull?.mode == option.$1,
+              enabled: !_busy && !current.isLoading,
+              accent: AppColors.accentOf(context),
+              onTap: () => _choose(option.$1),
+            ),
+          if (_busy) const Center(child: CupertinoActivityIndicator()),
+        ],
+      ),
+    );
   }
 }
 

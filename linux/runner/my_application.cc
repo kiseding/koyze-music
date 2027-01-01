@@ -118,9 +118,10 @@ static void set_application_icon(GtkWindow* window) {
 
 static gboolean on_window_state(GtkWidget*, GdkEventWindowState* event,
                                 FlMethodChannel* channel) {
-  if (event->changed_mask & GDK_WINDOW_STATE_MAXIMIZED) {
+  constexpr int square = GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN;
+  if (event->changed_mask & square) {
     g_autoptr(FlValue) maximized = fl_value_new_bool(
-        (event->new_window_state & GDK_WINDOW_STATE_MAXIMIZED) != 0);
+        (event->new_window_state & square) != 0);
     fl_method_channel_invoke_method(channel, "windowState", maximized,
                                     nullptr, nullptr, nullptr);
   }
@@ -174,6 +175,18 @@ static void my_application_activate(GApplication* application) {
 
   // Use GTK client-side resize borders with the title controls inside Flutter.
   gtk_window_set_title(window, "Koyze");
+  // Let Flutter clip the whole frame, including the caption, on X11 and Wayland.
+  GtkWidget* root = GTK_WIDGET(window);
+  GdkVisual* rgba = gdk_screen_get_rgba_visual(gtk_widget_get_screen(root));
+  if (rgba) gtk_widget_set_visual(root, rgba);
+  g_autoptr(GtkCssProvider) css = gtk_css_provider_new();
+  gtk_css_provider_load_from_data(css,
+      "window { background: transparent; }"
+      "decoration { background: transparent; border-radius: 17px; }"
+      "window.maximized decoration, window.fullscreen decoration { border-radius: 0; }",
+      -1, nullptr);
+  gtk_style_context_add_provider(gtk_widget_get_style_context(root),
+      GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
   GtkWidget* titlebar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
   gtk_widget_set_no_show_all(titlebar, TRUE);
   gtk_window_set_titlebar(window, titlebar);
@@ -187,10 +200,7 @@ static void my_application_activate(GApplication* application) {
       project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
-  GdkRGBA background_color;
-  // Background defaults to black, override it here if necessary, e.g. #00000000
-  // for transparent.
-  gdk_rgba_parse(&background_color, "#000000");
+  GdkRGBA background_color{0, 0, 0, 0};
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));

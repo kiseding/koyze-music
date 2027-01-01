@@ -35,6 +35,7 @@ const List<String> kResettablePreferenceKeys = <String>[
   'skip_silence_enabled',
   'playback_fade_enabled',
   'lock_screen_lyric_enabled',
+  'desktop_font_v1',
   'desktop_lyric_enabled',
   'desktop_lyric_locked',
   'desktop_lyric_font_size',

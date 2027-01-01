@@ -112,8 +112,9 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
           DesktopShellScope.isTvOf(context) ||
-          ModalRoute.isCurrentOf(context) == false)
+          ModalRoute.isCurrentOf(context) == false) {
         return;
+      }
       _focusSearch();
     });
   }

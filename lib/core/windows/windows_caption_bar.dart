@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../player_route_progress.dart';
 import '../theme/app_colors.dart';
+import '../widgets/root_shell_layout.dart';
 
 /// 最大化状态。Windows 和 Linux 原生窗口 经 `koyze/window` 回写。
 final ValueNotifier<bool> windowsCaptionMaximized = ValueNotifier<bool>(false);
@@ -30,7 +31,7 @@ class WindowsCaptionFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!enabled) return child;
-    return Stack(
+    final frame = Stack(
       fit: StackFit.expand,
       children: [
         child,
@@ -42,6 +43,17 @@ class WindowsCaptionFrame extends StatelessWidget {
           child: Center(child: WindowsCaptionBar()),
         ),
       ],
+    );
+    if (defaultTargetPlatform != TargetPlatform.linux) return frame;
+    return ValueListenableBuilder<bool>(
+      valueListenable: windowsCaptionMaximized,
+      child: frame,
+      builder: (_, maximized, content) => ClipRRect(
+        borderRadius: maximized
+            ? BorderRadius.zero
+            : const BorderRadius.all(kDesktopPanelCorner),
+        child: content,
+      ),
     );
   }
 }

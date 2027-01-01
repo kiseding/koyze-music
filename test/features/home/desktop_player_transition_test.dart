@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:audio_service/audio_service.dart';
@@ -13,6 +14,8 @@ import 'package:go_router/go_router.dart';
 import 'package:koyze/core/music_source/platform/music_platform.dart';
 import 'package:koyze/core/player_route_progress.dart';
 import 'package:koyze/core/storage/storage_service.dart';
+import 'package:koyze/core/theme/app_theme.dart';
+import 'package:koyze/core/theme/desktop_fonts.dart';
 import 'package:koyze/core/widgets/desktop_song_table.dart';
 import 'package:koyze/core/widgets/koyze_glass_slider.dart';
 import 'package:koyze/core/widgets/koyze_icon.dart';
@@ -38,6 +41,7 @@ import 'package:koyze/features/lyric/presentation/lyric_provider.dart';
 import 'package:koyze/features/player/domain/music_item.dart';
 import 'package:koyze/features/player/domain/player_service.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
+import 'package:koyze/features/playlist/domain/playlist.dart';
 import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
 import 'package:koyze/features/settings/presentation/desktop_settings_view.dart';
 import 'package:koyze/features/settings/presentation/settings_entry.dart';
@@ -51,10 +55,13 @@ import 'package:koyze/router/app_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Player extends PlayerService {
+  _Player(this.queue);
+
   @override
-  List<MediaItem> get queue => const [];
+  final List<MediaItem> queue;
+
   @override
-  int get currentIndex => -1;
+  int get currentIndex => queue.isEmpty ? -1 : 0;
 }
 
 Future<GoRouter> _pumpShell(
@@ -62,8 +69,11 @@ Future<GoRouter> _pumpShell(
   Size size,
   Widget content, {
   bool tv = false,
+  List<Playlist> playlists = const [],
+  List<MediaItem> queue = const [],
   Locale locale = const Locale('zh'),
   Brightness? brightness,
+  CupertinoThemeData? theme,
   PlayHistoryStore? history,
   ValueChanged<Duration>? onSeek,
 }) async {
@@ -102,9 +112,9 @@ Future<GoRouter> _pumpShell(
         leaderboardSongsProvider('a:1').overrideWith((_) async => [song]),
         seekProvider.overrideWithValue((d) async => onSeek?.call(d)),
         currentMusicProvider.overrideWithValue(song),
-        playerServiceProvider.overrideWithValue(_Player()),
+        playerServiceProvider.overrideWithValue(_Player(queue)),
         currentMediaItemProvider.overrideWith((ref) => Stream.value(null)),
-        playbackQueueProvider.overrideWith((ref) => Stream.value(const [])),
+        playbackQueueProvider.overrideWith((ref) => Stream.value(queue)),
         playbackStateProvider.overrideWith(
           (ref) => Stream.value(PlaybackState()),
         ),
@@ -121,7 +131,7 @@ Future<GoRouter> _pumpShell(
         currentLineIndexProvider.overrideWithValue(-1),
         desktopVisibleChartsProvider.overrideWithValue(const []),
         platformDisplayNamesProvider.overrideWithValue(const {}),
-        playlistsProvider.overrideWithValue(const []),
+        playlistsProvider.overrideWithValue(playlists),
         favoriteSongsProvider.overrideWith((_) async => const []),
         downloadCountProvider.overrideWithValue(0),
         cloudSyncProvider.overrideWith(
@@ -132,9 +142,8 @@ Future<GoRouter> _pumpShell(
         ),
       ],
       child: CupertinoApp.router(
-        theme: brightness == null
-            ? null
-            : CupertinoThemeData(brightness: brightness),
+        theme: theme ??
+            (brightness == null ? null : CupertinoThemeData(brightness: brightness)),
         locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -381,7 +390,79 @@ void main() {
     expect(tester.testTextInput.isVisible, isFalse);
   }, variant: android);
 
-  testWidgets('Windows 和 Linux 窗口键与侧栏同排，收起侧栏和播放页都不遮挡', (tester) async {
+  testWidgets(
+    '桌面混排字体在整数和分数缩放下保持行高和字重',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      StorageService.resetInstanceForTesting();
+      final container = ProviderContainer(
+        overrides: [
+          desktopFontProvider.overrideWith(
+            () =>
+                DesktopFontNotifier(bundleDirectory: Directory('native/fonts')),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final font = await tester.runAsync(
+        () => container.read(desktopFontProvider.future),
+      );
+      expect(font?.mode, DesktopFontMode.koyze);
+      const size = Size(1000, 720);
+      await _pumpShell(
+        tester,
+        size,
+        DesktopSongTable(
+          songs: [
+            MusicItem(
+              id: 'mixed',
+              name: '日落 Sunset 06:15',
+              singer: '林 / Lin',
+              source: 'local',
+              album: 'Vol. 2',
+            ),
+          ],
+          topInset: 0,
+          onTapSong: (_) {},
+        ),
+        theme: AppTheme.resolve(
+          mode: ThemeMode.light,
+          platformBrightness: Brightness.light,
+          desktopFonts: font!.families,
+        ),
+      );
+      for (final ratio in [1.0, 1.25, 1.5]) {
+        tester.view.devicePixelRatio = ratio;
+        tester.view.physicalSize = size * ratio;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final (parent, label, size, weight) in [
+          (DesktopSongTable, '日落 Sunset 06:15', 14.0, 500),
+          (DesktopSongTable, '林 / Lin', 13.0, 400),
+          (DesktopPlaybackBar, '示例', 14.5, 550),
+          (DesktopPlaybackBar, '歌手', 12.5, 400),
+          (DesktopSidebar, '收藏列表', 13.0, 450),
+        ]) {
+          final text = find.descendant(
+            of: find.byType(parent),
+            matching: find.text(label),
+          );
+          final style = tester.widget<Text>(text).style!;
+          expect(style.fontSize, size);
+          expect(style.fontWeight?.value, weight);
+          final height = style.height! * size * ratio;
+          expect(height, closeTo(height.roundToDouble(), 0.001));
+          expect(tester.getSize(text).height, greaterThan(0));
+        }
+      }
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets('Windows 和 Linux 左栏开关在标题右侧，收起侧栏和播放页都不遮挡', (tester) async {
     const channel = MethodChannel('koyze/window');
     final methods = <String>[];
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -415,12 +496,18 @@ void main() {
     expect(tester.getTopLeft(sidebar).dy, 0);
     final close = tester.getRect(control('关闭'));
     final toggle = tester.getRect(action('收起为图标模式'));
-    expect(close.center.dy, toggle.center.dy);
-    expect(close.right, lessThan(toggle.left));
+    final title = tester.getRect(action('Koyze 首页'));
+    expect(toggle.center.dy, title.center.dy);
+    expect(toggle.left, greaterThanOrEqualTo(title.right));
+    expect(toggle.top, greaterThan(close.bottom));
+    expect(action('Koyze 首页').hitTestable(), findsOneWidget);
     expect(tester.getTopLeft(control('最小化')).dx, greaterThan(6));
-    for (final label in ['切换深浅色', '专注听歌', '收起播放侧栏']) {
+    for (final label in ['切换深浅色', '专注听歌', '设置']) {
       expect(tool(label).hitTestable(), findsOneWidget);
     }
+    expect(action('设置'), findsOneWidget);
+    expect(tool('收起播放侧栏'), findsNothing);
+    expect(action('收起播放侧栏').hitTestable(), findsOneWidget);
     await tester.tap(control('最小化'));
     await tester.tap(control('最大化'));
     applyWindowsWindowState(true);
@@ -435,7 +522,8 @@ void main() {
       'toggleMaximize',
       'closeWindow',
     ]);
-    final blank = tester.getTopRight(toolbar) + const Offset(-142, 28);
+    final blank =
+        tester.getRect(tool('切换深浅色')).centerLeft - const Offset(16, 0);
     await tester.dragFrom(blank, const Offset(50, 0));
     await tester.pumpAndSettle();
     expect(methods.last, 'startDragging');
@@ -448,10 +536,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(control('关闭')), close);
     expect(close.right, lessThan(tester.getTopRight(sidebar).dx));
-    expect(tester.getTopLeft(action('展开侧边栏')).dy, greaterThan(close.bottom));
-    await tester.tap(tool('收起播放侧栏'));
+    expect(
+      tester.getCenter(action('展开侧边栏')),
+      Offset(tester.getCenter(sidebar).dx, toggle.center.dy),
+    );
+    expect(tool('设置').hitTestable(), findsOneWidget);
+    expect(action('设置'), findsOneWidget);
+    final toggleRect = tester.getRect(action('收起播放侧栏'));
+    await tester.tapAt(toggleRect.center);
     await tester.pumpAndSettle();
     expect(tool('展开播放侧栏').hitTestable(), findsOneWidget);
+    expect(tester.getRect(tool('展开播放侧栏')), toggleRect);
+    expect(tester.getRect(tool('设置')).right, toggleRect.left);
+    tester.view.physicalSize = const Size(520, 400);
+    await tester.pumpAndSettle();
+    expect(tool('设置').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
     tester.view.physicalSize = const Size(900, 600);
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(toolbar).dy, 8);
@@ -614,6 +714,135 @@ void main() {
     expect(played, 1);
   }, variant: android);
 
+  testWidgets('电视退出多选保留当前行，菜单提示与时长排序分开', (tester) async {
+    final selecting = ValueNotifier(true);
+    addTearDown(selecting.dispose);
+    DesktopSongSort? sort;
+    final songs = List.generate(
+      20,
+      (i) => MusicItem(id: '$i', name: '歌曲 $i', singer: '歌手', source: 'local'),
+    );
+    await _pumpShell(
+      tester,
+      size,
+      ValueListenableBuilder<bool>(
+        valueListenable: selecting,
+        builder: (_, value, _) => DesktopSongTable(
+          songs: songs,
+          topInset: 0,
+          onTapSong: (_) {},
+          isSelectionMode: value,
+          onSortChanged: (next) => sort = next,
+        ),
+      ),
+      tv: true,
+    );
+    await _press(tester, right);
+    await _press(tester, down);
+    await _press(tester, down);
+    expect(_focusLabel(), '歌曲 1');
+    expect(find.textContaining('长按确定'), findsNothing);
+    selecting.value = false;
+    await tester.pumpAndSettle();
+    expect(_focusLabel(), '歌曲 1');
+    expect(find.textContaining('长按确定'), findsOneWidget);
+    await _press(tester, up);
+    await _press(tester, up);
+    for (var i = 0; i < 4 && _focusLabel() != '时长'; i++) {
+      await _press(tester, right);
+    }
+    expect(_focusLabel(), '时长');
+    expect(find.textContaining('长按确定'), findsNothing);
+    await _press(tester, ok);
+    expect(sort?.column, DesktopSongSortColumn.duration);
+  }, variant: android);
+
+  testWidgets('电视窄侧栏聚焦歌单显示名称和数量，移开后收起', (tester) async {
+    final now = DateTime.utc(2026);
+    await _pumpShell(
+      tester,
+      const Size(640, 360),
+      const SizedBox.expand(),
+      tv: true,
+      playlists: [
+        for (var i = 0; i < 12; i++)
+          Playlist(
+            id: 'custom-$i',
+            name: '自建歌单 $i',
+            songCount: 128,
+            createdAt: now,
+            updatedAt: now,
+          ),
+      ],
+    );
+    for (var i = 0; i < 12 && _focusLabel() != '自建歌单 0'; i++) {
+      await _press(tester, down);
+    }
+    for (var i = 0; i < 12; i++) {
+      expect(_focusLabel(), '自建歌单 $i');
+      final label = find.text('自建歌单 $i (128)');
+      expect(tester.getRect(label).left, greaterThan(DesktopSidebar.railWidth));
+      await _press(tester, down);
+      expect(label, findsNothing);
+    }
+    expect(_focusLabel(), '下载管理');
+  }, variant: android);
+
+  for (final viewport in const [Size(533, 300), Size(640, 360), Size(960, 540)]) {
+    testWidgets('电视 $viewport 退出队列菜单返回原歌曲，再返回可调节音量', (tester) async {
+      await _pumpShell(
+        tester,
+        viewport,
+        const SizedBox.expand(),
+        tv: true,
+        queue: List.generate(20, (i) => MediaItem(id: '$i', title: '队列 $i')),
+      );
+      if (viewport.width >= 640) {
+        expect(
+          tester.getCenter(find.byType(PlayPulseButton)).dx,
+          closeTo(viewport.width / 2, 1),
+        );
+      }
+      expect(_focusLabel(), '发现音乐');
+      for (final entry in [
+        (up, '播放控制'), (ok, '播放'), (right, '下一首'),
+        (right, '单曲循环'), (right, '实时歌词'), (right, '待播队列'),
+        (ok, '显示歌词'),
+      ]) {
+        await _press(tester, entry.$1);
+        expect(_focusLabel(), entry.$2);
+      }
+      for (var i = 0; i <= 8; i++) {
+        await _press(tester, down);
+      }
+      expect(_focusLabel(), '队列 8');
+      await tester.sendKeyDownEvent(ok);
+      await tester.pump(const Duration(milliseconds: 550));
+      await tester.sendKeyUpEvent(ok);
+      await tester.pumpAndSettle();
+      expect(find.text('从队列移除'), findsOneWidget);
+      await _press(tester, back);
+      expect(_focusLabel(), '队列 8');
+      await _press(tester, back);
+      expect(find.byType(DesktopRightDrawer), findsNothing);
+      expect(_focusLabel(), '待播队列');
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(DesktopPlaybackBar)),
+      );
+      await _press(tester, right);
+      expect(_focusLabel(), '降低音量');
+      await _press(tester, ok);
+      expect(container.read(playbackVolumeProvider), closeTo(.95, .001));
+      await _press(tester, right);
+      expect(_focusLabel(), '静音');
+      await _press(tester, right);
+      expect(_focusLabel(), '提高音量');
+      await _press(tester, ok);
+      expect(container.read(playbackVolumeProvider), 1);
+      await tester.pump(const Duration(milliseconds: 100));
+    }, variant: android);
+  }
+
   testWidgets('电视全屏播放器聚焦播放键，退出还原焦点', (tester) async {
     final router = await _pumpShell(
       tester,
@@ -730,8 +959,60 @@ void main() {
       expect(_focusLabel(), '下载管理');
       await key(down);
       expect(_focusLabel(), '听歌统计');
+      expect(find.byType(DesktopToolbar), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(DesktopSidebar),
+          matching: find.byWidgetPredicate(
+            (w) => w is TvFocusable && w.semanticLabel == '设置',
+          ),
+        ).hitTestable(),
+        findsOneWidget,
+      );
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
+
+  testWidgets(
+    '播放侧栏共用右上角开关，停在同一点能连续展开和收起',
+    (tester) async {
+      await _pumpShell(tester, const Size(900, 600), const SizedBox.expand());
+      final toggle = find.byType(DesktopPanelToggle);
+      final drawer = find.byType(DesktopRightDrawer);
+      final icon = find.byWidgetPredicate(
+        (w) => w is KoyzeIcon && w.icon == CupertinoIcons.sidebar_right,
+      );
+      for (final size in const [
+        Size(900, 600),
+        Size(1440, 900),
+        Size(520, 400),
+      ]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'resize to $size');
+        expect(drawer, findsNothing);
+        expect(icon, findsOneWidget);
+        final target = tester.getRect(toggle);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: target.center);
+        for (final open in [true, false]) {
+          await mouse.down(target.center);
+          await mouse.up();
+          await tester.pumpAndSettle();
+          expect(drawer, open ? findsOneWidget : findsNothing);
+          expect(icon, findsOneWidget);
+          expect(tester.widget<DesktopPanelToggle>(toggle).open, open);
+          expect(tester.getRect(toggle), target);
+          expect(toggle.hitTestable(), findsOneWidget);
+        }
+        await mouse.removePointer();
+      }
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    }),
+  );
 
   testWidgets('英文 MiniPlay 的桌面歌词按钮和锁定提示使用英文', (tester) async {
     await _pumpShell(
@@ -745,6 +1026,15 @@ void main() {
       matching: find.byWidgetPredicate(
         (w) => w is TvFocusable && w.semanticLabel == label,
       ),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(DesktopToolbar),
+        matching: find.byWidgetPredicate(
+          (w) => w is TvFocusable && w.semanticLabel == 'Settings',
+        ),
+      ).hitTestable(),
+      findsOneWidget,
     );
     expect(control('Live lyrics'), findsOneWidget);
     expect(control('Play queue'), findsOneWidget);
@@ -813,6 +1103,14 @@ void main() {
     await _pumpShell(tester, const Size(1280, 760), const SizedBox.expand());
     final sidebar = find.byType(DesktopSidebar);
     final bar = find.byType(DesktopPlaybackBar);
+    final title = tester.getRect(find.text('Koyze'));
+    final collapse = tester.getRect(
+      find.byWidgetPredicate(
+        (w) => w is TvFocusable && w.semanticLabel == '收起为图标模式',
+      ),
+    );
+    expect(collapse.center.dy, title.center.dy);
+    expect(collapse.left, greaterThan(title.right));
     for (final collapsed in [true, false]) {
       final label = collapsed ? '收起为图标模式' : '展开侧边栏';
       await tester.tap(

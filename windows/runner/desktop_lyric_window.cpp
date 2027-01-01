@@ -77,7 +77,39 @@ bool BoolOf(const flutter::EncodableMap& map, const char* key, bool fallback) {
   return value == nullptr ? fallback : *value;
 }
 
-void DrawLine(HDC dc, const std::wstring& text, RECT rect, int font_size,
+// Use one face for measurement, the outline and every karaoke clip. A
+// Latin-only font must not leave missing glyphs in a mixed-language line.
+HFONT SelectLineFont(HDC dc, const std::vector<std::wstring>& families,
+                     const std::wstring& text, int pixels, bool bold,
+                     HGDIOBJ* previous) {
+  const int length = static_cast<int>(text.size());
+  std::vector<WORD> glyphs;
+  for (size_t i = 0; i <= families.size(); ++i) {
+    const bool system = i == families.size();
+    const int weight = system ? (bold ? FW_BOLD : FW_SEMIBOLD)
+                              : (bold ? FW_SEMIBOLD : FW_MEDIUM);
+    const auto* face = system ? L"Microsoft YaHei UI" : families[i].c_str();
+    HFONT font = CreateFontW(-pixels, 0, 0, 0, weight, FALSE, FALSE, FALSE,
+                             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                             CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
+                             DEFAULT_PITCH | FF_DONTCARE, face);
+    if (!font) continue;
+    *previous = SelectObject(dc, font);
+    if (system) return font;
+    glyphs.resize(text.size());
+    if (GetGlyphIndicesW(dc, text.data(), length, glyphs.data(),
+                         GGI_MARK_NONEXISTING_GLYPHS) != GDI_ERROR &&
+        std::find(glyphs.begin(), glyphs.end(), 0xffff) == glyphs.end()) {
+      return font;
+    }
+    SelectObject(dc, *previous);
+    DeleteObject(font);
+  }
+  return nullptr;
+}
+
+void DrawLine(HDC dc, const std::vector<std::wstring>& families,
+              const std::wstring& text, RECT rect, int font_size,
               bool bold, int start = 0, int end = 0, int fill = -1,
               const DesktopLyricVisual& visual = {}) {
   if (text.empty()) return;
@@ -92,12 +124,8 @@ void DrawLine(HDC dc, const std::wstring& text, RECT rect, int font_size,
   HFONT font = nullptr;
   HGDIOBJ previous = nullptr;
   for (int pass = 0; pass < 2; ++pass) {
-    font = CreateFontW(-pixels, 0, 0, 0, bold ? FW_BOLD : FW_SEMIBOLD, FALSE,
-                       FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                       CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
-                       DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
+    font = SelectLineFont(dc, families, text, pixels, bold, &previous);
     if (!font) return;
-    previous = SelectObject(dc, font);
     GetTextExtentPoint32W(dc, text.data(), length, &extent);
     if (pass || (extent.cx <= width && extent.cy <= height)) break;
     const double scale = std::min(width / std::max(1.0, double(extent.cx)),
@@ -160,19 +188,27 @@ void DrawLine(HDC dc, const std::wstring& text, RECT rect, int font_size,
     stroke(radius, RGB(19, 22, 30));
     const int fog = visual.blur + (visual.mist && !lit ? (active ? 2 - fill / 500 : 2) : 0);
     const int base = lit ? visual.accent : (bold ? 0xffffff : 0xd2d9e4);
-    if (fog > 0) stroke(fog, tint(base, 300));
-    SetTextColor(dc, tint(base, 1000 - fog * 80));
-    DrawTextW(dc, text.c_str(), length, &box, flags);
-    if (active && edge > from) {
-      const int band = std::min(4, std::min(edge - from, to - edge));
-      IntersectClipRect(dc, from, rect.top, edge, rect.bottom);
-      SetTextColor(dc, tint(visual.accent, 1000));
+    auto paint = [&](int rgb) {
+      if (fog > 0) stroke(fog, tint(rgb, 300));
+      SetTextColor(dc, tint(rgb, 1000 - fog * 80));
       DrawTextW(dc, text.c_str(), length, &box, flags);
-      if (band > 0) {
-        IntersectClipRect(dc, edge - band, rect.top, edge, rect.bottom);
-        SetTextColor(dc, tint(visual.edge, 1000));
-        DrawTextW(dc, text.c_str(), length, &box, flags);
-      }
+    };
+    if (active && edge > from && edge < to) {
+      // Disjoint clips keep white antialiased pixels out of the lit region.
+      auto segment = [&](int x0, int x1, int rgb) {
+        if (x0 >= x1) return;
+        const int state = SaveDC(dc);
+        if (!state) return;
+        IntersectClipRect(dc, x0, box.top, x1, box.bottom);
+        paint(rgb);
+        RestoreDC(dc, state);
+      };
+      const int band = std::min(4, std::min(edge - from, to - edge));
+      segment(from, edge - band, visual.accent);
+      segment(edge - band, edge, visual.edge);
+      segment(edge, to, base);
+    } else {
+      paint(active && edge >= to ? visual.accent : base);
     }
     RestoreDC(dc, saved);
   };
@@ -204,6 +240,7 @@ DesktopLyricWindow::DesktopLyricWindow(flutter::BinaryMessenger* messenger,
 DesktopLyricWindow::~DesktopLyricWindow() {
   if (channel_) channel_->SetMethodCallHandler(nullptr);
   DestroyWindow();
+  ReleaseFonts();
 }
 
 bool DesktopLyricWindow::EnsureWindow() {
@@ -293,7 +330,40 @@ void DesktopLyricWindow::ApplyUpdate(const flutter::EncodableMap& args) {
   Redraw();
 }
 
+void DesktopLyricWindow::ReleaseFonts() {
+  for (const auto& file : font_files_) {
+    RemoveFontResourceExW(file.c_str(), FR_PRIVATE, nullptr);
+  }
+  font_files_.clear();
+  families_.clear();
+}
+
+void DesktopLyricWindow::ApplyFonts(const flutter::EncodableMap& args) {
+  const auto directory = WideFromUtf8(StringOf(args, "fontDirectory"));
+  const auto path = WideFromUtf8(StringOf(args, "fontPath"));
+  const auto family = WideFromUtf8(StringOf(args, "fontFamily"));
+  if (directory == font_directory_ && path == font_path_ &&
+      family == font_family_) return;
+  ReleaseFonts();
+  font_directory_ = directory;
+  font_path_ = path;
+  font_family_ = family;
+  auto add = [this](std::wstring file, const std::wstring& face) {
+    std::replace(file.begin(), file.end(), L'/', L'\\');
+    if (AddFontResourceExW(file.c_str(), FR_PRIVATE, nullptr) > 0) {
+      font_files_.push_back(file);
+      families_.push_back(face);
+    }
+  };
+  if (!path.empty() && !family.empty()) add(path, family);
+  if (!directory.empty()) {
+    add(directory + L"/Inter-VF.ttf", L"Inter");
+    add(directory + L"/SourceHanSansCN-VF.ttf", L"Source Han Sans CN VF");
+  }
+}
+
 void DesktopLyricWindow::ApplyStyle(const flutter::EncodableMap& args) {
+  ApplyFonts(args);
   if (!StringOf(args, "settingsLabel").empty()) labels_ = args;
   const int64_t requested = IntOf(args, "fontSize", font_size_);
   font_size_ = static_cast<int>(std::clamp<int64_t>(requested, kMinFontSize,
@@ -412,9 +482,10 @@ void DesktopLyricWindow::Draw() {
     const int split = height * 3 / 5;
     RECT current{36, 6, width - 36, next_.empty() ? height - 6 : split};
     RECT next{18, split + 2, width - 18, height - 6};
-    DrawLine(dc, current_.empty() ? L"Koyze" : current_, current, font_size_,
-             true, word_start_, word_end_, fill_, visual_);
-    DrawLine(dc, next_, next, std::max(13, font_size_ * 2 / 3), false);
+    DrawLine(dc, families_, current_.empty() ? L"Koyze" : current_, current,
+             font_size_, true, word_start_, word_end_, fill_, visual_);
+    DrawLine(dc, families_, next_, next, std::max(13, font_size_ * 2 / 3),
+             false);
     if (hovered_ && !locked_) DrawLock(dc);
     // 色键会让字间空白完全穿透。未锁定时保留 1/255 的 alpha 以接收鼠标。
     GdiFlush();

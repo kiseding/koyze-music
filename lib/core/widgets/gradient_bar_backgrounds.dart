@@ -3,14 +3,18 @@ import 'package:flutter/cupertino.dart';
 import '../theme/app_tokens.dart';
 import '../theme/glass_config.dart';
 import 'origo_chrome.dart';
+import 'root_shell_layout.dart';
 
 /// 独立页面标题栏的工具栏高度（不含系统状态栏）。
 ///
-/// 与根 Tab 栏的导航行同高——`FrostedTabHeader.barHeight` 也是 60。全站只有
-/// 这一个值：`AppBarTheme.toolbarHeight` 用它，页面自己算「内容从哪开始」也
-/// 用它。以前两处各写各的（Tab 是 60、Material 默认 56），页面切换时标题栏
-/// 会矮一截再长回来，看着就像栏在闪。
+/// 默认与根 Tab 栏的导航行同高。
 const double koyzeToolbarHeight = 60;
+
+/// 桌面曲目表上方已有搜索栏。标题、表头和加载占位共用同一高度。
+double songListToolbarHeight(BuildContext context) =>
+    DesktopShellScope.isDesktopOf(context) && !DesktopShellScope.isTvOf(context)
+    ? 40
+    : koyzeToolbarHeight;
 
 /// Shared neutral tint for every full-width title bar.
 Color koyzeAppBarBackground(BuildContext context) =>
@@ -23,7 +27,7 @@ Color koyzeAppBarBackground(BuildContext context) =>
 /// `child` 子树的 `MediaQuery.padding.top`；但大量页面是在自身的 `build(context)`
 /// 中（位于 [CupertinoPageScaffold] 之上）直接调用本函数或
 /// [koyzeAppBarContentPadding]，此时 `MediaQuery.padding.top` 尚未计入导航栏，
-/// 必须补上 [kMinInteractiveDimensionCupertino]，否则顶部内容会钻进标题栏被遮挡。
+/// 必须补上 [toolbarHeight]，否则顶部内容会钻进标题栏被遮挡。
 ///
 /// 在带 `navigationBar` 的 [CupertinoPageScaffold] 子树内（如 [KoyzeAppBarBody]、
 /// `Builder`、`LayoutBuilder`）调用时：
@@ -31,12 +35,15 @@ Color koyzeAppBarBackground(BuildContext context) =>
 /// - 不透明栏（`shouldFullyObstruct == true`）：`CupertinoPageScaffold` 已将 `child`
 ///   下移并把 `MediaQuery.padding.top` 清为 0。
 /// 两种情况直接返回 `MediaQuery.paddingOf(context).top` 即可，不会重复叠加。
-double koyzeAppBarExtent(BuildContext context) {
+double koyzeAppBarExtent(
+  BuildContext context, {
+  double toolbarHeight = koyzeToolbarHeight,
+}) {
   final topPadding = MediaQuery.paddingOf(context).top;
   final scaffold = context
       .findAncestorWidgetOfExactType<CupertinoPageScaffold>();
   if (scaffold == null || scaffold.navigationBar == null) {
-    return topPadding + koyzeToolbarHeight;
+    return topPadding + toolbarHeight;
   }
   return topPadding;
 }
@@ -46,13 +53,14 @@ double koyzeAppBarExtent(BuildContext context) {
 /// [extra] 是各页原本自己的上边距（比如 8 / 20）。
 EdgeInsets koyzeAppBarContentPadding(
   BuildContext context, {
+  double toolbarHeight = koyzeToolbarHeight,
   double extra = 8,
   double horizontal = 16,
   double bottom = 32,
 }) {
   return EdgeInsets.fromLTRB(
     horizontal,
-    koyzeAppBarExtent(context) + extra,
+    koyzeAppBarExtent(context, toolbarHeight: toolbarHeight) + extra,
     horizontal,
     bottom,
   );

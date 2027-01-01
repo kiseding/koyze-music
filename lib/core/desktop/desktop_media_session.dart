@@ -92,15 +92,17 @@ final class DesktopMediaSession {
   DesktopMediaSession({
     required DesktopMediaSource source,
     required DesktopMediaChannel channel,
+    this.controlsOnly = false,
     Duration positionTick = const Duration(seconds: 1),
   }) : _mediaSource = source,
        _transport = channel,
        _tickInterval = positionTick;
 
-  /// 目前只有这两个平台的系统媒体面板值得接：Android/iOS 走 audio_service，
-  /// macOS 走 MPNowPlayingInfoCenter（尚未接入），其余平台没有对应实现。
   static bool get supported =>
-      Platform.isWindows || Platform.isLinux;
+      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
+  /// 程序坞菜单只关心按钮状态，不下载封面或轮询进度。
+  final bool controlsOnly;
 
   final DesktopMediaSource _mediaSource;
   final DesktopMediaChannel _transport;
@@ -172,7 +174,7 @@ final class DesktopMediaSession {
 
   void _syncTicker() {
     if (_disposed) return;
-    if (!_playing) {
+    if (controlsOnly || !_playing) {
       _ticker?.cancel();
       _ticker = null;
       return;
@@ -204,7 +206,7 @@ final class DesktopMediaSession {
     }
     final snapshot = _snapshotFor(item);
     await _invokeQuietly('update', snapshot.toMap());
-    _resolveArtwork(item);
+    if (!controlsOnly) _resolveArtwork(item);
   }
 
   DesktopMediaSnapshot _snapshotFor(MediaItem item) {

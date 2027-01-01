@@ -203,6 +203,30 @@ void main() {
     expect(source.actions, ['play', 'pause']);
   });
 
+  testWidgets('程序坞三个命令使用当前播放状态，无进度轮询', (tester) async {
+    session = DesktopMediaSession(
+      source: source,
+      channel: channel,
+      controlsOnly: true,
+    );
+    source.item = _item();
+    source.state = PlaybackState(
+      playing: true,
+      controls: [MediaControl.skipToPrevious, MediaControl.pause, MediaControl.skipToNext],
+    );
+    await session.init();
+    final updates = channel.countOf('update');
+    final state = channel.argumentsOf('update').last as Map;
+    expect(state['canGoPrevious'], isTrue);
+    expect(state['canGoNext'], isTrue);
+    await tester.pump(const Duration(seconds: 3));
+    expect(channel.countOf('update'), updates);
+    for (final command in ['previous', 'playPause', 'next']) {
+      await channel.handler!((method: command, arguments: null));
+    }
+    expect(source.actions, ['previous', 'pause', 'next']);
+  });
+
   test('相对拖动按当前位置偏移并夹在区间内', () async {
     source.item = _item();
     source.duration = const Duration(seconds: 100);

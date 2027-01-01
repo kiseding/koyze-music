@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/desktop_type.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/cupertino_kit.dart';
 import '../../../core/widgets/koyze_icon.dart';
@@ -154,11 +155,14 @@ class DesktopSyncView extends ConsumerWidget {
                               children: [
                                 Text(
                                   s.syncTitle,
-                                  style: TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.4,
-                                    color: AppColors.onScaffold(context),
+                                  style: DesktopType.pageTitle(
+                                    context,
+                                    TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.4,
+                                      color: AppColors.onScaffold(context),
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 10),

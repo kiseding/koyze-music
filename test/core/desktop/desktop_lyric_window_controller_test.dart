@@ -108,6 +108,33 @@ void main() {
     await controller.dispose();
   });
 
+  test('字体选择随窗口重开恢复，重复更新不重发或改变锁定和字号', () async {
+    Future<void> apply() => controller.updateFont(
+      directory: '/data/fonts',
+      path: '/fonts/test.otf',
+      family: 'Test',
+    );
+    await apply();
+    await controller.init(enabled: true, locked: true, fontSize: 34);
+    await apply();
+    expect(channel.argumentsOf('setStyle').single, {
+      'fontSize': 34,
+      'opacity': 0.9,
+      'locked': true,
+      'fontDirectory': '/data/fonts',
+      'fontPath': '/fonts/test.otf',
+      'fontFamily': 'Test',
+    });
+    await controller.setEnabled(false);
+    await controller.updateFont(directory: '', path: '', family: '');
+    expect(channel.countOf('setStyle'), 1);
+    await controller.setEnabled(true);
+    expect(channel.countOf('setStyle'), 2);
+    expect((channel.argumentsOf('setStyle').last as Map)['fontPath'], '');
+    await apply();
+    expect((channel.argumentsOf('setStyle').last as Map)['fontFamily'], 'Test');
+  });
+
   test('启动恢复窗口位置并推送初始样式和歌词', () async {
     await preferences.setInt('desktop_lyric_x', 240);
     await preferences.setInt('desktop_lyric_y', 680);

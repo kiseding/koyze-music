@@ -72,9 +72,11 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
         DesktopShellScope.isDesktopOf(context) &&
         loadedList != null &&
         loadedList.songs.isNotEmpty;
+    final toolbarHeight = songListToolbarHeight(context);
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(
+        toolbarHeight: toolbarHeight,
         showDesktopDivider: !useDesktopTable,
         title: widget.albumName.isEmpty
             ? S.of(context).unknownAlbum
@@ -83,7 +85,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
       child: useDesktopTable
           ? DesktopSongTable(
               songs: loadedList.songs,
-              topInset: koyzeAppBarExtent(context),
+              topInset: koyzeAppBarExtent(context, toolbarHeight: toolbarHeight),
               favoriteSongs: favoriteSongs,
               busyIndex: _matching,
               onTapSong: (index) => _onTrackTap(loadedList, index),
@@ -94,7 +96,9 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
           semanticChildCount: tracks.valueOrNull?.songs.length,
           slivers: [
             SliverToBoxAdapter(
-              child: SizedBox(height: koyzeAppBarExtent(context)),
+              child: SizedBox(
+                height: koyzeAppBarExtent(context, toolbarHeight: toolbarHeight),
+              ),
             ),
             ...tracks.when<List<Widget>>(
               loading: () => const [

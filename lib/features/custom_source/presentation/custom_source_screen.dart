@@ -142,16 +142,47 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
               ),
             )
           : ShellContentFrame(
-              child: ListView.builder(
-                padding: koyzeAppBarContentPadding(
-                  context,
-                  extra: 8,
-                  bottom: 24 + MediaQuery.paddingOf(context).bottom,
-                ),
-                itemCount: sources.length,
-                itemBuilder: (context, index) {
-                  final source = sources[index];
-                  return _buildSourceItem(context, ref, source);
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  const gap = 12.0;
+                  const minCardWidth = 350.0;
+                  final padding = koyzeAppBarContentPadding(
+                    context,
+                    extra: 8,
+                    bottom: 24 + MediaQuery.paddingOf(context).bottom,
+                  );
+                  final twoColumns =
+                      (DesktopShellScope.isDesktopOf(context) ||
+                          DesktopShellScope.isTvOf(context)) &&
+                      constraints.maxWidth - padding.horizontal >=
+                          minCardWidth * 2 + gap;
+                  // 按行懒加载，行高跟随较高的卡片，检测进度和描述可自然换行。
+                  return ListView.builder(
+                    padding: padding,
+                    itemCount: twoColumns
+                        ? (sources.length + 1) ~/ 2
+                        : sources.length,
+                    itemBuilder: (context, row) {
+                      if (!twoColumns) {
+                        return _buildSourceItem(context, ref, sources[row]);
+                      }
+                      final first = row * 2;
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _buildSourceItem(context, ref, sources[first]),
+                          ),
+                          const SizedBox(width: gap),
+                          Expanded(
+                            child: first + 1 < sources.length
+                                ? _buildSourceItem(context, ref, sources[first + 1])
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      );
+                    },
+                  );
                 },
               ),
             ),
@@ -261,6 +292,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
     ];
     final accentText = AppColors.accentTextOf(context);
     return Padding(
+      key: ValueKey(source.id),
       padding: const EdgeInsets.only(bottom: 12),
       child: GlassSurface(
         style: AppGlassStyle.regular,

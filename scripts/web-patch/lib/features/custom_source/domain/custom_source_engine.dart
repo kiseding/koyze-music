@@ -102,7 +102,9 @@ class CustomSourceEngine {
         'userAgent': mediaHeaders['User-Agent'],
         'referer': mediaHeaders['Referer'],
       });
-      final data = timeout == null ? await request : await request.timeout(timeout);
+      final data = timeout == null
+          ? await request
+          : await request.timeout(timeout);
       final rawUrl = data['url'];
       if (rawUrl is! String || rawUrl.isEmpty) return null;
       // /api/url 直接返回 /api/stream?id=<不透明 id>，客户端不再解析
@@ -115,14 +117,29 @@ class CustomSourceEngine {
       if (rethrowTimeout) rethrow;
       return null;
     } on DioException catch (error) {
-      if (rethrowTimeout &&
-          (error.type == DioExceptionType.connectionTimeout ||
-              error.type == DioExceptionType.sendTimeout ||
-              error.type == DioExceptionType.receiveTimeout)) {
-        throw TimeoutException(error.message ?? 'Web source request timed out', timeout);
+      if (!rethrowTimeout) return null;
+      final status = error.response?.statusCode;
+      final payload = error.response?.data;
+      final reason = payload is Map ? payload['error'] : null;
+      // The server uses this specific 404 for an empty script result.
+      if (status == 404 &&
+          reason == 'no playable url returned for this quality') {
+        return null;
       }
-      return null;
+      if (status == 408 ||
+          status == 504 ||
+          error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.sendTimeout ||
+          error.type == DioExceptionType.receiveTimeout) {
+        throw TimeoutException('Web source request timed out', timeout);
+      }
+      // Keep HTTP 429 and script errors visible to the shared check runner.
+      final message = reason is String && reason.isNotEmpty
+          ? reason
+          : error.type.name;
+      throw Exception(status == null ? message : 'HTTP $status · $message');
     } catch (_) {
+      if (rethrowTimeout) rethrow;
       return null;
     }
   }

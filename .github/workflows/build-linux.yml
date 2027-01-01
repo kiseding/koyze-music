@@ -92,6 +92,9 @@ jobs:
           test -x "$release/koyze"
           test -f "$release/lib/libflutter_linux_gtk.so"
           test -d "$release/data/flutter_assets"
+          for file in Inter-VF.ttf SourceHanSansCN-VF.ttf Inter-OFL.txt SourceHanSans-OFL.txt; do
+            test -s "$release/data/fonts/$file"
+          done
           find "$release" -type f -printf '%P\n'
           test -f "$release/lib/libflutter_js_plugin.so"
           test -f "$release/data/app_icon.png"

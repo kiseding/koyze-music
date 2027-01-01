@@ -5,6 +5,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:koyze/core/theme/desktop_fonts.dart';
+import 'package:koyze/core/theme/desktop_type.dart';
 import 'package:koyze/core/performance/low_memory.dart';
 import 'package:koyze/core/theme/app_theme.dart';
 import 'package:koyze/core/theme/cover_palette_provider.dart';
@@ -158,6 +160,9 @@ class _LxMusicAppState extends ConsumerState<LxMusicApp>
       mode: themeMode,
       platformBrightness: platformBrightness,
       seedColor: accentColor,
+      desktopFonts: !isTv && DesktopType.supported
+          ? ref.watch(desktopFontProvider).valueOrNull?.families ?? const []
+          : const [],
     );
 
     return CupertinoApp.router(

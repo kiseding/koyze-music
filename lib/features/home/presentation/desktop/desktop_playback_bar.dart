@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/player_route_progress.dart'
     show miniPlayerCoverKey, playerRouteProgress;
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/desktop_type.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/cupertino_kit.dart';
 import '../../../../core/widgets/favorite_button.dart';
@@ -99,13 +100,13 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
             platformBadge != null &&
             platformBadge.isNotEmpty;
         final showLock = desktopLyricEnabled && maxWidth >= 620;
-        final sectionGap = veryTight
-            ? 4.0
-            : tight
-            ? 6.0
-            : 12.0;
-        final controlGap = veryTight
-            ? (maxWidth < 365 ? 2.0 : 7.0)
+        // 640dp 电视优先收紧间距，保留音量三键和居中的播放键。
+        final compactTv = tv && maxWidth < 654;
+        final sectionGap = veryTight ? 4.0 : (tight || compactTv ? 6.0 : 12.0);
+        final controlGap = maxWidth < 365
+            ? 2.0
+            : compactTv
+            ? 5.0
             : tight
             ? 7.0
             : 14.0;
@@ -115,10 +116,10 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
         final drawerWidth = showLabels
             ? (tv ? 116.0 : (s.en ? 152.0 : 136.0))
             : button * 2 + 4;
-        final volumeWidth = compact
-            ? button
-            : tv
+        final volumeWidth = tv
             ? button * 3
+            : compact
+            ? button
             : button + 82;
         final lyricWidth = !supportsDesktopLyric || veryTight
             ? 0.0
@@ -134,13 +135,16 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
         final rightWidth = tight
             ? rightMin
             : wing.clamp(rightMin, (free / 2).clamp(rightMin, 352.0));
-        final leftWidth = tight
+        final leftWidth = tight || (tv && free < rightWidth * 2)
             ? (maxWidth * .36).clamp(
                 0.0,
                 (free - rightWidth).clamp(0.0, maxWidth),
               )
             : rightWidth;
-        final coverSize = leftWidth < 148 ? 40.0 : (tv ? 48.0 : kMiniBarArtworkSize);
+        // 窗口突然变窄时，左栏还在收起，封面要给间距和内边距留出空间。
+        final coverSize = leftWidth < 148
+            ? (leftWidth - (tv ? 12 : 10)).clamp(0.0, 40.0)
+            : (tv ? 48.0 : kMiniBarArtworkSize);
         final rightRow = Row(
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.end,
@@ -209,7 +213,7 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
               ),
             ),
             SizedBox(width: tight ? 4 : 10),
-            if (tv && !compact)
+            if (tv)
               _BarIconButton(
                 icon: CupertinoIcons.minus,
                 size: 16,
@@ -221,7 +225,7 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
               ),
             _VolumeHoverControl(
               volume: volume.clamp(0.0, 1.0),
-              showPopoverOnHover: compact,
+              showPopoverOnHover: compact && !tv,
               popoverOverlayKey: widget.popoverOverlayKey,
               onToggleMute: () {
                 final notifier = ref.read(playbackVolumeProvider.notifier);
@@ -235,7 +239,7 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
               onVolumeChanged: (value) =>
                   ref.read(playbackVolumeProvider.notifier).setVolume(value),
             ),
-            if (tv && !compact)
+            if (tv)
               _BarIconButton(
                 icon: CupertinoIcons.plus,
                 size: 16,
@@ -1093,6 +1097,7 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final song = widget.song;
+    final desktopType = DesktopType.enabled(context);
     final tv = DesktopShellScope.isTvOf(context);
     final size = widget.coverSize;
     final gap = size < 48 ? 8.0 : 12.0;
@@ -1178,7 +1183,13 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
                       overflow: TextOverflow.ellipsis,
                       style: AppText.cardTitle(
                         AppColors.onScaffold(context),
-                      ).copyWith(fontSize: tv ? 16 : 14.5, height: 1.22),
+                      ).copyWith(
+                        fontSize: tv ? 16 : 14.5,
+                        fontWeight: desktopType ? const FontWeight(550) : null,
+                        height: desktopType
+                            ? DesktopType.height(context, 14.5, 1.25)
+                            : 1.22,
+                      ),
                     ),
                     if (song.singer.trim().isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -1188,6 +1199,10 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: tv ? 14 : 12.5,
+                          fontWeight: desktopType ? FontWeight.w400 : null,
+                          height: desktopType
+                              ? DesktopType.height(context, 12.5, 1.28)
+                              : null,
                           color: AppColors.secondaryText(context),
                         ),
                       ),

@@ -13,12 +13,14 @@ class SourceCheckSample {
     required this.name,
     required this.singer,
     required this.songmid,
+    this.original,
     this.hash,
     this.album = '',
     this.duration = Duration.zero,
     this.meta,
   });
 
+  final MusicItem? original;
   final String platform;
   final String name;
   final String singer;
@@ -31,17 +33,18 @@ class SourceCheckSample {
   final Map<String, dynamic>? meta;
 
   factory SourceCheckSample.fromMusicItem(MusicItem song) => SourceCheckSample(
+    original: song,
     platform: song.platform,
     name: song.name,
     singer: song.singer,
-    songmid: song.songmid ?? song.id,
+    songmid: song.songmid?.isNotEmpty == true ? song.songmid! : song.id,
     hash: song.hash,
     album: song.album,
     duration: song.duration,
     meta: song.meta,
   );
 
-  MusicItem toMusicItem(String sourceId) => MusicItem(
+  MusicItem toMusicItem(String sourceId) => original ?? MusicItem(
     id: songmid,
     name: name,
     singer: singer,
@@ -55,7 +58,7 @@ class SourceCheckSample {
   );
 }
 
-/// 音质从高到低的实测顺序，和脚本 `qualitys` 声明取交集后再截断。
+/// 音质从高到低的实测顺序，和脚本 `qualitys` 声明取交集。
 const List<String> sourceCheckQualityOrder = [
   'hires',
   'flac24bit',

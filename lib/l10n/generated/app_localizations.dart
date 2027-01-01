@@ -197,6 +197,18 @@ abstract class AppLocalizations {
   /// **'Live lyrics'**
   String get miniLyricsTooltip;
 
+  /// No description provided for @expandPlaybackPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show playback sidebar'**
+  String get expandPlaybackPanel;
+
+  /// No description provided for @collapsePlaybackPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide playback sidebar'**
+  String get collapsePlaybackPanel;
+
   /// No description provided for @miniQueueTooltip.
   ///
   /// In en, this message translates to:
@@ -814,6 +826,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **''**
   String get darkModeSubtitle;
+
+  /// No description provided for @desktopFont.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface font'**
+  String get desktopFont;
+
+  /// No description provided for @desktopFontKoyze.
+  ///
+  /// In en, this message translates to:
+  /// **'Koyze default'**
+  String get desktopFontKoyze;
+
+  /// No description provided for @desktopFontSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System font'**
+  String get desktopFontSystem;
+
+  /// No description provided for @desktopFontCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom font'**
+  String get desktopFontCustom;
+
+  /// No description provided for @desktopFontSystemHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use fonts installed on this device'**
+  String get desktopFontSystemHint;
+
+  /// No description provided for @desktopFontKoyzeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Inter and Source Han Sans for Latin and Chinese text'**
+  String get desktopFontKoyzeHint;
 
   /// No description provided for @themeModeRow.
   ///
@@ -5018,7 +5066,7 @@ abstract class AppLocalizations {
   /// No description provided for @sourceCheckSummary.
   ///
   /// In en, this message translates to:
-  /// **'{ok}/{total} platforms usable · {time}'**
+  /// **'{ok}/{total} platforms passed a sample · {time}'**
   String sourceCheckSummary(int ok, int total, String time);
 
   /// No description provided for @sourceCheckDetails.
@@ -5045,6 +5093,24 @@ abstract class AppLocalizations {
   /// **'Works'**
   String get sourceCheckVerdictOk;
 
+  /// No description provided for @sourceCheckLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate limited'**
+  String get sourceCheckLimited;
+
+  /// No description provided for @sourceCheckAlternate.
+  ///
+  /// In en, this message translates to:
+  /// **'Alternate track'**
+  String get sourceCheckAlternate;
+
+  /// No description provided for @sourceCheckVerdictPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partially available'**
+  String get sourceCheckVerdictPartial;
+
   /// No description provided for @sourceCheckVerdictSoft.
   ///
   /// In en, this message translates to:
@@ -5054,7 +5120,7 @@ abstract class AppLocalizations {
   /// No description provided for @sourceCheckVerdictHard.
   ///
   /// In en, this message translates to:
-  /// **'Failed'**
+  /// **'Samples failed'**
   String get sourceCheckVerdictHard;
 
   /// No description provided for @sourceCheckDefaultQuality.
@@ -6640,6 +6706,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Album'**
   String get songInfoAlbum;
+
+  /// No description provided for @tvSongMenuHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold OK\nfor menu'**
+  String get tvSongMenuHint;
 
   /// No description provided for @songInfoDuration.
   ///

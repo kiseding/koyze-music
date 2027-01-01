@@ -602,8 +602,9 @@ void main() {
     expect(runner, contains('case WM_ERASEBKGND:'));
     expect(runner, contains('SWP_FRAMECHANGED'));
     expect(runner, contains('DWMWA_WINDOW_CORNER_PREFERENCE'));
-    expect(runner, isNot(contains('CreateRoundRectRgn')));
-    expect(runner, isNot(contains('SetWindowRgn')));
+    expect(runner, contains('kWindowRadiusDip = 17'));
+    expect(runner, contains('MulDiv(2 * kWindowRadiusDip, GetDpiForWindow(hwnd), 96)'));
+    expect(runner, contains('SetWindowRgn(hwnd, nullptr, TRUE)'));
     expect(bar, contains('WindowsCaptionDragArea'));
     expect(runner, isNot(contains('button_band')));
     expect(bar, contains('_WindowControlsCapsule'));

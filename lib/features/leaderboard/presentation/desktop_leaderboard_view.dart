@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/music_source/platform/music_platform.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/desktop_type.dart';
 import '../../../core/widgets/koyze_icon.dart';
 import '../../../core/widgets/platform_icon.dart';
 import '../../../core/widgets/tv_focusable.dart';
@@ -143,10 +144,13 @@ class _DesktopLeaderboardViewState
                             '排行榜',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: compact ? 23 : 27,
-                              fontWeight: FontWeight.w800,
-                              color: ink,
+                            style: DesktopType.pageTitle(
+                              context,
+                              TextStyle(
+                                fontSize: compact ? 23 : 27,
+                                fontWeight: FontWeight.w800,
+                                color: ink,
+                              ),
                             ),
                           ),
                         ),

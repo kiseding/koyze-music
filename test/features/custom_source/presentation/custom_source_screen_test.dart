@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/fx_icon_button.dart';
+import 'package:koyze/core/widgets/root_shell_layout.dart';
 import 'package:koyze/features/custom_source/domain/source_script_validation.dart';
 import 'package:koyze/features/custom_source/domain/custom_source.dart';
 import 'package:koyze/features/custom_source/domain/custom_source_service.dart';
@@ -10,6 +12,57 @@ import 'package:koyze/features/custom_source/presentation/custom_source_provider
 import 'package:koyze/features/custom_source/presentation/custom_source_screen.dart';
 
 void main() {
+  final importButton = find.byWidgetPredicate(
+    (widget) =>
+        widget is FxIconButton && widget.tooltip == 'Import from a link',
+  );
+
+  for (final tv in [false, true]) {
+    testWidgets(
+      '${tv ? "TV" : "Desktop"} lays out source pairs and adapts to narrow widths',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1050, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final sources = [
+          for (var i = 0; i < 3; i++)
+            _linkedSource().copyWith(
+              id: 'src-$i',
+              name: 'Source $i',
+              description: i == 1 ? 'First line\nSecond line' : '',
+            ),
+        ];
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              customSourceServiceProvider.overrideWithValue(
+                _NoopService(listed: sources),
+              ),
+            ],
+            child: CupertinoApp(
+              home: DesktopShellScope(
+                isDesktopShell: true,
+                isTv: tv,
+                child: const CustomSourceScreen(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        Rect card(int i) => tester.getRect(find.byKey(ValueKey('src-$i')));
+        expect(card(1).top, card(0).top);
+        expect(card(1).left, greaterThan(card(0).right));
+        expect(card(2).top, greaterThanOrEqualTo(card(1).bottom));
+        expect(card(2).left, card(0).left);
+        expect(card(2).width, card(0).width);
+        await tester.binding.setSurfaceSize(const Size(660, 900));
+        await tester.pumpAndSettle();
+        expect(card(1).left, card(0).left);
+        expect(card(1).top, greaterThanOrEqualTo(card(0).bottom));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   test(
     'paste classification uses the LX header and leaves JSON structured',
     () {
@@ -39,7 +92,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Import from a link'));
+      await tester.tap(importButton);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(CupertinoTextField),
@@ -74,7 +127,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Import from a link'));
+    await tester.tap(importButton);
     await tester.pumpAndSettle();
     const url = 'https://example.com/a.js';
     await tester.enterText(find.byType(CupertinoTextField), url);

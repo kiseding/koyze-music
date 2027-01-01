@@ -719,8 +719,9 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
     final gap = framed ? kDesktopFrameGap : 0.0;
     final panelTop = topInset + gap;
     final corner = framed ? kDesktopPanelCorner : Radius.zero;
-    final toolbarHeight = framed && media.size.height >= 450
-        ? (media.size.height < 740 ? 54.0 : 62.0)
+    // 矮窗也要保留右上角的设置入口。
+    final toolbarHeight = framed
+        ? DesktopToolbar.heightFor(media.size.height)
         : 0.0;
     final desktopFullTop = desktopShell ? panelTop + toolbarHeight : 0.0;
     final overlayDrawer =
@@ -1145,6 +1146,9 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                     child: _RailOverlay(
                       child: DesktopToolbar(
                         open: desktopDrawerOpen,
+                        settingsActive: _path == AppRoutes.settings,
+                        onSettings: () =>
+                            _navigateDesktopLocation(AppRoutes.settings),
                         onTogglePanel: () =>
                             ref
                                     .read(

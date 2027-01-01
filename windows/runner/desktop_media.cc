@@ -87,7 +87,7 @@ bool BoolOf(const EncodableMap& map, const char* key, bool fallback = false) {
 }  // namespace
 
 DesktopMedia::DesktopMedia(flutter::BinaryMessenger* messenger, HWND window)
-    : window_(window) {
+    : window_(window), taskbar_(window) {
   if (messenger == nullptr) return;
   channel_ = std::make_unique<flutter::MethodChannel<EncodableValue>>(
       messenger, kChannelName, &flutter::StandardMethodCodec::GetInstance());
@@ -237,6 +237,8 @@ void DesktopMedia::HandleMethodCall(
 }
 
 void DesktopMedia::ApplyUpdate(const EncodableMap& args) {
+  taskbar_.Update(true, BoolOf(args, "playing"), BoolOf(args, "canGoPrevious", true),
+                  BoolOf(args, "canGoNext", true));
   if (!EnsureInitialized()) return;
 
   auto* state = StateOf(state_);
@@ -284,6 +286,7 @@ void DesktopMedia::ApplyUpdate(const EncodableMap& args) {
 }
 
 void DesktopMedia::ApplyClear() {
+  taskbar_.Update(false, false, false, false);
   if (!available_) return;
   auto* state = StateOf(state_);
   if (state == nullptr) return;
@@ -326,6 +329,11 @@ void DesktopMedia::LoadThumbnail(const std::wstring& path) {
 }
 
 bool DesktopMedia::HandleWindowMessage(UINT message, WPARAM wparam) {
+  if (taskbar_.HandleMessage(message)) return true;
+  if (const char* command = taskbar_.Clicked(message, wparam)) {
+    SendCommand(command);
+    return true;
+  }
   if (message != kMediaCommandMessage) return false;
   switch (static_cast<MediaButtonCommand>(wparam)) {
     case MediaButtonCommand::kPlay:

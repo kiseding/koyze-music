@@ -41,6 +41,7 @@ class DesktopLyricWindow {
   void DestroyWindow();
   void ApplyPosition(FlValue* args);
   void ApplyStyle(int64_t font_size, double opacity, bool locked);
+  void ApplyFonts(FlValue* args);
   void ResizeForFont();
   void ChangeFontSize(int delta);
   void ShowMenu(GdkEventButton* event);
@@ -80,6 +81,8 @@ class DesktopLyricWindow {
   int word_end_ = 0;
   int fill_ = -1;
   DesktopLyricVisual visual_;
+  PangoFontMap* font_map_ = nullptr;
+  std::string font_directory_, font_path_, font_family_, families_;
   int font_size_ = 28;
   double opacity_ = 0.9;
   // 锁定后鼠标穿透，拖动和滚轮都失效——打游戏或看视频时不想被误拖。

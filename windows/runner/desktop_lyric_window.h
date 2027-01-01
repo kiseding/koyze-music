@@ -13,6 +13,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "../../native/desktop_lyric_visual.h"
 
@@ -34,6 +35,8 @@ class DesktopLyricWindow {
   void ApplyUpdate(const flutter::EncodableMap& args);
   void ApplyStyle(const flutter::EncodableMap& args);
   void ApplyPosition(const flutter::EncodableMap& args);
+  void ApplyFonts(const flutter::EncodableMap& args);
+  void ReleaseFonts();
   void ResizeForFont();
   void Redraw();
   void EmitEvent(const char* event,
@@ -56,6 +59,8 @@ class DesktopLyricWindow {
   int word_end_ = 0;
   int fill_ = -1;
   DesktopLyricVisual visual_;
+  std::wstring font_directory_, font_path_, font_family_;
+  std::vector<std::wstring> font_files_, families_;
   int font_size_ = 28;
   double opacity_ = 0.9;
   bool locked_ = false;

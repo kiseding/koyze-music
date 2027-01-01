@@ -3,7 +3,7 @@
 
 import 'package:flutter/services.dart';
 
-/// 桌面端系统媒体集成（Windows SMTC / Linux MPRIS）的通道抽象。
+/// 桌面端系统媒体集成（Windows SMTC / Linux MPRIS / macOS Dock）的通道抽象。
 ///
 /// 拆出接口而不是直接调 [MethodChannel]，是因为「什么时候推、推什么、收到命令
 /// 怎么落到播放器」这三件事都需要能在单测里验证，而真机通道在测试里不存在。
@@ -21,7 +21,7 @@ typedef DesktopMediaCommand = ({String method, Object? arguments});
 typedef DesktopMediaCommandHandler =
     Future<void> Function(DesktopMediaCommand command);
 
-/// 通道名。原生侧 Windows 与 Linux 使用同一个名字、同一套方法语义。
+/// 通道名。三个桌面平台 使用同一个名字、同一套方法语义。
 const String kDesktopMediaChannelName = 'koyze/desktop_media';
 
 /// [MethodChannel] 实现。

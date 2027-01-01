@@ -1001,8 +1001,8 @@ Rect _fullLyricPlayButtonRect(
 }
 
 /// 快照准备期间，实时画面也要遵守同一条窗口轮廓。
-class _DesktopPlayerClipper extends CustomClipper<RRect> {
-  const _DesktopPlayerClipper(this.frame);
+class _PlayerWindowClipper extends CustomClipper<RRect> {
+  const _PlayerWindowClipper(this.frame);
 
   final RRect frame;
 
@@ -1010,7 +1010,7 @@ class _DesktopPlayerClipper extends CustomClipper<RRect> {
   RRect getClip(Size size) => frame;
 
   @override
-  bool shouldReclip(_DesktopPlayerClipper oldClipper) =>
+  bool shouldReclip(_PlayerWindowClipper oldClipper) =>
       frame != oldClipper.frame;
 }
 
@@ -1940,9 +1940,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           morphRadius = lyricWindow?.radius ??
               (closeT <= 0.0001 ? 0.0 : kClosingCornerRadius);
         } else {
+          final miniRadius = miniBar.floating && !miniBar.compactFloating
+              ? kMiniBarFloatingRadius
+              : kMiniBarRadius;
           morphRadius = closeT <= 0.0001
               ? 0.0
-              : ui.lerpDouble(20.0, kClosingCornerRadius, progress)!;
+              : ui.lerpDouble(miniRadius, kClosingCornerRadius, progress)!;
         }
         // 歌词页退出且尚未拿到位图快照时，直接把实时正文放进缩放矩形里收拢，
         // 避免发布包或首帧抓图未完成时整页停在原地看不出缩放转场。
@@ -1952,19 +1955,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           key: _routeSnapshotKey,
           child: body,
         );
-        final liveWindow = desktopWindow
-            ? ClipRRect(
-                key: const ValueKey('desktop-player-window'),
-                clipBehavior: Clip.antiAlias,
-                clipper: _DesktopPlayerClipper(
-                  RRect.fromRectAndRadius(
-                    currentRect,
-                    Radius.circular(morphRadius),
-                  ),
-                ),
-                child: liveBodyBoundary,
-              )
-            : liveBodyBoundary;
+        // 实时背景与快照使用同一轮廓。裁剪放在抓图边界外，保留整页快照，
+        // 飞行封面和按钮仍可独立移动。移动端完全展开后不再裁剪。
+        final liveWindow = ClipRRect(
+          key: desktopWindow
+              ? const ValueKey('desktop-player-window')
+              : const ValueKey('mobile-player-window'),
+          clipBehavior: desktopWindow || progress < 1 ? Clip.antiAlias : Clip.none,
+          clipper: _PlayerWindowClipper(
+            RRect.fromRectAndRadius(currentRect, Radius.circular(morphRadius)),
+          ),
+          child: liveBodyBoundary,
+        );
         final Widget flight;
         if (_currentPage == 0 || dualPaneStage) {
           flight = _RouteArtworkMorphOverlay(

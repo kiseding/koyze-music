@@ -7,9 +7,11 @@ import '../../features/leaderboard/presentation/leaderboard_provider.dart'
 import '../../features/player/domain/music_item.dart';
 import '../../features/playlist/presentation/playlist_provider.dart'
     show favoriteSongsProvider, isFavoriteMusic;
+import '../../l10n/app_strings.dart';
 import '../../router/app_routes.dart';
 import '../text/artist_names.dart';
 import '../theme/app_colors.dart';
+import '../theme/desktop_type.dart';
 import '../theme/app_tokens.dart';
 import 'desktop_song_context_menu.dart';
 import 'favorite_button.dart';
@@ -291,7 +293,7 @@ class DesktopSongTable extends ConsumerWidget {
                 ).withValues(alpha: AppColors.isDark(context) ? 0.07 : 0.04),
                 borderRadius: BorderRadius.circular(6),
               ),
-              padding: EdgeInsets.fromLTRB(10, isTv ? 10 : 3, 10, isTv ? 8 : 3),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               child: Row(
                 children: [
                   SizedBox(
@@ -370,10 +372,10 @@ class DesktopSongTable extends ConsumerWidget {
                   SizedBox(
                     width: isSelectionMode ? 58 : 124,
                     child: _SortableHeaderCell(
-                      label: isSelectionMode
+                      label: isTv
+                          ? S.of(context).songInfoDuration
+                          : isSelectionMode
                           ? '时长'
-                          : DesktopShellScope.isTvOf(context)
-                          ? '长按确认 · 菜单'
                           : '操作 / 时长',
                       column: DesktopSongSortColumn.duration,
                       sort: sort,
@@ -559,6 +561,9 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
 
   @override
   Widget build(BuildContext context) {
+    final desktopType = DesktopType.enabled(context);
+    final metadataHeight =
+        desktopType ? DesktopType.height(context, 13, 1.35) : null;
     final isPlaying = watchIsCurrentSong(ref, widget.song);
     final accent = AppColors.accentOf(context);
     final duration = formatSongDuration(widget.song.effectiveDuration);
@@ -658,8 +663,13 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w600,
+                                fontSize: desktopType ? 14 : 14.5,
+                                fontWeight: desktopType
+                                    ? FontWeight.w500
+                                    : FontWeight.w600,
+                                height: desktopType
+                                    ? DesktopType.height(context, 14, 1.35)
+                                    : null,
                                 color: isPlaying
                                     ? accent
                                     : AppColors.onScaffold(context),
@@ -702,7 +712,9 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 13.5,
+                          fontSize: desktopType ? 13 : 13.5,
+                          fontWeight: desktopType ? FontWeight.w400 : null,
+                          height: metadataHeight,
                           color: _hoverArtist
                               ? accent
                               : AppColors.secondaryText(context),
@@ -726,6 +738,8 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
+                      fontWeight: desktopType ? FontWeight.w400 : null,
+                      height: metadataHeight,
                       color: AppColors.mutedText(context),
                     ),
                   ),
@@ -776,7 +790,22 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    if (!widget.isSelectionMode) ...[
+                    if (hasFocus && !widget.isSelectionMode)
+                      SizedBox(
+                        width: 64,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            S.of(context).tvSongMenuHint,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.secondaryText(context),
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (!widget.isSelectionMode) ...[
                       IgnorePointer(
                         ignoring: !showFav,
                         child: Opacity(
@@ -921,14 +950,19 @@ class _SortableHeaderCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isTv = DesktopShellScope.isTvOf(context);
     if (onSortChanged == null) {
-      return _buildAligned(context, highlighted: false);
+      final cell = _buildAligned(context, highlighted: false);
+      return isTv ? SizedBox(height: 30, child: cell) : cell;
     }
     return TvFocusable(
+      semanticLabel: isTv ? label : null,
       onTap: () => onSortChanged!(DesktopSongSort.toggle(sort, column)),
       borderRadius: BorderRadius.circular(6),
       builder: (context, focused, hovered) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
+        padding: isTv
+            ? const EdgeInsets.symmetric(vertical: 9, horizontal: 4)
+            : const EdgeInsets.symmetric(vertical: 2),
         child: _buildAligned(context, highlighted: focused || hovered),
       ),
     );

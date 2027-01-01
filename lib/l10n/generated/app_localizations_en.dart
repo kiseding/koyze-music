@@ -69,6 +69,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get miniLyricsTooltip => 'Live lyrics';
 
   @override
+  String get expandPlaybackPanel => 'Show playback sidebar';
+
+  @override
+  String get collapsePlaybackPanel => 'Hide playback sidebar';
+
+  @override
   String get miniQueueTooltip => 'Play queue';
 
   @override
@@ -394,6 +400,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get darkModeSubtitle => '';
+
+  @override
+  String get desktopFont => 'Interface font';
+
+  @override
+  String get desktopFontKoyze => 'Koyze default';
+
+  @override
+  String get desktopFontSystem => 'System font';
+
+  @override
+  String get desktopFontCustom => 'Custom font';
+
+  @override
+  String get desktopFontSystemHint => 'Use fonts installed on this device';
+
+  @override
+  String get desktopFontKoyzeHint =>
+      'Inter and Source Han Sans for Latin and Chinese text';
 
   @override
   String get themeModeRow => 'Theme';
@@ -2806,7 +2831,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sourceCheckSummary(int ok, int total, String time) {
-    return '$ok/$total platforms usable · $time';
+    return '$ok/$total platforms passed a sample · $time';
   }
 
   @override
@@ -2823,10 +2848,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceCheckVerdictOk => 'Works';
 
   @override
+  String get sourceCheckLimited => 'Rate limited';
+
+  @override
+  String get sourceCheckAlternate => 'Alternate track';
+
+  @override
+  String get sourceCheckVerdictPartial => 'Partially available';
+
+  @override
   String get sourceCheckVerdictSoft => 'Timed out';
 
   @override
-  String get sourceCheckVerdictHard => 'Failed';
+  String get sourceCheckVerdictHard => 'Samples failed';
 
   @override
   String get sourceCheckDefaultQuality => 'Default quality';
@@ -3699,6 +3733,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get songInfoAlbum => 'Album';
+
+  @override
+  String get tvSongMenuHint => 'Hold OK\nfor menu';
 
   @override
   String get songInfoDuration => 'Duration';

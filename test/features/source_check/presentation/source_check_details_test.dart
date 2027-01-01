@@ -133,6 +133,40 @@ void main() {
     expect(find.text('开始检测'), findsOneWidget);
   });
 
+  testWidgets('窄屏保留完整摘要，详情使用同一份检测结果', (tester) async {
+    await tester.pumpWidget(
+      wrap(SizedBox(width: 260, child: SourceCheckStrip(source: source))),
+    );
+    await tester.pumpAndSettle();
+    final summary = find.textContaining('1/2 个平台有样本通过');
+    expect(tester.widget<Text>(summary).maxLines, isNull);
+    expect(tester.getTopLeft(find.text('?')).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(summary).dy));
+    await tester.tap(find.text('?'));
+    await tester.pumpAndSettle();
+    expect(summary, findsNWidgets(2));
+    expect(find.text('部分可用'), findsOneWidget);
+    expect(find.text('响应超时'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.all());
+
+  testWidgets('脚本加载失败时详情显示原因，不显示 0/0', (tester) async {
+    await tester.pumpWidget(
+      wrap(SourceCheckDetailsPanel(
+        sourceName: source.name,
+        report: SourceCheckReport(
+          sourceId: source.id,
+          sourceName: source.name,
+          perPlatform: const {},
+          testedAt: DateTime(2026),
+          scriptFailed: true,
+        ),
+      )),
+    );
+    expect(find.text('脚本加载失败，无法检测'), findsOneWidget);
+    expect(find.textContaining('0/0'), findsNothing);
+  });
+
   testWidgets('检测完成后问号点开是本次检测的明细', (tester) async {
     await tester.pumpWidget(
       wrap(SizedBox(width: 400, child: SourceCheckStrip(source: source))),
@@ -151,15 +185,15 @@ void main() {
     // 音源名做副标题，跟着大标题走。
     expect(find.text('测试音源'), findsOneWidget);
     expect(
-      find.descendant(of: sheet, matching: find.textContaining('1/2 个平台可用')),
+      find.descendant(of: sheet, matching: find.textContaining('1/2 个平台有样本通过')),
       findsOneWidget,
     );
 
     // 两个平台的结论
     expect(find.text('音乐甲'), findsOneWidget);
     expect(find.text('音乐乙'), findsOneWidget);
-    expect(find.text('可用'), findsOneWidget);
-    expect(find.text('超时'), findsOneWidget);
+    expect(find.text('部分可用'), findsOneWidget);
+    expect(find.text('响应超时'), findsOneWidget);
 
     // 每一档音质：延迟、体积、扩展名、冷启动、失败原因
     expect(find.text('无损'), findsOneWidget);
@@ -173,7 +207,7 @@ void main() {
     expect(find.text('取链接超时（8 秒 + 25 秒重试均未返回）'), findsOneWidget);
 
     // 没样本曲的平台写在最后
-    expect(find.text('没有样本曲，未测：音乐丙'), findsOneWidget);
+    expect(find.text('无法检测（没有样本曲）：音乐丙'), findsOneWidget);
     // 报告里没有通过 VIP 检测的平台，不展示 VIP 徽章。
     expect(find.byType(SourceCheckVipBadge), findsNothing);
   });

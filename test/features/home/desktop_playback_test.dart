@@ -14,6 +14,7 @@ import 'package:koyze/features/player/domain/player_service.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/features/playlist/presentation/playlist_provider.dart';
 import 'package:koyze/features/settings/presentation/settings_provider.dart';
+import 'package:koyze/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _QueuePlayer extends PlayerService {
@@ -96,6 +97,9 @@ void main() {
           favoriteSongsProvider.overrideWith((ref) async => [song]),
         ],
         child: CupertinoApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: CupertinoPageScaffold(
             child: Align(
               alignment: Alignment.bottomCenter,

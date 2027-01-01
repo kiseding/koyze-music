@@ -4,7 +4,9 @@
 #include "desktop_lyric_window.h"
 
 #include <cairo/cairo.h>
+#include <fontconfig/fontconfig.h>
 #include <pango/pangocairo.h>
+#include <pango/pangofc-fontmap.h>
 
 #include <algorithm>
 #include <cmath>
@@ -66,18 +68,29 @@ int ByteOffset(const std::string& text, int units) {
   return static_cast<int>(p - begin);
 }
 
-void DrawLine(cairo_t* cr, const std::string& text, double center_y,
+void DrawLine(cairo_t* cr, PangoFontMap* map, const std::string& families,
+              const std::string& text, double center_y,
               int font_size, double alpha, bool bold, int width,
               int start = 0, int end = 0, int fill = -1,
               const DesktopLyricVisual& visual = {}) {
   if (text.empty()) return;
-  PangoLayout* layout = pango_cairo_create_layout(cr);
+  PangoLayout* layout;
+  if (map) {
+    PangoContext* context = pango_font_map_create_context(map);
+    pango_cairo_update_context(cr, context);
+    layout = pango_layout_new(context);
+    g_object_unref(context);
+  } else {
+    layout = pango_cairo_create_layout(cr);
+  }
   PangoFontDescription* desc = pango_font_description_new();
-  pango_font_description_set_family(
-      desc, "Inter,Noto Sans,Ubuntu,Cantarell,Source Han Sans SC,"
-            "Noto Sans CJK SC,Noto Sans SC,WenQuanYi Micro Hei,Sans");
+  const std::string stack = families +
+      "Inter,Noto Sans,Ubuntu,Cantarell,Source Han Sans SC,"
+      "Noto Sans CJK SC,Noto Sans SC,WenQuanYi Micro Hei,Sans";
+  pango_font_description_set_family(desc, stack.c_str());
   pango_font_description_set_weight(
-      desc, bold ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_SEMIBOLD);
+      desc, map ? (bold ? PANGO_WEIGHT_SEMIBOLD : PANGO_WEIGHT_MEDIUM)
+                : (bold ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_SEMIBOLD));
   pango_layout_set_single_paragraph_mode(layout, TRUE);
   pango_layout_set_text(layout, text.c_str(), -1);
   auto set_size = [&](int size) {
@@ -140,31 +153,33 @@ void DrawLine(cairo_t* cr, const std::string& text, double center_y,
     cairo_set_source_rgba(cr, 0.04, 0.05, 0.08, alpha * 0.85);
     cairo_stroke_preserve(cr);
     const double softness = visual.blur + (visual.mist && !lit ? 2 * (active ? 1-t : 1) : 0);
-    const int base = lit ? visual.accent : 0xffffff;
-    if (softness > 0) {
-      ink(base, alpha * 0.22);
-      cairo_set_line_width(cr, softness * 1.6);
-      cairo_stroke_preserve(cr);
-    }
-    ink(base, alpha / (1 + softness * 0.35));
-    cairo_fill_preserve(cr);
-    if (active) {
+    // Color both the soft stroke and the fill without a white underpainting.
+    auto set_ink = [&](double opacity) {
+      if (!active || t <= 0 || t >= 1) {
+        ink(lit || (active && t >= 1) ? visual.accent : 0xffffff, opacity);
+        return;
+      }
       const double edge = left + (right - left) * t;
       const double feather = std::max(0.1, std::min(9.0, (hi-lo) * 0.28) *
                                       std::sin(M_PI * t)) * (left > right ? -1 : 1);
       auto* sweep = cairo_pattern_create_linear(edge - feather, 0, edge + feather, 0);
-      auto stop = [&](double position, int rgb, double opacity) {
+      auto stop = [&](double position, int rgb) {
         cairo_pattern_add_color_stop_rgba(sweep, position, (rgb >> 16) / 255.0,
             ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0, opacity);
       };
-      stop(0, visual.accent, alpha);
-      stop(0.55, visual.edge, alpha);
-      stop(1, visual.edge, 0);
+      stop(0, visual.accent);
+      stop(0.55, visual.edge);
+      stop(1, 0xffffff);
       cairo_set_source(cr, sweep);
-      cairo_fill(cr);
       cairo_pattern_destroy(sweep);
+    };
+    if (softness > 0) {
+      set_ink(alpha * 0.22);
+      cairo_set_line_width(cr, softness * 1.6);
+      cairo_stroke_preserve(cr);
     }
-    cairo_new_path(cr);
+    set_ink(alpha / (1 + softness * 0.35));
+    cairo_fill(cr);
     cairo_restore(cr);
   };
   if (timed) {
@@ -187,6 +202,7 @@ DesktopLyricWindow::DesktopLyricWindow(FlMethodChannel* channel) {
 
 DesktopLyricWindow::~DesktopLyricWindow() {
   DestroyWindow();
+  g_clear_object(&font_map_);
   if (channel_ != nullptr) {
     fl_method_channel_set_method_call_handler(channel_, nullptr, nullptr,
                                               nullptr);
@@ -317,6 +333,7 @@ void DesktopLyricWindow::HandleMethodCall(FlMethodCall* method_call) {
       lock_label_ = StringOf(args, "lockLabel");
       close_label_ = StringOf(args, "closeLabel");
     }
+    ApplyFonts(args);
     ApplyStyle(IntOf(args, "fontSize", font_size_),
                fl_value_get_type(args) == FL_VALUE_TYPE_MAP &&
                        fl_value_lookup_string(args, "opacity") != nullptr
@@ -339,6 +356,46 @@ void DesktopLyricWindow::ApplyPosition(FlValue* args) {
   const int height = gtk_widget_get_allocated_height(window_);
   gtk_window_move(GTK_WINDOW(window_), static_cast<int>(x) + (kDefaultWidth - width) / 2,
                   static_cast<int>(y) + (kDefaultHeight - height) / 2);
+}
+
+void DesktopLyricWindow::ApplyFonts(FlValue* args) {
+  const auto directory = StringOf(args, "fontDirectory");
+  const auto path = StringOf(args, "fontPath");
+  const auto family = StringOf(args, "fontFamily");
+  if (directory == font_directory_ && path == font_path_ &&
+      family == font_family_) return;
+  font_directory_ = directory;
+  font_path_ = path;
+  font_family_ = family;
+  g_clear_object(&font_map_);
+  families_.clear();
+  Redraw();
+  if (directory.empty() && path.empty()) return;
+
+  // Keep this font set local to the lyric window, including when switching
+  // back to system fonts. The map retains its own reference to the config.
+  FcConfig* config = FcInitLoadConfigAndFonts();
+  if (!config) return;
+  auto add = [config](const std::string& file) {
+    return FcConfigAppFontAddFile(
+        config, reinterpret_cast<const FcChar8*>(file.c_str()));
+  };
+  if (!family.empty() && !path.empty() && add(path)) families_ += family + ",";
+  if (!directory.empty()) {
+    if (add(directory + "/Inter-VF.ttf")) families_ += "Inter,";
+    if (add(directory + "/SourceHanSansCN-VF.ttf")) {
+      families_ += "Source Han Sans CN VF,";
+    }
+  }
+  if (!families_.empty()) {
+    font_map_ = pango_cairo_font_map_new_for_font_type(CAIRO_FONT_TYPE_FT);
+    if (font_map_) {
+      pango_fc_font_map_set_config(PANGO_FC_FONT_MAP(font_map_), config);
+    } else {
+      families_.clear();
+    }
+  }
+  FcConfigDestroy(config);
 }
 
 void DesktopLyricWindow::ApplyStyle(int64_t font_size, double opacity,
@@ -472,10 +529,12 @@ gboolean DesktopLyricWindow::OnDraw(GtkWidget* widget, cairo_t* cr,
   const double center = height / 2.0;
   const double gap = std::max(5, size / 6);
   const double y = self->next_text_.empty() ? center : center - preview * 0.62 - gap / 2;
-  DrawLine(cr, self->current_text_.empty() ? "Koyze" : self->current_text_,
+  DrawLine(cr, self->font_map_, self->families_,
+           self->current_text_.empty() ? "Koyze" : self->current_text_,
            y, size, self->opacity_, true, width, self->word_start_,
            self->word_end_, self->fill_, self->visual_);
-  DrawLine(cr, self->next_text_, center + size * 0.62 + gap / 2, preview,
+  DrawLine(cr, self->font_map_, self->families_, self->next_text_,
+           center + size * 0.62 + gap / 2, preview,
            self->opacity_ * 0.8, false, width);
   return TRUE;
 }

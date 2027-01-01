@@ -4,6 +4,7 @@ import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/desktop_type.dart';
 import '../windows/windows_caption_bar.dart';
 import '../theme/app_tokens.dart';
 import 'cupertino_kit.dart';
@@ -29,6 +30,7 @@ class KoyzePageAppBar extends StatelessWidget
     this.automaticallyImplyLeading = true,
     this.customTitle,
     this.centerTitle = true,
+    this.toolbarHeight = koyzeToolbarHeight,
     this.desktopTitleSize = 20,
     this.showDesktopDivider = true,
   });
@@ -42,6 +44,7 @@ class KoyzePageAppBar extends StatelessWidget
   final bool showGlassBackground;
   final bool automaticallyImplyLeading;
   final bool centerTitle;
+  final double toolbarHeight;
   final double desktopTitleSize;
   final bool showDesktopDivider;
 
@@ -55,7 +58,7 @@ class KoyzePageAppBar extends StatelessWidget
 
   @override
   Size get preferredSize =>
-      Size.fromHeight(koyzeToolbarHeight + (bottom?.preferredSize.height ?? 0));
+      Size.fromHeight(toolbarHeight + (bottom?.preferredSize.height ?? 0));
 
   @override
   bool shouldFullyObstruct(BuildContext context) => !showGlassBackground;
@@ -167,8 +170,8 @@ class KoyzePageAppBar extends StatelessWidget
     const floatingBarInnerH = 6.0;
     const floatingBarTopGap = 6.0;
     const floatingBarBottomGap = 6.0;
-    const floatingRowHeight =
-        koyzeToolbarHeight - floatingBarTopGap - floatingBarBottomGap;
+    final floatingRowHeight =
+        toolbarHeight - floatingBarTopGap - floatingBarBottomGap;
 
     final navBar = CupertinoNavigationBar(
       // 玻璃左键浮在 CupertinoNavigationBar 外层的无裁剪 Stack 中，避免其内部
@@ -180,7 +183,9 @@ class KoyzePageAppBar extends StatelessWidget
             )
           : leading,
       automaticallyImplyLeading: automaticallyImplyLeading,
-      middle: titleWidget,
+      middle: centerTitle
+          ? titleWidget
+          : Align(alignment: AlignmentDirectional.centerStart, child: titleWidget),
       trailing: trailing,
       // 关闭 CupertinoNavigationBar 自带的纯色/普通模糊，把背板统一交给
       // GradientAppBarBackground 绘制，使所有子页标题栏都具备与根 Tab 栏
@@ -205,7 +210,7 @@ class KoyzePageAppBar extends StatelessWidget
 
     final topPadding = MediaQuery.paddingOf(context).top;
     final bottomHeight = bottom?.preferredSize.height ?? 0;
-    final totalHeight = topPadding + koyzeToolbarHeight + bottomHeight;
+    final totalHeight = topPadding + toolbarHeight + bottomHeight;
 
     if (inSideRailPane) {
       final radius = bottom == null ? floatingRowHeight / 2 : 20.0;
@@ -353,7 +358,7 @@ class KoyzePageAppBar extends StatelessWidget
     final scaffoldBg = AppColors.scaffold(context);
     final topPadding = MediaQuery.paddingOf(context).top;
     final bottomHeight = bottom?.preferredSize.height ?? 0;
-    final totalHeight = topPadding + koyzeToolbarHeight + bottomHeight;
+    final totalHeight = topPadding + toolbarHeight + bottomHeight;
     // 保留非移动端玻璃胶囊的自定义 leading（例如多选态下的「取消」按钮）。
     final hasCustomLeading = leading != null && leading is! GlassButton;
     final canPop = Navigator.maybeOf(context)?.canPop() ?? false;
@@ -365,11 +370,14 @@ class KoyzePageAppBar extends StatelessWidget
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: desktopTitleSize,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.35,
-                  color: color,
+                style: DesktopType.pageTitle(
+                  context,
+                  TextStyle(
+                    fontSize: desktopTitleSize,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.35,
+                    color: color,
+                  ),
                 ),
               )
             : Row(
@@ -382,11 +390,14 @@ class KoyzePageAppBar extends StatelessWidget
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: desktopTitleSize,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.35,
-                        color: color,
+                      style: DesktopType.pageTitle(
+                        context,
+                        TextStyle(
+                          fontSize: desktopTitleSize,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.35,
+                          color: color,
+                        ),
                       ),
                     ),
                   ),
@@ -406,7 +417,7 @@ class KoyzePageAppBar extends StatelessWidget
         ? 84.0
         : 28.0;
     final Widget headerRow = SizedBox(
-      height: koyzeToolbarHeight,
+      height: toolbarHeight,
       child: Padding(
         padding: EdgeInsets.only(left: leadingInset, right: 28),
         child: Row(

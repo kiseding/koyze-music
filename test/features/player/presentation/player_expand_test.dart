@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show StackParentData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/card_expand.dart' show edgeDragActive;
 import 'package:koyze/core/player_route_progress.dart';
 import 'package:koyze/features/lyric/domain/lyric.dart';
 import 'package:koyze/features/lyric/presentation/lyric_provider.dart';
@@ -225,6 +226,41 @@ void main() {
         (r) => r.width >= screen.width - 1 && r.height >= screen.height - 1,
       );
       expect(fullScreenRects, isEmpty, reason: 'progress=0 时不应存在覆盖全屏的 morph 层');
+    });
+
+    testWidgets('移动端展开和下滑时实时背景与快照共用圆角，不裁剪飞行封面', (tester) async {
+      addTearDown(() => edgeDragActive = false);
+      await pumpAt(tester, 0.25);
+      final window = find.byKey(const ValueKey('mobile-player-window'));
+      final cover = find.byKey(const ValueKey('full-player-flight-artwork'));
+      final mini = KoyzeMiniBarMetrics.of(
+        tester.element(window),
+        floating: false,
+      ).barRect;
+      const size = Size(420, 900);
+      for (final progress in [0.25, 0.75, 1.0, 0.95, 0.5, 0.1]) {
+        playerRouteProgress.value = progress;
+        await tester.pump();
+        final live = tester.widget<ClipRRect>(window);
+        if (progress == 1) {
+          expect(live.clipBehavior, Clip.none);
+          edgeDragActive = true;
+          continue;
+        }
+        final frame = live.clipper!.getClip(size);
+        expect(live.clipBehavior, Clip.antiAlias);
+        expect(frame.outerRect, Rect.lerp(mini, Offset.zero & size, progress));
+        expect(frame.tlRadiusX, greaterThanOrEqualTo(kMiniBarRadius));
+        expect(frame.contains(frame.outerRect.topLeft + const Offset(1, 1)), isFalse);
+        expect(find.descendant(of: window, matching: find.text('测试歌曲名称')), findsWidgets);
+        expect(cover, findsOneWidget);
+        expect(find.descendant(of: window, matching: cover), findsNothing);
+        final snapshotClip = find.byWidgetPredicate(
+          (w) => w is ClipRRect &&
+              w.borderRadius == BorderRadius.circular(frame.tlRadiusX),
+        );
+        expect(tester.getRect(snapshotClip.first), frame.outerRect);
+      }
     });
 
     testWidgets('morph 矩形随 progress 单调变大', (tester) async {

@@ -311,6 +311,8 @@ const Set<String> kLocalOnlySettingKeys = <String>{
   'resume_after_interruption',
   // 歌词时间偏移按「这套输出链路」校准，换设备常需要重调。
   'lyric_offset_ms',
+  // 界面字体引用本机私有的字体文件。
+  'desktop_font_v1',
   // 桌面歌词窗口的存在性与位置只在一部分平台上有意义。
   'desktop_lyric_enabled',
   'desktop_lyric_locked',

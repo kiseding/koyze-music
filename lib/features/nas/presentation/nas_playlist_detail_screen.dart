@@ -42,9 +42,11 @@ class NasPlaylistDetailScreen extends ConsumerWidget {
         ? playlistName!
         : S.of(context).nasPlaylistTitle(kind.title);
 
+    final toolbarHeight = songListToolbarHeight(context);
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(
+        toolbarHeight: toolbarHeight,
         title: title,
         showDesktopDivider: false,
       ),
@@ -52,7 +54,12 @@ class NasPlaylistDetailScreen extends ConsumerWidget {
         loading: () => ShellContentFrame(
           child: SingleChildScrollView(
             physics: const NeverScrollableScrollPhysics(),
-            padding: koyzeAppBarContentPadding(context, extra: 8, bottom: 24),
+            padding: koyzeAppBarContentPadding(
+              context,
+              toolbarHeight: toolbarHeight,
+              extra: 8,
+              bottom: 24,
+            ),
             child: const KoyzeSongListSkeleton(showIndex: true),
           ),
         ),
@@ -78,7 +85,7 @@ class NasPlaylistDetailScreen extends ConsumerWidget {
           if (DesktopShellScope.isDesktopOf(context)) {
             return DesktopSongTable(
               songs: songs,
-              topInset: koyzeAppBarExtent(context),
+              topInset: koyzeAppBarExtent(context, toolbarHeight: toolbarHeight),
               favoriteSongs: favoriteSongs,
               onTapSong: (index) => _play(context, ref, songs, index),
             );

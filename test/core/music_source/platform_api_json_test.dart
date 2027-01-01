@@ -23,6 +23,25 @@ void main() {
       },
     };
 
+    test('字面前缀只移除一次，保留前导零、非匹配 ID 和原始类型', () {
+      const data = {
+        'ids': ['TAG_003', 'TAG_TAG_5', 'X_TAG_6', 'TAG_', 8],
+        'empty': 'TAG_',
+        'fallback': 'other',
+      };
+      expect(readPlatformApiValues(data, 'ids[]|stripPrefix:TAG_'), [
+        '003',
+        'TAG_5',
+        'X_TAG_6',
+        8,
+      ]);
+      expect(readPlatformApiFirst(data, 'ids[0]'), 'TAG_003');
+      expect(
+        readPlatformApiStringAny(data, 'empty|stripPrefix:TAG_ || fallback'),
+        'other',
+      );
+    });
+
     test('点号路径逐层取值', () {
       expect(readPlatformApiString(payload, 'data.missing.title'), '');
       expect(readPlatformApiString(payload, 'data.info[0].title'), '第一张');

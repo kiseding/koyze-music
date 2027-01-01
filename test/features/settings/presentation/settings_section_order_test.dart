@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,8 @@ import 'package:koyze/core/audio/equalizer_bridge.dart';
 import 'package:koyze/core/music_source/platform/imported_platform_store.dart';
 import 'package:koyze/core/music_source/platform/platform_api_config.dart';
 import 'package:koyze/core/storage/storage_service.dart';
+import 'package:koyze/core/theme/desktop_fonts.dart';
+import 'package:koyze/core/widgets/root_shell_layout.dart';
 import 'package:koyze/features/equalizer/presentation/equalizer_provider.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
 import 'package:koyze/features/settings/presentation/settings_provider.dart';
@@ -14,6 +18,66 @@ import 'package:koyze/features/settings/presentation/settings_screen.dart';
 import 'package:koyze/l10n/generated/app_localizations.dart';
 
 void main() {
+  testWidgets(
+    '桌面外观设置可以切换系统字体并保留自定义字体入口',
+    (tester) async {
+      tester.view.physicalSize = const Size(1100, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      StorageService.resetInstanceForTesting();
+      final container = ProviderContainer(
+        overrides: [
+          desktopFontProvider.overrideWith(
+            () =>
+                DesktopFontNotifier(bundleDirectory: Directory('native/fonts')),
+          ),
+          equalizerBridgeProvider.overrideWithValue(
+            const UnsupportedEqualizerBridge(),
+          ),
+          sleepTimerProvider.overrideWith(
+            () => SleepTimerNotifier(() async {}),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.runAsync(() => container.read(desktopFontProvider.future));
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const DesktopShellScope(
+            isDesktopShell: true,
+            child: CupertinoApp(
+              locale: Locale('zh'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: SettingsScreen(standalone: true),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Koyze 默认字体'), findsOneWidget);
+      await tester.ensureVisible(find.text('界面字体'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('界面字体'));
+      await tester.pumpAndSettle();
+      expect(find.text('自定义字体'), findsOneWidget);
+      await tester.tap(find.text('系统字体'));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(desktopFontProvider).requireValue.mode,
+        DesktopFontMode.system,
+      );
+      expect(find.text('自定义字体'), findsNothing);
+      expect(find.text('系统字体'), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    }),
+  );
+
   testWidgets('平台接口和LX音源依次出现在曲库与音源，平台数实时更新', (tester) async {
     ImportedPlatformRegistry.clearForTesting();
     addTearDown(ImportedPlatformRegistry.clearForTesting);

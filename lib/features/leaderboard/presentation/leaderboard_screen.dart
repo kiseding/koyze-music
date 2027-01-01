@@ -2442,9 +2442,11 @@ class LeaderboardDetailScreenById extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final songsAsync = ref.watch(leaderboardSongsProvider(id));
 
+    final toolbarHeight = songListToolbarHeight(context);
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(
+        toolbarHeight: toolbarHeight,
         title: name,
         showDesktopDivider: false,
       ),
@@ -2453,7 +2455,12 @@ class LeaderboardDetailScreenById extends ConsumerWidget {
             maxWidth: 1180,
             child: SingleChildScrollView(
               physics: const NeverScrollableScrollPhysics(),
-              padding: koyzeAppBarContentPadding(context, extra: 8, bottom: 16),
+              padding: koyzeAppBarContentPadding(
+                context,
+                toolbarHeight: toolbarHeight,
+                extra: 8,
+                bottom: 16,
+              ),
               child: const KoyzeSongListSkeleton(showIndex: true),
             ),
           ),
@@ -2475,7 +2482,10 @@ class LeaderboardDetailScreenById extends ConsumerWidget {
             if (DesktopShellScope.isDesktopOf(context)) {
               return DesktopSongTable(
                 songs: songs,
-                topInset: koyzeAppBarExtent(context),
+                topInset: koyzeAppBarExtent(
+                  context,
+                  toolbarHeight: toolbarHeight,
+                ),
                 highlightTopThree: true,
                 onTapSong: (index) {
                   ref

@@ -40,7 +40,131 @@ void main() {
     expect(platform.qualities['flac']!.extension, equals('.flac'));
   });
 
-  test('only the top declared qualities are probed', () async {
+  test('QQ 高音质超时后继续测低档，VIP 使用普通曲已通过的音质', () async {
+    final calls = <String>[];
+    final service = _FakeService(
+      capabilities: _capabilities({
+        'tx': ['128k', 'flac', '320k', 'flac24bit', '192k'],
+      }),
+      respond: (_, quality) async {
+        calls.add(quality);
+        if (quality == 'flac24bit') {
+          throw Exception('TimeoutException after 0:00:06.000000: Future not completed');
+        }
+        if (quality == 'flac') return null;
+        return (url: 'https://cdn/sample.mp3', type: quality);
+      },
+    );
+    final report = await SourceCheckRunner(
+      service: service,
+      samples: _samples,
+      vipSamples: _samples,
+      probe: _okProbe(),
+    ).runScript(source);
+    final tx = report!.forPlatform('tx')!;
+    expect(calls, ['flac24bit', 'flac24bit', 'flac', '320k', '192k', '128k', '320k']);
+    expect(tx.qualities['flac24bit']!.verdict, SourceCheckVerdict.softFail);
+    expect(tx.qualities['flac']!.verdict, SourceCheckVerdict.hardFail);
+    expect(tx.qualities['320k']!.ok, isTrue);
+    expect(tx.partiallyAvailable, isTrue);
+    expect(tx.allHardFail, isFalse);
+    expect(tx.vipOk, isTrue);
+    expect(report.okPlatformCount, 1);
+  });
+
+  test('普通样本缺失时仍可独立检测 VIP', () async {
+    final service = _FakeService(
+      capabilities: _capabilities({'tx': ['flac', '320k']}),
+      respond: (_, quality) async => (url: 'https://cdn/vip.mp3', type: quality),
+    );
+    final report = await SourceCheckRunner(
+      service: service,
+      vipSamples: _samples,
+      probe: _okProbe(),
+    ).runScript(source);
+    final tx = report!.forPlatform('tx')!;
+    expect(tx.qualities, isEmpty);
+    expect(tx.vipResult!.quality, '320k');
+    expect(tx.vipOk, isTrue);
+    expect(report.skippedPlatforms, isEmpty);
+  });
+
+  test('脚本错误保留原因但不保存地址或令牌', () async {
+    final service = _FakeService(
+      capabilities: _capabilities({'tx': null}),
+      respond: (_, _) async => throw Exception(
+        '拒绝访问 https://cdn/secret?sig=abc token=private',
+      ),
+    );
+    final report = await _runner(service: service).runScript(source);
+    final message = report!.forPlatform('tx')!.qualities['']!.message;
+    expect(message, '拒绝访问 [URL] token=***');
+  });
+
+  test('同平台换曲复测成功保留首轮错误，跳过重复样本和跨平台曲目', () async {
+    final first = _samples['tx']!;
+    final song = first.toMusicItem('tx').copyWith(
+      id: 'chart-id', songmid: 'chart-mid', name: 'Alternate',
+      albumId: 'album', artwork: 'https://example.com/cover',
+    );
+    final calls = <String>[];
+    final service = _FakeService(
+      capabilities: _capabilities({'tx': ['flac', '320k', '128k']}),
+      respond: (_, _) async => null,
+      respondWithMusic: (music, quality) async {
+        calls.add('${music.id}/$quality');
+        if (music.id != song.id) return null;
+        expect(music.albumId, 'album');
+        expect(music.artwork, 'https://example.com/cover');
+        return (url: 'https://cdn/sample.mp3', type: quality);
+      },
+    );
+    final report = await SourceCheckRunner(
+      service: service,
+      samples: _samples,
+      probe: _okProbe(),
+      findAlternates: (_) async => [
+        first, _samples['wy']!, SourceCheckSample.fromMusicItem(song),
+        SourceCheckSample.fromMusicItem(song.copyWith(name: 'More', songmid: 'more')),
+      ],
+    ).runScript(source);
+    expect(calls.length, 4);
+    expect(calls.last, 'chart-id/320k');
+    final tx = SourceCheckReport.fromJson(report!.toJson()).forPlatform('tx')!;
+    expect(tx.qualities['320k']!.ok, isFalse);
+    expect(tx.alternates.single.ok, isTrue);
+    expect(tx.partiallyAvailable, isTrue);
+    expect(tx.allHardFail, isFalse);
+    expect(tx.bestLatencyMs, isNotNull);
+  });
+
+  test('限流中止本平台剩余探测，不把频率限制记为音源故障', () async {
+    var calls = 0;
+    final service = _FakeService(
+      capabilities: _capabilities({'demo': ['flac', '320k', '128k']}),
+      respond: (_, _) async {
+        calls++;
+        throw Exception('HTTP 429 请求过速，请稍后再试');
+      },
+    );
+    const sample = SourceCheckSample(
+      platform: 'demo', name: 'A', singer: 'B', songmid: 'C',
+    );
+    final report = await SourceCheckRunner(
+      service: service,
+      samples: const {'demo': sample},
+      vipSamples: const {'demo': sample},
+      findAlternates: (_) async => [sample],
+    ).runScript(source);
+    final platform = SourceCheckReport.fromJson(report!.toJson()).forPlatform('demo')!;
+    expect(calls, 1);
+    expect(platform.rateLimited, isTrue);
+    expect(platform.hasSoftFail, isTrue);
+    expect(platform.allHardFail, isFalse);
+    expect(platform.vipTested, isFalse);
+  });
+
+  test('all declared qualities are probed in descending order', () async {
     final probed = <String>[];
     final service = _FakeService(
       capabilities: _capabilities({
@@ -55,11 +179,10 @@ void main() {
     await _runner(
       service: service,
       probe: _okProbe(),
-      qualitiesPerPlatform: 2,
     ).runScript(source);
 
-    // 声明顺序被打乱也必须按高→低取前两档。
-    expect(probed, equals(['hires', 'flac']));
+    // 声明顺序被打乱也必须按高→低检测全部音质。
+    expect(probed, equals(['hires', 'flac', '320k', '128k']));
   });
 
   test('a platform without a sample is reported as skipped', () async {
@@ -489,14 +612,12 @@ SourceCheckRunner _runner({
   MediaProbe? probe,
   Duration firstTimeout = const Duration(seconds: 8),
   Duration retryTimeout = const Duration(seconds: 25),
-  int qualitiesPerPlatform = 2,
 }) => SourceCheckRunner(
   service: service,
   probe: probe,
   samples: _samples,
   firstTimeout: firstTimeout,
   retryTimeout: retryTimeout,
-  qualitiesPerPlatform: qualitiesPerPlatform,
 );
 
 CustomSource _source(String id) => CustomSource(

@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/desktop_type.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/koyze_icon.dart';
 import '../../../core/widgets/tv_focusable.dart';
@@ -72,11 +73,14 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
                     children: [
                       Text(
                         '设置',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.3,
-                          color: AppColors.onScaffold(context),
+                        style: DesktopType.pageTitle(
+                          context,
+                          TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                            color: AppColors.onScaffold(context),
+                          ),
                         ),
                       ),
                       const Spacer(),

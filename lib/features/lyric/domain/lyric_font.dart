@@ -10,6 +10,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/theme/font_family.dart';
+
 /// 允许的字体扩展名。
 ///
 /// Flutter 的字体引擎只认 TrueType / OpenType 轮廓：
@@ -63,6 +65,7 @@ class LyricFontFile {
     required this.path,
     required this.family,
     required this.displayName,
+    this.nativeFamily,
   });
 
   /// 应用私有目录里的副本。原文件被用户删掉/移动也不影响。
@@ -73,6 +76,7 @@ class LyricFontFile {
 
   /// 给用户看的原始文件名。
   final String displayName;
+  final String? nativeFamily;
 
   Map<String, String> toJson() => {
     'path': path,
@@ -172,7 +176,14 @@ Future<LyricFontFile> installLyricFont({
   // 只留当前这一套。用户可能反复试字体，不清理的话每试一次就多几十兆。
   await _pruneFonts(directory, keep: file.path);
 
-  return LyricFontFile(path: file.path, family: family, displayName: fileName);
+  return LyricFontFile(
+    path: file.path,
+    family: family,
+    displayName: fileName,
+    nativeFamily: Platform.isWindows || Platform.isLinux
+        ? nativeFontFamily(bytes)
+        : null,
+  );
 }
 
 /// 启动时恢复：从磁盘读回上次安装的字体并注册。
@@ -187,7 +198,14 @@ Future<LyricFontFile?> restoreLyricFont({
     final bytes = await file.readAsBytes();
     if (!looksLikeFontBytes(bytes)) return null;
     await registerLyricFontFamily(family, bytes);
-    return LyricFontFile(path: path, family: family, displayName: displayName);
+    return LyricFontFile(
+      path: path,
+      family: family,
+      displayName: displayName,
+      nativeFamily: Platform.isWindows || Platform.isLinux
+          ? nativeFontFamily(bytes)
+          : null,
+    );
   } on Object {
     return null;
   }

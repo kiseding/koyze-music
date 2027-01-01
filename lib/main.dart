@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'dart:async';
 import 'dart:io';
+import 'package:koyze/core/theme/desktop_fonts.dart';
+import 'package:koyze/core/theme/desktop_type.dart';
 import 'package:koyze/app.dart';
 import 'package:koyze/core/desktop/audio_files.dart';
 import 'package:koyze/core/audio/playback_engine.dart' show EngineProcessingState;
@@ -180,6 +182,9 @@ Future<void> _bootstrapUnsafe(
 
   await lifecycle
       .run(() async {
+        final fontsReady = DesktopType.supported
+            ? container.read(desktopFontProvider.future)
+            : null;
         final connectivity = Connectivity();
         void recordNetworkTransports(List<ConnectivityResult> results) {
           final transports = results.map((result) => result.name).toSet();
@@ -392,12 +397,14 @@ Future<void> _bootstrapUnsafe(
               }),
         );
 
-        // 桌面端系统媒体面板（Windows SMTC / Linux MPRIS）。要排在播放会话
+        // 桌面端系统媒体面板（Windows SMTC / Linux MPRIS / macOS Dock）。要排在播放会话
         // 恢复之前：恢复出来的队列会立刻触发一次元数据推送，面板一打开就是
         // 正确的那首歌，而不是空白。
+        if (Platform.isLinux) unawaited(ensureLinuxLauncher());
         if (DesktopMediaSession.supported) {
           final mediaSession = DesktopMediaSession(
             source: AudioHandlerMediaSource(lxHandler),
+            controlsOnly: Platform.isMacOS,
             channel: MethodChannelDesktopMediaChannel(),
           );
           disposals.register(mediaSession.dispose);
@@ -406,6 +413,7 @@ Future<void> _bootstrapUnsafe(
 
         // 桌面端独立悬浮歌词窗（Windows / Linux / macOS 三端统一走 koyze/desktop_lyric）。
         if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+          if (fontsReady != null) await fontsReady;
           container.read(currentLyricLoadProvider);
           final lyricController = DesktopLyricWindowController(
             channel: MethodChannelDesktopLyricWindowChannel(),
@@ -445,6 +453,19 @@ Future<void> _bootstrapUnsafe(
                   .setFontSize(fontSize);
             },
           );
+          final lyricFontSubscription = DesktopType.supported
+              ? container.listen(
+                  nativeLyricFontProvider,
+                  (_, font) => unawaited(
+                    lyricController.updateFont(
+                      directory: font.directory,
+                      path: font.path,
+                      family: font.family,
+                    ),
+                  ),
+                  fireImmediately: true,
+                )
+              : null;
           final lyricLanguageSubscription = container.listen(
             appLanguageProvider,
             (_, next) => unawaited(
@@ -484,6 +505,7 @@ Future<void> _bootstrapUnsafe(
             (_, __) => unawaited(lyricController.refresh()),
           );
           disposals.register(() async {
+            lyricFontSubscription?.close();
             lyricLanguageSubscription.close();
             lyricVisualSubscription.close();
             lyricEnabledSubscription.close();

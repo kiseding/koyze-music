@@ -439,7 +439,7 @@ GVariant* DesktopMedia::OnGetProperty(GDBusConnection* connection,
       return g_variant_new_string("Koyze");
     }
     if (g_strcmp0(property_name, "DesktopEntry") == 0) {
-      return g_variant_new_string("koyze");
+      return g_variant_new_string(APPLICATION_ID);
     }
     if (g_strcmp0(property_name, "SupportedUriSchemes") == 0 ||
         g_strcmp0(property_name, "SupportedMimeTypes") == 0) {

@@ -97,6 +97,9 @@ jobs:
           if (!(Test-Path "$release/flutter_windows.dll")) { throw "Flutter runtime is missing" }
           if (!(Test-Path "$release/data/flutter_assets")) { throw "Flutter assets are missing" }
           if (!(Get-ChildItem $release -Recurse -Filter "quickjs_c_bridge.dll")) { throw "QuickJS runtime is missing" }
+          foreach ($file in 'Inter-VF.ttf', 'SourceHanSansCN-VF.ttf', 'Inter-OFL.txt', 'SourceHanSans-OFL.txt') {
+            if (!(Test-Path "$release/data/fonts/$file" -PathType Leaf)) { throw "Missing font asset $file" }
+          }
           Compress-Archive -Path "$release/*" -DestinationPath "build/windows/Koyze-Windows-x64.zip"
 
       - name: Publish verified Shorebird baseline

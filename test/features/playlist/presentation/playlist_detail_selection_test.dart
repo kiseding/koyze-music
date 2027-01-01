@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/desktop_song_table.dart';
+import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
 import 'package:koyze/core/widgets/root_shell_layout.dart';
 import 'package:koyze/features/playlist/data/playlist_repository.dart';
 import 'package:koyze/features/playlist/domain/playlist.dart';
@@ -89,9 +91,21 @@ void main() {
 
   testWidgets('桌面收藏列表可以从零首进入多选、勾选、全选和退出', (tester) async {
     await pumpFavorites(tester, favoritesWith(3), desktop: true);
+    final bar = find.byType(KoyzePageAppBar);
+    final table = find.byType(DesktopSongTable);
+    final firstSongY = tester.getCenter(find.text('Song 0')).dy;
+    expect(tester.getSize(bar).height, 40);
+    expect(tester.widget<KoyzePageAppBar>(bar).preferredSize.height, 40);
+    expect(tester.widget<DesktopSongTable>(table).topInset, 40);
+    expect(
+      tester.getTopLeft(find.text('#')).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(bar).dy),
+    );
     await tester.tap(findKoyzeIcon(CupertinoIcons.checkmark_circle));
     await tester.pumpAndSettle();
     expect(find.text('已选 0 首'), findsOneWidget);
+    expect(tester.getCenter(find.text('Song 0')).dy, firstSongY);
+    expect(tester.getSize(bar).height, 40);
     await tester.tap(find.text('Song 0'));
     await tester.pumpAndSettle();
     expect(find.text('已选 1 首'), findsOneWidget);
@@ -180,7 +194,12 @@ void main() {
     await tester.tap(findKoyzeIcon(CupertinoIcons.checkmark_square));
     await tester.pumpAndSettle();
     expect(find.text('已选 30 首'), findsOneWidget);
-    expect(find.byTooltip('下载已选歌曲'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.tooltip == '下载已选歌曲',
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -196,7 +215,13 @@ void main() {
     expect(findKoyzeIcon(CupertinoIcons.play_circle_fill), findsNothing);
     expect(findKoyzeIcon(CupertinoIcons.ellipsis), findsOneWidget);
     // 收藏列表歌曲行尾不再显示三点菜单按钮，仅保留顶栏三点菜单与行尾心形收藏。
-    expect(findKoyzeIcon(CupertinoIcons.ellipsis), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(KoyzePageAppBar),
+        matching: findKoyzeIcon(CupertinoIcons.ellipsis),
+      ),
+      findsOneWidget,
+    );
     expect(find.byTooltip('更多操作'), findsNothing);
   });
 }

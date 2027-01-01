@@ -53,6 +53,10 @@ END
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
 IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
+IDI_MEDIA_PREVIOUS ICON "resources\\previous.ico"
+IDI_MEDIA_PLAY ICON "resources\\play.ico"
+IDI_MEDIA_PAUSE ICON "resources\\pause.ico"
+IDI_MEDIA_NEXT ICON "resources\\next.ico"
 
 
 /////////////////////////////////////////////////////////////////////////////

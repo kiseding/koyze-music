@@ -4,6 +4,54 @@ import FlutterMacOS
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  private static var media: FlutterMethodChannel?
+  private static var mediaState: [String: Any] = [:]
+
+  static func bindMedia(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "koyze/desktop_media", binaryMessenger: messenger)
+    media = channel
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "initialize", "clear": mediaState = [:]
+      case "update": mediaState = call.arguments as? [String: Any] ?? [:]
+      default:
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(nil)
+    }
+  }
+
+  override func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+    let state = Self.mediaState
+    let playing = state["playing"] as? Bool == true
+    let chinese = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    func add(_ command: String, _ label: String, _ symbol: String, _ enabled: Bool) {
+      let item = menu.addItem(withTitle: label, action: #selector(dockAction(_:)),
+                              keyEquivalent: "")
+      item.target = self
+      item.representedObject = command
+      item.isEnabled = enabled
+      if #available(macOS 11.0, *) {
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+      }
+    }
+    add("previous", chinese ? "上一首" : "Previous", "backward.end.fill",
+        state["canGoPrevious"] as? Bool == true)
+    add("playPause", playing ? (chinese ? "暂停" : "Pause") : (chinese ? "播放" : "Play"),
+        playing ? "pause.fill" : "play.fill", !state.isEmpty)
+    add("next", chinese ? "下一首" : "Next", "forward.end.fill",
+        state["canGoNext"] as? Bool == true)
+    return menu
+  }
+
+  @objc private func dockAction(_ sender: NSMenuItem) {
+    guard let command = sender.representedObject as? String else { return }
+    Self.media?.invokeMethod(command, arguments: nil)
+  }
+
   private static var files: FlutterMethodChannel?
   private static var pending: [String] = []
 

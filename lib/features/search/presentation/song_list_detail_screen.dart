@@ -73,9 +73,11 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
     final favoriteSongs =
         ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final toolbarHeight = songListToolbarHeight(context);
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(
+        toolbarHeight: toolbarHeight,
         title: widget.songList.name,
         showDesktopDivider: false,
       ),
@@ -85,7 +87,7 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
               _songs.isNotEmpty
           ? DesktopSongTable(
               songs: _songs,
-              topInset: koyzeAppBarExtent(context),
+              topInset: koyzeAppBarExtent(context, toolbarHeight: toolbarHeight),
               favoriteSongs: favoriteSongs,
               onTapSong: (index) {
                 ref
@@ -104,6 +106,7 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
                   physics: const NeverScrollableScrollPhysics(),
                   padding: koyzeAppBarContentPadding(
                     context,
+                    toolbarHeight: toolbarHeight,
                     extra: 12,
                     bottom: 16 + bottomInset,
                   ),

@@ -63,6 +63,17 @@ void main() {
       isFalse,
     );
   });
+  test('Linux 启动器提供三个独立 MPRIS 操作，正确引用程序路径', () {
+    final entry = linuxLauncherEntry('/opt/100% Music/koyze', '/opt/icon.png');
+    expect(entry, contains('StartupWMClass=com.koyze.app'));
+    expect(entry, contains('Actions=Previous;PlayPause;Next;'));
+    for (final action in ['Previous', 'PlayPause', 'Next']) {
+      expect(entry, contains('[Desktop Action $action]'));
+      expect(entry, contains('Exec="/opt/100%% Music/koyze" --media-action $action'));
+    }
+    expect(() => linuxLauncherEntry('/opt/Koyze', 'icon\nExec=other'), throwsArgumentError);
+  });
+
   test('Linux 入口引用可执行文件并接受多选，格式与扫描器一致', () {
     expect(audioMimeTypes.keys.toSet(), kLocalAudioExtensions);
     final entry = audioDesktopEntry('/opt/My 100% Player/koyze');

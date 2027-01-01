@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/music_source/platform/imported_platform_store.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/cupertino_kit.dart';
@@ -16,6 +17,7 @@ import 'source_check_details.dart';
 import 'source_check_provider.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
+
 /// 音源卡片里的那一栏「音源检测」。
 ///
 /// 检测结论放在脚本自己的卡片上，用户不用跳去检测页才知道这个源通不通；
@@ -48,32 +50,140 @@ class SourceCheckStrip extends ConsumerWidget {
         ? (AppColors.mutedText(context), CupertinoIcons.question_circle)
         : !tested
         ? (AppColors.warning, CupertinoIcons.exclamationmark_triangle)
+        : report.perPlatform.values.any(
+                (platform) =>
+                    platform.partiallyAvailable || platform.hasSoftFail,
+              ) ||
+              skipped.isNotEmpty
+        ? (AppColors.warning, CupertinoIcons.exclamationmark_triangle)
         : ok == total
         ? (AppColors.success, CupertinoIcons.checkmark_seal_fill)
         : ok == 0
         ? (AppColors.error, CupertinoIcons.exclamationmark_circle)
         : (AppColors.warning, CupertinoIcons.exclamationmark_triangle);
 
-    String platformNames(Iterable<String> ids) => ids
-        .map((id) => ImportedPlatformRegistry.displayName(id) ?? id)
-        .join(s.en ? ', ' : '、');
-
-    final String status = running
+    final status = running
         ? _runningStatus(s, state)
-        : !ran
+        : report == null
         ? s.sourceCheckNeverRun
-        : tested
-        ? s.sourceCheckSummary(
-            ok,
-            total,
-            formatSourceCheckTime(report.testedAt),
-          )
-        : skipped.isNotEmpty
-        ? s.sourceCheckSkipped(platformNames(skipped))
-        : report.scriptFailed
-        ? s.sourceCheckScriptFailed
-        : s.sourceCheckNoDeclared;
+        : sourceCheckStatus(s, report);
 
+    final summary = Row(
+      children: [
+        SizedBox(
+          width: 18,
+          height: 18,
+          child: running
+              ? AppLoadingIndicator(strokeWidth: 2, color: tone)
+              : KoyzeIcon(icon, size: 18, color: tone),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      s.sourceCheckTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.onScaffold(context),
+                      ),
+                    ),
+                  ),
+                  if (!running && report != null && report.anyVipOk) ...[
+                    const SizedBox(width: 6),
+                    SourceCheckVipBadge(
+                      label:
+                          report.vipTestedPlatformCount > 1 &&
+                              report.vipOkPlatformCount <
+                                  report.vipTestedPlatformCount
+                          ? 'VIP ${report.vipOkPlatformCount}/${report.vipTestedPlatformCount}'
+                          : 'VIP',
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                status,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: ran || running ? tone : AppColors.mutedText(context),
+                  fontFeatures: AppText.tabular,
+                ),
+              ),
+              // 检测进行中给一条细进度：取样/测试各报各的 done/total，
+              // 用户能看到检测在推进，而不是一直转圈。
+              if (running) ...[
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: CupertinoLinearProgress(
+                    value: state.total > 0 ? state.fraction : null,
+                    minHeight: 3,
+                    color: tone,
+                    backgroundColor: AppColors.fill(context),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (running)
+          CupertinoButton(
+            onPressed: ref.read(sourceCheckControllerProvider.notifier).cancel,
+            minimumSize: const Size(0, 40),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              s.cancel,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: AppColors.secondaryText(context),
+              ),
+            ),
+          )
+        else ...[
+          CupertinoButton(
+            onPressed: blocked
+                ? null
+                : () => ref
+                      .read(sourceCheckControllerProvider.notifier)
+                      .runSource(source),
+            minimumSize: const Size(0, 40),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              tested ? s.sourceCheckRerun : s.sourceCheckStart,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: blocked
+                    ? AppColors.mutedText(context)
+                    : AppColors.accentTextOf(context),
+              ),
+            ),
+          ),
+          // 检测完成后才出现：点开看每个平台、每一档音质的明细。
+          if (report != null)
+            _DetailsBadge(
+              onTap: () => showSourceCheckDetails(
+                context,
+                sourceName: source.name,
+                report: report,
+              ),
+            ),
+        ],
+      ],
+    );
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
       decoration: BoxDecoration(
@@ -81,120 +191,23 @@ class SourceCheckStrip extends ConsumerWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.hairline(context), width: 0.8),
       ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 18,
-            height: 18,
-            child: running
-                ? AppLoadingIndicator(strokeWidth: 2, color: tone)
-                : KoyzeIcon(icon, size: 18, color: tone),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        s.sourceCheckTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.onScaffold(context),
-                        ),
-                      ),
-                    ),
-                    if (!running && report != null && report.anyVipOk) ...[
-                      const SizedBox(width: 6),
-                      SourceCheckVipBadge(
-                        label: report.vipTestedPlatformCount > 1 &&
-                                report.vipOkPlatformCount <
-                                    report.vipTestedPlatformCount
-                            ? 'VIP ${report.vipOkPlatformCount}/${report.vipTestedPlatformCount}'
-                            : 'VIP',
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  status,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: ran || running ? tone : AppColors.mutedText(context),
-                    fontFeatures: AppText.tabular,
-                  ),
-                ),
-                // 检测进行中给一条细进度：取样/测试各报各的 done/total，
-                // 用户能看到检测在推进，而不是一直转圈。
-                if (running) ...[
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: CupertinoLinearProgress(
-                      value: state.total > 0 ? state.fraction : null,
-                      minHeight: 3,
-                      color: tone,
-                      backgroundColor: AppColors.fill(context),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          if (running)
-            CupertinoButton(
-              onPressed: ref
-                  .read(sourceCheckControllerProvider.notifier)
-                  .cancel,
-              minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text(
-                s.cancel,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.secondaryText(context),
-                ),
-              ),
-            )
-          else ...[
-            CupertinoButton(
-              onPressed: blocked
-                  ? null
-                  : () => ref
-                        .read(sourceCheckControllerProvider.notifier)
-                        .runSource(source),
-              minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text(
-                tested ? s.sourceCheckRerun : s.sourceCheckStart,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: blocked
-                      ? AppColors.mutedText(context)
-                      : AppColors.accentTextOf(context),
-                ),
-              ),
-            ),
-            // 检测完成后才出现：点开看每个平台、每一档音质的明细。
-            if (report != null)
-              _DetailsBadge(
-                onTap: () => showSourceCheckDetails(
-                  context,
-                  sourceName: source.name,
-                  report: report,
-                ),
-              ),
-          ],
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+          if (constraints.maxWidth < 350 * scale) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [summary, actions],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: summary),
+              const SizedBox(width: 6),
+              actions,
+            ],
+          );
+        },
       ),
     );
   }
@@ -208,8 +221,7 @@ String _runningStatus(S s, SourceCheckState state) {
   if (state.current.isEmpty) return s.sourceCheckTesting;
   if (state.stage == SourceCheckStage.sampling) {
     final platform =
-        ImportedPlatformRegistry.displayName(state.current) ??
-        state.current;
+        ImportedPlatformRegistry.displayName(state.current) ?? state.current;
     return s.sourceCheckSamplingFor(platform);
   }
   return s.sourceCheckTestingProgress(
@@ -250,8 +262,8 @@ class _DetailsBadge extends StatelessWidget {
       child: Semantics(
         button: true,
         label: s.sourceCheckDetailsOpen,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: TvFocusable(
+          isCircle: true,
           onTap: onTap,
           child: SizedBox(
             width: 44,

@@ -7,6 +7,7 @@
 #include "flutter_window.h"
 #include "utils.h"
 #include "audio_files.h"
+#include "taskbar_controls.h"
 
 namespace {
 
@@ -128,6 +129,7 @@ Win32Window::Size DefaultWindowSize(const Win32Window::Size& min_size) {
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  if (TaskbarControls::ForwardAction(command_line)) return EXIT_SUCCESS;
   // 重启时等旧进程释放单实例互斥量和播放资源，再初始化 Flutter。
   if (!WaitForPatchRestart(command_line)) return EXIT_FAILURE;
   HANDLE instance_mutex =

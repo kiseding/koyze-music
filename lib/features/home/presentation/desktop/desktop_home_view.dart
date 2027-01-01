@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/music_source/platform/music_platform.dart';
 import '../../../../core/text/artist_names.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/desktop_type.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/artwork_image.dart';
 import '../../../../core/widgets/desktop_song_context_menu.dart';
@@ -163,10 +164,13 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
                       Expanded(
                         child: Text(
                           '发现音乐',
-                          style: TextStyle(
-                            color: AppColors.onScaffold(context),
-                            fontSize: maxW < 700 ? 23 : 27,
-                            fontWeight: FontWeight.w800,
+                          style: DesktopType.pageTitle(
+                            context,
+                            TextStyle(
+                              color: AppColors.onScaffold(context),
+                              fontSize: maxW < 700 ? 23 : 27,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ),
