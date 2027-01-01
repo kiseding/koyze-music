@@ -26,6 +26,7 @@ import '../../../leaderboard/presentation/desktop_chart_cards.dart';
 import '../../../player/domain/music_item.dart';
 import '../../../player/presentation/player_provider.dart';
 import '../../../playlist/presentation/playlist_provider.dart';
+import '../../../recommend/domain/daily_mix.dart';
 import '../../../recommend/domain/recommendation_engine.dart';
 import '../../../recommend/presentation/recommendation_provider.dart';
 import '../../../search/presentation/artist_detail_provider.dart';
@@ -186,7 +187,7 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  _buildMixes(recSongs, favoriteSongs, recent),
+                  _buildMixes(recSongs, dailyFavoriteMix(favoriteSongs, now)),
                   const SizedBox(height: 20),
                   _buildLeaderboardSection(
                     context,
@@ -399,24 +400,8 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
 
   Widget _buildMixes(
     List<MusicItem> recommendations,
-    List<MusicItem> favorites,
-    List<MusicItem> recent,
+    List<MusicItem> picks,
   ) {
-    final date = DateTime.now();
-    final daily = [...recommendations];
-    if (daily.isEmpty) daily.addAll(favorites);
-    if (daily.isEmpty) daily.addAll(recent);
-    daily.shuffle(math.Random(date.year * 10000 + date.month * 100 + date.day));
-    final picks = daily.take(20).toList();
-    final cover = picks.firstOrNull;
-    final second =
-        recommendations
-            .where((song) => song.identityKey != cover?.identityKey)
-            .firstOrNull ??
-        recent.lastOrNull ??
-        favorites.lastOrNull ??
-        recommendations.firstOrNull;
-    void more() => context.push(AppRoutes.recommend);
     return LayoutBuilder(
       builder: (context, box) {
         final compact =
@@ -424,11 +409,11 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
         final height = compact ? 146.0 : 190.0;
         final first = _MixCard(
           daily: true,
-          cover: cover,
+          cover: picks.firstOrNull,
           compact: compact,
           onTap: () {
             if (picks.isEmpty) {
-              more();
+              selectRootBranch(1);
               return;
             }
             unawaited(
@@ -438,9 +423,9 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
         );
         final other = _MixCard(
           daily: false,
-          cover: second,
+          cover: recommendations.firstOrNull,
           compact: compact,
-          onTap: more,
+          onTap: () => context.push(AppRoutes.recommend),
         );
         if (box.maxWidth < 460) {
           return Column(
@@ -854,6 +839,7 @@ class _MixCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = daily ? '每日推荐' : '猜你喜欢';
+    final canPlay = daily && cover != null;
     final shade = daily ? const Color(0xff11433d) : const Color(0xff762e36);
     return TvFocusable(
       onTap: onTap,
@@ -1002,7 +988,11 @@ class _MixCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        daily ? '根据你的听歌偏好精选' : '从收藏出发，发现新歌',
+                        !daily
+                            ? '从收藏出发，发现新歌'
+                            : canPlay
+                            ? '每天重温收藏里的好歌'
+                            : '收藏歌曲，生成每日推荐',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -1027,7 +1017,7 @@ class _MixCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               KoyzeIcon(
-                                daily
+                                canPlay
                                     ? CupertinoIcons.play_fill
                                     : CupertinoIcons.chevron_right,
                                 size: 13,
@@ -1035,7 +1025,11 @@ class _MixCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                daily && cover != null ? '播放全部' : '查看推荐',
+                                !daily
+                                    ? '查看推荐'
+                                    : canPlay
+                                    ? '播放全部'
+                                    : '去看榜单',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
