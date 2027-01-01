@@ -1455,31 +1455,7 @@ class _KtvLyricLineState extends State<KtvLyricLine>
       ),
     );
 
-    final double extraOffsetEm;
-    final double extraScale;
-    final double wave = (fill > 0 && fill < 1) ? math.sin(fill * math.pi) : 0.0;
-    switch (widget.effect) {
-      case LyricWordEffect.softSweep:
-        extraOffsetEm = 0;
-        extraScale = 1;
-      case LyricWordEffect.auroraGlow:
-        extraOffsetEm = -0.03 * wave;
-        extraScale = 1 + 0.04 * wave;
-      case LyricWordEffect.waveBounce:
-        final bounce = wave > 0 ? math.pow(wave, 0.72).toDouble() : 0.0;
-        extraOffsetEm = -0.15 * bounce;
-        extraScale = 1 + 0.16 * bounce;
-      case LyricWordEffect.mistFocus:
-        final focusT = Curves.easeOutCubic.transform(fill);
-        extraOffsetEm = 0;
-        extraScale = fill <= 0
-            ? 0.94
-            : (fill >= 1 ? 1.0 : 0.94 + 0.06 * focusT + 0.04 * wave);
-      case LyricWordEffect.neonBloom:
-        extraOffsetEm = -0.025 * wave;
-        extraScale = 1 + 0.09 * wave;
-    }
-
+    final (extraOffsetEm, extraScale) = lyricWordTransform(widget.effect, fill);
     final totalOffsetEm = motion.offsetEm + extraOffsetEm;
     final totalScale = motion.scale * extraScale;
     if (totalOffsetEm == 0 && totalScale == 1) return child;
@@ -1541,15 +1517,6 @@ class _PartialKtvWord extends StatelessWidget {
       stops: [0.0, x0, x1, 1.0],
       alphas: [alphaAt(0.0), alphaAt(x0), alphaAt(x1), alphaAt(1.0)],
     );
-  }
-
-  Color _auroraShiftedColor(Color base) {
-    final hsl = HSLColor.fromColor(base);
-    return hsl
-        .withHue((hsl.hue + 34) % 360)
-        .withLightness((hsl.lightness + 0.10).clamp(0.0, 0.90))
-        .withSaturation((hsl.saturation + 0.08).clamp(0.0, 1.0))
-        .toColor();
   }
 
   TextStyle _withGlow(
@@ -1623,7 +1590,7 @@ class _PartialKtvWord extends StatelessWidget {
         if (fill <= 0) {
           return Text(text, style: style.copyWith(color: dimColor));
         }
-        final secondaryHue = _auroraShiftedColor(activeColor);
+        final secondaryHue = lyricAuroraColor(activeColor);
         if (fill >= 1) {
           return Text(
             text,

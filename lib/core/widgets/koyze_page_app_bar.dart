@@ -1,8 +1,10 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter_sficon/flutter_sficon.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../theme/app_colors.dart';
+import '../windows/windows_caption_bar.dart';
 import '../theme/app_tokens.dart';
 import 'cupertino_kit.dart';
 import 'gradient_bar_backgrounds.dart';
@@ -27,6 +29,8 @@ class KoyzePageAppBar extends StatelessWidget
     this.automaticallyImplyLeading = true,
     this.customTitle,
     this.centerTitle = true,
+    this.desktopTitleSize = 20,
+    this.showDesktopDivider = true,
   });
 
   final String title;
@@ -38,6 +42,8 @@ class KoyzePageAppBar extends StatelessWidget
   final bool showGlassBackground;
   final bool automaticallyImplyLeading;
   final bool centerTitle;
+  final double desktopTitleSize;
+  final bool showDesktopDivider;
 
   static const double titleSize = 17;
   static const FontWeight titleWeight = FontWeight.w600;
@@ -360,7 +366,7 @@ class KoyzePageAppBar extends StatelessWidget
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 20,
+                  fontSize: desktopTitleSize,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.35,
                   color: color,
@@ -377,7 +383,7 @@ class KoyzePageAppBar extends StatelessWidget
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: desktopTitleSize,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.35,
                         color: color,
@@ -389,10 +395,20 @@ class KoyzePageAppBar extends StatelessWidget
                 ],
               ));
 
+    // 播放器上方的详情页占满窗口。底层页面仍在右侧窗格，转场时保持原位。
+    final view = View.of(context);
+    final fullWindow = !kIsWeb &&
+        !DesktopShellScope.isTvOf(context) &&
+        MediaQuery.sizeOf(context).width >= view.physicalSize.width / MediaQuery.devicePixelRatioOf(context) - 0.5;
+    final leadingInset = fullWindow && WindowsCaptionFrame.enabled
+        ? WindowsCaptionFrame.controlsWidth + 8
+        : fullWindow && defaultTargetPlatform == TargetPlatform.macOS
+        ? 84.0
+        : 28.0;
     final Widget headerRow = SizedBox(
       height: koyzeToolbarHeight,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28),
+        padding: EdgeInsets.only(left: leadingInset, right: 28),
         child: Row(
           children: [
             if (hasCustomLeading) ...[
@@ -433,17 +449,19 @@ class KoyzePageAppBar extends StatelessWidget
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: scaffoldBg.withValues(alpha: 0.94),
-          border: Border(
-            bottom: BorderSide(
-              color: AppColors.hairline(context).withValues(alpha: 0.6),
-              width: 0.5,
-            ),
-          ),
+          border: showDesktopDivider
+              ? Border(
+                  bottom: BorderSide(
+                    color: AppColors.hairline(context).withValues(alpha: 0.6),
+                    width: 0.5,
+                  ),
+                )
+              : null,
         ),
         child: Padding(
           padding: EdgeInsets.only(top: topPadding),
           child: bottom == null
-              ? headerRow
+              ? (fullWindow ? WindowsCaptionDragArea(child: headerRow) : headerRow)
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

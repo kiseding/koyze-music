@@ -82,14 +82,7 @@ LRESULT BorderHitTest(HWND hwnd, LPARAM lparam) {
     return HTCLIENT;
   }
   const int dpi = GetDpiForWindow(hwnd);
-  // 右上角是自绘按钮，并且要比 24px 圆角再往里让一截。
-  // 这里如果返回 HTTOP，DWM 会画出系统按钮的灰色悬停带。
-  const int button_band = MulDiv(160, dpi, 96);
-  const int caption_height = MulDiv(40, dpi, 96);
-  if (pt.x >= window_rect.right - button_band &&
-      pt.y < window_rect.top + caption_height) {
-    return HTCLIENT;
-  }
+  // Flutter 窗口按钮位于缩放边缘内侧，四角都保留原生拖拽缩放。
   const int border = MulDiv(kResizeBorderDip, dpi, 96);
   const bool left = pt.x < window_rect.left + border;
   const bool right = pt.x >= window_rect.right - border;

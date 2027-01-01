@@ -206,6 +206,32 @@ String? _mapDeepLinkHost(String host) => switch (host) {
   _ => null,
 };
 
+/// 桌面播放条位于根 Navigator 下方。播放器铺满窗口时，CupertinoPage 默认的
+/// 黑色遮罩也会扩大到底栏，直到路由移除才消失。桌面根页交由播放器管理景深。
+Page<void> buildRootShellPage(
+  BuildContext context,
+  GoRouterState state,
+  Widget child,
+) {
+  final arguments = {...state.pathParameters, ...state.uri.queryParameters};
+  if (DesktopShellScope.isDesktopOf(context)) {
+    return NoTransitionPage<void>(
+      key: state.pageKey,
+      name: state.name ?? state.path,
+      arguments: arguments,
+      restorationId: state.pageKey.value,
+      child: child,
+    );
+  }
+  return CupertinoPage<void>(
+    key: state.pageKey,
+    name: state.name ?? state.path,
+    arguments: arguments,
+    restorationId: state.pageKey.value,
+    child: child,
+  );
+}
+
 final appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: AppRoutes.home,
@@ -222,8 +248,8 @@ final appRouter = GoRouter(
   errorBuilder: (context, state) => _RouteNotFoundScreen(uri: state.uri),
   routes: [
     StatefulShellRoute(
-      builder: (context, state, navigationShell) {
-        return MainScaffold(
+      pageBuilder: (context, state, navigationShell) {
+        final shell = MainScaffold(
           navigationShell: navigationShell,
           onBranchTap: (index) {
             // 点击也走 [selectRootBranch]：页面沿最短方向滑到目标页（一次
@@ -233,6 +259,7 @@ final appRouter = GoRouter(
             selectRootBranch(index);
           },
         );
+        return buildRootShellPage(context, state, shell);
       },
       navigatorContainerBuilder: (context, navigationShell, children) {
         return SwipeBranchContainer(
@@ -762,6 +789,19 @@ class _PlayerTransitionPage extends Page<void> {
       _PlayerTransitionRoute(page: this);
 }
 
+// 桌面底栏由外层主壳绘制。只裁掉底页遮罩，播放器与飞行封面仍使用整窗。
+class _PlayerUnderlayClipper extends CustomClipper<Rect> {
+  const _PlayerUnderlayClipper(this.bottom);
+  final double bottom;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width, (size.height - bottom).clamp(0.0, size.height));
+
+  @override
+  bool shouldReclip(_PlayerUnderlayClipper oldClipper) => bottom != oldClipper.bottom;
+}
+
 class _PlayerTransitionRoute extends PageRoute<void> {
   _PlayerTransitionRoute({required _PlayerTransitionPage page})
     : super(settings: page);
@@ -813,9 +853,24 @@ class _PlayerTransitionRoute extends PageRoute<void> {
     final pinRight = pinRightPane ? railScope.desktopRightInset : 0.0;
     // 窄横屏或桌面三栏壳下全屏播放器接管整窗时，底层主壳仍锁定在原有中间窗格
     // 的四边及安全区，避免收起时重新布局。
+    final desktopWindow = pinRightPane &&
+        DesktopShellScope.isDesktopOf(context) &&
+        !DesktopShellScope.isTvOf(context);
+    // 展开第一帧接管主面板裁剪，露出原来的窗口边框。
+    final pane = desktopWindow
+        ? ClipRRect(
+            borderRadius: desktopPaneCorners(
+              hasToolbar: pinTop > media.viewPadding.top + kDesktopFrameGap,
+              hasDrawer: pinRight > kDesktopFrameGap,
+            ),
+            child: child,
+          )
+        : child;
     final Widget pinnedChild = pinRightPane
         ? ColoredBox(
-            color: AppColors.scaffold(context),
+            color: desktopWindow
+                ? const Color(0x00000000)
+                : AppColors.scaffold(context),
             child: Padding(
               padding: EdgeInsets.fromLTRB(pinLeft, pinTop, pinRight, pinBottom),
               child: MediaQuery(
@@ -841,7 +896,7 @@ class _PlayerTransitionRoute extends PageRoute<void> {
                     bottom: pinBottom > 0 ? 0 : media.viewPadding.bottom,
                   ),
                 ),
-                child: child,
+                child: pane,
               ),
             ),
           )
@@ -854,7 +909,7 @@ class _PlayerTransitionRoute extends PageRoute<void> {
         ? const Color(0xff000000)
         : const Color(0xFF11131A);
     final scrimAlpha = isDark ? 0.42 : 0.14;
-    return AnimatedBuilder(
+    final underlay = AnimatedBuilder(
       animation: Listenable.merge([secondaryAnimation, playerRouteProgress]),
       child: pinnedChild,
       builder: (context, child) {
@@ -866,7 +921,9 @@ class _PlayerTransitionRoute extends PageRoute<void> {
         final scale = 1 - 0.06 * p;
         final screenRadius = p <= 0 ? 0.0 : targetRadius * p;
         return DecoratedBox(
-          decoration: BoxDecoration(color: p <= 0 ? null : scaffoldBg),
+          decoration: BoxDecoration(
+            color: p <= 0 || desktopWindow ? null : scaffoldBg,
+          ),
           child: Transform.scale(
             scale: scale,
             child: ClipRRect(
@@ -887,6 +944,9 @@ class _PlayerTransitionRoute extends PageRoute<void> {
         );
       },
     );
+    return pinBottom > 0
+        ? ClipRect(clipper: _PlayerUnderlayClipper(pinBottom), child: underlay)
+        : underlay;
   }
 
   @override

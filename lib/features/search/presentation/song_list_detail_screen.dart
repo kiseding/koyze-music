@@ -75,7 +75,10 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
-      navigationBar: KoyzePageAppBar(title: widget.songList.name),
+      navigationBar: KoyzePageAppBar(
+        title: widget.songList.name,
+        showDesktopDivider: false,
+      ),
       child: DesktopShellScope.isDesktopOf(context) &&
               !_isLoading &&
               _error == null &&

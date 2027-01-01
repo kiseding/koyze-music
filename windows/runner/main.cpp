@@ -6,6 +6,7 @@
 
 #include "flutter_window.h"
 #include "utils.h"
+#include "audio_files.h"
 
 namespace {
 
@@ -33,18 +34,13 @@ constexpr int kBottomClearance = 20;
 // 铺满外框，不再预留标题栏或一圈边框。
 constexpr int kNonClientWidth = 0;
 constexpr int kNonClientHeight = 0;
-// 与 lib/core/windows/windows_caption_bar.dart 的 barHeight 一致。
-// 按钮画在客户区顶上，不占系统标题栏，所以要加进默认内容高度。
-constexpr int kImmersiveCaptionHeight = 40;
 // PC 端默认窗口使用 4:3 横屏比例。
 constexpr double kLandscapeWidthPerHeight = 4.0 / 3.0;
 
-// 计算整个 Flutter 客户区的宽度。Windows 标题栏是 Flutter 自绘的，
-// 因此比例计算要把它占用的高度也包含进去。
+// 窗口控制键与侧栏共用顶部空间，客户区高度就是内容高度。
 int ContentWidthFor(int content_height, int min_width) {
-  const int client_height = content_height + kImmersiveCaptionHeight;
   const int scaled_width =
-      static_cast<int>(client_height * kLandscapeWidthPerHeight);
+      static_cast<int>(content_height * kLandscapeWidthPerHeight);
   return scaled_width < min_width ? min_width : scaled_width;
 }
 
@@ -55,8 +51,7 @@ Win32Window::Size OuterSizeFor(int content_height, int min_width) {
   return Win32Window::Size(
       static_cast<unsigned int>(ContentWidthFor(content_height, min_width) +
                                 kNonClientWidth),
-      static_cast<unsigned int>(content_height + kImmersiveCaptionHeight +
-                                kNonClientHeight));
+      static_cast<unsigned int>(content_height + kNonClientHeight));
 }
 
 Win32Window::Size MinimumWindowSize() {
@@ -90,8 +85,7 @@ Win32Window::Size MinimumWindowSize() {
 Win32Window::Size DefaultWindowSize(const Win32Window::Size& min_size) {
   const int min_width = static_cast<int>(min_size.width);
   const int min_content_height =
-      static_cast<int>(min_size.height) - kImmersiveCaptionHeight -
-      kNonClientHeight;
+      static_cast<int>(min_size.height) - kNonClientHeight;
   const POINT origin = {kWindowOrigin, kWindowOrigin};
   HMONITOR monitor = ::MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
 
@@ -109,8 +103,7 @@ Win32Window::Size DefaultWindowSize(const Win32Window::Size& min_size) {
   // 外框高度 = 内容高度 + 非客户区，所以工作区里能容纳的内容高度要把上边距、
   // 底部留白和非客户区一并扣掉。
   const int max_content_height = work_height - kWindowOrigin -
-                                 kBottomClearance - kNonClientHeight -
-                                 kImmersiveCaptionHeight;
+                                 kBottomClearance - kNonClientHeight;
 
   // 三重约束取最小：舒适高度 / 工作区占比上限 / 实际能放下的高度。
   int content_height =
@@ -143,6 +136,18 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     const UINT restore_message =
         RegisterWindowMessageW(L"Koyze.RestoreInstance");
     PostMessageW(HWND_BROADCAST, restore_message, 0, 0);
+    const auto files = GetCommandLineArguments();
+    if (!files.empty()) {
+      HWND target = FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Koyze");
+      for (const auto& file : files) {
+        if (!target || file.empty() || file.size() > 131072) continue;
+        COPYDATASTRUCT data{audio_files::kOpen, static_cast<DWORD>(file.size()),
+                            const_cast<char*>(file.data())};
+        SendMessageTimeoutW(target, WM_COPYDATA, 0,
+                            reinterpret_cast<LPARAM>(&data), SMTO_ABORTIFHUNG,
+                            2000, nullptr);
+      }
+    }
     CloseHandle(instance_mutex);
     return EXIT_SUCCESS;
   }

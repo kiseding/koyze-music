@@ -13,6 +13,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show compute;
+import 'package:image/image.dart' as img;
 
 import '../widgets/artwork_disk_cache.dart';
 
@@ -174,12 +176,30 @@ class CoverPaletteService {
       final bytes = await _bytesLoader(url);
       if (bytes == null || bytes.isEmpty) return null;
       final pixels = await _decodeSquare(bytes, 48);
-      if (pixels == null) return null;
+      // 部分 macOS 渲染后端读回的 RGBA 全为零。仅在读回无效时
+      // 使用原始缓存字节在后台解码，正常的黑白封面仍交给取色器判断。
+      if (pixels == null || !pixels.rgba.any((channel) => channel != 0)) {
+        final rgba = await compute(decodeCoverRgba, bytes);
+        return rgba == null ? null : _buildPalette(rgba, 48, 48);
+      }
       return _buildPalette(pixels.rgba, pixels.width, pixels.height);
     } catch (_) {
       // 取色是锦上添花，任何失败都只是退回默认主题色。
       return null;
     }
+  }
+
+  @visibleForTesting
+  static Uint8List? decodeCoverRgba(Uint8List bytes) {
+    final decoder = img.findDecoderForData(bytes);
+    final info = decoder?.startDecode(bytes);
+    if (info == null || info.width * info.height > 16000000) return null;
+    final frame = decoder!.decodeFrame(0);
+    if (frame == null) return null;
+    final small = img.copyResize(frame, width: 48, height: 48);
+    return small
+        .convert(format: img.Format.uint8, numChannels: 4)
+        .getBytes(order: img.ChannelOrder.rgba);
   }
 
   static Future<_Pixels?> _decodeSquare(Uint8List bytes, int size) async {
@@ -198,7 +218,7 @@ class CoverPaletteService {
         );
         if (data == null) return null;
         return _Pixels(
-          data.buffer.asUint8List(),
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
           image.width,
           image.height,
         );

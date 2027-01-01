@@ -41,6 +41,45 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopLyricsClose => '关闭桌面歌词';
+
+  @override
+  String get desktopLyricsLock => '锁定桌面歌词';
+
+  @override
+  String get desktopLyricsUnlock => '解锁桌面歌词';
+
+  @override
+  String get lyricsLarger => '增大字号';
+
+  @override
+  String get lyricsSmaller => '减小字号';
+
+  @override
+  String get lyricsSettings => '歌词设置';
+
+  @override
+  String get miniLyricsTooltip => '实时歌词';
+
+  @override
+  String get miniQueueTooltip => '待播队列';
+
+  @override
+  String get miniVolumeDown => '降低音量';
+
+  @override
+  String get miniVolumeUp => '提高音量';
+
+  @override
+  String get miniShuffleOff => '关闭随机播放';
+
+  @override
+  String get miniRepeatOneOff => '关闭单曲循环';
+
+  @override
+  String get miniExpandPlayer => '打开全屏播放器';
+
+  @override
   String get showDesktopLyrics => '显示桌面歌词';
 
   @override
@@ -1063,6 +1102,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playlistMissing => '歌单不存在';
 
   @override
+  String get enterMultiSelect => '多选';
+
+  @override
   String get exitMultiSelect => '退出多选';
 
   @override
@@ -1324,6 +1366,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bandsPending => '播放器尚未连接，暂按常见 10 段展示；开始播放后会自动读取设备频段';
+
+  @override
+  String get fileAssociations => '文件关联';
+
+  @override
+  String get audioDefaults => '选择用 Koyze 默认打开的音频格式';
+
+  @override
+  String get registerAudio => '注册 Koyze 并打开系统默认应用设置';
+
+  @override
+  String get selectAudio => '在系统设置中搜索 Koyze，选择要关联的格式';
+
+  @override
+  String get confirmAudio => '设为默认播放器';
+
+  @override
+  String get audioChanged => '已设置为默认播放器';
+
+  @override
+  String get audioFailed => '未能设置，请在系统的「打开方式」中选择 Koyze';
 
   @override
   String get localMusicSettings => '本地音乐设置';

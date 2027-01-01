@@ -95,6 +95,57 @@ List<MusicItem> applyDesktopSongSort(
   return sorted;
 }
 
+// 按可见列数保存本次会话的分配比例，窗口缩放时先保留每列的最小宽度。
+final _columnShares = StateProvider.family<List<double>?, int>(
+  (ref, count) => null,
+);
+
+class _ColumnGrip extends StatefulWidget {
+  const _ColumnGrip({required this.resize, required this.reset});
+  final ValueChanged<double> resize;
+  final VoidCallback reset;
+
+  @override
+  State<_ColumnGrip> createState() => _ColumnGripState();
+}
+
+class _ColumnGripState extends State<_ColumnGrip> {
+  bool hovered = false;
+  bool dragging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = hovered || dragging;
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      onEnter: (_) => setState(() => hovered = true),
+      onExit: (_) => setState(() => hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onDoubleTap: widget.reset,
+        onHorizontalDragStart: (_) => setState(() => dragging = true),
+        onHorizontalDragEnd: (_) => setState(() => dragging = false),
+        onHorizontalDragCancel: () => setState(() => dragging = false),
+        onHorizontalDragUpdate: (event) => widget.resize(event.delta.dx),
+        child: SizedBox(
+          width: 12,
+          height: 24,
+          child: Center(
+            child: Container(
+              width: active ? 2 : 1,
+              height: active ? 20 : 14,
+              color: active
+                  ? AppColors.accentOf(context)
+                  : AppColors.onScaffold(context).withValues(alpha: 0.10),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 桌面端歌单 / 榜单 / 专辑详情页统一使用的原生单列曲目表格：
 /// 对齐表头与列宽（# / 歌曲 / 歌手 / 专辑 / 来源 / 操作·时长），
 /// 舒适字号（歌名 14.5、歌手 13.5、专辑/时长 13、表头 12.5、封面 40×40、行高 58dp），
@@ -117,6 +168,10 @@ class DesktopSongTable extends ConsumerWidget {
     this.favoriteSongs,
     this.busyIndex,
     this.onRemoveSong,
+    this.removeLabel = '从歌单移除',
+    this.removeIcon = CupertinoIcons.minus_circle,
+    this.subtitleFor,
+    this.scrollHeader,
     this.onPlayFromContextMenu,
     this.sort,
     this.onSortChanged,
@@ -137,6 +192,10 @@ class DesktopSongTable extends ConsumerWidget {
   final List<MusicItem>? favoriteSongs;
   final int? busyIndex;
   final ValueChanged<int>? onRemoveSong;
+  final String removeLabel;
+  final IconData removeIcon;
+  final String Function(MusicItem)? subtitleFor;
+  final Widget? scrollHeader;
   final ValueChanged<int>? onPlayFromContextMenu;
   final DesktopSongSort? sort;
   final ValueChanged<DesktopSongSort?>? onSortChanged;
@@ -169,37 +228,81 @@ class DesktopSongTable extends ConsumerWidget {
         final showAlbum = contentW >= 640;
         final showSource = contentW >= 820;
 
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1280),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(height: topInset + 4),
-                // 对齐表头（传入 onSortChanged 时支持点击属性栏切换升序/降序/默认）
-                Padding(
-                  padding: EdgeInsets.fromLTRB(hPad + 10, 6, hPad + 10, 8),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 38,
-                        child: Center(
-                          child: onSortChanged != null && sort != null
-                              ? TvFocusable(
-                                  semanticLabel: '恢复默认排序',
-                                  onTap: () => onSortChanged!(null),
-                                  child: Center(
-                                    child: Text(
-                                      '#',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.mutedText(context),
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              : Text(
+        final minimum = <double>[
+          110,
+          66,
+          if (showAlbum) 68,
+          if (showSource) 54,
+        ];
+        final count = minimum.length;
+        // 两侧行内边距、序号、列间距和尾部操作区与下方 Row 保持一致。
+        final available =
+            contentW -
+            20 -
+            38 -
+            10 -
+            12 * (count - 1) -
+            10 -
+            (isSelectionMode ? 58 : 124);
+        final spare = available - minimum.reduce((a, b) => a + b);
+        final isTv = DesktopShellScope.isTvOf(context);
+        final resizable = spare > 0 && !isTv;
+        final unit = (available - (showSource ? 74 : 0)) / (showAlbum ? 11 : 8);
+        final defaults = <double>[
+          5 * unit,
+          3 * unit,
+          if (showAlbum) 3 * unit,
+          if (showSource) 74,
+        ];
+        final provider = _columnShares(count);
+        return Consumer(
+          builder: (context, ref, _) {
+            final shares = resizable ? ref.watch(provider) : null;
+            final flex = List<int>.generate(count, (i) {
+              final width = shares == null
+                  ? defaults[i]
+                  : minimum[i] + shares[i] * spare;
+              return (width * 100).round().clamp(1, 128000);
+            });
+            Widget divider(int left) {
+              if (!resizable) return const SizedBox(width: 12);
+              return _ColumnGrip(
+                reset: () => ref.read(provider.notifier).state = null,
+                resize: (dx) {
+                  final next =
+                      ref.read(provider)?.toList() ??
+                      List<double>.generate(
+                        count,
+                        (i) => (defaults[i] - minimum[i]) / spare,
+                      );
+                  final delta = (dx / spare).clamp(-next[left], next[left + 1]);
+                  next[left] += delta;
+                  next[left + 1] -= delta;
+                  ref.read(provider.notifier).state = next;
+                },
+              );
+            }
+
+            final header = Container(
+              margin: EdgeInsets.symmetric(horizontal: hPad),
+              decoration: BoxDecoration(
+                color: AppColors.onScaffold(
+                  context,
+                ).withValues(alpha: AppColors.isDark(context) ? 0.07 : 0.04),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              padding: EdgeInsets.fromLTRB(10, isTv ? 10 : 3, 10, isTv ? 8 : 3),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 38,
+                    child: Center(
+                      child: onSortChanged != null && sort != null
+                          ? TvFocusable(
+                              semanticLabel: '恢复默认排序',
+                              onTap: () => onSortChanged!(null),
+                              child: Center(
+                                child: Text(
                                   '#',
                                   style: TextStyle(
                                     fontSize: 12.5,
@@ -207,160 +310,198 @@ class DesktopSongTable extends ConsumerWidget {
                                     color: AppColors.mutedText(context),
                                   ),
                                 ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 5,
-                        child: _SortableHeaderCell(
-                          label: '歌曲',
-                          column: DesktopSongSortColumn.title,
-                          sort: sort,
-                          onSortChanged: onSortChanged,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 3,
-                        child: _SortableHeaderCell(
-                          label: '歌手',
-                          column: DesktopSongSortColumn.artist,
-                          sort: sort,
-                          onSortChanged: onSortChanged,
-                        ),
-                      ),
-                      if (showAlbum) ...[
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 3,
-                          child: _SortableHeaderCell(
-                            label: '专辑',
-                            column: DesktopSongSortColumn.album,
-                            sort: sort,
-                            onSortChanged: onSortChanged,
-                          ),
-                        ),
-                      ],
-                      if (showSource) ...[
-                        const SizedBox(width: 12),
-                        SizedBox(
-                          width: 74,
-                          child: _SortableHeaderCell(
-                            label: '来源',
-                            column: DesktopSongSortColumn.source,
-                            sort: sort,
-                            onSortChanged: onSortChanged,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: isSelectionMode ? 58 : 124,
-                        child: _SortableHeaderCell(
-                          label: isSelectionMode
-                              ? '时长'
-                              : DesktopShellScope.isTvOf(context)
-                              ? '长按确认 · 菜单'
-                              : '操作 / 时长',
-                          column: DesktopSongSortColumn.duration,
-                          sort: sort,
-                          onSortChanged: onSortChanged,
-                          alignRight: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: hPad),
-                  child: SizedBox(
-                    height: 0.6,
-                    child: ColoredBox(
-                      color: AppColors.hairline(
-                        context,
-                      ).withValues(alpha: 0.75),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: ScrollConfiguration(
-                    behavior: ScrollConfiguration.of(
-                      context,
-                    ).copyWith(scrollbars: false),
-                    child: ListView.builder(
-                      key: storageKey,
-                      controller: scrollController,
-                      itemCount: songs.length,
-                      itemExtent: rowExtent,
-                      padding: EdgeInsets.fromLTRB(
-                        hPad,
-                        6,
-                        hPad,
-                        resolvedBottomPad,
-                      ),
-                      itemBuilder: (context, index) {
-                        final song = songs[index];
-                        final rank = rankOffset + index + 1;
-                        final focused =
-                            focusedSongId != null && song.id == focusedSongId;
-                        final selected = selectedIds.contains(song.identityKey);
-                        final platformKey = song.platform.isNotEmpty
-                            ? song.platform
-                            : song.source;
-                        final sourceLabel =
-                            platformNames[platformKey] ??
-                            platformKey.toUpperCase();
-                        void openArtist() {
-                          final artists = splitArtistNames(song.singer);
-                          if (artists.isEmpty) return;
-                          context.push(
-                            AppRoutes.artistUri(
-                              name: artists.first,
-                              platform: song.platform,
-                              source: song.source,
+                              ),
+                            )
+                          : Text(
+                              '#',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.mutedText(context),
+                              ),
                             ),
-                          );
-                        }
-
-                        return _DesktopSongTableRow(
-                          rank: rank,
-                          highlightRank: highlightTopThree && rank <= 3,
-                          song: song,
-                          sourceLabel: sourceLabel,
-                          showAlbum: showAlbum,
-                          showSource: showSource,
-                          focused: focused,
-                          busy: busyIndex == index,
-                          isSelectionMode: isSelectionMode,
-                          selected: selected,
-                          isFavorite: allFavorited
-                              ? true
-                              : isFavoriteMusic(song, resolvedFavorites),
-                          onTap: () => onTapSong(index),
-                          onTapArtist: openArtist,
-                          onRemove: onRemoveSong == null
-                              ? null
-                              : () => onRemoveSong!(index),
-                          onContextMenu: (pos) => showDesktopSongContextMenu(
-                            context: context,
-                            ref: ref,
-                            globalPosition: pos,
-                            song: song,
-                            onArtist: openArtist,
-                            onRemove: onRemoveSong == null
-                                ? null
-                                : () => onRemoveSong!(index),
-                            onPlay: () =>
-                                (onPlayFromContextMenu ?? onTapSong)(index),
-                          ),
-                        );
-                      },
                     ),
                   ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: flex[0],
+                    child: _SortableHeaderCell(
+                      label: '歌曲',
+                      column: DesktopSongSortColumn.title,
+                      sort: sort,
+                      onSortChanged: onSortChanged,
+                    ),
+                  ),
+                  divider(0),
+                  Expanded(
+                    flex: flex[1],
+                    child: _SortableHeaderCell(
+                      label: '歌手',
+                      column: DesktopSongSortColumn.artist,
+                      sort: sort,
+                      onSortChanged: onSortChanged,
+                    ),
+                  ),
+                  if (showAlbum) ...[
+                    divider(1),
+                    Expanded(
+                      flex: flex[2],
+                      child: _SortableHeaderCell(
+                        label: '专辑',
+                        column: DesktopSongSortColumn.album,
+                        sort: sort,
+                        onSortChanged: onSortChanged,
+                      ),
+                    ),
+                  ],
+                  if (showSource) ...[
+                    divider(2),
+                    Expanded(
+                      flex: flex[3],
+                      child: _SortableHeaderCell(
+                        label: '来源',
+                        column: DesktopSongSortColumn.source,
+                        sort: sort,
+                        onSortChanged: onSortChanged,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: isSelectionMode ? 58 : 124,
+                    child: _SortableHeaderCell(
+                      label: isSelectionMode
+                          ? '时长'
+                          : DesktopShellScope.isTvOf(context)
+                          ? '长按确认 · 菜单'
+                          : '操作 / 时长',
+                      column: DesktopSongSortColumn.duration,
+                      sort: sort,
+                      onSortChanged: onSortChanged,
+                      alignRight: true,
+                    ),
+                  ),
+                ],
+              ),
+            );
+            Widget buildRow(BuildContext context, int index) {
+              final song = songs[index];
+              final rank = rankOffset + index + 1;
+              final focused = focusedSongId != null && song.id == focusedSongId;
+              final selected = selectedIds.contains(song.identityKey);
+              final platformKey = song.platform.isNotEmpty
+                  ? song.platform
+                  : song.source;
+              final sourceLabel =
+                  platformNames[platformKey] ?? platformKey.toUpperCase();
+              void openArtist() {
+                final artists = splitArtistNames(song.singer);
+                if (artists.isEmpty) return;
+                context.push(
+                  AppRoutes.artistUri(
+                    name: artists.first,
+                    platform: song.platform,
+                    source: song.source,
+                  ),
+                );
+              }
+
+              return _DesktopSongTableRow(
+                flex: flex,
+                rank: rank,
+                highlightRank: highlightTopThree && rank <= 3,
+                song: song,
+                sourceLabel: sourceLabel,
+                subtitle: subtitleFor?.call(song),
+                removeIcon: removeIcon,
+                showAlbum: showAlbum,
+                showSource: showSource,
+                focused: focused,
+                busy: busyIndex == index,
+                isSelectionMode: isSelectionMode,
+                selected: selected,
+                isFavorite: allFavorited
+                    ? true
+                    : isFavoriteMusic(song, resolvedFavorites),
+                onTap: () => onTapSong(index),
+                onTapArtist: openArtist,
+                onRemove: onRemoveSong == null
+                    ? null
+                    : () => onRemoveSong!(index),
+                onContextMenu: (pos) => showDesktopSongContextMenu(
+                  context: context,
+                  ref: ref,
+                  globalPosition: pos,
+                  song: song,
+                  onArtist: openArtist,
+                  removeLabel: removeLabel,
+                  onRemove: onRemoveSong == null
+                      ? null
+                      : () => onRemoveSong!(index),
+                  onPlay: () => (onPlayFromContextMenu ?? onTapSong)(index),
                 ),
-              ],
-            ),
-          ),
+              );
+            }
+
+            final padding = EdgeInsets.fromLTRB(
+              hPad,
+              6,
+              hPad,
+              resolvedBottomPad,
+            );
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1280),
+                child: ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(
+                    context,
+                  ).copyWith(scrollbars: false),
+                  child: scrollHeader != null
+                      ? CustomScrollView(
+                          key: storageKey,
+                          controller: scrollController,
+                          slivers: [
+                            SliverPadding(
+                              padding: EdgeInsets.fromLTRB(
+                                hPad,
+                                topInset,
+                                hPad,
+                                0,
+                              ),
+                              sliver: SliverToBoxAdapter(child: scrollHeader),
+                            ),
+                            SliverToBoxAdapter(child: header),
+                            SliverPadding(
+                              padding: padding,
+                              sliver: SliverFixedExtentList.builder(
+                                itemExtent: rowExtent,
+                                itemCount: songs.length,
+                                itemBuilder: buildRow,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(height: topInset),
+                            header,
+                            Expanded(
+                              child: ListView.builder(
+                                key: storageKey,
+                                controller: scrollController,
+                                itemCount: songs.length,
+                                itemExtent: rowExtent,
+                                padding: padding,
+                                itemBuilder: buildRow,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -370,9 +511,12 @@ class DesktopSongTable extends ConsumerWidget {
 class _DesktopSongTableRow extends ConsumerStatefulWidget {
   const _DesktopSongTableRow({
     required this.rank,
+    required this.flex,
     required this.highlightRank,
     required this.song,
     required this.sourceLabel,
+    required this.subtitle,
+    required this.removeIcon,
     required this.showAlbum,
     required this.showSource,
     required this.focused,
@@ -387,9 +531,12 @@ class _DesktopSongTableRow extends ConsumerStatefulWidget {
   });
 
   final int rank;
+  final List<int> flex;
   final bool highlightRank;
   final MusicItem song;
   final String sourceLabel;
+  final String? subtitle;
+  final IconData removeIcon;
   final bool showAlbum;
   final bool showSource;
   final bool focused;
@@ -486,7 +633,7 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
               const SizedBox(width: 10),
               // 封面 + 歌名
               Expanded(
-                flex: 5,
+                flex: widget.flex[0],
                 child: Row(
                   children: [
                     ClipRRect(
@@ -501,17 +648,37 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        widget.song.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color: isPlaying
-                              ? accent
-                              : AppColors.onScaffold(context),
-                        ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              widget.song.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                                color: isPlaying
+                                    ? accent
+                                    : AppColors.onScaffold(context),
+                              ),
+                            ),
+                          ),
+                          if (widget.subtitle?.isNotEmpty == true)
+                            Flexible(
+                              child: Text(
+                                widget.subtitle!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.mutedText(context),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
@@ -520,7 +687,7 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
               const SizedBox(width: 12),
               // 歌手列（可点击进歌手详情）
               Expanded(
-                flex: 3,
+                flex: widget.flex[1],
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: MouseRegion(
@@ -552,7 +719,7 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
               if (widget.showAlbum) ...[
                 const SizedBox(width: 12),
                 Expanded(
-                  flex: 3,
+                  flex: widget.flex[2],
                   child: Text(
                     widget.song.album.isNotEmpty ? widget.song.album : '—',
                     maxLines: 1,
@@ -567,8 +734,8 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
               // 平台来源列
               if (widget.showSource) ...[
                 const SizedBox(width: 12),
-                SizedBox(
-                  width: 74,
+                Expanded(
+                  flex: widget.flex[3],
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: widget.sourceLabel.isNotEmpty
@@ -648,7 +815,7 @@ class _DesktopSongTableRowState extends ConsumerState<_DesktopSongTableRow> {
                                 child: Center(
                                   child: KoyzeIcon(
                                     widget.onRemove != null
-                                        ? CupertinoIcons.minus_circle
+                                        ? widget.removeIcon
                                         : CupertinoIcons.ellipsis,
                                     size: 16,
                                     color: AppColors.mutedText(context),
@@ -706,7 +873,7 @@ class _SortableHeaderCell extends StatelessWidget {
     final ascending = sort?.ascending ?? true;
     final interactive = onSortChanged != null;
     final accentText = AppColors.accentTextOf(context);
-    final muted = AppColors.mutedText(context);
+    final muted = AppColors.secondaryText(context);
     final on = AppColors.onScaffold(context);
     final textColor = active
         ? accentText
@@ -761,7 +928,7 @@ class _SortableHeaderCell extends StatelessWidget {
       onTap: () => onSortChanged!(DesktopSongSort.toggle(sort, column)),
       borderRadius: BorderRadius.circular(6),
       builder: (context, focused, hovered) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        padding: const EdgeInsets.symmetric(vertical: 2),
         child: _buildAligned(context, highlighted: focused || hovered),
       ),
     );

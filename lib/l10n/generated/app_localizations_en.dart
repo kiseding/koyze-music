@@ -48,6 +48,45 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get desktopLyricsClose => 'Close desktop lyrics';
+
+  @override
+  String get desktopLyricsLock => 'Lock desktop lyrics';
+
+  @override
+  String get desktopLyricsUnlock => 'Unlock desktop lyrics';
+
+  @override
+  String get lyricsLarger => 'Increase font size';
+
+  @override
+  String get lyricsSmaller => 'Decrease font size';
+
+  @override
+  String get lyricsSettings => 'Lyrics settings';
+
+  @override
+  String get miniLyricsTooltip => 'Live lyrics';
+
+  @override
+  String get miniQueueTooltip => 'Play queue';
+
+  @override
+  String get miniVolumeDown => 'Volume down';
+
+  @override
+  String get miniVolumeUp => 'Volume up';
+
+  @override
+  String get miniShuffleOff => 'Turn off shuffle';
+
+  @override
+  String get miniRepeatOneOff => 'Turn off repeat one';
+
+  @override
+  String get miniExpandPlayer => 'Open full player';
+
+  @override
   String get showDesktopLyrics => 'Show desktop lyrics';
 
   @override
@@ -1110,6 +1149,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistMissing => 'Playlist not found';
 
   @override
+  String get enterMultiSelect => 'Select songs';
+
+  @override
   String get exitMultiSelect => 'Done';
 
   @override
@@ -1375,6 +1417,30 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get bandsPending =>
       'Player not connected. Showing a typical 10-band layout until playback starts.';
+
+  @override
+  String get fileAssociations => 'File associations';
+
+  @override
+  String get audioDefaults =>
+      'Choose audio formats to open with Koyze by default';
+
+  @override
+  String get registerAudio => 'Register Koyze and open system default apps';
+
+  @override
+  String get selectAudio =>
+      'Search for Koyze in system settings and choose file types';
+
+  @override
+  String get confirmAudio => 'Set as default player';
+
+  @override
+  String get audioChanged => 'Default player updated';
+
+  @override
+  String get audioFailed =>
+      'Could not set the default. Select Koyze using Open With.';
 
   @override
   String get localMusicSettings => 'Local music';

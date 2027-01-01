@@ -40,7 +40,10 @@ class SubsonicPlaylistDetailScreen extends ConsumerWidget {
 
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
-      navigationBar: KoyzePageAppBar(title: title),
+      navigationBar: KoyzePageAppBar(
+        title: title,
+        showDesktopDivider: false,
+      ),
       child: songsAsync.when(
         loading: () => ShellContentFrame(
           child: SingleChildScrollView(

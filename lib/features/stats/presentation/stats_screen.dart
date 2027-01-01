@@ -57,7 +57,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     // 底部不裁：正文一直画到屏幕下缘，最后一格下方由滚动视图自己补这段
     // inset。用 SafeArea 截断会在 home indicator 位置留下一条空白带，滑到底
     // 就很明显；空态是 Center，从整个屏幕算中心正好居中，不用补偿。
-    final bottomInset = media.padding.bottom;
+    final bottomInset = DesktopShellScope.isDesktopOf(context)
+        ? RootShellLayout.obscuredBottomOf(context)
+        : media.padding.bottom;
     final summary = store.summary(_range);
     final heatmap = store.dailyPlayCounts(_range);
     final topSongs = store.topSongs(_range);

@@ -13,12 +13,14 @@ import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/tv_focusable.dart';
 import '../../../core/widgets/origo_chrome.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../car_mode/presentation/car_mode_provider.dart';
 import '../../../router/app_router.dart';
 import '../../../router/app_routes.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../settings/presentation/settings_provider.dart';
 import 'desktop/desktop_playback_bar.dart';
+import 'widgets/mini_bar.dart';
 import 'desktop/desktop_right_drawer.dart';
 import 'desktop/desktop_shell_state.dart';
 import 'desktop/desktop_sidebar.dart';
@@ -648,8 +650,8 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
         : width < 1180
         ? 168.0
         : width < 1400
-        ? 188.0
-        : 212.0;
+        ? 222.0
+        : DesktopSidebar.expandedWidth;
     final autoRight = width < 1180
         ? 242.0
         : width < 1400
@@ -662,7 +664,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
     final drawerWidth = (_rightWidth ?? autoRight).clamp(240.0, 420.0);
     final desktopSidebarWidth = desktopShell
         ? (desktopSidebarCollapsed
-              ? DesktopSidebar.collapsedWidth
+              ? DesktopSidebar.railWidth
               : desktopExpandedSidebarWidth)
         : 0.0;
     final desktopDrawerTab = desktopShell
@@ -713,28 +715,42 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                       screenHeight: media.size.height,
                     )
               : 0.0);
-    final toolbarHeight = desktopShell && !isTv && media.size.height >= 450
-        ? (media.size.height < 740 ? 54.0 : 68.0)
+    final framed = desktopShell && !isTv;
+    final gap = framed ? kDesktopFrameGap : 0.0;
+    final panelTop = topInset + gap;
+    final corner = framed ? kDesktopPanelCorner : Radius.zero;
+    final toolbarHeight = framed && media.size.height >= 450
+        ? (media.size.height < 740 ? 54.0 : 62.0)
         : 0.0;
-    final desktopFullTop = desktopShell ? topInset + toolbarHeight : 0.0;
+    final desktopFullTop = desktopShell ? panelTop + toolbarHeight : 0.0;
     final overlayDrawer =
-        desktopDrawerOpen && width - desktopSidebarWidth - drawerWidth < 520;
-    final desktopFullRight = desktopDrawerOpen && !overlayDrawer
-        ? drawerWidth
-        : 0.0;
+        desktopDrawerOpen &&
+        width - desktopSidebarWidth - drawerWidth - gap < 520;
+    final desktopFullRight =
+        gap + (desktopDrawerOpen && !overlayDrawer ? drawerWidth : 0.0);
     final desktopTopExtent = desktopShell && !playerEngaged
         ? desktopFullTop
         : 0.0;
-    // 只有导航器需要扩展到全窗。左右侧栏始终停在播放条上沿。
-    final barHeight = desktopShell ? DesktopPlaybackBar.barHeight : 0.0;
-    final desktopRightExtent =
-        desktopShell && !playerEngaged && desktopDrawerOpen
-        ? desktopFullRight
+    // 全屏时导航器扩展到窗口边缘，返回时恢复整个面板的内缩。
+    final playbackHeight = isTv
+        ? DesktopPlaybackBar.tvBarHeight
+        : DesktopPlaybackBar.barHeight;
+    final barInsets = framed
+        ? const EdgeInsets.symmetric(
+            horizontal: kMiniBarSideMargin,
+            vertical: kMiniBarBottomGap,
+          )
+        : EdgeInsets.zero;
+    final barHeight = desktopShell
+        ? playbackHeight + gap + barInsets.vertical
         : 0.0;
+    final desktopRightExtent = playerEngaged ? 0.0 : desktopFullRight;
 
     final contentTop = desktopTopExtent;
     final contentRight = desktopRightExtent;
-    final contentBottom = playerEngaged ? 0.0 : barHeight;
+    // 桌面内容一直铺到面板下沿，只有滚动内容末尾避让浮窗。
+    final paneBottom = framed ? gap : barHeight;
+    final contentBottom = playerEngaged ? 0.0 : paneBottom;
     final contentHeight = (media.size.height - contentTop - contentBottom)
         .clamp(0.0, media.size.height);
     // 栏在时左侧安全区由外层承接，右侧安全区交由右侧窗格与子页消费。
@@ -887,13 +903,13 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
       final Widget activeContentPane = DesktopShellScope(
         isDesktopShell: desktopShell,
         isTv: isTv,
-
+        floatingBottomObstruction: framed ? barHeight - gap : 0,
         child: SideRailTransitionScope(
           fullRailWidth: effectiveFullRail,
           trailingSafeInset: side && !desktopShell ? trailingInset : 0.0,
           desktopTopInset: desktopFullTop,
           desktopRightInset: desktopFullRight,
-          desktopBottomInset: barHeight,
+          desktopBottomInset: paneBottom,
           chromeBottomGap: side && !desktopShell ? railBottom : null,
           active: playerEngaged,
           child: UltraWideCockpitScope(
@@ -928,208 +944,82 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
       );
 
       return ColoredBox(
-        color: backdrop,
+        color: framed
+            ? desktopFrameColor(brightness == Brightness.dark)
+            : backdrop,
         child: Stack(
           fit: StackFit.expand,
           children: [
+            if (framed)
+              Positioned(
+                left: activeDesktopSidebarWidth,
+                top: panelTop,
+                bottom: gap,
+                right: gap,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.desktopPanel(context),
+                    borderRadius: BorderRadius.all(corner),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x10000000), spreadRadius: 1),
+                      BoxShadow(
+                        color: Color(0x07000000),
+                        blurRadius: 6,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             Positioned(
               key: const ValueKey('side-content'),
               left: activeContentLeft,
               top: contentTop,
               right: contentRight,
               bottom: contentBottom,
-              child: AnimatedBuilder(
-                animation: _modeController,
-                child: activeContentPane,
-                builder: (context, child) {
-                  final raw = _modeController.value;
-                  if (raw >= 0.999) return child!;
-                  final t = Curves.easeOutCubic.transform(raw.clamp(0.0, 1.0));
-                  final dx = (side ? -16.0 : 16.0) * (1 - t);
-                  return Opacity(
-                    opacity: 0.88 + 0.12 * t,
-                    child: Transform.translate(
-                      offset: Offset(dx, 0),
-                      child: child,
-                    ),
-                  );
-                },
+              child: ClipRRect(
+                borderRadius: desktopPaneCorners(
+                  hasToolbar: toolbarHeight > 0,
+                  hasDrawer: desktopFullRight > gap,
+                ),
+                clipBehavior: framed && !playerEngaged
+                    ? Clip.antiAlias
+                    : Clip.none,
+                child: AnimatedBuilder(
+                  animation: _modeController,
+                  child: activeContentPane,
+                  builder: (context, child) {
+                    final raw = _modeController.value;
+                    if (raw >= 0.999) return child!;
+                    final t = Curves.easeOutCubic.transform(raw.clamp(0.0, 1.0));
+                    final dx = (side ? -16.0 : 16.0) * (1 - t);
+                    return Opacity(
+                      opacity: 0.88 + 0.12 * t,
+                      child: Transform.translate(
+                        offset: Offset(dx, 0),
+                        child: child,
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
-            if (desktopShell) ...[
-              // 全屏播放器展开/收拢期间保持桌面壳层挂载，并随 playerRouteProgress
-              // 同步平滑动效退让；既避免首帧卸载导致 miniPlayerCoverKey 丢失，
-              // 又让封面飞行与底幕缩放全程零跳变、丝滑衔接。
-              // 桌面左侧常驻导航与歌单树（直通窗口顶部，支持丝滑展开/缩成图标栏）
-              Positioned(
-                key: const ValueKey('desktop-sidebar'),
-                left: 0,
-                top: topInset,
-                bottom: barHeight,
-                width: activeDesktopSidebarWidth,
-                child: _DesktopPanelTransition(
-                  slide: -0.35,
-                  child: _RailOverlay(
-                    key: ValueKey('desktop-sidebar-$brightness'),
-                    child: DesktopShellScope(
-                      isDesktopShell: true,
-                      isTv: isTv,
-                      child: FocusScope(
-                        node: _remote.sidebar,
-                        child: FocusTraversalGroup(
-                          policy: ReadingOrderTraversalPolicy(),
-                          child: ListenableBuilder(
-                            listenable: rootHeaderBranchIndex,
-                            builder: (context, _) => DesktopSidebar(
-                              selectedBranch: rootHeaderBranchIndex.value,
-                              currentPath: _path,
-                              collapsed: desktopSidebarCollapsed,
-                              expandedLayoutWidth: desktopExpandedSidebarWidth,
-                              onToggleCollapse: () {
-                                ref
-                                        .read(
-                                          desktopSidebarCollapsedOverrideProvider
-                                              .notifier,
-                                        )
-                                        .state =
-                                    !desktopSidebarCollapsed;
-                              },
-                              onSelectBranch: _selectBranch,
-                              onFocusPlayback: isTv ? _remote.focusBar : null,
-                              onPushLocation: _navigateDesktopLocation,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (toolbarHeight > 0)
-                Positioned(
-                  left: activeDesktopSidebarWidth,
-                  top: topInset,
-                  right: desktopFullRight,
-                  height: toolbarHeight,
-                  child: _DesktopPanelTransition(
-                    child: _RailOverlay(
-                      child: DesktopToolbar(
-                        history: _desktopHistory,
-                        navigate: _navigateDesktopLocation,
-                        open: desktopDrawerOpen,
-                        onTogglePanel: () =>
-                            ref
-                                    .read(
-                                      desktopRightDrawerOverrideProvider
-                                          .notifier,
-                                    )
-                                    .state =
-                                !desktopDrawerOpen,
-                        onSearch: () {
-                          if (!routerMatchIs(AppRoutes.search)) {
-                            _navigateDesktopLocation(
-                              AppRoutes.searchUri(fromHome: true),
-                            );
-                          }
-                          ref
-                              .read(desktopSearchFocusRequestProvider.notifier)
-                              .state++;
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              if (!playerEngaged && !desktopSidebarCollapsed && !isTv)
-                Positioned(
-                  left: activeDesktopSidebarWidth - 3,
-                  top: topInset,
-                  bottom: barHeight,
-                  width: 6,
-                  child: _PanelGrip(
-                    onDrag: (dx) => setState(
-                      () => _leftWidth = (desktopExpandedSidebarWidth + dx)
-                          .clamp(166.0, 290.0),
-                    ),
-                    reset: () => setState(() => _leftWidth = null),
-                  ),
-                ),
-              if (overlayDrawer)
-                Positioned.fill(
-                  bottom: barHeight,
-                  child: _DesktopPanelTransition(
-                    child: GestureDetector(
-                      onTap: () =>
-                          ref
-                                  .read(
-                                    desktopRightDrawerOverrideProvider.notifier,
-                                  )
-                                  .state =
-                              false,
-                      child: const ColoredBox(color: Color(0x26000000)),
-                    ),
-                  ),
-                ),
-              // 桌面右侧可折叠歌词/队列抽屉
-              if (desktopDrawerOpen)
-                Positioned(
-                  key: const ValueKey('desktop-right-drawer'),
-                  right: 0,
-                  top: topInset,
-                  bottom: barHeight,
-                  width: drawerWidth,
-                  child: _DesktopPanelTransition(
-                    slide: 0.35,
-                    child: DesktopShellScope(
-                      isDesktopShell: true,
-                      isTv: isTv,
-                      child: Focus(
-                        focusNode: _remote.drawer,
-                        canRequestFocus: false,
-                        child: FocusTraversalGroup(
-                          policy: ReadingOrderTraversalPolicy(),
-                          child: DesktopRightDrawer(
-                            key: ValueKey('desktop-right-drawer-$brightness'),
-                            activeTab: desktopDrawerTab,
-                            onSelectTab: (tab) =>
-                                ref
-                                        .read(
-                                          desktopRightDrawerTabProvider
-                                              .notifier,
-                                        )
-                                        .state =
-                                    tab,
-                            onClose: _closeDrawer,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              if (!playerEngaged && desktopDrawerOpen && !isTv)
-                Positioned(
-                  right: drawerWidth - 3,
-                  top: topInset,
-                  bottom: barHeight,
-                  width: 6,
-                  child: _PanelGrip(
-                    onDrag: (dx) => setState(
-                      () =>
-                          _rightWidth = (drawerWidth - dx).clamp(240.0, 420.0),
-                    ),
-                    reset: () => setState(() => _rightWidth = null),
-                  ),
-                ),
-              // 播放条跨三栏，保持封面飞行动画的锚点在过渡期间挂载。
+            if (desktopShell)
+              // 把留白放在 Overlay 内，避免裁掉玻璃边缘和阴影。
               Positioned(
                 key: const ValueKey('desktop-playback-bar'),
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: DesktopPlaybackBar.barHeight,
+                left: framed ? activeDesktopSidebarWidth : 0,
+                right: gap,
+                bottom: gap,
+                height: playbackHeight + barInsets.vertical,
                 child: AnimatedBuilder(
-                  animation: playerRouteProgress,
+                  animation: Listenable.merge([
+                    playerRouteProgress,
+                    RootModalScrimController.instance.progress,
+                  ]),
                   child: _RailOverlay(
                     key: ValueKey('desktop-playback-bar-$brightness'),
+                    padding: barInsets,
                     child: DesktopShellScope(
                       isDesktopShell: true,
                       isTv: isTv,
@@ -1177,17 +1067,187 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                   ),
                   builder: (context, child) {
                     final p = playerRouteProgress.value.clamp(0.0, 1.0);
-                    final opacity = (1 - p * 3.6).clamp(0.0, 1.0);
+                    // 封面落位前结束玻璃层的透明度合成，避免最后一帧切换底色。
+                    final fade = isTv ? p * 3.6 : (p - .06) / .22;
+                    final modal = framed
+                        ? RootModalScrimController.instance.progress.value
+                        : 0.0;
+                    final opacity = (1 - fade).clamp(0.0, 1.0) * (1 - modal);
                     return IgnorePointer(
-                      ignoring: p > 0.01,
+                      ignoring: p > 0.01 || modal > 0,
                       child: ExcludeFocus(
-                        excluding: isTv && p > 0,
-                        child: Opacity(opacity: opacity, child: child),
+                        excluding: modal > 0 || (isTv && p > 0),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.vertical(bottom: corner),
+                          child: Opacity(opacity: opacity, child: child),
+                        ),
                       ),
                     );
                   },
                 ),
               ),
+            if (desktopShell) ...[
+              // 全屏播放器展开/收拢期间保持桌面壳层挂载，并随 playerRouteProgress
+              // 同步平滑动效退让；既避免首帧卸载导致 miniPlayerCoverKey 丢失，
+              // 又让封面飞行与底幕缩放全程零跳变、丝滑衔接。
+              // 桌面左侧常驻导航与歌单树（直通窗口顶部，支持丝滑展开/缩成图标栏）
+              Positioned(
+                key: const ValueKey('desktop-sidebar'),
+                left: 0,
+                top: topInset,
+                bottom: framed ? 0 : barHeight,
+                width: activeDesktopSidebarWidth,
+                child: _DesktopPanelTransition(
+                  slide: -0.35,
+                  child: _RailOverlay(
+                    key: ValueKey('desktop-sidebar-$brightness'),
+                    child: DesktopShellScope(
+                      isDesktopShell: true,
+                      isTv: isTv,
+                      child: FocusScope(
+                        node: _remote.sidebar,
+                        child: FocusTraversalGroup(
+                          policy: ReadingOrderTraversalPolicy(),
+                          child: ListenableBuilder(
+                            listenable: rootHeaderBranchIndex,
+                            builder: (context, _) => DesktopSidebar(
+                              selectedBranch: rootHeaderBranchIndex.value,
+                              currentPath: _path,
+                              collapsed: desktopSidebarCollapsed,
+                              expandedLayoutWidth: desktopExpandedSidebarWidth,
+                              onToggleCollapse: () {
+                                ref
+                                        .read(
+                                          desktopSidebarCollapsedOverrideProvider
+                                              .notifier,
+                                        )
+                                        .state =
+                                    !desktopSidebarCollapsed;
+                              },
+                              onSelectBranch: _selectBranch,
+                              onFocusPlayback: isTv ? _remote.focusBar : null,
+                              onPushLocation: _navigateDesktopLocation,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (toolbarHeight > 0)
+                Positioned(
+                  left: activeDesktopSidebarWidth,
+                  top: panelTop,
+                  right: desktopFullRight,
+                  height: toolbarHeight,
+                  child: _DesktopPanelTransition(
+                    child: _RailOverlay(
+                      child: DesktopToolbar(
+                        open: desktopDrawerOpen,
+                        onTogglePanel: () =>
+                            ref
+                                    .read(
+                                      desktopRightDrawerOverrideProvider
+                                          .notifier,
+                                    )
+                                    .state =
+                                !desktopDrawerOpen,
+                        onSearch: () {
+                          if (!routerMatchIs(AppRoutes.search)) {
+                            _navigateDesktopLocation(
+                              AppRoutes.searchUri(fromHome: true),
+                            );
+                          }
+                          ref
+                              .read(desktopSearchFocusRequestProvider.notifier)
+                              .state++;
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              if (!playerEngaged && !desktopSidebarCollapsed && !isTv)
+                Positioned(
+                  left: activeDesktopSidebarWidth - 3,
+                  top: topInset,
+                  bottom: gap,
+                  width: 6,
+                  child: _PanelGrip(
+                    onDrag: (dx) => setState(
+                      () => _leftWidth = (desktopExpandedSidebarWidth + dx)
+                          .clamp(166.0, 290.0),
+                    ),
+                    reset: () => setState(() => _leftWidth = null),
+                  ),
+                ),
+              if (overlayDrawer)
+                Positioned.fill(
+                  bottom: barHeight,
+                  child: _DesktopPanelTransition(
+                    child: GestureDetector(
+                      onTap: () =>
+                          ref
+                                  .read(
+                                    desktopRightDrawerOverrideProvider.notifier,
+                                  )
+                                  .state =
+                              false,
+                      child: const ColoredBox(color: Color(0x26000000)),
+                    ),
+                  ),
+                ),
+              // 桌面右侧可折叠歌词/队列抽屉
+              if (desktopDrawerOpen)
+                Positioned(
+                  key: const ValueKey('desktop-right-drawer'),
+                  right: gap,
+                  top: panelTop,
+                  bottom: barHeight,
+                  width: drawerWidth,
+                  child: _DesktopPanelTransition(
+                    slide: 0.35,
+                    topRight: corner,
+                    child: DesktopShellScope(
+                      isDesktopShell: true,
+                      isTv: isTv,
+                      child: Focus(
+                        focusNode: _remote.drawer,
+                        canRequestFocus: false,
+                        child: FocusTraversalGroup(
+                          policy: ReadingOrderTraversalPolicy(),
+                          child: DesktopRightDrawer(
+                            key: ValueKey('desktop-right-drawer-$brightness'),
+                            activeTab: desktopDrawerTab,
+                            onSelectTab: (tab) =>
+                                ref
+                                        .read(
+                                          desktopRightDrawerTabProvider
+                                              .notifier,
+                                        )
+                                        .state =
+                                    tab,
+                            onClose: _closeDrawer,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (!playerEngaged && desktopDrawerOpen && !isTv)
+                Positioned(
+                  right: drawerWidth + gap - 3,
+                  top: panelTop,
+                  bottom: barHeight,
+                  width: 6,
+                  child: _PanelGrip(
+                    onDrag: (dx) => setState(
+                      () =>
+                          _rightWidth = (drawerWidth - dx).clamp(240.0, 420.0),
+                    ),
+                    reset: () => setState(() => _rightWidth = null),
+                  ),
+                ),
               // 全窗口悬浮层（高于底栏，零裁剪，供音量悬停气泡等使用；空时完全透传事件）。
               Positioned.fill(child: Overlay(key: _desktopPopoverOverlayKey)),
             ],
@@ -1332,11 +1392,14 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
       onKeyEvent: isTv ? (_, event) => _onTvKey(event, overlayDrawer) : null,
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-        child: TweenAnimationBuilder<double>(
-          tween: Tween<double>(end: desktopSidebarWidth),
-          duration: motionDuration(context, const Duration(milliseconds: 220)),
-          curve: Curves.easeOutCubic,
-          builder: (context, animatedWidth, _) => buildShell(animatedWidth),
+        // 飞行封面通过根 Overlay 绘制，始终高于玻璃浮窗。
+        child: _RailOverlay(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: desktopSidebarWidth),
+            duration: motionDuration(context, const Duration(milliseconds: 220)),
+            curve: Curves.easeOutCubic,
+            builder: (context, animatedWidth, _) => buildShell(animatedWidth),
+          ),
         ),
       ),
     );
@@ -1345,7 +1408,12 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
 
 /// 转场只改变绘制位置和透明度，保留面板布局、滚动位置和焦点树。
 class _DesktopPanelTransition extends StatelessWidget {
-  const _DesktopPanelTransition({required this.child, this.slide = 0});
+  const _DesktopPanelTransition({
+    required this.child,
+    this.slide = 0,
+    this.topRight = Radius.zero,
+  });
+  final Radius topRight;
 
   final Widget child;
   final double slide;
@@ -1368,7 +1436,12 @@ class _DesktopPanelTransition extends StatelessWidget {
                 opacity: opacity,
                 child: FractionalTranslation(
                   translation: Offset(slide * p, 0),
-                  child: child,
+                  child: topRight == Radius.zero
+                      ? child
+                      : ClipRRect(
+                          borderRadius: BorderRadius.only(topRight: topRight),
+                          child: child,
+                        ),
                 ),
               ),
             ),
@@ -1382,7 +1455,12 @@ class _DesktopPanelTransition extends StatelessWidget {
 /// Gives the rail its own overlay so tooltips work without joining the
 /// page navigator.
 class _RailOverlay extends StatefulWidget {
-  const _RailOverlay({super.key, required this.child});
+  const _RailOverlay({
+    super.key,
+    required this.child,
+    this.padding = EdgeInsets.zero,
+  });
+  final EdgeInsets padding;
 
   final Widget child;
 
@@ -1392,7 +1470,9 @@ class _RailOverlay extends StatefulWidget {
 
 class _RailOverlayState extends State<_RailOverlay> {
   late final OverlayEntry _entry = OverlayEntry(
-    builder: (context) => widget.child,
+    builder: (context) => widget.padding == EdgeInsets.zero
+        ? widget.child
+        : Padding(padding: widget.padding, child: widget.child),
   );
 
   @override

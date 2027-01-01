@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -77,12 +78,15 @@ bool BoolOf(const flutter::EncodableMap& map, const char* key, bool fallback) {
 }
 
 void DrawLine(HDC dc, const std::wstring& text, RECT rect, int font_size,
-              bool bold, int start = 0, int end = 0, int fill = -1) {
+              bool bold, int start = 0, int end = 0, int fill = -1,
+              const DesktopLyricVisual& visual = {}) {
   if (text.empty()) return;
   const int length = static_cast<int>(text.size());
   const int width = rect.right - rect.left;
   const int height = rect.bottom - rect.top;
+  OffsetRect(&rect, 0, visual.offset);
   int pixels = MulDiv(font_size, GetDeviceCaps(dc, LOGPIXELSY), 72);
+  pixels = MulDiv(pixels, visual.zoom, 1000);
   // 先按目标字号测量，长句或大字号再按可用宽高等比缩小。
   SIZE extent{};
   HFONT font = nullptr;
@@ -105,32 +109,79 @@ void DrawLine(HDC dc, const std::wstring& text, RECT rect, int font_size,
   SetBkMode(dc, TRANSPARENT);
   constexpr UINT flags = DT_CENTER | DT_VCENTER | DT_SINGLELINE |
                          DT_END_ELLIPSIS | DT_NOPREFIX;
-  // 纯黑是透明色键，描边必须使用非零深色。
-  SetTextColor(dc, RGB(19, 22, 30));
-  const int radius = std::max(1, pixels / 22);
-  for (int dx = -1; dx <= 1; ++dx) {
-    for (int dy = -1; dy <= 1; ++dy) {
-      if (!dx && !dy) continue;
-      RECT outline = rect;
-      OffsetRect(&outline, dx * radius, dy * radius);
-      DrawTextW(dc, text.c_str(), length, &outline, flags);
-    }
-  }
-  SetTextColor(dc, bold ? RGB(255, 255, 255) : RGB(210, 217, 228));
-  DrawTextW(dc, text.c_str(), length, &rect, flags);
-  if (fill >= 0 && start >= 0 && end > start && end <= length) {
-    SIZE left{}, right{};
+  const bool timed = fill >= 0 && start >= 0 && end > start && end <= length;
+  SIZE left{}, right{};
+  if (timed) {
     GetTextExtentPoint32W(dc, text.data(), start, &left);
     GetTextExtentPoint32W(dc, text.data(), end, &right);
-    const int edge = rect.left + std::max(0L, (width - extent.cx) / 2) +
-                     left.cx + MulDiv(right.cx - left.cx, fill, 1000);
+  }
+  const int origin = rect.left + std::max(0L, (width - extent.cx) / 2);
+  const int from = origin + left.cx;
+  const int to = origin + right.cx;
+  const int edge = from + MulDiv(to - from, fill, 1000);
+  const int radius = std::max(1, pixels / 22);
+  auto tint = [&](int rgb, int strength) {
+    const int factor = MulDiv(strength, visual.alpha, 1000);
+    return RGB(std::max(1, MulDiv((rgb >> 16) & 255, factor, 1000)),
+               MulDiv((rgb >> 8) & 255, factor, 1000),
+               MulDiv(rgb & 255, factor, 1000));
+  };
+  auto draw = [&](int begin, int finish, bool active, bool lit) {
+    if (finish <= begin) return;
     const int saved = SaveDC(dc);
-    if (saved) {
-      IntersectClipRect(dc, rect.left, rect.top, edge, rect.bottom);
-      SetTextColor(dc, RGB(89, 255, 227));
-      DrawTextW(dc, text.c_str(), length, &rect, flags);
-      RestoreDC(dc, saved);
+    if (!saved) return;
+    IntersectClipRect(dc, begin, rect.top, finish, rect.bottom);
+    RECT box = rect;
+    if (active) {
+      const int shift = MulDiv(pixels, visual.lift, 1000);
+      OffsetRect(&box, 0, -shift);
+      if (visual.scale != 1000 && SetGraphicsMode(dc, GM_ADVANCED)) {
+        const float scale = static_cast<float>(visual.scale) / 1000.0f;
+        XFORM transform{1, 0, 0, scale, 0,
+                        (box.top + box.bottom) * 0.5f * (1 - scale)};
+        SetWorldTransform(dc, &transform);
+      }
     }
+    auto stroke = [&](int distance, COLORREF color) {
+      SetTextColor(dc, color);
+      for (int dx = -1; dx <= 1; ++dx) {
+        for (int dy = -1; dy <= 1; ++dy) {
+          if (!dx && !dy) continue;
+          RECT outline = box;
+          OffsetRect(&outline, dx * distance, dy * distance);
+          DrawTextW(dc, text.c_str(), length, &outline, flags);
+        }
+      }
+    };
+    if (active && visual.glow > 0) {
+      stroke(radius + 2, tint(visual.edge, visual.glow / 3));
+      stroke(radius + 1, tint(visual.edge, visual.glow / 2));
+    }
+    stroke(radius, RGB(19, 22, 30));
+    const int fog = visual.blur + (visual.mist && !lit ? (active ? 2 - fill / 500 : 2) : 0);
+    const int base = lit ? visual.accent : (bold ? 0xffffff : 0xd2d9e4);
+    if (fog > 0) stroke(fog, tint(base, 300));
+    SetTextColor(dc, tint(base, 1000 - fog * 80));
+    DrawTextW(dc, text.c_str(), length, &box, flags);
+    if (active && edge > from) {
+      const int band = std::min(4, std::min(edge - from, to - edge));
+      IntersectClipRect(dc, from, rect.top, edge, rect.bottom);
+      SetTextColor(dc, tint(visual.accent, 1000));
+      DrawTextW(dc, text.c_str(), length, &box, flags);
+      if (band > 0) {
+        IntersectClipRect(dc, edge - band, rect.top, edge, rect.bottom);
+        SetTextColor(dc, tint(visual.edge, 1000));
+        DrawTextW(dc, text.c_str(), length, &box, flags);
+      }
+    }
+    RestoreDC(dc, saved);
+  };
+  if (timed) {
+    draw(rect.left, from, false, true);
+    draw(from, to, true, false);
+    draw(to, rect.right, false, false);
+  } else {
+    draw(rect.left, rect.right, false, false);
   }
   SelectObject(dc, previous);
   DeleteObject(font);
@@ -138,7 +189,9 @@ void DrawLine(HDC dc, const std::wstring& text, RECT rect, int font_size,
 
 }  // namespace
 
-DesktopLyricWindow::DesktopLyricWindow(flutter::BinaryMessenger* messenger) {
+DesktopLyricWindow::DesktopLyricWindow(flutter::BinaryMessenger* messenger,
+                                       std::function<void()> present_main)
+    : present_main_(std::move(present_main)) {
   if (messenger == nullptr) return;
   channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       messenger, kChannelName, &flutter::StandardMethodCodec::GetInstance());
@@ -174,9 +227,6 @@ bool DesktopLyricWindow::EnsureWindow() {
       kWindowClass, L"Koyze Lyrics", WS_POPUP, x, y, kWindowWidth, kWindowHeight,
       nullptr, nullptr, GetModuleHandleW(nullptr), this);
   if (window_ == nullptr) return false;
-  SetLayeredWindowAttributes(
-      window_, RGB(0, 0, 0), static_cast<BYTE>(opacity_ * 255),
-      LWA_COLORKEY | LWA_ALPHA);
   ShowWindow(window_, SW_SHOWNOACTIVATE);
   Redraw();
   return true;
@@ -186,6 +236,7 @@ void DesktopLyricWindow::DestroyWindow() {
   if (window_ == nullptr) return;
   HWND window = window_;
   window_ = nullptr;
+  wheel_remainder_ = 0;
   ::DestroyWindow(window);
   hovered_ = false;
   dragging_ = false;
@@ -233,6 +284,9 @@ void DesktopLyricWindow::ApplyUpdate(const flutter::EncodableMap& args) {
   const auto next = WideFromUtf8(StringOf(args, "next"));
   word_start_ = static_cast<int>(IntOf(args, "wordStart", 0));
   word_end_ = static_cast<int>(IntOf(args, "wordEnd", 0));
+  visual_.Update([&](const char* key, int fallback) {
+    return static_cast<int>(IntOf(args, key, fallback));
+  });
   fill_ = static_cast<int>(IntOf(args, "fill", -1));
   current_ = current;
   next_ = next;
@@ -240,6 +294,7 @@ void DesktopLyricWindow::ApplyUpdate(const flutter::EncodableMap& args) {
 }
 
 void DesktopLyricWindow::ApplyStyle(const flutter::EncodableMap& args) {
+  if (!StringOf(args, "settingsLabel").empty()) labels_ = args;
   const int64_t requested = IntOf(args, "fontSize", font_size_);
   font_size_ = static_cast<int>(std::clamp<int64_t>(requested, kMinFontSize,
                                                     kMaxFontSize));
@@ -252,6 +307,7 @@ void DesktopLyricWindow::ApplyStyle(const flutter::EncodableMap& args) {
   locked_ = BoolOf(args, "locked", locked_);
   if (window_ != nullptr) {
     if (locked_) {
+      wheel_remainder_ = 0;
       hovered_ = false;
       KillTimer(window_, 1);
       if (dragging_) {
@@ -264,9 +320,7 @@ void DesktopLyricWindow::ApplyStyle(const flutter::EncodableMap& args) {
     SetWindowLongPtrW(window_, GWL_EXSTYLE, style);
     SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    SetLayeredWindowAttributes(
-        window_, RGB(0, 0, 0), static_cast<BYTE>(opacity_ * 255),
-        LWA_COLORKEY | LWA_ALPHA);
+
   }
   ResizeForFont();
   Redraw();
@@ -343,7 +397,15 @@ void DesktopLyricWindow::Draw() {
   const int height = client.bottom;
   // 同一帧合成描边、歌词和高亮，避免清屏与绘字之间的闪烁。
   HDC dc = CreateCompatibleDC(target);
-  HBITMAP bitmap = CreateCompatibleBitmap(target, width, height);
+  BITMAPINFO info{};
+  info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+  info.bmiHeader.biWidth = width;
+  info.bmiHeader.biHeight = -height;
+  info.bmiHeader.biPlanes = 1;
+  info.bmiHeader.biBitCount = 32;
+  void* bits = nullptr;
+  HBITMAP bitmap = CreateDIBSection(target, &info, DIB_RGB_COLORS, &bits,
+                                    nullptr, 0);
   if (dc && bitmap) {
     const auto previous = SelectObject(dc, bitmap);
     FillRect(dc, &client, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
@@ -351,15 +413,75 @@ void DesktopLyricWindow::Draw() {
     RECT current{36, 6, width - 36, next_.empty() ? height - 6 : split};
     RECT next{18, split + 2, width - 18, height - 6};
     DrawLine(dc, current_.empty() ? L"Koyze" : current_, current, font_size_,
-             true, word_start_, word_end_, fill_);
+             true, word_start_, word_end_, fill_, visual_);
     DrawLine(dc, next_, next, std::max(13, font_size_ * 2 / 3), false);
     if (hovered_ && !locked_) DrawLock(dc);
-    BitBlt(target, 0, 0, width, height, dc, 0, 0, SRCCOPY);
+    // 色键会让字间空白完全穿透。未锁定时保留 1/255 的 alpha 以接收鼠标。
+    GdiFlush();
+    auto* pixels = static_cast<DWORD*>(bits);
+    const DWORD background = locked_ ? 0u : 0x01000000u;
+    for (int i = 0; i < width * height; ++i) {
+      const DWORD rgb = pixels[i] & 0x00ffffffu;
+      pixels[i] = rgb == 0 ? background : (rgb | 0xff000000u);
+    }
+    POINT source{};
+    SIZE size{width, height};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, static_cast<BYTE>(opacity_ * 255),
+                        AC_SRC_ALPHA};
+    UpdateLayeredWindow(window_, nullptr, nullptr, &size, dc, &source, 0,
+                        &blend, ULW_ALPHA);
     SelectObject(dc, previous);
   }
   if (bitmap) DeleteObject(bitmap);
   if (dc) DeleteDC(dc);
   EndPaint(window_, &paint);
+}
+
+void DesktopLyricWindow::ChangeFontSize(int delta) {
+  const int size = std::clamp(font_size_ + delta, kMinFontSize, kMaxFontSize);
+  if (locked_ || size == font_size_) return;
+  font_size_ = size;
+  ResizeForFont();
+  Redraw();
+  flutter::EncodableMap payload;
+  payload[flutter::EncodableValue("fontSize")] = flutter::EncodableValue(size);
+  EmitEvent("style", &payload);
+}
+
+void DesktopLyricWindow::ShowMenu(POINT point) {
+  if (locked_ || labels_.empty()) return;
+  HMENU menu = CreatePopupMenu();
+  if (!menu) return;
+  enum : UINT { larger = 1, smaller, settings, lock, close };
+  auto add = [&](UINT id, const char* key, bool enabled = true) {
+    const auto title = WideFromUtf8(StringOf(labels_, key));
+    AppendMenuW(menu, MF_STRING | (enabled ? MF_ENABLED : MF_GRAYED), id,
+                title.c_str());
+  };
+  add(larger, "increaseLabel", font_size_ < kMaxFontSize);
+  add(smaller, "decreaseLabel", font_size_ > kMinFontSize);
+  AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+  add(settings, "settingsLabel");
+  add(lock, "lockLabel");
+  add(close, "closeLabel");
+  const HWND owner = window_;
+  SetForegroundWindow(owner);
+  const int command = TrackPopupMenu(
+      menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, point.x, point.y,
+      0, owner, nullptr);
+  DestroyMenu(menu);
+  if (window_ != owner || locked_) return;
+  PostMessageW(owner, WM_NULL, 0, 0);
+  switch (command) {
+    case larger: ChangeFontSize(2); break;
+    case smaller: ChangeFontSize(-2); break;
+    case settings:
+      present_main_();
+      EmitEvent("settings");
+      break;
+    case lock: EmitEvent("lock"); break;
+    case close: PostMessageW(owner, WM_CLOSE, 0, 0); break;
+  }
 }
 
 LRESULT CALLBACK DesktopLyricWindow::WindowProc(HWND hwnd, UINT message,
@@ -409,7 +531,7 @@ LRESULT CALLBACK DesktopLyricWindow::WindowProc(HWND hwnd, UINT message,
       }
       return DefWindowProcW(hwnd, message, wparam, lparam);
     case WM_MOUSEMOVE:
-      // 色键透明区域收不到鼠标消息，跨过文字和按钮之间的空隙仍需保留按钮。
+      // 拖动期间仍保持悬停按钮可见。
       if (!self->locked_ && !self->hovered_) {
         self->hovered_ = true;
         SetTimer(hwnd, 1, 120, nullptr);
@@ -432,17 +554,18 @@ LRESULT CALLBACK DesktopLyricWindow::WindowProc(HWND hwnd, UINT message,
         self->EmitPosition();
       }
       return 0;
+    case WM_RBUTTONUP: {
+      POINT point{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+      ClientToScreen(hwnd, &point);
+      self->ShowMenu(point);
+      return 0;
+    }
     case WM_MOUSEWHEEL: {
       if (self->locked_) return 0;
-      const int delta = GET_WHEEL_DELTA_WPARAM(wparam) > 0 ? 2 : -2;
-      self->font_size_ = std::clamp(self->font_size_ + delta,
-                                    kMinFontSize, kMaxFontSize);
-      self->ResizeForFont();
-      self->Redraw();
-      flutter::EncodableMap payload;
-      payload[flutter::EncodableValue("fontSize")] =
-          flutter::EncodableValue(self->font_size_);
-      self->EmitEvent("style", &payload);
+      self->wheel_remainder_ += GET_WHEEL_DELTA_WPARAM(wparam);
+      const int steps = self->wheel_remainder_ / WHEEL_DELTA;
+      self->wheel_remainder_ %= WHEEL_DELTA;
+      if (steps != 0) self->ChangeFontSize(steps * 2);
       return 0;
     }
     case WM_CLOSE:

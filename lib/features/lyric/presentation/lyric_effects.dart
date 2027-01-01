@@ -4,11 +4,14 @@
 // 抽出来是因为这些动效都要在「真实歌词」和「设置页预览」两处一致：预览里
 // 看起来糊多少、怎么进场，播放页就必须是同一个公式。
 
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
 
 import '../../../core/motion/motion_tokens.dart';
+import '../../settings/presentation/settings_notifiers.dart'
+    show LyricWordEffect;
 
 /// 入场动画。索引存进设置（`lyric_entrance`），改名不会让旧选择失效。
 enum LyricEntranceStyle { slideUp, fade, zoom, blur }
@@ -192,18 +195,16 @@ class LyricLineEntrance extends StatefulWidget {
 
 class _LyricLineEntranceState extends State<LyricLineEntrance>
     with SingleTickerProviderStateMixin {
-  static const Duration _lineDuration = Duration(milliseconds: 420);
-
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: _lineDuration,
+    duration: lyricLineDuration,
     value: 1.0,
   );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller.duration = motionDuration(context, _lineDuration);
+    _controller.duration = motionDuration(context, lyricLineDuration);
     if (_controller.duration == Duration.zero) {
       _controller.value = 1.0;
     }
@@ -213,7 +214,8 @@ class _LyricLineEntranceState extends State<LyricLineEntrance>
   void didUpdateWidget(covariant LyricLineEntrance oldWidget) {
     super.didUpdateWidget(oldWidget);
     final becameActive = widget.active && !oldWidget.active;
-    final replayed = widget.active && widget.replayToken != oldWidget.replayToken;
+    final replayed =
+        widget.active && widget.replayToken != oldWidget.replayToken;
     if (becameActive || replayed) {
       if (_controller.duration == Duration.zero) {
         _controller.value = 1.0;
@@ -256,9 +258,7 @@ class _LyricLineEntranceState extends State<LyricLineEntrance>
               ),
             );
           case LyricEntranceStyle.zoom:
-            final bounce = Curves.easeOutBack
-                .transform(raw)
-                .clamp(0.0, 1.08);
+            final bounce = Curves.easeOutBack.transform(raw).clamp(0.0, 1.08);
             return Opacity(
               opacity: 0.26 + 0.74 * progress,
               child: Transform.scale(
@@ -282,4 +282,45 @@ class _LyricLineEntranceState extends State<LyricLineEntrance>
       },
     );
   }
+}
+
+const lyricLineDuration = Duration(milliseconds: 420);
+
+/// 逐字偏移量（em）与缩放倍数，由播放页和原生桌面歌词共用。
+(double, double) lyricWordTransform(LyricWordEffect effect, double fill) {
+  final double extraOffsetEm;
+  final double extraScale;
+  final double wave = (fill > 0 && fill < 1) ? math.sin(fill * math.pi) : 0.0;
+  switch (effect) {
+    case LyricWordEffect.softSweep:
+      extraOffsetEm = 0;
+      extraScale = 1;
+    case LyricWordEffect.auroraGlow:
+      extraOffsetEm = -0.03 * wave;
+      extraScale = 1 + 0.04 * wave;
+    case LyricWordEffect.waveBounce:
+      final bounce = wave > 0 ? math.pow(wave, 0.72).toDouble() : 0.0;
+      extraOffsetEm = -0.15 * bounce;
+      extraScale = 1 + 0.16 * bounce;
+    case LyricWordEffect.mistFocus:
+      final focusT = Curves.easeOutCubic.transform(fill);
+      extraOffsetEm = 0;
+      extraScale = fill <= 0
+          ? 0.94
+          : (fill >= 1 ? 1.0 : 0.94 + 0.06 * focusT + 0.04 * wave);
+    case LyricWordEffect.neonBloom:
+      extraOffsetEm = -0.025 * wave;
+      extraScale = 1 + 0.09 * wave;
+  }
+
+  return (extraOffsetEm, extraScale);
+}
+
+Color lyricAuroraColor(Color base) {
+  final hsl = HSLColor.fromColor(base);
+  return hsl
+      .withHue((hsl.hue + 34) % 360)
+      .withLightness((hsl.lightness + 0.10).clamp(0.0, 0.90))
+      .withSaturation((hsl.saturation + 0.08).clamp(0.0, 1.0))
+      .toColor();
 }

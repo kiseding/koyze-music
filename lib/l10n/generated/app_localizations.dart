@@ -155,6 +155,84 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 song hidden by your search preferences} other{{count} songs hidden by your search preferences}}'**
   String searchSongsFiltered(int count);
 
+  /// No description provided for @desktopLyricsClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close desktop lyrics'**
+  String get desktopLyricsClose;
+
+  /// No description provided for @desktopLyricsLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock desktop lyrics'**
+  String get desktopLyricsLock;
+
+  /// No description provided for @desktopLyricsUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock desktop lyrics'**
+  String get desktopLyricsUnlock;
+
+  /// No description provided for @lyricsLarger.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase font size'**
+  String get lyricsLarger;
+
+  /// No description provided for @lyricsSmaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease font size'**
+  String get lyricsSmaller;
+
+  /// No description provided for @lyricsSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics settings'**
+  String get lyricsSettings;
+
+  /// No description provided for @miniLyricsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Live lyrics'**
+  String get miniLyricsTooltip;
+
+  /// No description provided for @miniQueueTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Play queue'**
+  String get miniQueueTooltip;
+
+  /// No description provided for @miniVolumeDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume down'**
+  String get miniVolumeDown;
+
+  /// No description provided for @miniVolumeUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume up'**
+  String get miniVolumeUp;
+
+  /// No description provided for @miniShuffleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off shuffle'**
+  String get miniShuffleOff;
+
+  /// No description provided for @miniRepeatOneOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off repeat one'**
+  String get miniRepeatOneOff;
+
+  /// No description provided for @miniExpandPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Open full player'**
+  String get miniExpandPlayer;
+
   /// No description provided for @showDesktopLyrics.
   ///
   /// In en, this message translates to:
@@ -2147,6 +2225,12 @@ abstract class AppLocalizations {
   /// **'Playlist not found'**
   String get playlistMissing;
 
+  /// No description provided for @enterMultiSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select songs'**
+  String get enterMultiSelect;
+
   /// No description provided for @exitMultiSelect.
   ///
   /// In en, this message translates to:
@@ -2668,6 +2752,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Player not connected. Showing a typical 10-band layout until playback starts.'**
   String get bandsPending;
+
+  /// No description provided for @fileAssociations.
+  ///
+  /// In en, this message translates to:
+  /// **'File associations'**
+  String get fileAssociations;
+
+  /// No description provided for @audioDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose audio formats to open with Koyze by default'**
+  String get audioDefaults;
+
+  /// No description provided for @registerAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Register Koyze and open system default apps'**
+  String get registerAudio;
+
+  /// No description provided for @selectAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for Koyze in system settings and choose file types'**
+  String get selectAudio;
+
+  /// No description provided for @confirmAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default player'**
+  String get confirmAudio;
+
+  /// No description provided for @audioChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Default player updated'**
+  String get audioChanged;
+
+  /// No description provided for @audioFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not set the default. Select Koyze using Open With.'**
+  String get audioFailed;
 
   /// No description provided for @localMusicSettings.
   ///

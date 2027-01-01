@@ -4,6 +4,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:koyze/app.dart';
+import 'package:koyze/core/desktop/audio_files.dart';
 import 'package:koyze/core/audio/playback_engine.dart' show EngineProcessingState;
 import 'package:koyze/core/logging/app_log.dart';
 import 'package:koyze/core/monitoring/monitoring_service.dart';
@@ -15,6 +16,7 @@ import 'package:koyze/core/storage/portable_mode.dart';
 import 'package:koyze/core/widgets/artwork_disk_cache.dart';
 import 'package:koyze/core/widgets/liquid_glass_filter.dart';
 import 'package:koyze/core/desktop/desktop_media_channel.dart';
+import 'package:koyze/core/desktop/desktop_lyric_visuals.dart';
 import 'package:koyze/core/desktop/desktop_media_session.dart';
 import 'package:koyze/core/desktop/desktop_lyric_window_channel.dart';
 import 'package:koyze/core/desktop/desktop_lyric_window_controller.dart';
@@ -39,12 +41,18 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 import 'package:koyze/features/playlist/data/file_playlist_repository.dart';
 import 'package:koyze/features/sync/data/sync_identity_store.dart';
 import 'package:koyze/router/app_router.dart';
+import 'package:koyze/router/app_routes.dart';
 import 'package:koyze/startup_audio_stack.dart';
 import 'package:koyze/startup_lifecycle.dart';
 import 'package:koyze/startup_playback_pipeline.dart';
 
-void main() {
+final _files = AudioFileInbox();
+
+void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+    _files.listen(args);
+  }
   final bootstrapStatus = ValueNotifier<StartupBootstrapState>(
     const StartupBootstrapState.loading(),
   );
@@ -365,13 +373,23 @@ Future<void> _bootstrapUnsafe(
         // 异步执行，不阻塞 runApp：否则音源不可用时 URL 解析会卡住首帧
         // 渲染，造成启动白屏。
         unawaited(
-          restorePlaybackSession(
-            container: container,
-            autoplay: preferences.getBool('auto_resume_playback') ?? false,
-            waitForLocalLibrary: localMusicReady,
-          ).catchError((Object e) {
-            debugPrint('[startup] 恢复播放会话失败: $e');
-          }),
+          _files
+              .attach(
+                (songs) =>
+                    container.read(playerServiceProvider).playPlaylist(songs),
+              )
+              .then((opened) async {
+                if (opened) return;
+                await restorePlaybackSession(
+                  container: container,
+                  autoplay:
+                      preferences.getBool('auto_resume_playback') ?? false,
+                  waitForLocalLibrary: localMusicReady,
+                );
+              })
+              .catchError((Object e) {
+                debugPrint('[startup] 恢复播放会话失败: $e');
+              }),
         );
 
         // 桌面端系统媒体面板（Windows SMTC / Linux MPRIS）。要排在播放会话
@@ -412,6 +430,12 @@ Future<void> _bootstrapUnsafe(
                   .read(desktopLyricEnabledProvider.notifier)
                   .setEnabled(enabled);
             },
+            onSettings: () {
+              final context = rootNavigatorKey.currentContext;
+              if (context != null) {
+                unawaited(safePush<void>(context, AppRoutes.lyricDisplay));
+              }
+            },
             onLockedChanged: (locked) => container
                 .read(desktopLyricLockedProvider.notifier)
                 .setLocked(locked),
@@ -420,6 +444,18 @@ Future<void> _bootstrapUnsafe(
                   .read(desktopLyricFontSizeProvider.notifier)
                   .setFontSize(fontSize);
             },
+          );
+          final lyricLanguageSubscription = container.listen(
+            appLanguageProvider,
+            (_, next) => unawaited(
+              lyricController.updateMenuLanguage(next.materialLocale),
+            ),
+            fireImmediately: true,
+          );
+          final lyricVisualSubscription = container.listen(
+            desktopLyricVisualsProvider,
+            (_, next) => unawaited(lyricController.updateVisuals(next)),
+            fireImmediately: true,
           );
           final lyricEnabledSubscription = container.listen<bool>(
             desktopLyricEnabledProvider,
@@ -448,6 +484,8 @@ Future<void> _bootstrapUnsafe(
             (_, __) => unawaited(lyricController.refresh()),
           );
           disposals.register(() async {
+            lyricLanguageSubscription.close();
+            lyricVisualSubscription.close();
             lyricEnabledSubscription.close();
             lyricLockSubscription.close();
             lyricFontSizeSubscription.close();

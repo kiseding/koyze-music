@@ -55,6 +55,22 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('CoverPaletteService', () {
+    test('后台解码从原始封面还原 RGBA，保留透明通道', () async {
+      final color = await _squarePng(const Color(0xFFDE7F5E));
+      final rgba = CoverPaletteService.decodeCoverRgba(color)!;
+      expect(rgba, hasLength(48 * 48 * 4));
+      expect(rgba.take(4), [222, 127, 94, 255]);
+      final blank = await _squarePng(const Color(0x00000000));
+      expect(CoverPaletteService.decodeCoverRgba(blank)![3], 0);
+    });
+
+    test('损坏的封面不会产生主题色', () async {
+      final service = CoverPaletteService(
+        bytesLoader: (_) async => Uint8List.fromList([1, 2, 3]),
+      );
+      expect(await service.paletteFor('bad'), isNull);
+    });
+
     test('同一张封面只算一次', () async {
       var calls = 0;
       final service = CoverPaletteService(

@@ -1,67 +1,81 @@
-import 'dart:io';
-
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 
 import '../player_route_progress.dart';
 import '../theme/app_colors.dart';
-import '../widgets/koyze_brand_icon.dart';
 
-/// 最大化状态。原生 `WM_SIZE` 经 `koyze/window` 回写。
+/// 最大化状态。Windows 和 Linux 原生窗口 经 `koyze/window` 回写。
 final ValueNotifier<bool> windowsCaptionMaximized = ValueNotifier<bool>(false);
 
 void applyWindowsWindowState(Object? arguments) {
   windowsCaptionMaximized.value = arguments == true;
 }
 
-/// 把系统标题栏收进客户区：顶栏采用 Koyze 自绘桌面标题栏与悬浮胶囊控制簇。
+const _channel = MethodChannel('koyze/window');
+
+/// 控制键固定在侧栏左上角。只覆盖按钮本身，不改变页面安全区。
 class WindowsCaptionFrame extends StatelessWidget {
   const WindowsCaptionFrame({super.key, required this.child});
 
   final Widget child;
+  static const double controlsWidth = 100;
+  static const double controlsHeight = 52;
 
-  static const double barHeight = 40;
+  static bool get enabled =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux);
 
   @override
   Widget build(BuildContext context) {
-    if (kIsWeb || !Platform.isWindows) return child;
-    final media = MediaQuery.of(context);
-    return MediaQuery(
-      data: media.copyWith(
-        padding: media.padding.copyWith(top: barHeight),
-        viewPadding: media.viewPadding.copyWith(top: barHeight),
-      ),
-      child: Stack(
-        children: [
-          child,
-          const Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: barHeight,
-            child: WindowsCaptionBar(),
-          ),
-        ],
-      ),
+    if (!enabled) return child;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        const Positioned(
+          top: 0,
+          left: 0,
+          width: controlsWidth,
+          height: controlsHeight,
+          child: Center(child: WindowsCaptionBar()),
+        ),
+      ],
     );
   }
 }
 
-/// Koyze 定制 Windows 标题栏：
-/// - 常规页面：与桌面侧栏一致的极简底色 + 左侧品牌标 + 中间整条拖拽区 + 右侧胶囊控制簇
-/// - 全屏播放器：底色、底边线与左侧品牌随展开进度平滑淡出，仅保留悬浮半透明控制胶囊与顶缘拖拽
-/// - 窗口态（Windows 11 原生 DWM 抗锯齿圆角）与最大化态（直角）自动调整左右安全边距
+/// 拖拽层在交互组件后面，搜索框、侧栏开关和窗口按钮优先接收点击。
+class WindowsCaptionDragArea extends StatelessWidget {
+  const WindowsCaptionDragArea({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!WindowsCaptionFrame.enabled) return child;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            behavior: HitTestBehavior.opaque,
+            onPanStart: (_) => _channel.invokeMethod<void>('startDragging'),
+            onDoubleTap: () => _channel.invokeMethod<void>('toggleMaximize'),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
 class WindowsCaptionBar extends StatelessWidget {
-  const WindowsCaptionBar({
-    super.key,
-    this.immersiveProgressOverride,
-  });
+  const WindowsCaptionBar({super.key, this.immersiveProgressOverride});
 
-  /// 供测试或预览显式指定播放器展开进度（0 = 常规页，1 = 全屏播放页）。
+  /// 用于在预览中固定播放器展开进度。
   final double? immersiveProgressOverride;
-
-  static const _channel = MethodChannel('koyze/window');
 
   @override
   Widget build(BuildContext context) {
@@ -70,91 +84,14 @@ class WindowsCaptionBar extends StatelessWidget {
         windowsCaptionMaximized,
         playerRouteProgress,
       ]),
-      builder: (context, _) {
-        final maximized = windowsCaptionMaximized.value;
-        final playerP = (immersiveProgressOverride ?? playerRouteProgress.value)
-            .clamp(0.0, 1.0);
-        // 全屏播放器展开超过 ~60% 时完全隐去常规顶栏底色与左侧品牌，
-        // 仅留悬浮控制胶囊，避免挡住流光封面背景。
-        final chromeOpacity = (1.0 - playerP * 1.65).clamp(0.0, 1.0);
-        final isDark = AppColors.isDark(context);
-        final onScaffold = AppColors.onScaffold(context);
-        final chromeSurface = isDark
-            ? const Color(0xFF141416)
-            : const Color(0xFFF7F7FA);
-        // 窗口圆角为 24px：非最大化时左右收进 16px，最大化铺满工作区时贴近边角 10px。
-        final leftInset = maximized ? 14.0 : 18.0;
-        final rightInset = maximized ? 10.0 : 16.0;
-
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: chromeSurface.withValues(alpha: chromeOpacity),
-            border: chromeOpacity > 0.01
-                ? Border(
-                    bottom: BorderSide(
-                      color: AppColors.hairline(
-                        context,
-                      ).withValues(alpha: 0.72 * chromeOpacity),
-                      width: 0.65,
-                    ),
-                  )
-                : null,
-          ),
-          child: Row(
-            children: [
-              // 左侧品牌 + 中间完整拖拽区（支持拖动窗口与双击最大化/还原）
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onPanStart: (_) =>
-                      _channel.invokeMethod<void>('startDragging'),
-                  onDoubleTap: () =>
-                      _channel.invokeMethod<void>('toggleMaximize'),
-                  child: SizedBox.expand(
-                    child: Padding(
-                      padding: EdgeInsets.only(left: leftInset),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Opacity(
-                          opacity: chromeOpacity,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const KoyzeBrandIcon(size: 18),
-                              const SizedBox(width: 7),
-                              Text(
-                                'Koyze',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.2,
-                                  color: onScaffold.withValues(alpha: 0.9),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // 右侧 Koyze 悬浮胶囊控制簇
-              Padding(
-                padding: EdgeInsets.only(right: rightInset),
-                child: _WindowControlsCapsule(
-                  maximized: maximized,
-                  immersive: playerP > 0.35,
-                  onMinimize: () => _channel.invokeMethod<void>('minimize'),
-                  onToggleMaximize: () =>
-                      _channel.invokeMethod<void>('toggleMaximize'),
-                  onClose: () => _channel.invokeMethod<void>('closeWindow'),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (context, _) => _WindowControlsCapsule(
+        maximized: windowsCaptionMaximized.value,
+        immersive:
+            (immersiveProgressOverride ?? playerRouteProgress.value) > 0.35,
+        onMinimize: () => _channel.invokeMethod<void>('minimize'),
+        onToggleMaximize: () => _channel.invokeMethod<void>('toggleMaximize'),
+        onClose: () => _channel.invokeMethod<void>('closeWindow'),
+      ),
     );
   }
 }
@@ -187,11 +124,11 @@ class _WindowControlsCapsule extends StatelessWidget {
     final iconColor = on.withValues(alpha: isDark ? 0.86 : 0.82);
 
     return Container(
-      height: 28,
-      padding: const EdgeInsets.symmetric(horizontal: 3),
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 2),
       decoration: BoxDecoration(
         color: capsuleBg,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(15),
         border: Border.all(color: capsuleBorder, width: 0.65),
       ),
       child: Row(
@@ -203,14 +140,14 @@ class _WindowControlsCapsule extends StatelessWidget {
             label: '最小化',
             onPressed: onMinimize,
           ),
-          const SizedBox(width: 2),
+          const SizedBox(width: 1),
           _CaptionButton(
             glyph: maximized ? _CaptionGlyph.restore : _CaptionGlyph.maximize,
             color: iconColor,
             label: maximized ? '还原' : '最大化',
             onPressed: onToggleMaximize,
           ),
-          const SizedBox(width: 2),
+          const SizedBox(width: 1),
           _CaptionButton(
             glyph: _CaptionGlyph.close,
             color: iconColor,
@@ -262,9 +199,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
       iconColor = CupertinoColors.white;
     } else if (hovered) {
       background = on.withValues(
-        alpha: _pressed
-            ? (isDark ? 0.20 : 0.14)
-            : (isDark ? 0.13 : 0.085),
+        alpha: _pressed ? (isDark ? 0.20 : 0.14) : (isDark ? 0.13 : 0.085),
       );
       iconColor = on;
     } else {
@@ -295,11 +230,11 @@ class _CaptionButtonState extends State<_CaptionButton> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 130),
               curve: Curves.easeOutCubic,
-              width: 32,
-              height: 22,
+              width: 26,
+              height: 26,
               decoration: BoxDecoration(
                 color: background,
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(13),
               ),
               child: CustomPaint(
                 painter: _CaptionGlyphPainter(

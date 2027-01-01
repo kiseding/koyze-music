@@ -2444,7 +2444,10 @@ class LeaderboardDetailScreenById extends ConsumerWidget {
 
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
-      navigationBar: KoyzePageAppBar(title: name),
+      navigationBar: KoyzePageAppBar(
+        title: name,
+        showDesktopDivider: false,
+      ),
       child: songsAsync.when(
           loading: () => ShellContentFrame(
             maxWidth: 1180,

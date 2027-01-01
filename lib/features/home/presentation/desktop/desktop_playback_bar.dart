@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/player_route_progress.dart'
-    show miniPlayerCoverKey, playerFlightArtworkActive, playerRouteProgress;
+    show miniPlayerCoverKey, playerRouteProgress;
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/cupertino_kit.dart';
@@ -16,17 +16,20 @@ import '../../../../core/widgets/koyze_icon.dart';
 import '../../../../core/widgets/liquid_glass.dart';
 import '../../../../core/widgets/play_pulse_button.dart';
 import '../../../../core/widgets/root_shell_layout.dart';
-import '../../../../core/widgets/song_artwork.dart';
 import '../../../../core/widgets/tv_focusable.dart';
+import '../../../../l10n/app_strings.dart';
 import '../../../../router/app_router.dart';
 import '../../../leaderboard/presentation/leaderboard_provider.dart'
     show platformDisplayNamesProvider;
 import '../../../player/domain/music_item.dart';
 import '../../../player/presentation/player_provider.dart';
+import '../../../player/presentation/widgets/mini_player.dart'
+    show MiniPlayerCover, miniPlayerSurface;
 import '../../../settings/presentation/settings_provider.dart';
+import '../widgets/mini_bar.dart';
 import 'desktop_shell_state.dart';
 
-/// 贯穿桌面窗口的底部播放条。
+/// 桌面浮动播放条，电视保留全宽底栏。
 class DesktopPlaybackBar extends ConsumerStatefulWidget {
   const DesktopPlaybackBar({
     super.key,
@@ -36,7 +39,8 @@ class DesktopPlaybackBar extends ConsumerStatefulWidget {
     this.popoverOverlayKey,
   });
 
-  static const double barHeight = 78;
+  static const double barHeight = kMiniBarHeight;
+  static const double tvBarHeight = 78;
 
   final bool drawerOpen;
   final DesktopRightDrawerTab drawerTab;
@@ -54,6 +58,7 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     final currentMusic = ref.watch(currentMusicProvider);
     final isPlaying = ref.watch(isPlayingProvider).value ?? false;
     final playMode = ref.watch(playModeProvider);
@@ -78,6 +83,343 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
         : (platformNames[currentMusic.platform] ?? currentMusic.platform)
               .trim();
 
+    final controls = LayoutBuilder(
+      builder: (context, constraints) {
+        final inset = constraints.maxWidth < 580 ? 8.0 : 16.0;
+        // 左侧多出的空间交给标题，保持播放键和右侧控件的原有位置。
+        final leftInset = tv ? inset : kMiniBarPaddingLeft;
+        final maxWidth = constraints.maxWidth - inset * 2;
+        final compact = maxWidth < 816;
+        final tight = maxWidth < 580;
+        final veryTight = maxWidth < 460;
+        final showLabels = maxWidth >= (tv ? 816 : 1000);
+        final showBadge =
+            !supportsDesktopLyric &&
+            maxWidth >= 840 &&
+            platformBadge != null &&
+            platformBadge.isNotEmpty;
+        final showLock = desktopLyricEnabled && maxWidth >= 620;
+        final sectionGap = veryTight
+            ? 4.0
+            : tight
+            ? 6.0
+            : 12.0;
+        final controlGap = veryTight
+            ? (maxWidth < 365 ? 2.0 : 7.0)
+            : tight
+            ? 7.0
+            : 14.0;
+        // Reserve both wings symmetrically where possible. Below that
+        // threshold keep the controls reachable and give the title the rest.
+        final button = tv ? 36.0 : 28.0;
+        final drawerWidth = showLabels
+            ? (tv ? 116.0 : (s.en ? 152.0 : 136.0))
+            : button * 2 + 4;
+        final volumeWidth = compact
+            ? button
+            : tv
+            ? button * 3
+            : button + 82;
+        final lyricWidth = !supportsDesktopLyric || veryTight
+            ? 0.0
+            : showLock
+            ? 66.0
+            : 36.0;
+        final rightMin =
+            drawerWidth + (tight ? 4 : 10) + volumeWidth + lyricWidth;
+        final transport =
+            (tv ? 41.0 : 36.0) + (veryTight ? 2 : 4) * (button + controlGap);
+        final free = maxWidth - sectionGap * 2 - transport;
+        final wing = (maxWidth * .285).clamp(rightMin, 352.0);
+        final rightWidth = tight
+            ? rightMin
+            : wing.clamp(rightMin, (free / 2).clamp(rightMin, 352.0));
+        final leftWidth = tight
+            ? (maxWidth * .36).clamp(
+                0.0,
+                (free - rightWidth).clamp(0.0, maxWidth),
+              )
+            : rightWidth;
+        final coverSize = leftWidth < 148 ? 40.0 : (tv ? 48.0 : kMiniBarArtworkSize);
+        final rightRow = Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (supportsDesktopLyric && !veryTight) ...[
+              _DesktopLyricToggleButton(
+                enabled: desktopLyricEnabled,
+                onTap: () => ref
+                    .read(desktopLyricEnabledProvider.notifier)
+                    .setEnabled(!desktopLyricEnabled),
+              ),
+              if (showLock) ...[
+                const SizedBox(width: 2),
+                _BarIconButton(
+                  icon: desktopLyricLocked
+                      ? CupertinoIcons.lock_fill
+                      : CupertinoIcons.lock_open,
+                  size: 15,
+                  color: desktopLyricLocked
+                      ? accent
+                      : AppColors.mutedText(context),
+                  tooltip: desktopLyricLocked ? s.desktopLyricsUnlock : s.desktopLyricsLock,
+                  onTap: () => ref
+                      .read(desktopLyricLockedProvider.notifier)
+                      .setLocked(!desktopLyricLocked),
+                ),
+              ],
+              const SizedBox(width: 8),
+            ],
+            Container(
+              width: drawerWidth,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: AppColors.fill(context),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _DrawerTogglePill(
+                      label: showLabels ? s.lyrics : null,
+                      icon: CupertinoIcons.text_quote,
+                      tooltip: s.miniLyricsTooltip,
+                      active:
+                          widget.drawerOpen &&
+                          widget.drawerTab == DesktopRightDrawerTab.lyrics,
+                      onTap: () => widget.onToggleDrawerTab(
+                        DesktopRightDrawerTab.lyrics,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: _DrawerTogglePill(
+                      label: showLabels ? s.queueShort : null,
+                      icon: kPlayQueueIcon,
+                      tooltip: s.miniQueueTooltip,
+                      active:
+                          widget.drawerOpen &&
+                          widget.drawerTab == DesktopRightDrawerTab.queue,
+                      onTap: () => widget.onToggleDrawerTab(
+                        DesktopRightDrawerTab.queue,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: tight ? 4 : 10),
+            if (tv && !compact)
+              _BarIconButton(
+                icon: CupertinoIcons.minus,
+                size: 16,
+                tooltip: s.miniVolumeDown,
+                color: AppColors.secondaryText(context),
+                onTap: () => ref
+                    .read(playbackVolumeProvider.notifier)
+                    .setVolume((volume - .05).clamp(0.0, 1.0)),
+              ),
+            _VolumeHoverControl(
+              volume: volume.clamp(0.0, 1.0),
+              showPopoverOnHover: compact,
+              popoverOverlayKey: widget.popoverOverlayKey,
+              onToggleMute: () {
+                final notifier = ref.read(playbackVolumeProvider.notifier);
+                if (volume > 0.001) {
+                  _preMuteVolume = volume;
+                  notifier.setVolume(0);
+                } else {
+                  notifier.setVolume(_preMuteVolume ?? 0.75);
+                }
+              },
+              onVolumeChanged: (value) =>
+                  ref.read(playbackVolumeProvider.notifier).setVolume(value),
+            ),
+            if (tv && !compact)
+              _BarIconButton(
+                icon: CupertinoIcons.plus,
+                size: 16,
+                tooltip: s.miniVolumeUp,
+                color: AppColors.secondaryText(context),
+                onTap: () => ref
+                    .read(playbackVolumeProvider.notifier)
+                    .setVolume((volume + .05).clamp(0.0, 1.0)),
+              ),
+            if (!compact && !tv) ...[
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 76,
+                child: _DesktopGlassTrackSlider(
+                  value: volume.clamp(0.0, 1.0),
+                  enabled: true,
+                  onChanged: (value) => ref
+                      .read(playbackVolumeProvider.notifier)
+                      .setVolume(value),
+                ),
+              ),
+            ],
+          ],
+        );
+        return Padding(
+          padding: EdgeInsets.only(left: leftInset, right: inset),
+          child: Row(
+            children: [
+              // 左：封面（带全屏播放器起飞锚点）+ 曲目信息 + 收藏
+              SizedBox(
+                width: leftWidth + (inset - leftInset),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: _NowPlayingSummary(
+                        song: currentMusic,
+                        coverSize: coverSize,
+                        onOpenPlayer: () {
+                          if (currentMusic == null) return;
+                          final navContext =
+                              rootNavigatorKey.currentContext ?? context;
+                          unawaited(
+                            pushPlayerRoute(navContext, hasSong: true),
+                          );
+                        },
+                      ),
+                    ),
+                    if (showBadge)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 68),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.fill(context),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            platformBadge,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.secondaryText(context),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (currentMusic != null &&
+                        !veryTight &&
+                        leftWidth >= 140) ...[
+                      const SizedBox(width: 6),
+                      FavoriteButton(
+                        song: currentMusic,
+                        iconSize: 17.5,
+                        buttonExtent: 30,
+                      ),
+                      SizedBox(width: tight ? 2 : 4),
+                    ],
+                  ],
+                ),
+              ),
+              SizedBox(width: sectionGap),
+              // 中：克制播控三键 + 细轨道可拖拽液态进度条
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 540),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (!veryTight) ...[
+                              _BarIconButton(
+                                icon: CupertinoIcons.shuffle,
+                                tooltip: playMode == PlayMode.shuffle
+                                    ? s.miniShuffleOff
+                                    : s.shufflePlay,
+                                size: 15.5,
+                                color: playMode != PlayMode.shuffle
+                                    ? AppColors.mutedText(context)
+                                    : accent,
+                                onTap: () => applyPlayMode(
+                                  playerService,
+                                  playMode == PlayMode.shuffle
+                                      ? PlayMode.sequential
+                                      : PlayMode.shuffle,
+                                ),
+                              ),
+                              SizedBox(width: controlGap),
+                            ],
+                            _BarIconButton(
+                              icon: CupertinoIcons.backward_end_fill,
+                              size: 18,
+                              fontWeight: FontWeight.w100,
+                              color: AppColors.playbackIcon(context),
+                              tooltip: s.previous,
+                              onTap: () =>
+                                  unawaited(playerService.previous()),
+                            ),
+                            SizedBox(width: controlGap),
+                            PlayPulseButton(
+                              isPlaying: isPlaying,
+                              enabled: currentMusic != null,
+                              mini: true,
+                              size: tv ? 41 : 36,
+                              iconSize: tv ? 22 : 18.5,
+                              semanticLabel: isPlaying ? s.pause : s.play,
+                              onPressed: () =>
+                                  unawaited(playerService.togglePlay()),
+                            ),
+                            SizedBox(width: controlGap),
+                            _BarIconButton(
+                              icon: CupertinoIcons.forward_end_fill,
+                              size: 18,
+                              fontWeight: FontWeight.w100,
+                              color: AppColors.playbackIcon(context),
+                              tooltip: s.next,
+                              onTap: () => unawaited(playerService.next()),
+                            ),
+                            if (!veryTight) ...[
+                              SizedBox(width: controlGap),
+                              _BarIconButton(
+                                icon: playMode == PlayMode.repeatOne
+                                    ? CupertinoIcons.repeat_1
+                                    : CupertinoIcons.repeat,
+                                tooltip: playMode == PlayMode.repeatOne
+                                    ? s.miniRepeatOneOff
+                                    : s.repeatOne,
+                                size: 16,
+                                color: playMode == PlayMode.repeatOne
+                                    ? accent
+                                    : AppColors.mutedText(context),
+                                onTap: () => applyPlayMode(
+                                  playerService,
+                                  playMode == PlayMode.repeatOne
+                                      ? PlayMode.sequential
+                                      : PlayMode.repeatOne,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        _DesktopSeekRow(song: currentMusic),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: sectionGap),
+              // 右：桌面歌词、侧栏切换和音量
+              SizedBox(width: rightWidth, child: rightRow),
+            ],
+          ),
+        );
+      },
+    );
+    if (!tv) return miniPlayerSurface(context, child: controls);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.card(context),
@@ -85,340 +427,7 @@ class _DesktopPlaybackBarState extends ConsumerState<DesktopPlaybackBar> {
           top: BorderSide(color: AppColors.hairline(context), width: .6),
         ),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final inset = constraints.maxWidth < 580 ? 8.0 : 16.0;
-          final maxWidth = constraints.maxWidth - inset * 2;
-          final compact = maxWidth < 816;
-          final tight = maxWidth < 580;
-          final veryTight = maxWidth < 460;
-          final showLabels = maxWidth >= (tv ? 816 : 1000);
-          final showBadge =
-              !supportsDesktopLyric &&
-              maxWidth >= 840 &&
-              platformBadge != null &&
-              platformBadge.isNotEmpty;
-          final showLock = desktopLyricEnabled && maxWidth >= 620;
-          final sectionGap = veryTight
-              ? 4.0
-              : tight
-              ? 6.0
-              : 12.0;
-          final controlGap = veryTight
-              ? (maxWidth < 365 ? 2.0 : 7.0)
-              : tight
-              ? 7.0
-              : 14.0;
-          // Reserve both wings symmetrically where possible. Below that
-          // threshold keep the controls reachable and give the title the rest.
-          final button = tv ? 36.0 : 28.0;
-          final drawerWidth = showLabels
-              ? (tv ? 116.0 : 136.0)
-              : button * 2 + 4;
-          final volumeWidth = compact
-              ? button
-              : tv
-              ? button * 3
-              : button + 82;
-          final lyricWidth = !supportsDesktopLyric || veryTight
-              ? 0.0
-              : showLock
-              ? 66.0
-              : 36.0;
-          final rightMin =
-              drawerWidth + (tight ? 4 : 10) + volumeWidth + lyricWidth;
-          final transport =
-              (tv ? 41.0 : 36.0) + (veryTight ? 2 : 4) * (button + controlGap);
-          final free = maxWidth - sectionGap * 2 - transport;
-          final wing = (maxWidth * .285).clamp(rightMin, 352.0);
-          final rightWidth = tight
-              ? rightMin
-              : wing.clamp(rightMin, (free / 2).clamp(rightMin, 352.0));
-          final leftWidth = tight
-              ? (maxWidth * .36).clamp(
-                  0.0,
-                  (free - rightWidth).clamp(0.0, maxWidth),
-                )
-              : rightWidth;
-          final coverSize = leftWidth < 148 ? 40.0 : 48.0;
-          final rightRow = Row(
-            mainAxisSize: MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (supportsDesktopLyric && !veryTight) ...[
-                _DesktopLyricToggleButton(
-                  enabled: desktopLyricEnabled,
-                  onTap: () => ref
-                      .read(desktopLyricEnabledProvider.notifier)
-                      .setEnabled(!desktopLyricEnabled),
-                ),
-                if (showLock) ...[
-                  const SizedBox(width: 2),
-                  _BarIconButton(
-                    icon: desktopLyricLocked
-                        ? CupertinoIcons.lock_fill
-                        : CupertinoIcons.lock_open,
-                    size: 15,
-                    color: desktopLyricLocked
-                        ? accent
-                        : AppColors.mutedText(context),
-                    tooltip: desktopLyricLocked ? '解锁桌面歌词' : '锁定桌面歌词',
-                    onTap: () => ref
-                        .read(desktopLyricLockedProvider.notifier)
-                        .setLocked(!desktopLyricLocked),
-                  ),
-                ],
-                const SizedBox(width: 8),
-              ],
-              Container(
-                width: drawerWidth,
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: AppColors.fill(context),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _DrawerTogglePill(
-                        label: showLabels ? '歌词' : null,
-                        icon: CupertinoIcons.text_quote,
-                        tooltip: '实时歌词',
-                        active:
-                            widget.drawerOpen &&
-                            widget.drawerTab == DesktopRightDrawerTab.lyrics,
-                        onTap: () => widget.onToggleDrawerTab(
-                          DesktopRightDrawerTab.lyrics,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: _DrawerTogglePill(
-                        label: showLabels ? '队列' : null,
-                        icon: kPlayQueueIcon,
-                        tooltip: '待播队列',
-                        active:
-                            widget.drawerOpen &&
-                            widget.drawerTab == DesktopRightDrawerTab.queue,
-                        onTap: () => widget.onToggleDrawerTab(
-                          DesktopRightDrawerTab.queue,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: tight ? 4 : 10),
-              if (tv && !compact)
-                _BarIconButton(
-                  icon: CupertinoIcons.minus,
-                  size: 16,
-                  tooltip: '降低音量',
-                  color: AppColors.secondaryText(context),
-                  onTap: () => ref
-                      .read(playbackVolumeProvider.notifier)
-                      .setVolume((volume - .05).clamp(0.0, 1.0)),
-                ),
-              _VolumeHoverControl(
-                volume: volume.clamp(0.0, 1.0),
-                showPopoverOnHover: compact,
-                popoverOverlayKey: widget.popoverOverlayKey,
-                onToggleMute: () {
-                  final notifier = ref.read(playbackVolumeProvider.notifier);
-                  if (volume > 0.001) {
-                    _preMuteVolume = volume;
-                    notifier.setVolume(0);
-                  } else {
-                    notifier.setVolume(_preMuteVolume ?? 0.75);
-                  }
-                },
-                onVolumeChanged: (value) =>
-                    ref.read(playbackVolumeProvider.notifier).setVolume(value),
-              ),
-              if (tv && !compact)
-                _BarIconButton(
-                  icon: CupertinoIcons.plus,
-                  size: 16,
-                  tooltip: '提高音量',
-                  color: AppColors.secondaryText(context),
-                  onTap: () => ref
-                      .read(playbackVolumeProvider.notifier)
-                      .setVolume((volume + .05).clamp(0.0, 1.0)),
-                ),
-              if (!compact && !tv) ...[
-                const SizedBox(width: 6),
-                SizedBox(
-                  width: 76,
-                  child: _DesktopGlassTrackSlider(
-                    value: volume.clamp(0.0, 1.0),
-                    enabled: true,
-                    onChanged: (value) => ref
-                        .read(playbackVolumeProvider.notifier)
-                        .setVolume(value),
-                  ),
-                ),
-              ],
-            ],
-          );
-          return Padding(
-            padding: EdgeInsets.symmetric(horizontal: inset),
-            child: Row(
-              children: [
-                // 左：封面（带全屏播放器起飞锚点）+ 曲目信息 + 收藏
-                SizedBox(
-                  width: leftWidth,
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: _NowPlayingSummary(
-                          song: currentMusic,
-                          coverSize: coverSize,
-                          onOpenPlayer: () {
-                            if (currentMusic == null) return;
-                            final navContext =
-                                rootNavigatorKey.currentContext ?? context;
-                            unawaited(
-                              pushPlayerRoute(navContext, hasSong: true),
-                            );
-                          },
-                        ),
-                      ),
-                      if (showBadge)
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 68),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.fill(context),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              platformBadge,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.secondaryText(context),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (currentMusic != null &&
-                          !veryTight &&
-                          leftWidth >= 140) ...[
-                        const SizedBox(width: 6),
-                        FavoriteButton(
-                          song: currentMusic,
-                          iconSize: 17.5,
-                          buttonExtent: 30,
-                        ),
-                        SizedBox(width: tight ? 2 : 4),
-                      ],
-                    ],
-                  ),
-                ),
-                SizedBox(width: sectionGap),
-                // 中：克制播控三键 + 细轨道可拖拽液态进度条
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 540),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (!veryTight) ...[
-                                _BarIconButton(
-                                  icon: CupertinoIcons.shuffle,
-                                  tooltip: playMode == PlayMode.shuffle
-                                      ? '关闭随机播放'
-                                      : '随机播放',
-                                  size: 15.5,
-                                  color: playMode != PlayMode.shuffle
-                                      ? AppColors.mutedText(context)
-                                      : accent,
-                                  onTap: () => applyPlayMode(
-                                    playerService,
-                                    playMode == PlayMode.shuffle
-                                        ? PlayMode.sequential
-                                        : PlayMode.shuffle,
-                                  ),
-                                ),
-                                SizedBox(width: controlGap),
-                              ],
-                              _BarIconButton(
-                                icon: CupertinoIcons.backward_end_fill,
-                                size: 18,
-                                fontWeight: FontWeight.w100,
-                                color: AppColors.playbackIcon(context),
-                                tooltip: '上一首',
-                                onTap: () =>
-                                    unawaited(playerService.previous()),
-                              ),
-                              SizedBox(width: controlGap),
-                              PlayPulseButton(
-                                isPlaying: isPlaying,
-                                enabled: currentMusic != null,
-                                mini: true,
-                                size: tv ? 41 : 36,
-                                iconSize: tv ? 22 : 18.5,
-                                semanticLabel: isPlaying ? '暂停' : '播放',
-                                onPressed: () =>
-                                    unawaited(playerService.togglePlay()),
-                              ),
-                              SizedBox(width: controlGap),
-                              _BarIconButton(
-                                icon: CupertinoIcons.forward_end_fill,
-                                size: 18,
-                                fontWeight: FontWeight.w100,
-                                color: AppColors.playbackIcon(context),
-                                tooltip: '下一首',
-                                onTap: () => unawaited(playerService.next()),
-                              ),
-                              if (!veryTight) ...[
-                                SizedBox(width: controlGap),
-                                _BarIconButton(
-                                  icon: playMode == PlayMode.repeatOne
-                                      ? CupertinoIcons.repeat_1
-                                      : CupertinoIcons.repeat,
-                                  tooltip: playMode == PlayMode.repeatOne
-                                      ? '关闭单曲循环'
-                                      : '单曲循环',
-                                  size: 16,
-                                  color: playMode == PlayMode.repeatOne
-                                      ? accent
-                                      : AppColors.mutedText(context),
-                                  onTap: () => applyPlayMode(
-                                    playerService,
-                                    playMode == PlayMode.repeatOne
-                                        ? PlayMode.sequential
-                                        : PlayMode.repeatOne,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          _DesktopSeekRow(song: currentMusic),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(width: sectionGap),
-                // 右：桌面歌词、侧栏切换和音量
-                SizedBox(width: rightWidth, child: rightRow),
-              ],
-            ),
-          );
-        },
-      ),
+      child: controls,
     );
   }
 }
@@ -674,6 +683,7 @@ class _VolumeHoverControlState extends State<_VolumeHoverControl>
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     final volume = widget.volume;
     final icon = volume <= 0.001
         ? CupertinoIcons.volume_off
@@ -699,7 +709,7 @@ class _VolumeHoverControlState extends State<_VolumeHoverControl>
             size: 16,
             tooltip: widget.showPopoverOnHover
                 ? null
-                : (volume <= 0.001 ? '取消静音' : '静音'),
+                : (volume <= 0.001 ? s.unmute : s.mute),
             color: AppColors.secondaryText(context),
             onTap: widget.onToggleMute,
           ),
@@ -1081,6 +1091,7 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     final song = widget.song;
     final tv = DesktopShellScope.isTvOf(context);
     final size = widget.coverSize;
@@ -1107,7 +1118,7 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
           SizedBox(width: gap),
           Expanded(
             child: Text(
-              '暂未播放',
+              s.notPlaying,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -1124,11 +1135,11 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
     return TvFocusable(
       onTap: widget.onOpenPlayer,
       borderRadius: corners,
-      semanticLabel: '${song.name}，打开全屏播放器',
+      semanticLabel: '${song.name}${s.en ? ', ' : '，'}${s.miniExpandPlayer}',
       builder: (context, focused, hovered) {
         final active = _hoverCover || focused || hovered;
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          padding: EdgeInsets.fromLTRB(tv ? 2 : 0, 2, 2, 2),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1136,57 +1147,23 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
                 cursor: SystemMouseCursors.click,
                 onEnter: (_) => setState(() => _hoverCover = true),
                 onExit: (_) => setState(() => _hoverCover = false),
-                child: AnimatedScale(
-                  scale: active ? 1.025 : 1.0,
-                  duration: const Duration(milliseconds: 140),
-                  child: SizedBox.square(
-                    key: miniPlayerCoverKey,
-                    dimension: size,
-                    child: AnimatedBuilder(
-                      animation: Listenable.merge([
-                        playerRouteProgress,
-                        playerFlightArtworkActive,
-                      ]),
-                      builder: (_, child) => Opacity(
-                        opacity:
-                            playerRouteProgress.value > 0 &&
-                                playerFlightArtworkActive.value
-                            ? 0
-                            : 1,
-                        child: child,
-                      ),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          ClipRRect(
-                            borderRadius: corners,
-                            child: SongArtwork(
-                              song,
-                              width: size,
-                              height: size,
-                              deferDuringEntrance: false,
-                            ),
+                // 保持落位锚点和封面亮度不变，悬停只提示展开操作。
+                child: MiniPlayerCover(
+                  floating: false,
+                  sizeOverride: size,
+                  registerFlightAnchor: true,
+                  overlay: active
+                      ? const Center(
+                          child: KoyzeIcon(
+                            CupertinoIcons.chevron_up,
+                            size: 16,
+                            color: CupertinoColors.white,
+                            shadows: [
+                              Shadow(color: Color(0xCC000000), blurRadius: 4),
+                            ],
                           ),
-                          if (active)
-                            Positioned.fill(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: const Color(0x66000000),
-                                  borderRadius: corners,
-                                ),
-                                child: const Center(
-                                  child: KoyzeIcon(
-                                    CupertinoIcons.chevron_up,
-                                    size: 16,
-                                    color: CupertinoColors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
+                        )
+                      : null,
                 ),
               ),
               SizedBox(width: gap),
@@ -1345,7 +1322,8 @@ class _DesktopLyricToggleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = AppColors.accentOf(context);
-    final tooltip = enabled ? '关闭桌面歌词' : '显示桌面歌词';
+    final s = S.of(context);
+    final tooltip = enabled ? s.desktopLyricsClose : s.showDesktopLyrics;
     return CupertinoTooltip(
       message: tooltip,
       child: TvFocusable(
@@ -1367,17 +1345,16 @@ class _DesktopLyricToggleButton extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: Text(
-              '词',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.05,
-                fontWeight: enabled ? FontWeight.w700 : FontWeight.w600,
-                color: enabled
+            child: CustomPaint(
+              size: const Size.square(14),
+              painter: _DesktopLyricsIconPainter(
+                enabled
                     ? accent
                     : ((focused || hovered)
                           ? AppColors.onScaffold(context)
                           : AppColors.mutedText(context)),
+                enabled,
+                english: s.en,
               ),
             ),
           );
@@ -1385,6 +1362,56 @@ class _DesktopLyricToggleButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// “词”的笔画在 14×14 画布上左右、上下等距，不依赖系统字体基线。
+class _DesktopLyricsIconPainter extends CustomPainter {
+  const _DesktopLyricsIconPainter(this.color, this.enabled, {required this.english});
+
+  final bool english;
+
+  final Color color;
+  final bool enabled;
+
+  static final _englishPath = Path()
+    ..moveTo(3.5, 1.5)
+    ..lineTo(3.5, 12.5)
+    ..lineTo(10.5, 12.5);
+
+  static final _lyricPath = Path()
+    ..moveTo(2.1, 1.5)
+    ..lineTo(3.6, 3.3)
+    ..moveTo(1.5, 5.5)
+    ..lineTo(3, 5.5)
+    ..lineTo(3, 12)
+    ..lineTo(4.4, 10.8)
+    ..moveTo(5.5, 2)
+    ..lineTo(12.5, 2)
+    ..lineTo(12.5, 11.6)
+    ..quadraticBezierTo(12.5, 12.5, 11.6, 12.5)
+    ..lineTo(10.3, 12.5)
+    ..moveTo(5.5, 4.8)
+    ..lineTo(10.2, 4.8)
+    ..addRect(const Rect.fromLTRB(6.25, 7, 9.8, 10.5));
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+      english ? _englishPath : _lyricPath,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = enabled ? 1.5 : 1.35
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DesktopLyricsIconPainter oldDelegate) =>
+      color != oldDelegate.color ||
+      enabled != oldDelegate.enabled ||
+      english != oldDelegate.english;
 }
 
 class _BarIconButton extends StatefulWidget {

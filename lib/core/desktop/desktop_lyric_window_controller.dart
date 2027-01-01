@@ -4,19 +4,25 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../l10n/generated/app_localizations.dart';
 
 import '../../features/lyric/domain/lyric.dart';
+import '../../features/lyric/presentation/lyric_effects.dart';
 import '../logging/app_log.dart';
+import 'desktop_lyric_visuals.dart';
 import '../storage/storage_service.dart';
 import 'desktop_lyric_window_channel.dart';
 
-final class DesktopLyricWindowController {
+final class DesktopLyricWindowController with WidgetsBindingObserver {
   DesktopLyricWindowController({
     required this._channel,
     required this._storage,
     required this._lyrics,
     required this._position,
     this._showWords,
+    this._onSettings,
     this._playbackRate,
     required this._onEnabledChanged,
     required this._onFontSizeChanged,
@@ -35,6 +41,33 @@ final class DesktopLyricWindowController {
   final Lyrics Function() _lyrics;
   final Duration Function() _position;
   final bool Function()? _showWords;
+  final VoidCallback? _onSettings;
+  Locale? _language;
+  AppLocalizations? _menu;
+  bool _followingLocale = false;
+
+  Future<void> updateMenuLanguage(Locale? language) {
+    if (_disposed) return Future.value();
+    _language = language;
+    if (!_followingLocale) {
+      WidgetsBinding.instance.addObserver(this);
+      _followingLocale = true;
+    }
+    final locale = language ?? WidgetsBinding.instance.platformDispatcher.locale;
+    final code = locale.languageCode == 'en' ? 'en' : 'zh';
+    return _serialize(() async {
+      if (_menu?.localeName == code) return;
+      _menu = lookupAppLocalizations(Locale(code));
+      _lastFontSize = null;
+      await _pushStyle();
+    });
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (_language == null) unawaited(updateMenuLanguage(null));
+  }
+
   final double Function()? _playbackRate;
   final Stopwatch _sampleAge = Stopwatch();
   Duration? _lastSample;
@@ -52,7 +85,17 @@ final class DesktopLyricWindowController {
   int? _x;
   int? _y;
   int? _lastFontSize;
-  ({String current, String next, _Highlight? highlight})? _lastFrame;
+  LyricVisuals? _visuals;
+  final _entranceAge = Stopwatch();
+  ({
+    String current,
+    String next,
+    _Highlight? highlight,
+    LyricVisuals? visual,
+    int progress,
+    int index,
+  })?
+  _lastFrame;
   Future<void> _tail = Future<void>.value();
 
   Future<void> init({
@@ -95,6 +138,9 @@ final class DesktopLyricWindowController {
     if (!enabled) {
       await _invokeQuietly('hide');
       _lastFrame = null;
+      _entranceAge
+        ..stop()
+        ..reset();
       _lastFontSize = null;
       _lastLocked = null;
       return;
@@ -117,11 +163,17 @@ final class DesktopLyricWindowController {
         if (_enabled) await _pushStyle();
       });
 
+  Future<void> updateVisuals(LyricVisuals visuals) => _serialize(() async {
+    _visuals = visuals;
+    await _syncLyrics();
+  });
+
   Future<void> refresh() => _serialize(_syncLyrics);
 
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    if (_followingLocale) WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _timer = null;
     _sampleAge.stop();
@@ -167,7 +219,36 @@ final class DesktopLyricWindowController {
     final age = _sampleAge.elapsed;
     final wordPosition = position + (age > cap ? cap : age) * rate;
     final highlight = words ? _highlight(lyrics, index, wordPosition) : null;
-    final frame = (current: line?.text ?? '', next: next, highlight: highlight);
+    final current = line?.text ?? '';
+    final visual = _visuals;
+    final previous = _lastFrame;
+    if (visual != null &&
+        !visual.reduced &&
+        current.isNotEmpty &&
+        previous != null &&
+        (previous.index != index || previous.current != current)) {
+      _entranceAge
+        ..reset()
+        ..start();
+    }
+    final duration = lyricLineDuration.inMilliseconds;
+    if (visual == null ||
+        visual.reduced ||
+        current.isEmpty ||
+        _entranceAge.elapsedMilliseconds >= duration) {
+      _entranceAge.stop();
+    }
+    final progress = _entranceAge.isRunning
+        ? _entranceAge.elapsedMilliseconds.clamp(0, duration)
+        : duration;
+    final frame = (
+      current: current,
+      next: next,
+      highlight: highlight,
+      visual: visual,
+      progress: progress,
+      index: index,
+    );
 
     // 单次定时器避免原生窗口忙时积压帧。暂停、间奏和普通行用低频刷新。
     _timer?.cancel();
@@ -176,7 +257,9 @@ final class DesktopLyricWindowController {
         (highlight.fill < 1000 || highlight.end < frame.current.length) &&
         rate > 0;
     _timer = Timer(
-      sweeping ? const Duration(milliseconds: 33) : _refreshInterval,
+      sweeping || _entranceAge.isRunning
+          ? const Duration(milliseconds: 33)
+          : _refreshInterval,
       () => unawaited(refresh()),
     );
     if (_lastFrame == frame) return;
@@ -184,6 +267,8 @@ final class DesktopLyricWindowController {
     await _invokeQuietly('update', {
       'current': frame.current,
       'next': frame.next,
+      if (visual != null)
+        ...lyricVisualFrame(visual, highlight?.fill ?? 0, progress / duration),
       if (highlight != null) ...{
         'wordStart': highlight.start,
         'wordEnd': highlight.end,
@@ -222,6 +307,13 @@ final class DesktopLyricWindowController {
       'fontSize': fontSize,
       'opacity': 0.9,
       'locked': _locked,
+      if (_menu case final menu?) ...{
+        'increaseLabel': menu.lyricsLarger,
+        'decreaseLabel': menu.lyricsSmaller,
+        'settingsLabel': menu.lyricsSettings,
+        'lockLabel': menu.desktopLyricsLock,
+        'closeLabel': menu.desktopLyricsClose,
+      },
     });
   }
 
@@ -243,6 +335,8 @@ final class DesktopLyricWindowController {
         _fontSize = fontSize.clamp(minFontSize, maxFontSize);
         _lastFontSize = _fontSize;
         unawaited(_onFontSizeChanged(_fontSize));
+      case 'settings':
+        if (_enabled && !_locked) _onSettings?.call();
       case 'lock':
         if (_enabled && !_locked) _onLockedChanged(true);
       case 'closed':

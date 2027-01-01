@@ -104,14 +104,7 @@ class _LxMusicAppState extends ConsumerState<LxMusicApp>
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
-    final manualAccent = ref.watch(accentColorProvider);
-    // 跟随封面时用取色结果替换强调色；取不到（封面缺失/纯黑白/加载中）就
-    // 退回手选色，界面不会出现一段时间没有主题色的空档。
-    final followCover = ref.watch(coverThemedAccentProvider);
-    final coverPalette = followCover
-        ? ref.watch(coverPaletteProvider).valueOrNull
-        : null;
-    final accentColor = coverPalette?.accent ?? manualAccent;
+    final accentColor = ref.watch(effectiveAccentProvider);
     final language = ref.watch(appLanguageProvider);
     final forceLandscape = ref.watch(landscapeShellProvider);
     final landscapeScale = ref.watch(landscapeScaleProvider);

@@ -108,6 +108,22 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
   void initState() {
     super.initState();
     _lastSyncedQuery = widget.controller.text;
+    // 首次导航时工具栏的聚焦请求早于 ref.listen 注册。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          DesktopShellScope.isTvOf(context) ||
+          ModalRoute.isCurrentOf(context) == false)
+        return;
+      _focusSearch();
+    });
+  }
+
+  void _focusSearch() {
+    widget.focusNode.requestFocus();
+    widget.controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: widget.controller.text.length,
+    );
   }
 
   void _runKeyword(String keyword) {
@@ -190,11 +206,7 @@ class _DesktopSearchViewState extends ConsumerState<DesktopSearchView> {
   Widget build(BuildContext context) {
     ref.listen<int>(desktopSearchFocusRequestProvider, (_, _) {
       if (!mounted) return;
-      widget.focusNode.requestFocus();
-      widget.controller.selection = TextSelection(
-        baseOffset: 0,
-        extentOffset: widget.controller.text.length,
-      );
+      _focusSearch();
     });
 
     final searchState = ref.watch(searchStateProvider);

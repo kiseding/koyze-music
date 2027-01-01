@@ -78,6 +78,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   int _lastListColumns = 1;
   int _pageIndex = 0;
   final Set<String> _selectedFavoriteIds = {};
+  bool _desktopSelecting = false;
   bool _selectionBusy = false;
   bool _localArtworkPromptCheckStarted = false;
   bool _localArtworkPromptShown = false;
@@ -90,7 +91,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   void didUpdateWidget(covariant PlaylistDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.playlistId != widget.playlistId) {
-      _selectedFavoriteIds.clear();
+      _resetSelection();
       _desktopSort = null;
       _swipeController.close();
     }
@@ -226,7 +227,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     setState(() {
       _pendingCenteredSongIndex = null;
       _pendingPageScrollReset = targetPage;
-      _selectedFavoriteIds.clear();
+      _resetSelection();
       _swipeController.close();
       _pageIndex = PageRange(
         itemCount: itemCount,
@@ -352,7 +353,8 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     _checkLocalArtworkCoverage(playlist);
     final range = _pageRangeFor(playlist.songCount);
     final isFavorites = playlist.id == 'favorites';
-    final isSelectionMode = isFavorites && _selectedFavoriteIds.isNotEmpty;
+    final isSelectionMode = isFavorites &&
+        (_desktopSelecting || _selectedFavoriteIds.isNotEmpty);
     final songsRequest = PlaylistSongsPageRequest(
       playlistId: playlist.id,
       pageIndex: range.pageIndex,
@@ -403,7 +405,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (isSelectionMode) {
-          setState(_selectedFavoriteIds.clear);
+          setState(_resetSelection);
         } else if (_isEditing) {
           setState(() {
             _isEditing = false;
@@ -414,6 +416,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       child: CupertinoPageScaffold(
         backgroundColor: AppColors.scaffold(context),
         navigationBar: KoyzePageAppBar(
+            showDesktopDivider: _isEditing,
             // 普通浏览态不传 leading，直接使用 KoyzePageAppBar 默认的 36x36
             // 圆形液态玻璃返回键 + SF Symbols 图标；多选/编辑态使用同款玻璃 × 键。
             leading: isSelectionMode || _isEditing
@@ -435,7 +438,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                     stretch: 0.15,
                     onTap: () {
                       if (isSelectionMode) {
-                        setState(_selectedFavoriteIds.clear);
+                        setState(_resetSelection);
                       } else if (_isEditing) {
                         setState(() {
                           _isEditing = false;
@@ -446,6 +449,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                   )
                 : null,
             centerTitle: !isSelectionMode,
+            desktopTitleSize: !DesktopShellScope.isTvOf(context) &&
+                    const {'favorites', 'recent', 'local'}.contains(playlist.id)
+                ? 17
+                : 20,
             title: isSelectionMode
                 ? S.of(context).selectedCount(_selectedFavoriteIds.length)
                 : _isEditing
@@ -459,6 +466,16 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                         playlist.songCount,
                       ),
             actions: [
+              if (isFavorites &&
+                  DesktopShellScope.isDesktopOf(context) &&
+                  !isSelectionMode &&
+                  !_isEditing &&
+                  currentPageSongs.isNotEmpty)
+                FxIconButton(
+                  tooltip: S.of(context).enterMultiSelect,
+                  onPressed: () => setState(() => _desktopSelecting = true),
+                  icon: const KoyzeIcon(CupertinoIcons.checkmark_circle),
+                ),
               if (isSelectionMode) ...[
                 FxIconButton(
                   tooltip: isAllFavoritesSelected
@@ -479,7 +496,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                 ),
                 FxIconButton(
                   tooltip: S.of(context).downloadSelected,
-                  onPressed: _selectionBusy
+                  onPressed: _selectionBusy || _selectedFavoriteIds.isEmpty
                       ? null
                       : () => _downloadSelectedFavorites(playlist),
                   icon: KoyzeIcon(
@@ -1266,6 +1283,11 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
         ),
       ],
     );
+  }
+
+  void _resetSelection() {
+    _desktopSelecting = false;
+    _selectedFavoriteIds.clear();
   }
 
   void _toggleFavoriteSelection(MusicItem song) {

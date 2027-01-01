@@ -10,12 +10,16 @@
 #include <flutter/standard_method_codec.h>
 #include <windows.h>
 
+#include <functional>
 #include <memory>
 #include <string>
 
+#include "../../native/desktop_lyric_visual.h"
+
 class DesktopLyricWindow {
  public:
-  explicit DesktopLyricWindow(flutter::BinaryMessenger* messenger);
+  DesktopLyricWindow(flutter::BinaryMessenger* messenger,
+                     std::function<void()> present_main);
   ~DesktopLyricWindow();
 
   DesktopLyricWindow(const DesktopLyricWindow&) = delete;
@@ -36,16 +40,22 @@ class DesktopLyricWindow {
                  const flutter::EncodableMap* payload = nullptr);
   void EmitPosition();
   void Draw();
+  void ChangeFontSize(int delta);
+  void ShowMenu(POINT point);
   static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam,
                                      LPARAM lparam);
 
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
+  std::function<void()> present_main_;
+  flutter::EncodableMap labels_;
+  int wheel_remainder_ = 0;
   HWND window_ = nullptr;
   std::wstring current_;
   std::wstring next_;
   int word_start_ = 0;
   int word_end_ = 0;
   int fill_ = -1;
+  DesktopLyricVisual visual_;
   int font_size_ = 28;
   double opacity_ = 0.9;
   bool locked_ = false;

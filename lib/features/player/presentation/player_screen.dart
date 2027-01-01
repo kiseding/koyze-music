@@ -15,6 +15,7 @@ import '../../../core/card_expand.dart';
 import '../../../core/page_transition_style.dart';
 import '../../../core/pagination/page_range.dart';
 import '../../../core/player_route_progress.dart';
+import '../../../core/windows/windows_caption_bar.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/cover_palette_provider.dart';
 import '../../car_mode/presentation/car_mode_provider.dart';
@@ -809,7 +810,10 @@ Rect fullArtworkRectForTesting(
 }) => _fullArtworkRect(context, screenW: screenW, screenH: screenH);
 
 double _playerLandscapeTopInset(BuildContext context) {
-  if (DesktopShellScope.isDesktopOf(context)) return 8.0;
+  if (DesktopShellScope.isDesktopOf(context)) {
+    // 全屏播放器占用整个内容区，给原生窗口控制按钮留出空间。
+    return !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS ? 30.0 : 8.0;
+  }
   return landscapeFramelessTopInset(context);
 }
 
@@ -996,6 +1000,20 @@ Rect _fullLyricPlayButtonRect(
   return Rect.fromLTWH(right - button, bottom - button, button, button);
 }
 
+/// 快照准备期间，实时画面也要遵守同一条窗口轮廓。
+class _DesktopPlayerClipper extends CustomClipper<RRect> {
+  const _DesktopPlayerClipper(this.frame);
+
+  final RRect frame;
+
+  @override
+  RRect getClip(Size size) => frame;
+
+  @override
+  bool shouldReclip(_DesktopPlayerClipper oldClipper) =>
+      frame != oldClipper.frame;
+}
+
 class _RouteArtworkMorphOverlay extends StatelessWidget {
   const _RouteArtworkMorphOverlay({
     super.key,
@@ -1095,6 +1113,7 @@ class PlayerScreen extends ConsumerStatefulWidget {
 
 class _PlayerScreenState extends ConsumerState<PlayerScreen>
     with TickerProviderStateMixin {
+  late final _flightPortal = OverlayPortalController()..show();
   late PageController _pageController;
   int _currentPage = 0;
   Object? _previousRequest;
@@ -1412,6 +1431,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final stackContext = _morphStackKey.currentContext;
     if (keyContext != null &&
         keyContext.mounted &&
+        (!kDebugMode || (keyContext as Element).debugIsActive) &&
         stackContext != null &&
         stackContext.mounted) {
       final box = keyContext.findRenderObject() as RenderBox?;
@@ -1641,11 +1661,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         (railScope != null && railScope.active && railScope.fullRailWidth > 0)
         ? railScope.fullRailWidth
         : 0.0;
-    final miniBar = KoyzeMiniBarMetrics.of(
-      context,
-      floating: usesSideNavigation,
-      paneLeftOffset: miniPaneOffset,
-    );
+    final desktopWindow = DesktopShellScope.isDesktopOf(context) &&
+        !DesktopShellScope.isTvOf(context);
+    // 桌面浮窗跨过右侧歌词抽屉，左右留白相对面板计算。
+    final miniBar = desktopWindow
+        ? KoyzeMiniBarMetrics(
+            screen: Size(screenW - miniPaneOffset - kDesktopFrameGap, screenH),
+            paneLeftOffset: miniPaneOffset,
+            bottomInset: kDesktopFrameGap,
+          )
+        : KoyzeMiniBarMetrics.of(
+            context,
+            floating: usesSideNavigation,
+            paneLeftOffset: miniPaneOffset,
+          );
     final miniRect = miniBar.barRect;
     final miniArtworkRect = miniBar.artworkRect;
     final dismissThreshold = screenH * 0.4; // 超过 2/5 关闭
@@ -1745,7 +1774,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             edgeDragActive;
         // overlay（飞行封面/播放按钮）只在"打开已完成"时让位正文；
         // 一旦进入关闭/手势驱动则全程可见（封面/按钮随进度完整归位）。
-        final closing = animating || playerRouteDismissLocked;
+        // 系统返回直接反转路由，不经过下滑或收起按钮的动画控制器。
+        final closing = animating ||
+            playerRouteDismissLocked ||
+            (desktopWindow &&
+                ModalRoute.of(context)?.animation?.status == AnimationStatus.reverse);
         // 仅关闭时：chrome（标题栏、歌名、歌词、进度、按钮、磨砂背景）
         // 从 progress 1 起就快速淡出，到封面还没明显缩小之前已经全透明，
         // 只剩飞行封面继续收进迷你栏。
@@ -1894,12 +1927,23 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         //
         // 关闭时位图跟 chromeFade 一起淡，和其它路径保持同一套收尾。
         final snapshotOpacity = closing ? chromeFade : 1.0;
-        final morphRadius = lyricCollapsing
-            ? (lyricWindow?.radius ??
-                  (closeT <= 0.0001 ? 0.0 : kClosingCornerRadius))
-            : (closeT <= 0.0001
-                  ? 0.0
-                  : ui.lerpDouble(20.0, kClosingCornerRadius, progress)!);
+        // 桌面浮窗展开后保留和窗口主面板一致的圆角。
+        final double morphRadius;
+        if (desktopWindow) {
+          final t = ((progress - .65) / .35).clamp(0.0, 1.0);
+          morphRadius = ui.lerpDouble(
+            kMiniBarRadius,
+            kDesktopPanelCorner.x,
+            t * t * (3 - 2 * t),
+          )!;
+        } else if (lyricCollapsing) {
+          morphRadius = lyricWindow?.radius ??
+              (closeT <= 0.0001 ? 0.0 : kClosingCornerRadius);
+        } else {
+          morphRadius = closeT <= 0.0001
+              ? 0.0
+              : ui.lerpDouble(20.0, kClosingCornerRadius, progress)!;
+        }
         // 歌词页退出且尚未拿到位图快照时，直接把实时正文放进缩放矩形里收拢，
         // 避免发布包或首帧抓图未完成时整页停在原地看不出缩放转场。
         final liveLyricMorph =
@@ -1908,6 +1952,39 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           key: _routeSnapshotKey,
           child: body,
         );
+        final liveWindow = desktopWindow
+            ? ClipRRect(
+                key: const ValueKey('desktop-player-window'),
+                clipBehavior: Clip.antiAlias,
+                clipper: _DesktopPlayerClipper(
+                  RRect.fromRectAndRadius(
+                    currentRect,
+                    Radius.circular(morphRadius),
+                  ),
+                ),
+                child: liveBodyBoundary,
+              )
+            : liveBodyBoundary;
+        final Widget flight;
+        if (_currentPage == 0 || dualPaneStage) {
+          flight = _RouteArtworkMorphOverlay(
+            key: const ValueKey('full-player-flight-artwork'),
+            rect: artworkMorphRect,
+            progress: progress,
+            floatingMini: !DesktopShellScope.isDesktopOf(context) &&
+                miniBar.floating && !miniBar.compactFloating,
+          );
+        } else if (!lyricCollapsing &&
+            miniButtons.contains(MiniControl.playPause)) {
+          flight = _RoutePlayButtonMorphOverlay(
+            rect: playButtonMorphRect,
+            progress: progress,
+            closing: closing,
+            isPlaying: isPlaying,
+          );
+        } else {
+          flight = const SizedBox.shrink();
+        }
         return Stack(
           key: _morphStackKey,
           fit: StackFit.expand,
@@ -1924,7 +2001,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     // 没有快照时正文就是唯一画面源，不能因为等待 GPU
                     // 回读而关闭 ticker；发布构建下回读可能一直失败。
                     enabled: !useSnapshot,
-                    child: liveBodyBoundary,
+                    child: liveWindow,
                   ),
                 ),
               ),
@@ -2004,23 +2081,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   ),
                 ),
               ),
-            if (_currentPage == 0 || dualPaneStage)
-              _RouteArtworkMorphOverlay(
-                // 转场里的飞行封面。测试用它量矩形：这个矩形一旦和正文
-                // 封面不一致，打开/关闭就会「闪一下」或飞出屏幕。
-                key: const ValueKey('full-player-flight-artwork'),
-                rect: artworkMorphRect,
-                progress: progress,
-                floatingMini: miniBar.floating && !miniBar.compactFloating,
+            if (DesktopShellScope.isDesktopOf(context))
+              OverlayPortal(
+                controller: _flightPortal,
+                overlayLocation: OverlayChildLocation.rootOverlay,
+                overlayChildBuilder: (_) => flight,
               )
-            else if (!lyricCollapsing &&
-                miniButtons.contains(MiniControl.playPause))
-              _RoutePlayButtonMorphOverlay(
-                rect: playButtonMorphRect,
-                progress: progress,
-                closing: closing,
-                isPlaying: isPlaying,
-              ),
+            else
+              flight,
           ],
         );
       },
@@ -2184,22 +2252,31 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       child: _StaggeredFade(
                         delay: 0.55,
                         progress: _staggerProgress,
-                        child: _buildAppBar(
-                          context,
-                          currentMusic,
-                          studioLandscape:
-                              _isCockpitLandscape(
+                        child: WindowsCaptionDragArea(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              left: WindowsCaptionFrame.enabled
+                                  ? WindowsCaptionFrame.controlsWidth - 12
+                                  : 0,
+                            ),
+                            child: _buildAppBar(
+                              context,
+                              currentMusic,
+                              studioLandscape:
+                                  _isCockpitLandscape(
+                                    context,
+                                    landscape: landscape,
+                                    screenW: screenW,
+                                    screenH: screenH,
+                                  ) ||
+                                  (landscape && screenW >= 780 && screenH >= 460),
+                              compactStudioBar: _isCockpitLandscape(
                                 context,
                                 landscape: landscape,
                                 screenW: screenW,
                                 screenH: screenH,
-                              ) ||
-                              (landscape && screenW >= 780 && screenH >= 460),
-                          compactStudioBar: _isCockpitLandscape(
-                            context,
-                            landscape: landscape,
-                            screenW: screenW,
-                            screenH: screenH,
+                              ),
+                            ),
                           ),
                         ),
                       ),

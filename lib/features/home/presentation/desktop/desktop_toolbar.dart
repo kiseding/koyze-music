@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/windows/windows_caption_bar.dart';
 import '../../../../core/widgets/cupertino_kit.dart' show CupertinoTooltip;
 import '../../../../core/theme/app_theme_mode.dart';
 import '../../../../core/theme/theme_reveal.dart';
@@ -13,19 +14,14 @@ import '../../../../core/widgets/tv_focusable.dart';
 import '../../../../router/app_router.dart';
 import '../../../player/presentation/player_provider.dart';
 import '../../../settings/presentation/settings_provider.dart';
-import 'desktop_shell_state.dart';
 
 class DesktopToolbar extends ConsumerWidget {
   const DesktopToolbar({
     super.key,
-    required this.history,
-    required this.navigate,
     required this.onSearch,
     required this.onTogglePanel,
     required this.open,
   });
-  final DesktopNavHistory history;
-  final ValueChanged<String> navigate;
   final VoidCallback onSearch, onTogglePanel;
   final bool open;
 
@@ -70,7 +66,7 @@ class DesktopToolbar extends ConsumerWidget {
       );
     }
 
-    return LayoutBuilder(
+    final toolbar = LayoutBuilder(
       builder: (context, box) {
         final small = box.maxWidth < 420;
         return Padding(
@@ -79,29 +75,6 @@ class DesktopToolbar extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              if (!small)
-                ListenableBuilder(
-                  listenable: history,
-                  builder: (context, _) => Row(
-                    children: [
-                      action(
-                        CupertinoIcons.chevron_left,
-                        '后退',
-                        history.canGoBack
-                            ? () => navigate(history.stepBack()!)
-                            : null,
-                      ),
-                      action(
-                        CupertinoIcons.chevron_right,
-                        '前进',
-                        history.canGoForward
-                            ? () => navigate(history.stepForward()!)
-                            : null,
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                  ),
-                ),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerLeft,
@@ -109,8 +82,8 @@ class DesktopToolbar extends ConsumerWidget {
                     onTap: onSearch,
                     semanticLabel: '搜索歌曲、歌手、专辑',
                     child: Container(
-                      height: 36,
-                      constraints: const BoxConstraints(maxWidth: 438),
+                      height: 34,
+                      constraints: const BoxConstraints(maxWidth: 360),
                       padding: const EdgeInsets.symmetric(horizontal: 11),
                       decoration: BoxDecoration(
                         color: AppColors.fill(context),
@@ -190,5 +163,6 @@ class DesktopToolbar extends ConsumerWidget {
         );
       },
     );
+    return WindowsCaptionDragArea(child: toolbar);
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/widgets/root_shell_layout.dart';
 import 'package:koyze/features/playlist/data/playlist_repository.dart';
 import 'package:koyze/features/playlist/domain/playlist.dart';
 import 'package:koyze/features/playlist/presentation/playlist_detail_screen.dart';
@@ -35,7 +36,11 @@ void main() {
     );
   }
 
-  Future<void> pumpFavorites(WidgetTester tester, Playlist playlist) async {
+  Future<void> pumpFavorites(
+    WidgetTester tester,
+    Playlist playlist, {
+    bool desktop = false,
+  }) async {
     final container = ProviderContainer(
       overrides: [
         playlistRepositoryProvider.overrideWithValue(
@@ -60,8 +65,12 @@ void main() {
                 child: CupertinoButton(
                   onPressed: () => Navigator.of(context).push(
                     CupertinoPageRoute<void>(
-                      builder: (_) =>
-                          PlaylistDetailScreen(playlistId: playlist.id),
+                      builder: (_) {
+                        final page = PlaylistDetailScreen(playlistId: playlist.id);
+                        return desktop
+                            ? DesktopShellScope(isDesktopShell: true, child: page)
+                            : page;
+                      },
                     ),
                   ),
                   child: const Text('open'),
@@ -78,6 +87,25 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('桌面收藏列表可以从零首进入多选、勾选、全选和退出', (tester) async {
+    await pumpFavorites(tester, favoritesWith(3), desktop: true);
+    await tester.tap(findKoyzeIcon(CupertinoIcons.checkmark_circle));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 0 首'), findsOneWidget);
+    await tester.tap(find.text('Song 0'));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 1 首'), findsOneWidget);
+    await tester.tap(findKoyzeIcon(CupertinoIcons.checkmark_square));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 3 首'), findsOneWidget);
+    await tester.tap(findKoyzeIcon(CupertinoIcons.xmark_square));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 0 首'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(findKoyzeIcon(CupertinoIcons.checkmark_circle), findsOneWidget);
+  });
+
   testWidgets('进入多选后全选按钮可以点，点完变成取消全选', (tester) async {
     await pumpFavorites(tester, favoritesWith(30));
     expect(tester.takeException(), isNull, reason: '打开页面不该有溢出或断言');
@@ -88,7 +116,12 @@ void main() {
     expect(tester.takeException(), isNull, reason: '多选工具条出现时不该有 RenderFlex 溢出');
 
     expect(findKoyzeIcon(CupertinoIcons.checkmark_square), findsOneWidget);
-    expect(find.byTooltip('全选'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.tooltip == '全选',
+      ),
+      findsOneWidget,
+    );
 
     // 关键断言：这个按钮必须真的能被点到。位置若落在 leading 盒子外，
     // tap 会因为目标不在命中链上而失败。

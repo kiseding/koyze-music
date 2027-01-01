@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/theme/app_theme.dart';
 import 'package:koyze/core/widgets/app_notification.dart';
+import 'package:koyze/core/widgets/desktop_song_table.dart';
+import 'package:koyze/core/widgets/root_shell_layout.dart';
 import 'package:koyze/core/widgets/favorite_button.dart';
 import 'package:koyze/core/widgets/fx_icon_button.dart';
 import 'package:koyze/features/ai/domain/ai_config.dart';
@@ -16,6 +18,7 @@ import 'package:koyze/features/recommend/presentation/recommendation_screen.dart
 import 'package:koyze/l10n/generated/app_localizations.dart';
 
 import '../../../test_helpers/icon_finder.dart';
+
 List<RecommendedSong> _songs() => [
   RecommendedSong(
     song: MusicItem(
@@ -32,6 +35,23 @@ List<RecommendedSong> _songs() => [
 ];
 
 void main() {
+  testWidgets('桌面猜你喜欢使用共享歌曲表格并保留推荐理由和反馈操作', (tester) async {
+    await _pumpScreen(tester, const AiConfig(), desktop: true);
+    expect(find.byType(DesktopSongTable), findsOneWidget);
+    expect(find.text('常听'), findsOneWidget);
+    expect(find.byType(FavoriteButton), findsOneWidget);
+    expect(findKoyzeIcon(CupertinoIcons.hand_thumbsdown), findsOneWidget);
+    await tester.tap(find.text('歌手'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<DesktopSongTable>(find.byType(DesktopSongTable))
+          .sort
+          ?.column,
+      DesktopSongSortColumn.artist,
+    );
+  });
+
   testWidgets('歌曲行使用收藏按钮，未配置时 AI 入口提示错误且不发送任务', (tester) async {
     await _pumpScreen(tester, const AiConfig());
 
@@ -92,8 +112,11 @@ Future<void> _pumpScreen(
   WidgetTester tester,
   AiConfig config, {
   String? apiKey,
+  bool desktop = false,
 }) async {
-  tester.view.physicalSize = const Size(402, 874);
+  tester.view.physicalSize = desktop
+      ? const Size(1088, 848)
+      : const Size(402, 874);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
@@ -114,7 +137,12 @@ Future<void> _pumpScreen(
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.lightTheme(),
         builder: (context, child) => AppNotificationHost(child: child!),
-        home: const RecommendationScreen(),
+        home: desktop
+            ? const DesktopShellScope(
+                isDesktopShell: true,
+                child: RecommendationScreen(),
+              )
+            : const RecommendationScreen(),
       ),
     ),
   );

@@ -147,7 +147,12 @@ class _DesktopHomeViewState extends ConsumerState<DesktopHomeView> {
         return Align(
           alignment: Alignment.topCenter,
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(horizontalPad, 6, horizontalPad, 32),
+            padding: EdgeInsets.fromLTRB(
+              horizontalPad,
+              6,
+              horizontalPad,
+              32 + RootShellLayout.obscuredBottomOf(context),
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1280),
               child: Column(

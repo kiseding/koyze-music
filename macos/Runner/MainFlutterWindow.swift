@@ -28,13 +28,19 @@ class MainFlutterWindow: NSWindow {
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
+    // 让侧栏延伸到系统窗口控制按钮下方，保留 AppKit 的拖拽和双击行为。
+    styleMask.insert(.fullSizeContentView)
+    titleVisibility = .hidden
+    titlebarAppearsTransparent = true
+    if #available(macOS 11.0, *) { titlebarSeparatorStyle = .none }
     self.contentViewController = flutterViewController
     self.applyLandscapeDefaultSize()
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    AppDelegate.bindFiles(flutterViewController.engine.binaryMessenger)
     desktopLyricWindow = MacDesktopLyricWindow(
-      binaryMessenger: flutterViewController.engine.binaryMessenger
+      mainWindow: self, binaryMessenger: flutterViewController.engine.binaryMessenger
     )
 
     let windowChannel = FlutterMethodChannel(
@@ -62,6 +68,34 @@ class MainFlutterWindow: NSWindow {
     }
 
     super.awakeFromNib()
+    for event in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
+                  NSWindow.didBecomeKeyNotification, NSWindow.didExitFullScreenNotification] {
+      NotificationCenter.default.addObserver(self, selector: #selector(alignWindowButtons),
+                                             name: event, object: self)
+    }
+    alignWindowButtons()
+  }
+
+  // 与 Flutter 侧栏的 52pt 标题行共用纵向中心。保留系统按钮及其点击区域。
+  @objc private func alignWindowButtons() {
+    guard !styleMask.contains(.fullScreen),
+          let close = standardWindowButton(.closeButton),
+          let minimize = standardWindowButton(.miniaturizeButton),
+          let zoom = standardWindowButton(.zoomButton),
+          let titleBar = close.superview, let container = titleBar.superview,
+          let parent = container.superview else { return }
+    let centerY: CGFloat = 26
+    var frame = container.frame
+    frame.size.height = 2 * centerY
+    frame.origin.y = parent.isFlipped ? 0 : parent.bounds.height - frame.height
+    if container.frame != frame { container.frame = frame }
+    for (index, button) in [close, minimize, zoom].enumerated() {
+      let center = titleBar.convert(NSPoint(x: 21 + 20 * CGFloat(index),
+                                            y: centerY), from: container)
+      let origin = NSPoint(x: center.x - button.frame.width / 2,
+                           y: center.y - button.frame.height / 2)
+      if button.frame.origin != origin { button.setFrameOrigin(origin) }
+    }
   }
 
   /// 默认高度按首页内容定（见上方常数），窗口放不下时再按屏幕可用高度收缩。
@@ -112,7 +146,10 @@ private final class MacDesktopLyricWindow {
   private var opacity: CGFloat = 0.92
   private var locked: Bool = false
 
-  init(binaryMessenger: FlutterBinaryMessenger) {
+  private weak var mainWindow: NSWindow?
+
+  init(mainWindow: NSWindow, binaryMessenger: FlutterBinaryMessenger) {
+    self.mainWindow = mainWindow
     self.channel = FlutterMethodChannel(
       name: Self.channelName,
       binaryMessenger: binaryMessenger
@@ -146,12 +183,15 @@ private final class MacDesktopLyricWindow {
         lyricView?.update(
           current: args["current"] as? String ?? "",
           next: args["next"] as? String ?? "",
-          highlight: LyricHighlight(args)
+          visual: LyricVisual(args)
         )
       }
       result(nil)
     case "setStyle":
       if let args = args {
+        for key in ["increaseLabel", "decreaseLabel", "settingsLabel", "lockLabel", "closeLabel"] {
+          if let title = args[key] as? String { lyricView?.labels[key] = title }
+        }
         if let size = (args["fontSize"] as? NSNumber)?.doubleValue {
           fontSize = min(max(CGFloat(size), Self.minFontSize), Self.maxFontSize)
         }
@@ -212,6 +252,13 @@ private final class MacDesktopLyricWindow {
         "x": Int((panel.frame.midX - Self.defaultWidth / 2).rounded()),
         "y": Int((panel.frame.midY - Self.defaultHeight / 2).rounded()),
       ])
+    }
+    view.onRequestSettings = { [weak self] in
+      guard let self = self else { return }
+      NSApp.activate(ignoringOtherApps: true)
+      self.mainWindow?.deminiaturize(nil)
+      self.mainWindow?.makeKeyAndOrderFront(nil)
+      self.emit(event: "settings", payload: [:])
     }
     view.onRequestLock = { [weak self] in
       self?.emit(event: "lock", payload: [:])
@@ -301,14 +348,39 @@ private struct LyricHighlight {
   }
 }
 
+private struct LyricVisual {
+  let highlight: LyricHighlight?
+  let accent, edge: NSColor
+  let lift, scale, glow, alpha, offset, zoom, blur: CGFloat
+  let mist: Bool
+
+  init(_ args: [String: Any]) {
+    func value(_ key: String, _ fallback: Int = 0) -> CGFloat {
+      CGFloat(args[key] as? Int ?? fallback)
+    }
+    func color(_ key: String) -> NSColor {
+      guard let rgb = args[key] as? Int else { return .controlAccentColor }
+      return NSColor(srgbRed: CGFloat(rgb >> 16 & 255) / 255,
+                     green: CGFloat(rgb >> 8 & 255) / 255,
+                     blue: CGFloat(rgb & 255) / 255, alpha: 1)
+    }
+    highlight = LyricHighlight(args)
+    accent = color("accent")
+    edge = color("edgeColor")
+    let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    lift = reduced ? 0 : value("lift") / 1000
+    scale = reduced ? 1 : value("scale", 1000) / 1000
+    glow = reduced ? 0 : value("glow") / 1000
+    mist = !reduced && value("mist") == 1
+    alpha = reduced ? 1 : value("lineAlpha", 1000) / 1000
+    offset = reduced ? 0 : value("lineOffset")
+    zoom = reduced ? 1 : value("lineScale", 1000) / 1000
+    blur = reduced ? 0 : value("lineBlur")
+  }
+}
+
 // 字形排版只随文本和字号变化。逐字刷新复用同一条 CTLine，避免字距抖动。
 private struct LyricRun {
-  private static let sweep: CGGradient = {
-    let lit = NSColor(srgbRed: 0.35, green: 1, blue: 0.89, alpha: 1)
-    return CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
-      colors: [lit.cgColor, lit.withAlphaComponent(0).cgColor] as CFArray, locations: nil)!
-  }()
-
   let line: CTLine
   let width: CGFloat
   let height: CGFloat
@@ -338,38 +410,106 @@ private struct LyricRun {
   }
 
   func draw(_ context: CGContext, x: CGFloat, y: CGFloat, color: NSColor,
-            highlight: LyricHighlight? = nil) {
+            visual: LyricVisual? = nil) {
     context.saveGState()
     defer { context.restoreGState() }
-    context.translateBy(x: x - width / 2, y: y + descent)
+    context.translateBy(x: x, y: y + height / 2 - (visual?.offset ?? 0))
+    let zoom = visual?.zoom ?? 1
+    context.scaleBy(x: zoom, y: zoom)
+    context.translateBy(x: -width / 2, y: descent - height / 2)
     context.textMatrix = .identity
+    context.setAlpha(visual?.alpha ?? 1)
     context.setLineJoin(.round)
     context.setLineWidth(max(2, size * 0.095))
     context.setStrokeColor(NSColor(white: 0.04, alpha: 0.82).cgColor)
-    context.setFillColor(color.cgColor)
-    context.setShadow(offset: CGSize(width: 0, height: -1.5), blur: 4,
-                      color: NSColor(white: 0, alpha: 0.85).cgColor)
-    context.setTextDrawingMode(.fillStroke)
-    context.textPosition = .zero
-    CTLineDraw(line, context)
-    // 再填一次保留笔画原有粗细，深色描边只留在字外。
-    context.setShadow(offset: .zero, blur: 0, color: nil)
-    context.setTextDrawingMode(.fill)
-    context.textPosition = .zero
-    CTLineDraw(line, context)
-    guard let highlight = highlight, highlight.end > 0 else { return }
-    let start = CTLineGetOffsetForStringIndex(line, highlight.start, nil)
-    let end = CTLineGetOffsetForStringIndex(line, highlight.end, nil)
-    let edge = start + (end - start) * highlight.fill
-    let feather = min(9, abs(end - start) * 0.28) * sin(.pi * highlight.fill)
-    let rtl = end < start
-    context.textPosition = .zero
-    context.setTextDrawingMode(.clip)
-    CTLineDraw(line, context)
-    let radius = max(0.1, feather) * (rtl ? -1 : 1)
-    context.drawLinearGradient(Self.sweep, start: CGPoint(x: edge - radius, y: 0),
-      end: CGPoint(x: edge + radius, y: 0),
-      options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    let blur = visual?.blur ?? 0
+    func paint(_ ink: NSColor, outline: Bool, softness: CGFloat = 0) {
+      context.saveGState()
+      defer { context.restoreGState() }
+      let radius = max(softness, blur)
+      context.setFillColor(ink.cgColor)
+      if radius > 0 {
+        // 只让柔化后的阴影落在窗口内，避免每帧重建字形或位图。
+        context.setShadow(offset: CGSize(width: 4096, height: 0),
+                          blur: radius, color: ink.cgColor)
+        context.textPosition = CGPoint(x: -4096, y: 0)
+      } else {
+        if outline {
+          context.setShadow(offset: CGSize(width: 0, height: -1.5), blur: 4,
+                            color: NSColor(white: 0, alpha: 0.85).cgColor)
+          context.setTextDrawingMode(.fillStroke)
+          context.textPosition = .zero
+          CTLineDraw(line, context)
+        }
+        context.setShadow(offset: .zero, blur: 0, color: nil)
+        context.textPosition = .zero
+      }
+      context.setTextDrawingMode(.fill)
+      CTLineDraw(line, context)
+    }
+    guard let visual = visual, let h = visual.highlight, h.end > 0 else {
+      paint(color, outline: true)
+      return
+    }
+    let start = CTLineGetOffsetForStringIndex(line, h.start, nil)
+    let end = CTLineGetOffsetForStringIndex(line, h.end, nil)
+    let edge = start + (end - start) * h.fill
+    let lo = min(start, end), hi = max(start, end)
+    func clip(_ left: CGFloat, _ right: CGFloat) {
+      context.clip(to: CGRect(x: left, y: -height, width: right - left, height: height * 3))
+    }
+    func drawSection(active: Bool, upcoming: Bool) {
+      context.saveGState()
+      defer { context.restoreGState() }
+      if active {
+        let mid = (lo + hi) / 2
+        context.translateBy(x: mid, y: visual.lift * size)
+        context.scaleBy(x: 1, y: visual.scale)
+        context.translateBy(x: -mid, y: 0)
+        clip(lo, hi)
+      } else if upcoming {
+        clip(hi, width + size)
+      } else {
+        clip(-size, lo)
+      }
+      let mist = visual.mist ? (upcoming ? 2.1 : active ? 2.1 * (1 - h.fill) : 0) : 0
+      if active && visual.glow > 0 {
+        context.saveGState()
+        context.setShadow(offset: .zero, blur: 3 + 8 * visual.glow,
+                          color: visual.edge.withAlphaComponent(visual.glow).cgColor)
+        context.setFillColor(visual.edge.cgColor)
+        context.setTextDrawingMode(.fill)
+        context.textPosition = .zero
+        CTLineDraw(line, context)
+        context.restoreGState()
+      }
+      paint(color, outline: true, softness: mist)
+      if upcoming { return }
+      if !active {
+        paint(visual.accent, outline: false)
+        return
+      }
+      let radius = max(0.1, min(9, (hi - lo) * 0.28) * sin(.pi * h.fill)) * (end < start ? -1 : 1)
+      // 混排文字会拆成多个 字形段，先合并字形遮罩再沿进度着色。
+      context.beginTransparencyLayer(auxiliaryInfo: nil)
+      context.textPosition = .zero
+      context.setFillColor(NSColor.white.cgColor)
+      context.setTextDrawingMode(.fill)
+      CTLineDraw(line, context)
+      context.setBlendMode(.sourceIn)
+      let colors = [visual.accent.cgColor, visual.edge.cgColor,
+                    visual.edge.withAlphaComponent(0).cgColor]
+      if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                   colors: colors as CFArray, locations: [0, 0.55, 1]) {
+        context.drawLinearGradient(gradient, start: CGPoint(x: edge - radius, y: 0),
+          end: CGPoint(x: edge + radius, y: 0),
+          options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+      }
+      context.endTransparencyLayer()
+    }
+    drawSection(active: false, upcoming: false)
+    drawSection(active: false, upcoming: true)
+    drawSection(active: true, upcoming: false)
   }
 }
 
@@ -379,7 +519,7 @@ private final class MacDesktopLyricView: NSView {
   }
   private var primary: LyricRun?
   private var secondary: LyricRun?
-  private var highlight: LyricHighlight?
+  private var visual: LyricVisual?
   var locked: Bool = false {
     didSet {
       if locked {
@@ -390,6 +530,8 @@ private final class MacDesktopLyricView: NSView {
     }
   }
   var onPositionChanged: (() -> Void)?
+  var labels: [String: String] = [:]
+  var onRequestSettings: (() -> Void)?
   var onRequestLock: (() -> Void)?
   var onFontSizeDelta: ((CGFloat) -> Void)?
   var onRequestClose: (() -> Void)?
@@ -432,20 +574,13 @@ private final class MacDesktopLyricView: NSView {
     needsDisplay = true
   }
 
-  func update(current: String, next: String, highlight: LyricHighlight?) {
+  func update(current: String, next: String, visual: LyricVisual) {
     if currentText != current || nextText != next {
-      if currentText != current && !currentText.isEmpty &&
-          !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-        let transition = CATransition()
-        transition.type = .fade
-        transition.duration = 0.16
-        layer?.add(transition, forKey: "lyricLine")
-      }
       currentText = current
       nextText = next
       resetLayout()
     }
-    self.highlight = highlight
+    self.visual = visual
     needsDisplay = true
   }
 
@@ -515,22 +650,22 @@ private final class MacDesktopLyricView: NSView {
   override func rightMouseDown(with event: NSEvent) {
     guard !locked else { return }
     let menu = NSMenu()
-    let inc = NSMenuItem(title: "增大字号", action: #selector(increaseFont), keyEquivalent: "")
-    inc.target = self
-    let dec = NSMenuItem(title: "减小字号", action: #selector(decreaseFont), keyEquivalent: "")
-    dec.target = self
-    let close = NSMenuItem(title: "关闭桌面歌词", action: #selector(closeLyric), keyEquivalent: "")
-    close.target = self
-    menu.addItem(inc)
-    menu.addItem(dec)
+    func add(_ key: String, _ action: Selector) {
+      guard let title = labels[key] else { return }
+      let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+      item.target = self
+      menu.addItem(item)
+    }
+    add("increaseLabel", #selector(increaseFont))
+    add("decreaseLabel", #selector(decreaseFont))
     menu.addItem(.separator())
-    let lock = NSMenuItem(title: "锁定桌面歌词", action: #selector(lockLyric), keyEquivalent: "")
-    lock.target = self
-    menu.addItem(lock)
-    menu.addItem(close)
+    add("settingsLabel", #selector(openSettings))
+    add("lockLabel", #selector(lockLyric))
+    add("closeLabel", #selector(closeLyric))
     NSMenu.popUpContextMenu(menu, with: event, for: self)
   }
 
+  @objc private func openSettings() { onRequestSettings?() }
   @objc private func increaseFont() { onFontSizeDelta?(2) }
   @objc private func decreaseFont() { onFontSizeDelta?(-2) }
   @objc private func lockLyric() {
@@ -581,7 +716,7 @@ private final class MacDesktopLyricView: NSView {
     let previewHeight = secondary.map { $0.height + gap } ?? 0
     let bottom = round((bounds.height - primary.height - previewHeight) / 2)
     primary.draw(context, x: bounds.midX, y: bottom + previewHeight,
-                 color: .white, highlight: highlight)
+                 color: .white, visual: visual)
     secondary?.draw(context, x: bounds.midX, y: bottom,
                     color: NSColor(white: 0.92, alpha: 0.88))
   }

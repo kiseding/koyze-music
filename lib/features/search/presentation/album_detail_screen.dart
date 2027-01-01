@@ -75,6 +75,7 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(
+        showDesktopDivider: !useDesktopTable,
         title: widget.albumName.isEmpty
             ? S.of(context).unknownAlbum
             : widget.albumName,

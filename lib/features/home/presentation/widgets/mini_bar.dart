@@ -10,6 +10,7 @@ import '../../../../core/widgets/root_shell_layout.dart';
 /// 曲名/歌词，右边三个控件。播放页收起时的飞行封面、播放键都从这个矩形
 /// 起飞，所以壳层和播放页共用同一份数字。
 const double kMiniBarHeight = 66;
+const double kMiniBarRadius = 20;
 const double kMiniBarSideMargin = 12;
 const double kMiniBarBottomGap = 8;
 

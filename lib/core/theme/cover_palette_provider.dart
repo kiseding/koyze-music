@@ -1,7 +1,19 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/player/presentation/player_provider.dart';
+import '../../features/settings/presentation/settings_provider.dart';
 import 'cover_palette.dart';
+
+/// 应用主题和独立的桌面歌词窗口共享同一个最终强调色。
+final effectiveAccentProvider = Provider<Color>((ref) {
+  if (ref.watch(coverThemedAccentProvider)) {
+    final palette = ref.watch(coverPaletteProvider).valueOrNull;
+    if (palette != null) return palette.accent;
+  }
+  return ref.watch(accentColorProvider);
+});
 
 /// 封面取色服务（单例，带 URL 缓存）。
 final coverPaletteServiceProvider = Provider<CoverPaletteService>((ref) {

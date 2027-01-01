@@ -247,7 +247,12 @@ class _DesktopLeaderboardViewState
                           )
                         : ListView.builder(
                             controller: _scroll,
-                            padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
+                            padding: EdgeInsets.fromLTRB(
+                              hPad,
+                              0,
+                              hPad,
+                              24 + RootShellLayout.obscuredBottomOf(context),
+                            ),
                             itemCount: rows.length,
                             itemBuilder: (context, index) {
                               final row = rows[index], id = row.platform;

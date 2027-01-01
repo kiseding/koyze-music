@@ -8,29 +8,46 @@ import 'app_themes.dart';
 
 export 'app_theme_mode.dart';
 
-/// 原生 iOS Cupertino 主题构建器。
-///
-/// 非 Windows 端不指定 `fontFamily` / `fontFamilyFallback`，跟随系统字体由原生
-/// 字体引擎解析；Windows 端因为 `CupertinoSystemText` 不存在会回退到宋体
-/// (`SimSun`)，因此显式指定 Windows 黑体（`Microsoft YaHei UI`，并回退
-/// `Microsoft YaHei` / `SimHei` / `Segoe UI`），与桌面歌词窗保持一致。
+/// 桌面端让西文字体处理数字与拉丁字母，中文按本机可用的黑体顺序回退。
 abstract final class AppTheme {
-  static const String windowsFontFamily = 'Microsoft YaHei UI';
-  static const List<String> windowsFontFallback = <String>[
+  static const windowsFontFamily = 'Segoe UI Variable Text';
+  static const windowsFontFallback = [
+    'Segoe UI',
+    'Source Han Sans SC',
+    'Noto Sans CJK SC',
+    'Microsoft YaHei UI',
     'Microsoft YaHei',
     'SimHei',
-    'Segoe UI',
+    'Segoe UI Emoji',
+    'sans-serif',
+  ];
+  static const linuxFontFamily = 'Inter';
+  static const linuxFontFallback = [
+    'Noto Sans',
+    'Ubuntu',
+    'Cantarell',
+    'Source Han Sans SC',
+    'Noto Sans CJK SC',
+    'Noto Sans SC',
+    'WenQuanYi Micro Hei',
+    'Noto Color Emoji',
     'sans-serif',
   ];
 
-  static bool get _useWindowsSansFont =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
-
   static TextStyle _applyPlatformFont(TextStyle style) {
-    if (!_useWindowsSansFont) return style;
+    if (kIsWeb) return style;
+    final platform = defaultTargetPlatform;
+    if (platform != TargetPlatform.windows &&
+        platform != TargetPlatform.linux) {
+      return style;
+    }
+    final windows = platform == TargetPlatform.windows;
     return style.copyWith(
-      fontFamily: windowsFontFamily,
-      fontFamilyFallback: windowsFontFallback,
+      fontFamily: windows ? windowsFontFamily : linuxFontFamily,
+      fontFamilyFallback: windows ? windowsFontFallback : linuxFontFallback,
+      // Cupertino 的默认字距针对 SF 设计。保留字形自身的间距与字偶调整。
+      letterSpacing: 0,
+      leadingDistribution: TextLeadingDistribution.even,
     );
   }
 

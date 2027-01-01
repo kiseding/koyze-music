@@ -41,7 +41,9 @@ class DesktopRightDrawer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = AppColors.isDark(context);
     final song = ref.watch(currentMusicProvider);
-    final bgColor = isDark ? const Color(0xFF141416) : const Color(0xFFF1F5F6);
+    final bgColor = DesktopShellScope.isTvOf(context)
+        ? (isDark ? const Color(0xFF141416) : const Color(0xFFF1F5F6))
+        : AppColors.desktopPanel(context);
 
     return Container(
       decoration: BoxDecoration(
@@ -55,7 +57,7 @@ class DesktopRightDrawer extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: SizedBox(
-              height: MediaQuery.sizeOf(context).height < 740 ? 54 : 68,
+              height: MediaQuery.sizeOf(context).height < 740 ? 54 : 62,
               child: Row(
                 children: [
                   Flexible(

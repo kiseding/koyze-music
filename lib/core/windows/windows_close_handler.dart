@@ -88,14 +88,14 @@ class _WindowsCloseHandlerState extends ConsumerState<WindowsCloseHandler> {
   @override
   void initState() {
     super.initState();
-    if (!kIsWeb && Platform.isWindows) {
+    if (!kIsWeb && (Platform.isWindows || Platform.isLinux)) {
       _channel.setMethodCallHandler(_handleNativeCall);
     }
   }
 
   @override
   void dispose() {
-    if (!kIsWeb && Platform.isWindows) {
+    if (!kIsWeb && (Platform.isWindows || Platform.isLinux)) {
       _channel.setMethodCallHandler(null);
     }
     super.dispose();

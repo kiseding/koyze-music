@@ -68,11 +68,14 @@ int ByteOffset(const std::string& text, int units) {
 
 void DrawLine(cairo_t* cr, const std::string& text, double center_y,
               int font_size, double alpha, bool bold, int width,
-              int start = 0, int end = 0, int fill = -1) {
+              int start = 0, int end = 0, int fill = -1,
+              const DesktopLyricVisual& visual = {}) {
   if (text.empty()) return;
   PangoLayout* layout = pango_cairo_create_layout(cr);
   PangoFontDescription* desc = pango_font_description_new();
-  pango_font_description_set_family(desc, "Sans");
+  pango_font_description_set_family(
+      desc, "Inter,Noto Sans,Ubuntu,Cantarell,Source Han Sans SC,"
+            "Noto Sans CJK SC,Noto Sans SC,WenQuanYi Micro Hei,Sans");
   pango_font_description_set_weight(
       desc, bold ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_SEMIBOLD);
   pango_layout_set_single_paragraph_mode(layout, TRUE);
@@ -95,36 +98,82 @@ void DrawLine(cairo_t* cr, const std::string& text, double center_y,
     pango_layout_get_pixel_size(layout, &w, &h);
   }
   cairo_save(cr);
-  cairo_translate(cr, (width - w) / 2.0, center_y - h / 2.0);
-  cairo_move_to(cr, 0, 0);
-  pango_cairo_layout_path(cr, layout);
+  alpha *= visual.alpha / 1000.0;
+  cairo_translate(cr, width / 2.0, center_y + visual.offset);
+  cairo_scale(cr, visual.zoom / 1000.0, visual.zoom / 1000.0);
+  cairo_translate(cr, -w / 2.0, -h / 2.0);
   cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
-  cairo_set_line_width(cr, std::max(2.0, font_size * 0.095));
-  cairo_set_source_rgba(cr, 0.04, 0.05, 0.08, alpha * 0.85);
-  cairo_stroke_preserve(cr);
-  cairo_set_source_rgba(cr, 1, 1, 1, alpha);
-  cairo_fill_preserve(cr);
-  if (fill >= 0 && end > start) {
-    auto x_at = [&](int offset) {
-      PangoRectangle cursor{};
-      pango_layout_get_cursor_pos(layout, ByteOffset(text, offset), &cursor, nullptr);
-      return cursor.x / double(PANGO_SCALE);
-    };
-    const double left = x_at(start);
-    const double right = x_at(end);
-    const double t = fill / 1000.0;
-    const double edge = left + (right - left) * t;
-    const double feather = std::max(0.1, std::min(9.0, std::abs(right - left) * 0.28) *
-                                           std::sin(M_PI * t)) * (left > right ? -1 : 1);
-    cairo_pattern_t* sweep = cairo_pattern_create_linear(edge - feather, 0,
-                                                          edge + feather, 0);
-    cairo_pattern_add_color_stop_rgba(sweep, 0, 0.35, 1, 0.89, alpha);
-    cairo_pattern_add_color_stop_rgba(sweep, 1, 0.35, 1, 0.89, 0);
-    cairo_set_source(cr, sweep);
-    cairo_fill(cr);
-    cairo_pattern_destroy(sweep);
+  const double stroke = std::max(2.0, font_size * 0.095);
+  auto x_at = [&](int offset) {
+    PangoRectangle cursor{};
+    pango_layout_get_cursor_pos(layout, ByteOffset(text, offset), &cursor, nullptr);
+    return cursor.x / double(PANGO_SCALE);
+  };
+  const bool timed = fill >= 0 && end > start;
+  const double left = timed ? x_at(start) : 0;
+  const double right = timed ? x_at(end) : 0;
+  const double lo = std::min(left, right), hi = std::max(left, right);
+  const double t = fill / 1000.0;
+  auto ink = [&](int rgb, double opacity) {
+    cairo_set_source_rgba(cr, (rgb >> 16) / 255.0, ((rgb >> 8) & 255) / 255.0,
+                          (rgb & 255) / 255.0, opacity);
+  };
+  auto draw = [&](double from, double to, bool active, bool lit) {
+    cairo_save(cr);
+    cairo_rectangle(cr, from, -h, to - from, 3 * h);
+    cairo_clip(cr);
+    if (active) {
+      cairo_translate(cr, 0, h / 2.0 - visual.lift * font_size / 1000.0);
+      cairo_scale(cr, 1, visual.scale / 1000.0);
+      cairo_translate(cr, 0, -h / 2.0);
+    }
+    cairo_move_to(cr, 0, 0);
+    pango_cairo_layout_path(cr, layout);
+    if (active && visual.glow) {
+      for (int i = 3; i > 0; --i) {
+        ink(visual.edge, alpha * visual.glow * 0.00015);
+        cairo_set_line_width(cr, stroke + i * 3);
+        cairo_stroke_preserve(cr);
+      }
+    }
+    cairo_set_line_width(cr, stroke);
+    cairo_set_source_rgba(cr, 0.04, 0.05, 0.08, alpha * 0.85);
+    cairo_stroke_preserve(cr);
+    const double softness = visual.blur + (visual.mist && !lit ? 2 * (active ? 1-t : 1) : 0);
+    const int base = lit ? visual.accent : 0xffffff;
+    if (softness > 0) {
+      ink(base, alpha * 0.22);
+      cairo_set_line_width(cr, softness * 1.6);
+      cairo_stroke_preserve(cr);
+    }
+    ink(base, alpha / (1 + softness * 0.35));
+    cairo_fill_preserve(cr);
+    if (active) {
+      const double edge = left + (right - left) * t;
+      const double feather = std::max(0.1, std::min(9.0, (hi-lo) * 0.28) *
+                                      std::sin(M_PI * t)) * (left > right ? -1 : 1);
+      auto* sweep = cairo_pattern_create_linear(edge - feather, 0, edge + feather, 0);
+      auto stop = [&](double position, int rgb, double opacity) {
+        cairo_pattern_add_color_stop_rgba(sweep, position, (rgb >> 16) / 255.0,
+            ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0, opacity);
+      };
+      stop(0, visual.accent, alpha);
+      stop(0.55, visual.edge, alpha);
+      stop(1, visual.edge, 0);
+      cairo_set_source(cr, sweep);
+      cairo_fill(cr);
+      cairo_pattern_destroy(sweep);
+    }
+    cairo_new_path(cr);
+    cairo_restore(cr);
+  };
+  if (timed) {
+    draw(-font_size, lo, false, true);
+    draw(lo, hi, true, false);
+    draw(hi, w + font_size, false, false);
+  } else {
+    draw(-font_size, w + font_size, false, false);
   }
-  cairo_new_path(cr);
   cairo_restore(cr);
   pango_font_description_free(desc);
   g_object_unref(layout);
@@ -213,6 +262,11 @@ void DesktopLyricWindow::EnsureWindow() {
 
 void DesktopLyricWindow::DestroyWindow() {
   if (window_ == nullptr) return;
+  if (menu_) {
+    gtk_widget_destroy(menu_);
+    menu_ = nullptr;
+  }
+  scroll_remainder_ = 0;
   gtk_widget_destroy(window_);
   window_ = nullptr;
   area_ = nullptr;
@@ -242,6 +296,9 @@ void DesktopLyricWindow::HandleMethodCall(FlMethodCall* method_call) {
     next_text_ = StringOf(args, "next");
     word_start_ = static_cast<int>(IntOf(args, "wordStart", 0));
     word_end_ = static_cast<int>(IntOf(args, "wordEnd", 0));
+    visual_.Update([&](const char* key, int fallback) {
+      return static_cast<int>(IntOf(args, key, fallback));
+    });
     fill_ = static_cast<int>(IntOf(args, "fill", -1));
     Redraw();
     fl_method_call_respond_success(method_call, nullptr, &error);
@@ -253,6 +310,13 @@ void DesktopLyricWindow::HandleMethodCall(FlMethodCall* method_call) {
     return;
   }
   if (g_strcmp0(method, "setStyle") == 0) {
+    if (!StringOf(args, "settingsLabel").empty()) {
+      increase_label_ = StringOf(args, "increaseLabel");
+      decrease_label_ = StringOf(args, "decreaseLabel");
+      settings_label_ = StringOf(args, "settingsLabel");
+      lock_label_ = StringOf(args, "lockLabel");
+      close_label_ = StringOf(args, "closeLabel");
+    }
     ApplyStyle(IntOf(args, "fontSize", font_size_),
                fl_value_get_type(args) == FL_VALUE_TYPE_MAP &&
                        fl_value_lookup_string(args, "opacity") != nullptr
@@ -292,6 +356,8 @@ void DesktopLyricWindow::ApplyStyle(int64_t font_size, double opacity,
   if (window_ != nullptr) {
     ResizeForFont();
     if (locked_) {
+      scroll_remainder_ = 0;
+      if (menu_) gtk_menu_popdown(GTK_MENU(menu_));
       hovered_ = false;
       dragging_ = false;
     }
@@ -408,7 +474,7 @@ gboolean DesktopLyricWindow::OnDraw(GtkWidget* widget, cairo_t* cr,
   const double y = self->next_text_.empty() ? center : center - preview * 0.62 - gap / 2;
   DrawLine(cr, self->current_text_.empty() ? "Koyze" : self->current_text_,
            y, size, self->opacity_, true, width, self->word_start_,
-           self->word_end_, self->fill_);
+           self->word_end_, self->fill_, self->visual_);
   DrawLine(cr, self->next_text_, center + size * 0.62 + gap / 2, preview,
            self->opacity_ * 0.8, false, width);
   return TRUE;
@@ -421,6 +487,10 @@ gboolean DesktopLyricWindow::OnButtonPress(GtkWidget* widget,
   if (self == nullptr) return FALSE;
 
   if (self->locked_) return FALSE;
+  if (gdk_event_triggers_context_menu(reinterpret_cast<GdkEvent*>(event))) {
+    self->ShowMenu(event);
+    return TRUE;
+  }
   if (event->button == 1) {
     if (self->hovered_ && event->x >= 6 && event->x <= 32 &&
         event->y >= 6 && event->y <= 32) {
@@ -495,22 +565,79 @@ gboolean DesktopLyricWindow::OnHover(GtkWidget* widget, GdkEventCrossing* event,
   return FALSE;
 }
 
-gboolean DesktopLyricWindow::OnScroll(GtkWidget* widget, GdkEventScroll* event,
+void DesktopLyricWindow::ChangeFontSize(int delta) {
+  if (locked_) return;
+  const int previous = font_size_;
+  const int size = std::clamp(previous + delta, kMinFontSize, kMaxFontSize);
+  if (size == previous) return;
+  ApplyStyle(size, opacity_, locked_);
+  g_autoptr(FlValue) payload = fl_value_new_map();
+  fl_value_set_string_take(payload, "fontSize", fl_value_new_int(font_size_));
+  SendEvent("style", payload);
+}
+
+void DesktopLyricWindow::ShowMenu(GdkEventButton* event) {
+  if (settings_label_.empty()) return;
+  if (menu_) gtk_widget_destroy(menu_);
+  menu_ = gtk_menu_new();
+  gtk_menu_attach_to_widget(GTK_MENU(menu_), area_, nullptr);
+  auto add = [this](const std::string& label, const char* action,
+                    bool enabled = true) {
+    GtkWidget* item = gtk_menu_item_new_with_label(label.c_str());
+    gtk_widget_set_name(item, action);
+    gtk_widget_set_sensitive(item, enabled);
+    g_signal_connect(item, "activate", G_CALLBACK(OnMenuAction), this);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu_), item);
+  };
+  add(increase_label_, "increase", font_size_ < kMaxFontSize);
+  add(decrease_label_, "decrease", font_size_ > kMinFontSize);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu_), gtk_separator_menu_item_new());
+  add(settings_label_, "settings");
+  add(lock_label_, "lock");
+  add(close_label_, "closed");
+  gtk_widget_show_all(menu_);
+  gtk_menu_popup_at_pointer(GTK_MENU(menu_), reinterpret_cast<GdkEvent*>(event));
+}
+
+void DesktopLyricWindow::OnMenuAction(GtkWidget* item, gpointer user_data) {
+  auto* self = static_cast<DesktopLyricWindow*>(user_data);
+  if (self->locked_) return;
+  const char* action = gtk_widget_get_name(item);
+  if (g_str_equal(action, "increase")) {
+    self->ChangeFontSize(2);
+  } else if (g_str_equal(action, "decrease")) {
+    self->ChangeFontSize(-2);
+  } else {
+    if (g_str_equal(action, "settings")) {
+      auto* app = g_application_get_default();
+      if (GTK_IS_APPLICATION(app)) {
+        GtkWindow* main = gtk_application_get_active_window(GTK_APPLICATION(app));
+        if (main) gtk_window_present_with_time(main, gtk_get_current_event_time());
+      }
+    }
+    self->SendEvent(action, nullptr);
+  }
+}
+
+gboolean DesktopLyricWindow::OnScroll(GtkWidget*, GdkEventScroll* event,
                                       gpointer user_data) {
   auto* self = static_cast<DesktopLyricWindow*>(user_data);
   if (self == nullptr || self->locked_) return FALSE;
-  int delta = 0;
-  if (event->direction == GDK_SCROLL_UP) {
-    delta = 2;
-  } else if (event->direction == GDK_SCROLL_DOWN) {
-    delta = -2;
+  if (event->direction == GDK_SCROLL_SMOOTH) {
+    if (event->is_stop) {
+      self->scroll_remainder_ = 0;
+      return TRUE;
+    }
+    if (std::abs(event->delta_y) <= std::abs(event->delta_x)) return FALSE;
+    self->scroll_remainder_ -= event->delta_y;
+    const int steps = static_cast<int>(self->scroll_remainder_);
+    self->scroll_remainder_ -= steps;
+    if (steps != 0) self->ChangeFontSize(steps * 2);
+    return TRUE;
   }
-  if (delta == 0) return FALSE;
-  self->ApplyStyle(self->font_size_ + delta, self->opacity_, self->locked_);
-  g_autoptr(FlValue) payload = fl_value_new_map();
-  fl_value_set_string_take(payload, "fontSize",
-                           fl_value_new_int(self->font_size_));
-  self->SendEvent("style", payload);
+  if (event->direction != GDK_SCROLL_UP &&
+      event->direction != GDK_SCROLL_DOWN) return FALSE;
+  self->ChangeFontSize(event->direction == GDK_SCROLL_UP ? 2 : -2);
   return TRUE;
 }
 

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/windows/windows_caption_bar.dart';
 import '../../../../core/widgets/artwork_image.dart';
 import '../../../../core/theme/app_tokens.dart';
 
@@ -24,6 +25,8 @@ import '../../../playlist/presentation/playlist_screen.dart';
 
 import '../../../sync/presentation/cloud_sync_provider.dart';
 
+Color desktopFrameColor(bool dark) => Color(dark ? 0xFF171717 : 0xFFF4F4F4);
+
 /// 桌面导航、用户歌单和底部固定的资料库操作。
 class DesktopSidebar extends ConsumerWidget {
   const DesktopSidebar({
@@ -38,9 +41,16 @@ class DesktopSidebar extends ConsumerWidget {
     this.onFocusPlayback,
   });
 
-  static const double expandedWidth = 212;
+  static const double expandedWidth = 242;
   static const double compactExpandedWidth = 168;
   static const double collapsedWidth = 68;
+  static double get railWidth {
+    if (WindowsCaptionFrame.enabled) return WindowsCaptionFrame.controlsWidth;
+    return !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS
+        ? 82
+        : collapsedWidth;
+  }
+
   static const double headerHeight = 48;
 
   /// 向后兼容旧引用名。
@@ -83,7 +93,9 @@ class DesktopSidebar extends ConsumerWidget {
         .where((p) => !_builtInIds.contains(p.id))
         .toList(growable: false);
 
-    final bgColor = isDark ? const Color(0xFF141416) : const Color(0xFFF5F7F8);
+    final bgColor = isTv
+        ? (isDark ? const Color(0xFF141416) : const Color(0xFFF5F7F8))
+        : desktopFrameColor(isDark);
 
     final bool onRootOverlay =
         currentPath == AppRoutes.home ||
@@ -134,8 +146,9 @@ class DesktopSidebar extends ConsumerWidget {
         ? syncStatusColor
         : null;
 
-    final isWindowsCaptionHost =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final leftControls =
+        WindowsCaptionFrame.enabled ||
+        (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS);
 
     Widget buildColumn({required bool isCollapsed}) {
       final dividerColor = AppColors.hairline(
@@ -146,6 +159,8 @@ class DesktopSidebar extends ConsumerWidget {
       return Column(
         children: [
           // 遥控器从「发现音乐」上移一步即可直达播控，不必穿过长歌单。
+          if (isTv && WindowsCaptionFrame.enabled)
+            const SizedBox(height: WindowsCaptionFrame.controlsHeight),
           if (isTv && onFocusPlayback != null)
             Padding(
               padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 0),
@@ -158,78 +173,63 @@ class DesktopSidebar extends ConsumerWidget {
               ),
             )
           else
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  height: isWindowsCaptionHost
-                      ? 44
-                      : MediaQuery.sizeOf(context).height < 740
-                      ? 54
-                      : 68,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isCollapsed ? 0 : 14,
+            WindowsCaptionDragArea(
+              child: SizedBox(
+                height: leftControls && isCollapsed ? 84 : 52,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    top: leftControls && isCollapsed ? 42 : 0,
+                    right: isCollapsed ? 0 : 13,
                   ),
-                  child: isCollapsed
-                      ? Center(
-                          child: _SidebarIconToggleButton(
-                            icon: CupertinoIcons.sidebar_left,
-                            tooltip: '展开侧边栏',
-                            onTap: onToggleCollapse,
-                          ),
-                        )
-                      : Row(
-                          children: [
-                            Expanded(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: isWindowsCaptionHost
-                                    ? Text(
-                                        '导航',
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: 0.2,
-                                          color: AppColors.mutedText(context),
-                                        ),
-                                      )
-                                    : MouseRegion(
-                                        cursor: SystemMouseCursors.click,
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () => onSelectBranch(0),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const KoyzeBrandIcon(size: 27),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                'Koyze',
-                                                style: TextStyle(
-                                                  fontSize: 21,
-                                                  fontWeight: FontWeight.w800,
-                                                  letterSpacing: -0.35,
-                                                  color: AppColors.onScaffold(
-                                                    context,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                              ),
-                            ),
-                            _SidebarIconToggleButton(
-                              icon: CupertinoIcons.sidebar_left,
-                              tooltip: '收起为图标模式',
-                              onTap: onToggleCollapse,
-                            ),
-                          ],
-                        ),
+                  child: Align(
+                    alignment: isCollapsed
+                        ? Alignment.center
+                        : Alignment.centerRight,
+                    child: _SidebarIconToggleButton(
+                      icon: CupertinoIcons.sidebar_left,
+                      tooltip: isCollapsed ? '展开侧边栏' : '收起为图标模式',
+                      onTap: onToggleCollapse,
+                    ),
+                  ),
                 ),
-              ],
+              ),
+            ),
+          if (!isCollapsed && !isTv)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: CupertinoTooltip(
+                  message: '回到首页',
+                  child: TvFocusable(
+                    onTap: () => onSelectBranch(0),
+                    semanticLabel: 'Koyze 首页',
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const KoyzeBrandIcon(size: 19),
+                          const SizedBox(width: 7),
+                          Text(
+                            'Koyze',
+                            style: TextStyle(
+                              color: AppColors.onScaffold(context),
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           Expanded(
             child: ScrollConfiguration(
@@ -327,6 +327,7 @@ class DesktopSidebar extends ConsumerWidget {
                   Padding(
                     padding: EdgeInsets.only(top: isCollapsed ? 5 : 12),
                     child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         if (!isCollapsed)
                           Expanded(
@@ -531,17 +532,26 @@ class DesktopSidebar extends ConsumerWidget {
     return Container(
       decoration: BoxDecoration(
         color: bgColor,
-        border: Border(
-          right: BorderSide(color: AppColors.hairline(context), width: 0.7),
-        ),
+        border: isTv
+            ? Border(
+                right: BorderSide(
+                  color: AppColors.hairline(context),
+                  width: 0.7,
+                ),
+              )
+            : null,
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (!constraints.maxWidth.isFinite) {
             return buildColumn(isCollapsed: collapsed);
           }
-          final span = (expandedLayoutWidth - collapsedWidth).clamp(1.0, 400.0);
-          final t = ((constraints.maxWidth - collapsedWidth) / span).clamp(
+          final collapsedExtent = railWidth;
+          final span = (expandedLayoutWidth - collapsedExtent).clamp(
+            1.0,
+            400.0,
+          );
+          final t = ((constraints.maxWidth - collapsedExtent) / span).clamp(
             0.0,
             1.0,
           );
@@ -573,8 +583,8 @@ class DesktopSidebar extends ConsumerWidget {
                     opacity: collapsedOpacity,
                     child: OverflowBox(
                       alignment: Alignment.topLeft,
-                      minWidth: collapsedWidth,
-                      maxWidth: collapsedWidth,
+                      minWidth: collapsedExtent,
+                      maxWidth: collapsedExtent,
                       minHeight: constraints.maxHeight,
                       maxHeight: constraints.maxHeight,
                       child: buildColumn(isCollapsed: true),
@@ -887,10 +897,29 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
     final accent = AppColors.accentOf(context);
     final isDark = AppColors.isDark(context);
     final isTv = DesktopShellScope.isTvOf(context);
-    final fg = widget.active
+    // SF Symbols have different visible bounds at the same font size.
+    // Match the sidebar heart while keeping the icon slot and hit area fixed.
+    final iconScale = isTv
+        ? 1.0
+        : switch (widget.icon) {
+            CupertinoIcons.house => 0.86,
+            CupertinoIcons.chart_bar => 0.82,
+            CupertinoIcons.sparkles => 0.90,
+            CupertinoIcons.chat_bubble_2 => 0.76,
+            _ => 1.0,
+          };
+    final navIcon = widget.active && iconScale == 1.0
+        ? (widget.activeIcon ?? widget.icon)
+        : widget.icon;
+    final fg = isTv && widget.active
         ? (isDark ? AppColors.white : accent)
         : AppColors.onScaffold(context);
-    final iconColor = widget.active ? accent : AppColors.secondaryText(context);
+    final iconColor = isTv && widget.active
+        ? accent
+        : AppColors.onScaffold(context);
+    final selectedFill = isTv
+        ? accent.withValues(alpha: isDark ? .18 : .12)
+        : Color(isDark ? 0xFF303030 : 0xFFE6E6E6);
 
     if (widget.collapsed) {
       return Padding(
@@ -908,7 +937,7 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
               borderRadius: BorderRadius.circular(10),
               builder: (context, focused, hovered) {
                 final bg = widget.active
-                    ? accent.withValues(alpha: isDark ? 0.20 : 0.13)
+                    ? selectedFill
                     : ((focused || hovered)
                           ? AppColors.fill(context)
                           : const Color(0x00000000));
@@ -925,10 +954,8 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                     clipBehavior: Clip.none,
                     children: [
                       KoyzeIcon(
-                        widget.active
-                            ? (widget.activeIcon ?? widget.icon)
-                            : widget.icon,
-                        size: 17.5,
+                        navIcon,
+                        size: 17.5 * iconScale,
                         color: iconColor,
                       ),
                       if (widget.count != null && widget.count! > 0)
@@ -964,7 +991,7 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
         borderRadius: BorderRadius.circular(8.5),
         builder: (context, focused, hovered) {
           final bg = widget.active
-              ? accent.withValues(alpha: isDark ? 0.18 : 0.12)
+              ? selectedFill
               : ((focused || hovered)
                     ? AppColors.fill(context)
                     : const Color(0x00000000));
@@ -982,7 +1009,7 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
             child: Stack(
               alignment: Alignment.centerLeft,
               children: [
-                if (widget.active)
+                if (isTv && widget.active)
                   Positioned(
                     left: 0,
                     child: Container(
@@ -1029,14 +1056,8 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                           width: 20,
                           child: Center(
                             child: KoyzeIcon(
-                              widget.active
-                                  ? (widget.activeIcon ?? widget.icon)
-                                  : widget.icon,
-                              size: isTv
-                                  ? 18
-                                  : widget.compact
-                                  ? 14.5
-                                  : 15.5,
+                              navIcon,
+                              size: isTv ? 18 : 15.5 * iconScale,
                               color: iconColor,
                             ),
                           ),
@@ -1050,10 +1071,10 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                           style: TextStyle(
                             fontSize: isTv
                                 ? 15
-                                : widget.compact
+                                : widget.playlistBadge
                                 ? 12.5
                                 : 13,
-                            fontWeight: widget.active
+                            fontWeight: isTv && widget.active
                                 ? FontWeight.w600
                                 : FontWeight.w500,
                             color: fg,

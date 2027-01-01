@@ -61,6 +61,8 @@ class Win32Window {
   RECT GetClientArea();
 
  protected:
+  void RestoreFromTray();
+
   // Processes and route salient window messages for mouse handling,
   // size change and DPI. Delegates handling of these to member overloads that
   // inheriting classes can handle.
@@ -103,7 +105,6 @@ class Win32Window {
 
   bool AddTrayIcon();
   void RemoveTrayIcon();
-  void RestoreFromTray();
   void ShowTrayMenu();
 
   bool quit_on_close_ = false;

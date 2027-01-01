@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../../core/app_version.dart';
+import '../../../core/desktop/audio_files.dart';
 import '../../../core/card_expand.dart';
 import '../../../core/io/bounded_input.dart';
 import '../../../core/logging/app_log.dart';
@@ -613,6 +614,39 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: () => context.push('/local-music'),
             captureExpandOrigin: true,
           ),
+          if (!kIsWeb &&
+              (Platform.isWindows || Platform.isMacOS || Platform.isLinux))
+            group(
+              title: s.fileAssociations,
+              icon: CupertinoIcons.doc_on_doc,
+              tone: toneSources,
+              subtitle: Platform.isWindows ? s.selectAudio : s.audioDefaults,
+              keywords: [
+                '默认播放器',
+                '打开方式',
+                'default apps',
+                ...audioMimeTypes.keys,
+              ],
+              entries: (_) => [
+                if (Platform.isWindows)
+                  SettingsEntry(
+                    title: s.registerAudio,
+                    subtitle: s.selectAudio,
+                    icon: CupertinoIcons.gear,
+                    iconTone: toneSources,
+                    onTap: () => _associate(s),
+                  )
+                else
+                  for (final ext in audioMimeTypes.keys)
+                    SettingsEntry(
+                      title: ext.toUpperCase(),
+                      subtitle: s.confirmAudio,
+                      icon: CupertinoIcons.music_note,
+                      iconTone: toneSources,
+                      onTap: () => _associate(s, ext),
+                    ),
+              ],
+            ),
           SettingsEntry(
             title: s.searchPreferences,
             subtitle: hiddenKeywords.isEmpty
@@ -1558,6 +1592,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final hh = time.hour.toString().padLeft(2, '0');
     final mm = time.minute.toString().padLeft(2, '0');
     return '${s.syncFinished} · $date $hh:$mm';
+  }
+
+  Future<void> _associate(S s, [String? ext]) async {
+    try {
+      await associateAudio(ext);
+      showAppNotification(
+        ext == null
+            ? s.selectAudio
+            : '${ext.toUpperCase()} · ${s.audioChanged}',
+      );
+    } on Object {
+      showAppNotification(s.audioFailed);
+    }
   }
 
   Future<void> _showGroup(

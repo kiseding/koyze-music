@@ -2,8 +2,21 @@
 // Licensed under the Apache License, Version 2.0
 
 import 'dart:async';
+import 'dart:ui' show Color, Locale;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koyze/core/desktop/desktop_lyric_visuals.dart';
+import 'package:koyze/core/theme/cover_palette.dart';
+import 'package:koyze/core/theme/cover_palette_provider.dart';
+import 'package:koyze/features/lyric/presentation/lyric_effects.dart';
+import 'package:koyze/features/settings/presentation/settings_provider.dart'
+    show
+        LyricWordEffect,
+        coverThemedAccentProvider,
+        CoverThemedAccentNotifier,
+        accentColorProvider,
+        AccentColorNotifier;
 import 'package:koyze/core/desktop/desktop_lyric_window_channel.dart';
 import 'package:koyze/core/desktop/desktop_lyric_window_controller.dart';
 import 'package:koyze/core/storage/storage_service.dart';
@@ -46,6 +59,7 @@ void main() {
   late List<bool> enabledChanges;
   late List<int> fontSizeChanges;
   late List<bool> lockChanges;
+  late int settingsRequests;
   late DesktopLyricWindowController controller;
 
   DesktopLyricWindowController createController() =>
@@ -59,6 +73,7 @@ void main() {
         onEnabledChanged: (enabled) async {
           enabledChanges.add(enabled);
         },
+        onSettings: () => settingsRequests++,
         onLockedChanged: lockChanges.add,
         onFontSizeChanged: (fontSize) async {
           fontSizeChanges.add(fontSize);
@@ -85,6 +100,7 @@ void main() {
     enabledChanges = [];
     fontSizeChanges = [];
     lockChanges = [];
+    settingsRequests = 0;
     controller = createController();
   });
 
@@ -181,6 +197,108 @@ void main() {
       'current': '第一句',
       'next': '第二句',
     });
+  });
+
+  test('应用和桌面歌词在封面色、手选色和缺图回退之间同步切换', () async {
+    const manual = Color(0xff1278cc);
+    const cover = Color(0xffde7f5e);
+    CoverPalette? palette = const CoverPalette(
+      accent: cover,
+      secondary: cover,
+      background: cover,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        coverThemedAccentProvider.overrideWith(
+          () => CoverThemedAccentNotifier(storage: () async => storage),
+        ),
+        accentColorProvider.overrideWith(
+          () => AccentColorNotifier(storage: () async => storage),
+        ),
+        coverPaletteProvider.overrideWith((ref) async => palette),
+      ],
+    );
+    addTearDown(container.dispose);
+    final follow = container.read(coverThemedAccentProvider.notifier);
+    await container.read(accentColorProvider.notifier).setAccentColor(manual);
+    expect(container.read(desktopLyricVisualsProvider).accent, manual);
+    follow.setEnabled(true);
+    await container.read(coverPaletteProvider.future);
+    expect(container.read(desktopLyricVisualsProvider).accent, cover);
+    palette = null;
+    container.invalidate(coverPaletteProvider);
+    await container.read(coverPaletteProvider.future);
+    expect(container.read(desktopLyricVisualsProvider).accent, manual);
+  });
+
+  test('锁定暂停时也即时更新强调色和逐字效果，重复通知不重绘', () async {
+    lyrics = const Lyrics(
+      raw: '',
+      lines: [
+        LyricLine(
+          time: Duration.zero,
+          text: '字',
+          words: [
+            LyricWord(
+              time: Duration.zero,
+              text: '字',
+              duration: Duration(seconds: 1),
+            ),
+          ],
+        ),
+      ],
+    );
+    position = const Duration(milliseconds: 500);
+    const initial = (
+      accent: Color(0xffde7f5e),
+      effect: LyricWordEffect.softSweep,
+      entrance: LyricEntranceStyle.fade,
+      reduced: false,
+    );
+    const changed = (
+      accent: Color(0xff1278cc),
+      effect: LyricWordEffect.waveBounce,
+      entrance: LyricEntranceStyle.zoom,
+      reduced: false,
+    );
+    await controller.updateVisuals(initial);
+    await controller.init(enabled: true, locked: true, fontSize: 28);
+    expect((channel.argumentsOf('update').single as Map)['accent'], 0xde7f5e);
+    await controller.updateVisuals(changed);
+    await controller.updateVisuals(changed);
+    final frame = channel.argumentsOf('update').last as Map;
+    expect(channel.countOf('update'), 2);
+    expect(frame['accent'], 0x1278cc);
+    expect(frame['fill'], 500);
+    expect(frame['lift'], greaterThan(0));
+    expect(frame['scale'], greaterThan(1000));
+    expect(frame['lineScale'], 1000);
+    expect(channel.countOf('setStyle'), 1);
+  });
+
+  test('五种逐字效果和四种入场在终点恢复，精简动效不抬升', () {
+    for (final entrance in LyricEntranceStyle.values) {
+      final frames = <String>{};
+      for (final effect in LyricWordEffect.values) {
+        LyricVisuals style(bool reduced) => (
+          accent: const Color(0xff1278cc),
+          effect: effect,
+          entrance: entrance,
+          reduced: reduced,
+        );
+        final start = lyricVisualFrame(style(false), 500, 0);
+        frames.add(start.toString());
+        expect(start['lineAlpha'], lessThan(1000));
+        final end = lyricVisualFrame(style(false), 1000, 1);
+        expect(end['lineAlpha'], 1000);
+        expect(end['lineOffset'], 0);
+        expect(end['lineScale'], 1000);
+        expect(end['lineBlur'], 0);
+        expect(end['glow'], 0);
+        expect(lyricVisualFrame(style(true), 500, 1)['lift'], 0);
+      }
+      expect(frames.length, 5);
+    }
   });
 
   test('逐字高亮使用 UTF-16 边界，暂停去重、回拖重算、关闭时清除', () async {
@@ -352,6 +470,32 @@ void main() {
     await controller.setEnabled(false);
     channel.handler!('lock', {});
     expect(lockChanges, [true]);
+  });
+
+  test('右键菜单随语言切换，锁定或隐藏后忽略设置事件', () async {
+    await controller.updateMenuLanguage(const Locale('zh'));
+    await controller.init(enabled: true, locked: false, fontSize: 28);
+    Map style() => channel.argumentsOf('setStyle').last as Map;
+    expect(style()['settingsLabel'], '歌词设置');
+    await controller.updateMenuLanguage(const Locale('en'));
+    expect(style()['settingsLabel'], 'Lyrics settings');
+    expect(style()['increaseLabel'], 'Increase font size');
+    expect(style()['decreaseLabel'], 'Decrease font size');
+    expect(style()['lockLabel'], 'Lock desktop lyrics');
+    expect(style()['closeLabel'], 'Close desktop lyrics');
+    expect(channel.countOf('show'), 1);
+    channel.handler!('settings', {});
+    expect(settingsRequests, 1);
+    await controller.updateStyle(locked: true, fontSize: 30);
+    channel.handler!('settings', {});
+    await controller.setEnabled(false);
+    await controller.updateStyle(locked: false, fontSize: 30);
+    channel.handler!('settings', {});
+    expect(settingsRequests, 1);
+    await controller.updateMenuLanguage(const Locale('zh'));
+    await controller.setEnabled(true);
+    expect(style()['settingsLabel'], '歌词设置');
+    expect(style()['fontSize'], 30);
   });
 
   test('原生关闭事件通知设置层关闭歌词窗', () async {

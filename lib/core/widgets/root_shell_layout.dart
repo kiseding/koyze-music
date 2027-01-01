@@ -5,6 +5,20 @@ import 'package:flutter/widgets.dart';
 /// Web 端桌面浏览器启用桌面三栏主壳的最小视口宽度（低于该宽度自动回落移动端 UI）。
 const double kWebDesktopMinWidth = 720.0;
 
+/// 桌面面板和全屏播放器底页共用的窗口内边距及圆角。
+const double kDesktopFrameGap = 8;
+const Radius kDesktopPanelCorner = Radius.circular(17);
+
+BorderRadius desktopPaneCorners({
+  required bool hasToolbar,
+  required bool hasDrawer,
+}) => BorderRadius.only(
+  topLeft: hasToolbar ? Radius.zero : kDesktopPanelCorner,
+  topRight: hasToolbar || hasDrawer ? Radius.zero : kDesktopPanelCorner,
+  bottomLeft: kDesktopPanelCorner,
+  bottomRight: hasDrawer ? Radius.zero : kDesktopPanelCorner,
+);
+
 bool _isDesktopPlatform(TargetPlatform platform) =>
     platform == TargetPlatform.macOS ||
     platform == TargetPlatform.windows ||

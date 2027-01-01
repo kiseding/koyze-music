@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
+import '../widgets/root_shell_layout.dart' show DesktopShellScope;
+
 /// 原生 iOS Cupertino 语义色板。
 ///
 /// 采用 Apple Human Interface Guidelines 的 System Grouped 背景与文字层级：
@@ -83,7 +85,15 @@ abstract final class AppColors {
   static Color playbackIcon(BuildContext c) =>
       isDark(c) ? playbackLightInk : playbackDarkInk;
 
-  static Color scaffold(BuildContext c) => isDark(c) ? bg : lightBg;
+  static Color desktopPanel(BuildContext c) =>
+      isDark(c) ? const Color(0xFF212121) : lightSurface;
+
+  static Color scaffold(BuildContext c) {
+    if (DesktopShellScope.isDesktopOf(c) && !DesktopShellScope.isTvOf(c)) {
+      return desktopPanel(c);
+    }
+    return isDark(c) ? bg : lightBg;
+  }
 
   static Color onScaffold(BuildContext c) =>
       isDark(c) ? textPrimary : lightText;

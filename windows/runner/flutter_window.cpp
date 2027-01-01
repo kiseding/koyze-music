@@ -4,6 +4,7 @@
 
 #include "flutter/generated_plugin_registrant.h"
 #include "utils.h"
+#include "audio_files.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -26,6 +27,22 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  files_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "koyze/audio_files",
+          &flutter::StandardMethodCodec::GetInstance());
+  files_channel_->SetMethodCallHandler([](const auto& call, auto result) {
+    if (call.method_name() != "register") {
+      result->NotImplemented();
+      return;
+    }
+    const auto* types = std::get_if<flutter::EncodableList>(call.arguments());
+    if (types && audio_files::Register(*types)) {
+      result->Success();
+    } else {
+      result->Error("registration", "Cannot register audio types");
+    }
+  });
   window_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           flutter_controller_->engine()->messenger(), "koyze/window",
@@ -69,7 +86,13 @@ bool FlutterWindow::OnCreate() {
   desktop_media_ = std::make_unique<DesktopMedia>(
       flutter_controller_->engine()->messenger(), GetHandle());
   desktop_lyric_window_ = std::make_unique<DesktopLyricWindow>(
-      flutter_controller_->engine()->messenger());
+      flutter_controller_->engine()->messenger(), [this]() {
+        if (!IsWindowVisible(GetHandle()) || IsIconic(GetHandle())) {
+          RestoreFromTray();
+        } else {
+          SetForegroundWindow(GetHandle());
+        }
+      });
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
@@ -86,6 +109,7 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   // 先放掉 SMTC：它持有的 channel 引用引擎的 messenger，
   // 引擎一销毁就成悬空指针。
+  files_channel_.reset();
   desktop_lyric_window_.reset();
   desktop_media_.reset();
 
@@ -113,6 +137,16 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_COPYDATA && files_channel_ && lparam) {
+    const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+    if (data->dwData == audio_files::kOpen && data->lpData &&
+        data->cbData > 0 && data->cbData <= 131072) {
+      std::string path(static_cast<const char*>(data->lpData), data->cbData);
+      files_channel_->InvokeMethod("open", std::make_unique<flutter::EncodableValue>(
+          flutter::EncodableList{flutter::EncodableValue(path)}));
+      return TRUE;
+    }
+  }
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

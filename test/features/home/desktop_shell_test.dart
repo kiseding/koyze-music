@@ -313,6 +313,7 @@ void main() {
       );
       await tester.pump();
 
+      expect(find.text('Koyze'), findsOneWidget);
       expect(find.text('发现音乐'), findsOneWidget);
       expect(find.text('我的音乐'), findsOneWidget);
       for (final label in ['收藏列表', '猜你喜欢', '下载管理', '听歌统计', '排行榜']) {
@@ -354,7 +355,7 @@ void main() {
           child: CupertinoApp(
             home: CupertinoPageScaffold(
               child: SizedBox(
-                width: DesktopSidebar.collapsedWidth,
+                width: DesktopSidebar.railWidth,
                 child: DesktopSidebar(
                   selectedBranch: 0,
                   currentPath: '/',
@@ -385,13 +386,18 @@ void main() {
         ),
         findsOneWidget,
       );
+      double buttonX(String label) => tester
+          .getCenter(
+            find.byWidgetPredicate(
+              (w) => w is CupertinoTooltip && w.message == label,
+            ),
+          )
+          .dx;
       expect(
-        find.byWidgetPredicate(
-          (w) => w is CupertinoTooltip && w.message == '导入歌单',
-        ),
-        findsOneWidget,
+        (buttonX('导入歌单') + buttonX('新建歌单')) / 2,
+        tester.getCenter(find.byType(DesktopSidebar)).dx,
       );
-    });
+    }, variant: TargetPlatformVariant.desktop());
   });
 
   group('DesktopHomeView', () {

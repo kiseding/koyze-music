@@ -2,9 +2,6 @@
 
 #include <flutter_linux/flutter_linux.h>
 #include <unistd.h>
-#ifdef GDK_WINDOWING_X11
-#include <gdk/gdkx.h>
-#endif
 
 #include "desktop_media.h"
 #include "desktop_lyric_window.h"
@@ -36,7 +33,7 @@ constexpr int kMinContentHeight = 560;
 // 窗口可拖拽缩小的最小内容尺寸（逻辑单位），防止侧栏、歌单表与底栏被压坏。
 constexpr int kMinWindowWidth = 900;
 constexpr int kMinWindowHeight = 600;
-// 上下留出的空隙，避免窗口贴死工作区边缘（标题栏由窗口管理器额外占用）。
+// 上下留出的空隙，避免窗口贴死工作区边缘。
 constexpr int kVerticalClearance = 80;
 // PC 端默认窗口使用 4:3 横屏比例。
 constexpr double kLandscapeWidthPerHeight = 4.0 / 3.0;
@@ -119,19 +116,54 @@ static void set_application_icon(GtkWindow* window) {
   gtk_window_set_default_icon_from_file(icon_path, nullptr);
 }
 
+static gboolean on_window_state(GtkWidget*, GdkEventWindowState* event,
+                                FlMethodChannel* channel) {
+  if (event->changed_mask & GDK_WINDOW_STATE_MAXIMIZED) {
+    g_autoptr(FlValue) maximized = fl_value_new_bool(
+        (event->new_window_state & GDK_WINDOW_STATE_MAXIMIZED) != 0);
+    fl_method_channel_invoke_method(channel, "windowState", maximized,
+                                    nullptr, nullptr, nullptr);
+  }
+  return FALSE;
+}
+
 static void on_window_method_call(FlMethodChannel*, FlMethodCall* call,
-                                  gpointer) {
-  if (g_strcmp0(fl_method_call_get_name(call), "restartForPatch") != 0) {
+                                  gpointer data) {
+  GtkWindow* window = GTK_WINDOW(data);
+  const gchar* method = fl_method_call_get_name(call);
+  if (g_strcmp0(method, "minimize") == 0) {
+    gtk_window_iconify(window);
+  } else if (g_strcmp0(method, "toggleMaximize") == 0) {
+    if (gtk_window_is_maximized(window)) {
+      gtk_window_unmaximize(window);
+    } else {
+      gtk_window_maximize(window);
+    }
+  } else if (g_strcmp0(method, "closeWindow") == 0) {
+    fl_method_call_respond_success(call, nullptr, nullptr);
+    gtk_window_close(window);
+    return;
+  } else if (g_strcmp0(method, "startDragging") == 0) {
+    GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+    GdkDevice* pointer = gdk_seat_get_pointer(gdk_display_get_default_seat(display));
+    if (pointer != nullptr) {
+      gint x = 0, y = 0;
+      gdk_device_get_position(pointer, nullptr, &x, &y);
+      gtk_window_begin_move_drag(window, 1, x, y, GDK_CURRENT_TIME);
+    }
+  } else if (g_strcmp0(method, "restartForPatch") == 0) {
+    g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
+    if (executable != nullptr) {
+      execl(executable, executable, static_cast<char*>(nullptr));
+    }
+    g_autoptr(FlValue) failed = fl_value_new_bool(FALSE);
+    fl_method_call_respond_success(call, failed, nullptr);
+    return;
+  } else {
     fl_method_call_respond_not_implemented(call, nullptr);
     return;
   }
-  // 替换进程映像，让 Flutter 和 MPRIS 完整重建。成功时不会返回旧引擎。
-  g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
-  if (executable != nullptr) {
-    execl(executable, executable, static_cast<char*>(nullptr));
-  }
-  g_autoptr(FlValue) failed = fl_value_new_bool(FALSE);
-  fl_method_call_respond_success(call, failed, nullptr);
+  fl_method_call_respond_success(call, nullptr, nullptr);
 }
 
 // Implements GApplication::activate.
@@ -140,32 +172,12 @@ static void my_application_activate(GApplication* application) {
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
-  // Use a header bar when running in GNOME as this is the common style used
-  // by applications and is the setup most users will be using (e.g. Ubuntu
-  // desktop).
-  // If running on X and not using GNOME then just use a traditional title bar
-  // in case the window manager does more exotic layout, e.g. tiling.
-  // If running on Wayland assume the header bar will work (may need changing
-  // if future cases occur).
-  gboolean use_header_bar = TRUE;
-#ifdef GDK_WINDOWING_X11
-  GdkScreen* screen = gtk_window_get_screen(window);
-  if (GDK_IS_X11_SCREEN(screen)) {
-    const gchar* wm_name = gdk_x11_screen_get_window_manager_name(screen);
-    if (g_strcmp0(wm_name, "GNOME Shell") != 0) {
-      use_header_bar = FALSE;
-    }
-  }
-#endif
-  if (use_header_bar) {
-    GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
-    gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "Koyze");
-    gtk_header_bar_set_show_close_button(header_bar, TRUE);
-    gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
-  } else {
-    gtk_window_set_title(window, "Koyze");
-  }
+  // Use GTK client-side resize borders with the title controls inside Flutter.
+  gtk_window_set_title(window, "Koyze");
+  GtkWidget* titlebar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+  gtk_widget_set_no_show_all(titlebar, TRUE);
+  gtk_window_set_titlebar(window, titlebar);
+  gtk_widget_hide(titlebar);
 
   set_default_window_size(window);
   set_application_icon(window);
@@ -200,7 +212,10 @@ static void my_application_activate(GApplication* application) {
         fl_engine_get_binary_messenger(engine), "koyze/window",
         FL_METHOD_CODEC(codec));
     fl_method_channel_set_method_call_handler(
-        window_channel, on_window_method_call, nullptr, nullptr);
+        window_channel, on_window_method_call, window, nullptr);
+    g_signal_connect_object(window, "window-state-event",
+                            G_CALLBACK(on_window_state), window_channel,
+                            static_cast<GConnectFlags>(0));
 
     FlMethodChannel* media_channel = fl_method_channel_new(
         fl_engine_get_binary_messenger(engine), "koyze/desktop_media",

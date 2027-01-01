@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/theme/app_theme.dart';
 
 void main() {
-  test('非 Windows 端全局主题使用系统字体，不强制自定义字体回退链', () {
+  test('macOS 端全局主题使用系统字体，不强制自定义字体回退链', () {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final themes = <CupertinoThemeData>[
@@ -55,28 +55,45 @@ void main() {
     }
   });
 
-  test('Windows 端显式使用黑体（Microsoft YaHei UI + SimHei 回退），避免落回宋体', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final themes = <CupertinoThemeData>[
-      AppTheme.darkTheme(),
-      AppTheme.lightTheme(),
-    ];
-    for (final theme in themes) {
-      final tt = theme.textTheme;
-      for (final style in [
-        tt.textStyle,
-        tt.actionTextStyle,
-        tt.tabLabelTextStyle,
-        tt.navTitleTextStyle,
-        tt.navLargeTitleTextStyle,
-        tt.navActionTextStyle,
-        tt.pickerTextStyle,
-        tt.dateTimePickerTextStyle,
-      ]) {
-        expect(style.fontFamily, AppTheme.windowsFontFamily);
-        expect(style.fontFamilyFallback, containsAll(['Microsoft YaHei', 'SimHei']));
+  for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {
+    test('$platform 深浅主题都使用桌面字距和有序的中英文回退', () {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final windows = platform == TargetPlatform.windows;
+      for (final theme in [AppTheme.darkTheme(), AppTheme.lightTheme()]) {
+        final tt = theme.textTheme;
+        for (final style in [
+          tt.textStyle,
+          tt.actionTextStyle,
+          tt.tabLabelTextStyle,
+          tt.navTitleTextStyle,
+          tt.navLargeTitleTextStyle,
+          tt.navActionTextStyle,
+          tt.pickerTextStyle,
+          tt.dateTimePickerTextStyle,
+        ]) {
+          expect(
+            style.fontFamily,
+            windows ? 'Segoe UI Variable Text' : 'Inter',
+          );
+          expect(
+            style.fontFamilyFallback,
+            containsAllInOrder(
+              windows
+                  ? [
+                      'Segoe UI',
+                      'Noto Sans CJK SC',
+                      'Microsoft YaHei UI',
+                      'Microsoft YaHei',
+                      'SimHei',
+                    ]
+                  : ['Noto Sans', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei'],
+            ),
+          );
+          expect(style.letterSpacing, 0);
+          expect(style.leadingDistribution, TextLeadingDistribution.even);
+        }
       }
-    }
-  });
+    });
+  }
 }
