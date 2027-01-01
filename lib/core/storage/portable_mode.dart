@@ -31,11 +31,12 @@ final class PortablePreferencesStore extends SharedPreferencesStorePlatform {
 
   final String path;
   Map<String, Object> _data = <String, Object>{};
-  bool _loaded = false;
+  Future<void>? _loading;
+  Future<void> _pendingWrite = Future<void>.value();
 
-  Future<void> _load() async {
-    if (_loaded) return;
-    _loaded = true;
+  Future<void> _load() => _loading ??= _readFile();
+
+  Future<void> _readFile() async {
     final file = File(path);
     if (!await file.exists()) return;
     try {
@@ -50,12 +51,19 @@ final class PortablePreferencesStore extends SharedPreferencesStorePlatform {
     }
   }
 
-  Future<bool> _save() async {
+  Future<bool> _save() {
+    // Only one writer may own the .part file. Report failures to the
+    // caller while keeping later writes runnable.
+    final write = _pendingWrite.then((_) => _writeFile());
+    _pendingWrite = write.then<void>((_) {}, onError: (Object _) {});
+    return write;
+  }
+
+  Future<bool> _writeFile() async {
     final file = File(path);
     await file.parent.create(recursive: true);
     final temporary = File('${file.path}.part');
     await temporary.writeAsString(jsonEncode(_data), flush: true);
-    if (await file.exists()) await file.delete();
     await temporary.rename(file.path);
     return true;
   }

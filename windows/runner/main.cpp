@@ -132,8 +132,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (TaskbarControls::ForwardAction(command_line)) return EXIT_SUCCESS;
   // 重启时等旧进程释放单实例互斥量和播放资源，再初始化 Flutter。
   if (!WaitForPatchRestart(command_line)) return EXIT_FAILURE;
+#ifdef _DEBUG
+  HANDLE instance_mutex =
+      CreateMutexW(nullptr, FALSE, L"Local\\KoyzeDebugSingleInstance");
+#else
   HANDLE instance_mutex =
       CreateMutexW(nullptr, FALSE, L"Local\\KoyzeSingleInstance");
+#endif
   if (instance_mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
     const UINT restore_message =
         RegisterWindowMessageW(L"Koyze.RestoreInstance");

@@ -833,14 +833,6 @@ class _ChartSong extends ConsumerWidget {
                 (tv ? 1 : 0),
           ),
         );
-        final favorite = FavoriteButton(
-          song: song,
-          iconSize: 14,
-          buttonExtent: 24,
-          inactiveColor: gallery
-              ? CupertinoColors.white
-              : ink.withValues(alpha: .8),
-        );
         if (gallery) {
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -879,7 +871,12 @@ class _ChartSong extends ConsumerWidget {
                                 shape: BoxShape.circle,
                                 color: Color(0x99000000),
                               ),
-                              child: favorite,
+                            child: FavoriteButton(
+                              song: song,
+                              iconSize: 14,
+                              buttonExtent: 24,
+                              inactiveColor: CupertinoColors.white,
+                            ),
                             ),
                           ),
                       ],
@@ -934,12 +931,11 @@ class _ChartSong extends ConsumerWidget {
                       Expanded(child: title),
                       if (singer.isNotEmpty && box.maxWidth >= 94) ...[
                         const SizedBox(width: 6),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: box.maxWidth * .37,
-                          ),
+                        SizedBox(
+                          width: box.maxWidth * .37,
                           child: Text(
                             singer,
+                            textAlign: TextAlign.left,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -953,8 +949,6 @@ class _ChartSong extends ConsumerWidget {
                   ),
                 ),
               ),
-              // Keep both text columns still when the pointer enters a row.
-              if (!tv) SizedBox(width: 24, child: active ? favorite : null),
             ],
           ),
         );

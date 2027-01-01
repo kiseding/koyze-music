@@ -76,6 +76,41 @@ final ValueNotifier<double> playerRouteProgress = ValueNotifier<double>(0);
 double playerUnderlayDepth(double routeProgress) =>
     routeProgress.clamp(0.0, 1.0).toDouble();
 
+/// 移动端先合成底页的玻璃、迷你栏和遮罩，再统一裁剪四角。
+Widget playerUnderlaySurface({
+  required double depth,
+  required double targetRadius,
+  required bool desktopWindow,
+  required Color background,
+  required Color scrim,
+  required Widget child,
+}) {
+  final scale = 1 - 0.06 * depth;
+  final radius = targetRadius * depth / scale;
+  return DecoratedBox(
+    decoration: BoxDecoration(
+      color: depth <= 0 || desktopWindow ? null : background,
+    ),
+    child: Transform.scale(
+      scale: scale,
+      child: ClipRRect(
+        key: const ValueKey('player-underlay-window'),
+        borderRadius: BorderRadius.circular(radius),
+        clipBehavior: radius <= 0
+            ? Clip.none
+            : desktopWindow
+            ? Clip.antiAlias
+            : Clip.antiAliasWithSaveLayer,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(color: scrim),
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
+
 /// 拖拽关闭已接管后，禁止路由动画继续回写 [playerRouteProgress]，
 /// 否则 Navigator 反向动画会先把已收拢的界面弹回全屏再播放关闭动效。
 bool playerRouteDismissLocked = false;

@@ -411,6 +411,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   bool _automaticFailureSkippingHalted = false;
   AudioServiceRepeatMode _repeatMode = AudioServiceRepeatMode.none;
   AudioServiceShuffleMode _shuffleMode = AudioServiceShuffleMode.none;
+  int _shuffleRevision = 0;
   int _playbackPublicationToken = 0;
   int _interruptionGeneration = 0;
   int _playbackStartBlockGeneration = 0;
@@ -3404,6 +3405,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       current,
       currentOccurrence,
       enabled,
+      _lazyQueueEpoch,
     );
     _lazyQueueRebuild = rebuildFuture;
     return rebuildFuture.whenComplete(() {
@@ -3418,6 +3420,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     MediaItem current,
     int currentOccurrence,
     bool enabled,
+    int epoch,
   ) async {
     List<MediaItem> following = const [];
     try {
@@ -3426,6 +3429,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       debugPrint('[AudioHandler] lazy queue shuffle rebuild failed: $error');
     }
     if (_disposed ||
+        epoch != _lazyQueueEpoch ||
         !identical(rebuild, _lazyQueueShuffleRebuilder) ||
         _activeOccurrenceId != currentOccurrence ||
         !identical(mediaItem.value, current)) {
@@ -3462,6 +3466,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   void _schedulePreload() {
     if (_disposed) return;
     final gen = _playGeneration;
+    final revision = _shuffleRevision;
     final provenance = _captureStartProvenance();
     _trackOperation(() async {
       if (_disposed) return;
@@ -3471,10 +3476,10 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       await _ensureLazyQueueAhead(_lazyQueueAhead);
       if (_isStale(gen) || _queue.isEmpty) return;
       final count = await _preloadCount();
-      if (_isStale(gen) || _queue.isEmpty) return;
+      if (_isStale(gen) || _queue.isEmpty || revision != _shuffleRevision) return;
       final targetOccurrences = _selectPreloadOccurrences(count);
       for (final occurrenceId in targetOccurrences) {
-        if (_isStale(gen)) return;
+        if (_isStale(gen) || revision != _shuffleRevision) return;
         final idx = _indexOfOccurrence(occurrenceId);
         if (idx < 0 || idx >= _queue.length) continue;
         final item = _queue[idx];
@@ -4623,16 +4628,24 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> _setShuffleMode(AudioServiceShuffleMode shuffleMode) async {
     if (_disposed) return;
+    // Repeat-one and sequential both send shuffle=none. Preserve the loaded
+    // tail and its resolved sources when the order has not changed.
+    if (_shuffleMode == shuffleMode) {
+      await _lazyQueueRebuild;
+      return;
+    }
+    final revision = ++_shuffleRevision;
     final enabled = shuffleMode == AudioServiceShuffleMode.all;
     _shuffleMode = shuffleMode;
     final rebuildFuture = _usesLazyQueue
         ? _rebuildLazyQueueForShuffle(enabled)
         : Future<void>.value();
     await rebuildFuture;
+    if (_disposed || revision != _shuffleRevision) return;
     _clearPreparedShuffle();
     _publishPlaybackState();
     await _commands.setShuffleModeEnabled(enabled);
-    _schedulePreload();
+    if (revision == _shuffleRevision) _schedulePreload();
   }
 
   /// Background artwork warm-up: set local file artUri without reloading audio.

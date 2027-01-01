@@ -78,7 +78,12 @@ void main() {
 
   Color pillFill(WidgetTester tester) {
     final box = tester.widget<DecoratedBox>(
-      find.descendant(of: tabFinder(0), matching: find.byType(DecoratedBox)),
+      find.descendant(
+        of: tabFinder(0),
+        matching: find.byWidgetPredicate(
+          (w) => w is DecoratedBox && w.child is ClipRRect,
+        ),
+      ),
     );
     return (box.decoration as BoxDecoration).color!;
   }

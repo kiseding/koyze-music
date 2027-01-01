@@ -563,6 +563,56 @@ void main() {
     expect(loadRequests, isNotEmpty);
   });
 
+  MediaItem localTrack(String id) => MediaItem(
+    id: id,
+    title: id,
+    extras: {'url': 'file:///tmp/$id.mp3', 'requestedQuality': '320k'},
+  );
+
+  test('单曲循环切回顺序保留已加载的下一首', () async {
+    var rebuilds = 0;
+    handler.configureLazyQueue(
+      loadMore: (_) async => const [],
+      rebuildForShuffle: (_, _, _) async {
+        rebuilds++;
+        return const [];
+      },
+    );
+    await handler.setPlaylist([localTrack('A'), localTrack('B')]);
+    final next = handler.queueItems[1];
+    await handler.setRepeatMode(AudioServiceRepeatMode.one);
+    await handler.setShuffleMode(AudioServiceShuffleMode.none);
+    await handler.setRepeatMode(AudioServiceRepeatMode.none);
+    await handler.setShuffleMode(AudioServiceShuffleMode.none);
+    expect(rebuilds, 0);
+    expect(handler.queueItems[1], same(next));
+    await handler.skipToNext();
+    expect(handler.mediaItem.value?.id, 'B');
+  });
+
+  test('迟到的随机队列不能覆盖已经切回的顺序队列', () async {
+    final pending = Completer<List<MediaItem>>();
+    final started = Completer<void>();
+    handler.configureLazyQueue(
+      loadMore: (_) async => const [],
+      rebuildForShuffle: (_, enabled, _) async {
+        if (!enabled) return [localTrack('B')];
+        started.complete();
+        return pending.future;
+      },
+    );
+    await handler.setPlaylist([localTrack('A'), localTrack('B')]);
+    final first = handler.setShuffleMode(AudioServiceShuffleMode.all);
+    await started.future;
+    await handler.setShuffleMode(AudioServiceShuffleMode.none);
+    pending.complete([localTrack('C')]);
+    await first;
+    expect(handler.queueItems.map((item) => item.id), ['A', 'B']);
+    expect(player.shuffleModeEnabled, isFalse);
+    await handler.skipToNext();
+    expect(handler.mediaItem.value?.id, 'B');
+  });
+
   test(
     'lazy skip recovers after a shuffle rebuild that returns an empty tail',
     () async {

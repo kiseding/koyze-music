@@ -77,152 +77,6 @@ bool BoolOf(const flutter::EncodableMap& map, const char* key, bool fallback) {
   return value == nullptr ? fallback : *value;
 }
 
-// Use one face for measurement, the outline and every karaoke clip. A
-// Latin-only font must not leave missing glyphs in a mixed-language line.
-HFONT SelectLineFont(HDC dc, const std::vector<std::wstring>& families,
-                     const std::wstring& text, int pixels, bool bold,
-                     HGDIOBJ* previous) {
-  const int length = static_cast<int>(text.size());
-  std::vector<WORD> glyphs;
-  for (size_t i = 0; i <= families.size(); ++i) {
-    const bool system = i == families.size();
-    const int weight = system ? (bold ? FW_BOLD : FW_SEMIBOLD)
-                              : (bold ? FW_SEMIBOLD : FW_MEDIUM);
-    const auto* face = system ? L"Microsoft YaHei UI" : families[i].c_str();
-    HFONT font = CreateFontW(-pixels, 0, 0, 0, weight, FALSE, FALSE, FALSE,
-                             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                             CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
-                             DEFAULT_PITCH | FF_DONTCARE, face);
-    if (!font) continue;
-    *previous = SelectObject(dc, font);
-    if (system) return font;
-    glyphs.resize(text.size());
-    if (GetGlyphIndicesW(dc, text.data(), length, glyphs.data(),
-                         GGI_MARK_NONEXISTING_GLYPHS) != GDI_ERROR &&
-        std::find(glyphs.begin(), glyphs.end(), 0xffff) == glyphs.end()) {
-      return font;
-    }
-    SelectObject(dc, *previous);
-    DeleteObject(font);
-  }
-  return nullptr;
-}
-
-void DrawLine(HDC dc, const std::vector<std::wstring>& families,
-              const std::wstring& text, RECT rect, int font_size,
-              bool bold, int start = 0, int end = 0, int fill = -1,
-              const DesktopLyricVisual& visual = {}) {
-  if (text.empty()) return;
-  const int length = static_cast<int>(text.size());
-  const int width = rect.right - rect.left;
-  const int height = rect.bottom - rect.top;
-  OffsetRect(&rect, 0, visual.offset);
-  int pixels = MulDiv(font_size, GetDeviceCaps(dc, LOGPIXELSY), 72);
-  pixels = MulDiv(pixels, visual.zoom, 1000);
-  // 先按目标字号测量，长句或大字号再按可用宽高等比缩小。
-  SIZE extent{};
-  HFONT font = nullptr;
-  HGDIOBJ previous = nullptr;
-  for (int pass = 0; pass < 2; ++pass) {
-    font = SelectLineFont(dc, families, text, pixels, bold, &previous);
-    if (!font) return;
-    GetTextExtentPoint32W(dc, text.data(), length, &extent);
-    if (pass || (extent.cx <= width && extent.cy <= height)) break;
-    const double scale = std::min(width / std::max(1.0, double(extent.cx)),
-                                  height / std::max(1.0, double(extent.cy)));
-    pixels = std::max(13, static_cast<int>(pixels * scale));
-    SelectObject(dc, previous);
-    DeleteObject(font);
-  }
-  SetBkMode(dc, TRANSPARENT);
-  constexpr UINT flags = DT_CENTER | DT_VCENTER | DT_SINGLELINE |
-                         DT_END_ELLIPSIS | DT_NOPREFIX;
-  const bool timed = fill >= 0 && start >= 0 && end > start && end <= length;
-  SIZE left{}, right{};
-  if (timed) {
-    GetTextExtentPoint32W(dc, text.data(), start, &left);
-    GetTextExtentPoint32W(dc, text.data(), end, &right);
-  }
-  const int origin = rect.left + std::max(0L, (width - extent.cx) / 2);
-  const int from = origin + left.cx;
-  const int to = origin + right.cx;
-  const int edge = from + MulDiv(to - from, fill, 1000);
-  const int radius = std::max(1, pixels / 22);
-  auto tint = [&](int rgb, int strength) {
-    const int factor = MulDiv(strength, visual.alpha, 1000);
-    return RGB(std::max(1, MulDiv((rgb >> 16) & 255, factor, 1000)),
-               MulDiv((rgb >> 8) & 255, factor, 1000),
-               MulDiv(rgb & 255, factor, 1000));
-  };
-  auto draw = [&](int begin, int finish, bool active, bool lit) {
-    if (finish <= begin) return;
-    const int saved = SaveDC(dc);
-    if (!saved) return;
-    IntersectClipRect(dc, begin, rect.top, finish, rect.bottom);
-    RECT box = rect;
-    if (active) {
-      const int shift = MulDiv(pixels, visual.lift, 1000);
-      OffsetRect(&box, 0, -shift);
-      if (visual.scale != 1000 && SetGraphicsMode(dc, GM_ADVANCED)) {
-        const float scale = static_cast<float>(visual.scale) / 1000.0f;
-        XFORM transform{1, 0, 0, scale, 0,
-                        (box.top + box.bottom) * 0.5f * (1 - scale)};
-        SetWorldTransform(dc, &transform);
-      }
-    }
-    auto stroke = [&](int distance, COLORREF color) {
-      SetTextColor(dc, color);
-      for (int dx = -1; dx <= 1; ++dx) {
-        for (int dy = -1; dy <= 1; ++dy) {
-          if (!dx && !dy) continue;
-          RECT outline = box;
-          OffsetRect(&outline, dx * distance, dy * distance);
-          DrawTextW(dc, text.c_str(), length, &outline, flags);
-        }
-      }
-    };
-    if (active && visual.glow > 0) {
-      stroke(radius + 2, tint(visual.edge, visual.glow / 3));
-      stroke(radius + 1, tint(visual.edge, visual.glow / 2));
-    }
-    stroke(radius, RGB(19, 22, 30));
-    const int fog = visual.blur + (visual.mist && !lit ? (active ? 2 - fill / 500 : 2) : 0);
-    const int base = lit ? visual.accent : (bold ? 0xffffff : 0xd2d9e4);
-    auto paint = [&](int rgb) {
-      if (fog > 0) stroke(fog, tint(rgb, 300));
-      SetTextColor(dc, tint(rgb, 1000 - fog * 80));
-      DrawTextW(dc, text.c_str(), length, &box, flags);
-    };
-    if (active && edge > from && edge < to) {
-      // Disjoint clips keep white antialiased pixels out of the lit region.
-      auto segment = [&](int x0, int x1, int rgb) {
-        if (x0 >= x1) return;
-        const int state = SaveDC(dc);
-        if (!state) return;
-        IntersectClipRect(dc, x0, box.top, x1, box.bottom);
-        paint(rgb);
-        RestoreDC(dc, state);
-      };
-      const int band = std::min(4, std::min(edge - from, to - edge));
-      segment(from, edge - band, visual.accent);
-      segment(edge - band, edge, visual.edge);
-      segment(edge, to, base);
-    } else {
-      paint(active && edge >= to ? visual.accent : base);
-    }
-    RestoreDC(dc, saved);
-  };
-  if (timed) {
-    draw(rect.left, from, false, true);
-    draw(from, to, true, false);
-    draw(to, rect.right, false, false);
-  } else {
-    draw(rect.left, rect.right, false, false);
-  }
-  SelectObject(dc, previous);
-  DeleteObject(font);
-}
-
 }  // namespace
 
 DesktopLyricWindow::DesktopLyricWindow(flutter::BinaryMessenger* messenger,
@@ -240,7 +94,7 @@ DesktopLyricWindow::DesktopLyricWindow(flutter::BinaryMessenger* messenger,
 DesktopLyricWindow::~DesktopLyricWindow() {
   if (channel_) channel_->SetMethodCallHandler(nullptr);
   DestroyWindow();
-  ReleaseFonts();
+
 }
 
 bool DesktopLyricWindow::EnsureWindow() {
@@ -330,40 +184,9 @@ void DesktopLyricWindow::ApplyUpdate(const flutter::EncodableMap& args) {
   Redraw();
 }
 
-void DesktopLyricWindow::ReleaseFonts() {
-  for (const auto& file : font_files_) {
-    RemoveFontResourceExW(file.c_str(), FR_PRIVATE, nullptr);
-  }
-  font_files_.clear();
-  families_.clear();
-}
-
-void DesktopLyricWindow::ApplyFonts(const flutter::EncodableMap& args) {
-  const auto directory = WideFromUtf8(StringOf(args, "fontDirectory"));
-  const auto path = WideFromUtf8(StringOf(args, "fontPath"));
-  const auto family = WideFromUtf8(StringOf(args, "fontFamily"));
-  if (directory == font_directory_ && path == font_path_ &&
-      family == font_family_) return;
-  ReleaseFonts();
-  font_directory_ = directory;
-  font_path_ = path;
-  font_family_ = family;
-  auto add = [this](std::wstring file, const std::wstring& face) {
-    std::replace(file.begin(), file.end(), L'/', L'\\');
-    if (AddFontResourceExW(file.c_str(), FR_PRIVATE, nullptr) > 0) {
-      font_files_.push_back(file);
-      families_.push_back(face);
-    }
-  };
-  if (!path.empty() && !family.empty()) add(path, family);
-  if (!directory.empty()) {
-    add(directory + L"/Inter-VF.ttf", L"Inter");
-    add(directory + L"/SourceHanSansCN-VF.ttf", L"Source Han Sans CN VF");
-  }
-}
-
 void DesktopLyricWindow::ApplyStyle(const flutter::EncodableMap& args) {
-  ApplyFonts(args);
+  renderer_.SetFont(WideFromUtf8(StringOf(args, "fontPath")),
+                    WideFromUtf8(StringOf(args, "fontFamily")));
   if (!StringOf(args, "settingsLabel").empty()) labels_ = args;
   const int64_t requested = IntOf(args, "fontSize", font_size_);
   font_size_ = static_cast<int>(std::clamp<int64_t>(requested, kMinFontSize,
@@ -478,22 +301,41 @@ void DesktopLyricWindow::Draw() {
                                     nullptr, 0);
   if (dc && bitmap) {
     const auto previous = SelectObject(dc, bitmap);
-    FillRect(dc, &client, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+    if (!renderer_.Begin(dc, client)) {
+      SelectObject(dc, previous);
+      DeleteObject(bitmap);
+      DeleteDC(dc);
+      EndPaint(window_, &paint);
+      return;
+    }
     const int split = height * 3 / 5;
     RECT current{36, 6, width - 36, next_.empty() ? height - 6 : split};
     RECT next{18, split + 2, width - 18, height - 6};
-    DrawLine(dc, families_, current_.empty() ? L"Koyze" : current_, current,
-             font_size_, true, word_start_, word_end_, fill_, visual_);
-    DrawLine(dc, families_, next_, next, std::max(13, font_size_ * 2 / 3),
-             false);
-    if (hovered_ && !locked_) DrawLock(dc);
-    // 色键会让字间空白完全穿透。未锁定时保留 1/255 的 alpha 以接收鼠标。
+    renderer_.Line(current_.empty() ? L"Koyze" : current_, current,
+                   font_size_, true, word_start_, word_end_, fill_, visual_);
+    renderer_.Line(next_, next, std::max(13, font_size_ * 2 / 3), false);
+    if (!renderer_.End()) {
+      SelectObject(dc, previous);
+      DeleteObject(bitmap);
+      DeleteDC(dc);
+      EndPaint(window_, &paint);
+      Redraw();
+      return;
+    }
+    const bool show_lock = hovered_ && !locked_;
+    if (show_lock) DrawLock(dc);
     GdiFlush();
-    auto* pixels = static_cast<DWORD*>(bits);
-    const DWORD background = locked_ ? 0u : 0x01000000u;
-    for (int i = 0; i < width * height; ++i) {
-      const DWORD rgb = pixels[i] & 0x00ffffffu;
-      pixels[i] = rgb == 0 ? background : (rgb | 0xff000000u);
+    // Keep Direct2D's premultiplied coverage. Only the GDI lock needs alpha.
+    if (!locked_) {
+      auto* pixels = static_cast<DWORD*>(bits);
+      for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+          DWORD& pixel = pixels[y * width + x];
+          if (show_lock && x < kLockRect.right && y < kLockRect.bottom && pixel)
+            pixel |= 0xff000000u;
+          if (!pixel) pixel = 0x01000000u;
+        }
+      }
     }
     POINT source{};
     SIZE size{width, height};

@@ -1927,13 +1927,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         //
         // 关闭时位图跟 chromeFade 一起淡，和其它路径保持同一套收尾。
         final snapshotOpacity = closing ? chromeFade : 1.0;
-        // 桌面浮窗展开后保留和窗口主面板一致的圆角。
+        // Windows 外缘由原生窗口裁剪，播放器铺满后再裁一次会露出底页。
         final double morphRadius;
         if (desktopWindow) {
           final t = ((progress - .65) / .35).clamp(0.0, 1.0);
           morphRadius = ui.lerpDouble(
             kMiniBarRadius,
-            kDesktopPanelCorner.x,
+            !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
+                ? 0.0
+                : kDesktopPanelCorner.x,
             t * t * (3 - 2 * t),
           )!;
         } else if (lyricCollapsing) {

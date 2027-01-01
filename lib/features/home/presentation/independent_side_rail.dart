@@ -1197,7 +1197,11 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                                   )
                                   .state =
                               false,
-                      child: const ColoredBox(color: Color(0x26000000)),
+                      // 窄桌面只拦截抽屉外的点击，避免遮罩在播放栏上方截断。
+                      behavior: HitTestBehavior.opaque,
+                      child: isTv
+                          ? const ColoredBox(color: Color(0x26000000))
+                          : const SizedBox.expand(),
                     ),
                   ),
                 ),

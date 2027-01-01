@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -120,15 +121,28 @@ class _PlayerSpectrumStripState extends ConsumerState<PlayerSpectrumStrip>
   /// 系统是否要求减弱动效。缓存下来是因为 [_onFrame] 要据此决定不启动
   /// ticker——那里不在 build 里，读 `MediaQuery` 会建立意外的依赖。
   bool _reduceMotion = false;
-  bool _appResumed = true;
+  bool _appVisible = true;
   bool _tickerEnabled = true;
 
-  bool get _canRunSpectrum => _appResumed && _tickerEnabled && !_reduceMotion;
+  bool get _canRunSpectrum => _appVisible && _tickerEnabled && !_reduceMotion;
+
+  // 桌面切换焦点时窗口仍然可见，最小化或隐藏才停止采样。
+  bool _isVisible(AppLifecycleState? state) =>
+      state == null ||
+      state == AppLifecycleState.resumed ||
+      (state == AppLifecycleState.inactive &&
+          !kIsWeb &&
+          const {
+            TargetPlatform.windows,
+            TargetPlatform.macOS,
+            TargetPlatform.linux,
+          }.contains(defaultTargetPlatform));
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _appVisible = _isVisible(WidgetsBinding.instance.lifecycleState);
     _attach();
   }
 
@@ -150,9 +164,9 @@ class _PlayerSpectrumStripState extends ConsumerState<PlayerSpectrumStrip>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final resumed = state == AppLifecycleState.resumed;
-    if (_appResumed == resumed) return;
-    _appResumed = resumed;
+    final visible = _isVisible(state);
+    if (_appVisible == visible) return;
+    _appVisible = visible;
     if (!_canRunSpectrum) {
       _pauseStream();
     } else {

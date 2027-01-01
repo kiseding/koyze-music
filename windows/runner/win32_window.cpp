@@ -48,7 +48,7 @@ constexpr DWORD kDwmCornerRound = 2;
 constexpr int kResizeBorderDip = 6;
 constexpr int kWindowRadiusDip = 17;
 
-// DWM only exposes preset radii. Match the other desktops in logical pixels.
+// A GDI region disables DWM's antialiased corners. Use it only as a fallback.
 void UpdateWindowCorners(HWND hwnd) {
   // SetWindowRgn can synchronously send another window-position notification.
   static thread_local bool applying = false;
@@ -76,8 +76,8 @@ struct ChildHook {
 
 std::unordered_map<HWND, ChildHook> g_child_hooks;
 
-void EnableImmersiveFrame(HWND window) {
-  // 启用 DWM 非客户区合成。系统预设圆角作为自定义区域不可用时的回退。
+bool EnableImmersiveFrame(HWND window) {
+  // 优先使用 Windows 11 的原生圆角。
   // 原生系统按钮已在 RemoveNativeCaption 中拆除，不会在右上角画出灰色悬停带。
   const DWORD nc_policy = DWMNCRP_ENABLED;
   DwmSetWindowAttribute(window, DWMWA_NCRENDERING_POLICY, &nc_policy,
@@ -89,8 +89,8 @@ void EnableImmersiveFrame(HWND window) {
   const COLORREF caption = DWMWA_COLOR_NONE;
   DwmSetWindowAttribute(window, DWMWA_CAPTION_COLOR, &caption, sizeof(caption));
   const DWORD corner = kDwmCornerRound;
-  DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &corner,
-                        sizeof(corner));
+  return SUCCEEDED(DwmSetWindowAttribute(
+      window, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner)));
 }
 
 LRESULT BorderHitTest(HWND hwnd, LPARAM lparam) {
@@ -304,7 +304,6 @@ bool Win32Window::Create(const std::wstring& title,
   }
 
   UpdateTheme(window);
-  UpdateWindowCorners(window);
 
   return OnCreate();
 }
@@ -388,12 +387,14 @@ Win32Window::MessageHandler(HWND hwnd,
 
       SetWindowPos(hwnd, nullptr, newRectSize->left, newRectSize->top, newWidth,
                    newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
-      UpdateWindowCorners(hwnd);
+      if (needs_corner_region_) UpdateWindowCorners(hwnd);
 
       return 0;
     }
     case WM_SIZE: {
-      if (wparam != SIZE_MINIMIZED) UpdateWindowCorners(hwnd);
+      if (needs_corner_region_ && wparam != SIZE_MINIMIZED) {
+        UpdateWindowCorners(hwnd);
+      }
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
         // Size and position the child window.
@@ -583,7 +584,13 @@ void Win32Window::UpdateTheme(HWND const window) {
     DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE,
                           &enable_dark_mode, sizeof(enable_dark_mode));
   }
-  EnableImmersiveFrame(window);
+  const bool had_region = needs_corner_region_;
+  needs_corner_region_ = !EnableImmersiveFrame(window);
+  if (needs_corner_region_) {
+    UpdateWindowCorners(window);
+  } else if (had_region) {
+    SetWindowRgn(window, nullptr, TRUE);
+  }
   RemoveNativeCaption(window);
 }
 

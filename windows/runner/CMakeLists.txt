@@ -14,6 +14,7 @@ add_executable(${BINARY_NAME} WIN32
   "desktop_media.cc"
   "taskbar_controls.cpp"
   "desktop_lyric_window.cpp"
+  "lyric_renderer.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
   "Runner.rc"
   "runner.exe.manifest"
@@ -38,6 +39,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "d2d1.lib" "dwrite.lib")
 target_link_libraries(${BINARY_NAME} PRIVATE "shell32.lib" "propsys.lib" "uuid.lib")
 # SystemMediaTransportControls（系统媒体面板）走 WinRT，需要 windowsapp 的
 # 激活工厂与 ABI 声明。

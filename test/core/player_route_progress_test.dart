@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koyze/core/card_expand.dart';
@@ -23,6 +25,61 @@ void main() {
   });
 
   const shell = Color(0xFFB8D4FF);
+
+  testWidgets('收回迷你播放器时，毛玻璃底页和遮罩的四角一起裁剪', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(400, 860));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final key = GlobalKey();
+    for (final depth in [0.9, 0.5, 0.2, 0.0]) {
+      await tester.pumpWidget(
+        Center(
+          child: RepaintBoundary(
+            key: key,
+            child: SizedBox(
+              width: 400,
+              height: 860,
+              child: playerUnderlaySurface(
+                depth: depth,
+                targetRadius: kClosingCornerRadius,
+                desktopWindow: false,
+                background: const Color(0xffffffff),
+                scrim: Color.fromRGBO(0, 0, 0, depth * .14),
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+                  child: const ColoredBox(color: shell),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final clip = tester.widget<ClipRRect>(
+        find.byKey(const ValueKey('player-underlay-window')),
+      );
+      expect(
+        clip.clipBehavior,
+        depth == 0 ? Clip.none : Clip.antiAliasWithSaveLayer,
+      );
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final pixels = await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        image.dispose();
+        return data!;
+      });
+      int red(int x, int y) => pixels!.getUint8((y * 400 + x) * 4);
+      // 取缩放矩形内侧第一颗完整像素，避开圆弧的抗锯齿过渡带。
+      final dx = (400 * .03 * depth).ceil();
+      final dy = (860 * .03 * depth).ceil();
+      for (final x in [dx, 399 - dx]) {
+        for (final y in [dy, 859 - dy]) {
+          expect(red(x, y), depth == 0 ? 184 : 255, reason: '$depth ($x,$y)');
+        }
+      }
+      expect(red(200, dy), lessThan(200));
+    }
+  });
 
   test('player underlay depth follows route progress in both directions', () {
     expect(playerUnderlayDepth(0), 0);

@@ -918,29 +918,13 @@ class _PlayerTransitionRoute extends PageRoute<void> {
         // while closing or dragging. Interpolate the underlay corner radius
         // continuously with depth so it never snaps from rounded to square.
         final p = playerUnderlayDepth(playerRouteProgress.value);
-        final scale = 1 - 0.06 * p;
-        final screenRadius = p <= 0 ? 0.0 : targetRadius * p;
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: p <= 0 || desktopWindow ? null : scaffoldBg,
-          ),
-          child: Transform.scale(
-            scale: scale,
-            child: ClipRRect(
-              key: const ValueKey('player-underlay-window'),
-              borderRadius: BorderRadius.circular(
-                screenRadius <= 0 ? 0 : screenRadius / scale,
-              ),
-              clipBehavior: screenRadius <= 0 ? Clip.none : Clip.antiAlias,
-              child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  color: scrimColor.withValues(alpha: scrimAlpha * p),
-                ),
-                child: child,
-              ),
-            ),
-          ),
+        return playerUnderlaySurface(
+          depth: p,
+          targetRadius: targetRadius,
+          desktopWindow: desktopWindow,
+          background: scaffoldBg,
+          scrim: scrimColor.withValues(alpha: scrimAlpha * p),
+          child: child!,
         );
       },
     );

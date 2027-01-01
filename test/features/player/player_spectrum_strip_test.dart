@@ -81,6 +81,37 @@ void main() {
     expect(hasSpectrum(tester), isFalse);
   });
 
+  testWidgets('桌面失焦继续刷新，隐藏时退订，重新可见时恢复', (tester) async {
+    final source = _FakeSpectrumSource();
+    final change = tester.binding.handleAppLifecycleStateChanged;
+    await tester.pumpWidget(wrap(PlayerSpectrumStrip(sourceOverride: source)));
+    try {
+      change(AppLifecycleState.inactive);
+      expect(source.hasListener, isTrue);
+      source.emit(const [0.4, 0.7]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      final painter = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((paint) => paint.painter)
+          .whereType<SpectrumPainter>()
+          .first;
+      expect(painter.display, hasLength(2));
+      change(AppLifecycleState.hidden);
+      expect(source.hasListener, isFalse);
+      change(AppLifecycleState.inactive);
+      expect(source.hasListener, isTrue);
+    } finally {
+      change(AppLifecycleState.resumed);
+      await tester.pumpWidget(const SizedBox());
+      await source.dispose();
+    }
+  }, variant: const TargetPlatformVariant({
+    TargetPlatform.windows,
+    TargetPlatform.macOS,
+    TargetPlatform.linux,
+  }));
+
   testWidgets('收到帧后画出真实幅值', (tester) async {
     final source = _FakeSpectrumSource();
     await tester.pumpWidget(wrap(PlayerSpectrumStrip(sourceOverride: source)));

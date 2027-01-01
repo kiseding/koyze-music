@@ -1169,9 +1169,11 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                             height: desktopType
                                 ? DesktopType.height(context, 13, 1.35)
                                 : null,
-                            fontWeight: desktopType
-                                ? FontWeight(widget.active ? 550 : 450)
-                                : isTv && widget.active
+                            fontWeight: desktopType && !widget.playlistBadge
+                                ? (widget.active
+                                      ? FontWeight.w700
+                                      : FontWeight.w600)
+                                : (desktopType || isTv) && widget.active
                                 ? FontWeight.w600
                                 : FontWeight.w500,
                             color: fg,

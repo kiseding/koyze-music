@@ -681,7 +681,7 @@ void main() {
     }
   });
 
-  testWidgets('榜单歌名与歌手各自截断，悬停收藏不挤动两列', (tester) async {
+  testWidgets('榜单歌手列左对齐，悬停不显示收藏按钮也不挤动两列', (tester) async {
     final songs = [
       _song('1', '非常非常长的歌名需要在预览里截断的版本', '歌手甲和歌手乙的乐队'),
       _song('2', '短标题', '歌手丙'),
@@ -714,17 +714,21 @@ void main() {
     final singerRect = tester.getRect(singer);
     expect(titleRect.right, lessThan(singerRect.left));
     expect(titleRect.left, tester.getTopLeft(find.text('短标题')).dx);
-    expect(singerRect.right, tester.getTopRight(find.text('歌手丙')).dx);
+    expect(singerRect.left, tester.getTopLeft(find.text('歌手丙')).dx);
     expect(find.byType(FavoriteButton), findsNothing);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
     await mouse.moveTo(titleRect.center);
     await tester.pumpAndSettle();
-    expect(find.byType(FavoriteButton), findsOneWidget);
+    expect(find.byType(FavoriteButton), findsNothing);
     expect(tester.getRect(title), titleRect);
     expect(tester.getRect(singer), singerRect);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+  }, variant: const TargetPlatformVariant({
+    TargetPlatform.windows,
+    TargetPlatform.macOS,
+    TargetPlatform.linux,
+  }));
 
   testWidgets('窄卡从横排封面切回排行列表，单曲和双曲榜也能显示', (tester) async {
     final charts = [

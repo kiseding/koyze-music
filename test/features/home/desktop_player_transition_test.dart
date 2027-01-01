@@ -307,6 +307,7 @@ void main() {
       lessThanOrEqualTo(size.height - DesktopPlaybackBar.tvBarHeight),
     );
     expect(tester.getTopLeft(find.text('每日播放')).dy, lessThan(0));
+    await tester.pump(const Duration(seconds: 2));
   }, variant: android);
 
   testWidgets('电视设置按确认进入编辑，返回后方向键继续移动', (tester) async {
@@ -441,7 +442,7 @@ void main() {
           (DesktopSongTable, '林 / Lin', 13.0, 400),
           (DesktopPlaybackBar, '示例', 14.5, 550),
           (DesktopPlaybackBar, '歌手', 12.5, 400),
-          (DesktopSidebar, '收藏列表', 13.0, 450),
+          (DesktopSidebar, '收藏列表', 13.0, 600),
         ]) {
           final text = find.descendant(
             of: find.byType(parent),
@@ -570,6 +571,35 @@ void main() {
     expect(playerRouteProgress.value, 0);
     expect(tester.takeException(), isNull);
   }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.linux}));
+
+  testWidgets('Windows 和 Linux 左栏选中项使用粗体', (tester) async {
+    const key = ValueKey('navigation-weight-preview');
+    await _pumpShell(
+      tester,
+      const Size(1088, 848),
+      Center(
+        child: SizedBox(
+          width: DesktopSidebar.expandedWidth,
+          child: DesktopSidebar(
+            key: key,
+            currentPath: '/',
+            selectedBranch: 0,
+            onSelectBranch: (_) {},
+            onPushLocation: (_) {},
+          ),
+        ),
+      ),
+    );
+    Text navLabel(String label) => tester.widget<Text>(
+      find.descendant(of: find.byKey(key), matching: find.text(label)),
+    );
+    expect(navLabel('发现音乐').style?.fontWeight, FontWeight.w700);
+    expect(navLabel('AI 音乐助手').style?.fontWeight, FontWeight.w600);
+    expect(navLabel('AI 音乐助手').overflow, TextOverflow.ellipsis);
+  }, variant: const TargetPlatformVariant({
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+  }));
 
   testWidgets(
     '整窗歌手页返回键避开左上角窗口按钮，普通窗格保持原位',
@@ -999,6 +1029,20 @@ void main() {
           await mouse.up();
           await tester.pumpAndSettle();
           expect(drawer, open ? findsOneWidget : findsNothing);
+          if (open && size.width == 520) {
+            expect(
+              find.byWidgetPredicate(
+                (w) => w is ColoredBox && w.color == const Color(0x26000000),
+              ),
+              findsNothing,
+            );
+            await tester.tapAt(const Offset(40, 150));
+            await tester.pumpAndSettle();
+            expect(drawer, findsNothing);
+            await tester.tap(toggle);
+            await tester.pumpAndSettle();
+            expect(drawer, findsOneWidget);
+          }
           expect(icon, findsOneWidget);
           expect(tester.widget<DesktopPanelToggle>(toggle).open, open);
           expect(tester.getRect(toggle), target);
@@ -1047,7 +1091,7 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets(
-    '桌面全屏从真实浮窗展开，铺满后保持窗口圆角',
+    '桌面全屏从真实浮窗展开，Windows 铺满后仅由原生窗口裁剪',
     (tester) async {
       const size = Size(1088, 720);
       final router = await _pumpShell(tester, size, const SizedBox.expand());
@@ -1062,7 +1106,9 @@ void main() {
       var previous = 20.0;
       var sawBar = false;
       var sawRounding = false;
-      final panelRadius = kDesktopPanelCorner.x;
+      final panelRadius = defaultTargetPlatform == TargetPlatform.windows
+          ? 0.0
+          : kDesktopPanelCorner.x;
       for (var i = 0; i < 50; i++) {
         await tester.pump(const Duration(milliseconds: 12));
         final p = playerRouteProgress.value;

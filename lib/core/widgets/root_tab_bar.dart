@@ -81,7 +81,7 @@ const double _kIconLeft = 14;
 const double _kIconTextGap = 7;
 const double _kItemGap = 4;
 const double _kRightPadding = 14;
-const double _kTextSize = 12.5;
+const double _kTextSize = 13;
 const double _kDarkPillMinOpacity = 0.58;
 const double _kLightPillMinOpacity = 0.74;
 
@@ -112,7 +112,7 @@ const TextStyle _kTextStyle = TextStyle(
   fontSize: _kTextSize,
   height: 1.2,
   leadingDistribution: TextLeadingDistribution.even,
-  letterSpacing: 0.1,
+  letterSpacing: 0,
   fontWeight: FontWeight.w700,
 );
 
