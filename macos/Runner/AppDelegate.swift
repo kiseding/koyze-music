@@ -91,7 +91,7 @@ class AppDelegate: FlutterAppDelegate {
   override func application(_ sender: NSApplication, openFiles filenames: [String]) {
     if Self.filesReady, let channel = Self.files {
       channel.invokeMethod("open", arguments: filenames) { response in
-        if response is FlutterMethodNotImplemented {
+        if (response as AnyObject?) === FlutterMethodNotImplemented {
           Self.pending.append(contentsOf: filenames)
         }
       }
