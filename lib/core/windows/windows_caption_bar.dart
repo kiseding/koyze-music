@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
@@ -14,6 +16,10 @@ void applyWindowsWindowState(Object? arguments) {
 }
 
 const _channel = MethodChannel('koyze/window');
+
+void _invokeWindowMethod(String method) {
+  unawaited(_channel.invokeMethod<void>(method).catchError((Object _) {}));
+}
 
 /// 控制键固定在侧栏左上角。只覆盖按钮本身，不改变页面安全区。
 class WindowsCaptionFrame extends StatelessWidget {
@@ -73,8 +79,8 @@ class WindowsCaptionDragArea extends StatelessWidget {
           child: GestureDetector(
             excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
-            onPanStart: (_) => _channel.invokeMethod<void>('startDragging'),
-            onDoubleTap: () => _channel.invokeMethod<void>('toggleMaximize'),
+            onPanStart: (_) => _invokeWindowMethod('startDragging'),
+            onDoubleTap: () => _invokeWindowMethod('toggleMaximize'),
           ),
         ),
         child,
@@ -100,9 +106,9 @@ class WindowsCaptionBar extends StatelessWidget {
         maximized: windowsCaptionMaximized.value,
         immersive:
             (immersiveProgressOverride ?? playerRouteProgress.value) > 0.35,
-        onMinimize: () => _channel.invokeMethod<void>('minimize'),
-        onToggleMaximize: () => _channel.invokeMethod<void>('toggleMaximize'),
-        onClose: () => _channel.invokeMethod<void>('closeWindow'),
+        onMinimize: () => _invokeWindowMethod('minimize'),
+        onToggleMaximize: () => _invokeWindowMethod('toggleMaximize'),
+        onClose: () => _invokeWindowMethod('closeWindow'),
       ),
     );
   }

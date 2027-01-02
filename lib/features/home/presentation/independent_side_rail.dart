@@ -125,6 +125,9 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
     duration: const Duration(milliseconds: 260),
   );
   bool? _lastSide;
+  bool? _lastDesktopSidebarCollapsed;
+  bool _animateSidebarWidth = false;
+  bool _draggingLeft = false;
 
   @override
   void initState() {
@@ -279,8 +282,8 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  void _closeDrawer() {
-    if (_isTvModeActive) _remote.leaveDrawer();
+  void _closeDrawer({bool preferContent = false}) {
+    if (_isTvModeActive) _remote.leaveDrawer(preferContent: preferContent);
     ref.read(desktopRightDrawerOverrideProvider.notifier).state = false;
   }
 
@@ -304,7 +307,9 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
     }
     return _remote.handleKey(
       event,
-      exitDrawer: overlayDrawer ? _closeDrawer : _remote.leaveDrawer,
+      exitDrawer: overlayDrawer
+          ? () => _closeDrawer(preferContent: true)
+          : () => _remote.leaveDrawer(preferContent: true),
     );
   }
 
@@ -432,6 +437,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
     }
 
     if (!_isTvModeActive &&
+        rootPopupRouteCount.value == 0 &&
         key == LogicalKeyboardKey.space &&
         !primaryModifier &&
         !HardwareKeyboard.instance.isAltPressed &&
@@ -1006,7 +1012,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
               ),
             ),
             if (desktopShell)
-              // 把留白放在 Overlay 内，避免裁掉玻璃边缘和阴影。
+              // 外层桌面壳已持有 _RailOverlay，直接用 Padding 留出玻璃阴影边距，避免多层叠加延迟。
               Positioned(
                 key: const ValueKey('desktop-playback-bar'),
                 left: framed ? activeDesktopSidebarWidth : 0,
@@ -1018,7 +1024,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                     playerRouteProgress,
                     RootModalScrimController.instance.progress,
                   ]),
-                  child: _RailOverlay(
+                  child: Padding(
                     key: ValueKey('desktop-playback-bar-$brightness'),
                     padding: barInsets,
                     child: DesktopShellScope(
@@ -1100,7 +1106,7 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                 width: activeDesktopSidebarWidth,
                 child: _DesktopPanelTransition(
                   slide: -0.35,
-                  child: _RailOverlay(
+                  child: KeyedSubtree(
                     key: ValueKey('desktop-sidebar-$brightness'),
                     child: DesktopShellScope(
                       isDesktopShell: true,
@@ -1143,31 +1149,28 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                   right: desktopFullRight,
                   height: toolbarHeight,
                   child: _DesktopPanelTransition(
-                    child: _RailOverlay(
-                      child: DesktopToolbar(
-                        open: desktopDrawerOpen,
-                        settingsActive: _path == AppRoutes.settings,
-                        onSettings: () =>
-                            _navigateDesktopLocation(AppRoutes.settings),
-                        onTogglePanel: () =>
-                            ref
-                                    .read(
-                                      desktopRightDrawerOverrideProvider
-                                          .notifier,
-                                    )
-                                    .state =
-                                !desktopDrawerOpen,
-                        onSearch: () {
-                          if (!routerMatchIs(AppRoutes.search)) {
-                            _navigateDesktopLocation(
-                              AppRoutes.searchUri(fromHome: true),
-                            );
-                          }
+                    child: DesktopToolbar(
+                      open: desktopDrawerOpen,
+                      settingsActive: _path == AppRoutes.settings,
+                      onSettings: () =>
+                          _navigateDesktopLocation(AppRoutes.settings),
+                      onTogglePanel: () =>
                           ref
-                              .read(desktopSearchFocusRequestProvider.notifier)
-                              .state++;
-                        },
-                      ),
+                                  .read(
+                                    desktopRightDrawerOverrideProvider.notifier,
+                                  )
+                                  .state =
+                              !desktopDrawerOpen,
+                      onSearch: () {
+                        if (!routerMatchIs(AppRoutes.search)) {
+                          _navigateDesktopLocation(
+                            AppRoutes.searchUri(fromHome: true),
+                          );
+                        }
+                        ref
+                            .read(desktopSearchFocusRequestProvider.notifier)
+                            .state++;
+                      },
                     ),
                   ),
                 ),
@@ -1178,6 +1181,8 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                   bottom: gap,
                   width: 6,
                   child: _PanelGrip(
+                    onDragStart: () => _draggingLeft = true,
+                    onDragEnd: () => _draggingLeft = false,
                     onDrag: (dx) => setState(
                       () => _leftWidth = (desktopExpandedSidebarWidth + dx)
                           .clamp(166.0, 290.0),
@@ -1188,20 +1193,34 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
               if (overlayDrawer)
                 Positioned.fill(
                   bottom: barHeight,
-                  child: _DesktopPanelTransition(
-                    child: GestureDetector(
-                      onTap: () =>
-                          ref
-                                  .read(
-                                    desktopRightDrawerOverrideProvider.notifier,
-                                  )
-                                  .state =
-                              false,
-                      // 窄桌面只拦截抽屉外的点击，避免遮罩在播放栏上方截断。
-                      behavior: HitTestBehavior.opaque,
-                      child: isTv
-                          ? const ColoredBox(color: Color(0x26000000))
-                          : const SizedBox.expand(),
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: RootModalScrimController.instance.progress,
+                    builder: (context, modalProgress, child) => IgnorePointer(
+                      ignoring: modalProgress > 0.001,
+                      child: ExcludeFocus(
+                        excluding: modalProgress > 0.001,
+                        child: Opacity(
+                          opacity: (1 - modalProgress).clamp(0.0, 1.0),
+                          child: child,
+                        ),
+                      ),
+                    ),
+                    child: _DesktopPanelTransition(
+                      child: GestureDetector(
+                        onTap: () =>
+                            ref
+                                    .read(
+                                      desktopRightDrawerOverrideProvider
+                                          .notifier,
+                                    )
+                                    .state =
+                                false,
+                        // 窄桌面只拦截抽屉外的点击，避免遮罩在播放栏上方截断。
+                        behavior: HitTestBehavior.opaque,
+                        child: isTv
+                            ? const ColoredBox(color: Color(0x26000000))
+                            : const SizedBox.expand(),
+                      ),
                     ),
                   ),
                 ),
@@ -1213,29 +1232,47 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
                   top: panelTop,
                   bottom: barHeight,
                   width: drawerWidth,
-                  child: _DesktopPanelTransition(
-                    slide: 0.35,
-                    topRight: corner,
-                    child: DesktopShellScope(
-                      isDesktopShell: true,
-                      isTv: isTv,
-                      child: Focus(
-                        focusNode: _remote.drawer,
-                        canRequestFocus: false,
-                        child: FocusTraversalGroup(
-                          policy: ReadingOrderTraversalPolicy(),
-                          child: DesktopRightDrawer(
-                            key: ValueKey('desktop-right-drawer-$brightness'),
-                            activeTab: desktopDrawerTab,
-                            onSelectTab: (tab) =>
-                                ref
-                                        .read(
-                                          desktopRightDrawerTabProvider
-                                              .notifier,
-                                        )
-                                        .state =
-                                    tab,
-                            onClose: _closeDrawer,
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: RootModalScrimController.instance.progress,
+                    builder: (context, modalProgress, child) {
+                      final hideForModal = overlayDrawer && modalProgress > 0.001;
+                      return IgnorePointer(
+                        ignoring: hideForModal,
+                        child: ExcludeFocus(
+                          excluding: hideForModal,
+                          child: Opacity(
+                            opacity: overlayDrawer
+                                ? (1 - modalProgress).clamp(0.0, 1.0)
+                                : 1.0,
+                            child: child,
+                          ),
+                        ),
+                      );
+                    },
+                    child: _DesktopPanelTransition(
+                      slide: 0.35,
+                      topRight: corner,
+                      child: DesktopShellScope(
+                        isDesktopShell: true,
+                        isTv: isTv,
+                        child: Focus(
+                          focusNode: _remote.drawer,
+                          canRequestFocus: false,
+                          child: FocusTraversalGroup(
+                            policy: ReadingOrderTraversalPolicy(),
+                            child: DesktopRightDrawer(
+                              key: ValueKey('desktop-right-drawer-$brightness'),
+                              activeTab: desktopDrawerTab,
+                              onSelectTab: (tab) =>
+                                  ref
+                                          .read(
+                                            desktopRightDrawerTabProvider
+                                                .notifier,
+                                          )
+                                          .state =
+                                      tab,
+                              onClose: _closeDrawer,
+                            ),
                           ),
                         ),
                       ),
@@ -1395,6 +1432,16 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
       return buildShell(desktopSidebarWidth);
     }
 
+    final collapseChanged =
+        _lastDesktopSidebarCollapsed != null &&
+        _lastDesktopSidebarCollapsed != desktopSidebarCollapsed;
+    if (collapseChanged) {
+      _animateSidebarWidth = true;
+    } else if (_draggingLeft) {
+      _animateSidebarWidth = false;
+    }
+    _lastDesktopSidebarCollapsed = desktopSidebarCollapsed;
+
     return Focus(
       canRequestFocus: false,
       onKeyEvent: isTv ? (_, event) => _onTvKey(event, overlayDrawer) : null,
@@ -1404,8 +1451,11 @@ class _IndependentSideRailState extends ConsumerState<IndependentSideRail>
         child: _RailOverlay(
           child: TweenAnimationBuilder<double>(
             tween: Tween<double>(end: desktopSidebarWidth),
-            duration: motionDuration(context, const Duration(milliseconds: 220)),
+            duration: _animateSidebarWidth
+                ? motionDuration(context, const Duration(milliseconds: 220))
+                : Duration.zero,
             curve: Curves.easeOutCubic,
+            onEnd: () => _animateSidebarWidth = false,
             builder: (context, animatedWidth, _) => buildShell(animatedWidth),
           ),
         ),
@@ -1463,12 +1513,7 @@ class _DesktopPanelTransition extends StatelessWidget {
 /// Gives the rail its own overlay so tooltips work without joining the
 /// page navigator.
 class _RailOverlay extends StatefulWidget {
-  const _RailOverlay({
-    super.key,
-    required this.child,
-    this.padding = EdgeInsets.zero,
-  });
-  final EdgeInsets padding;
+  const _RailOverlay({super.key, required this.child});
 
   final Widget child;
 
@@ -1478,9 +1523,7 @@ class _RailOverlay extends StatefulWidget {
 
 class _RailOverlayState extends State<_RailOverlay> {
   late final OverlayEntry _entry = OverlayEntry(
-    builder: (context) => widget.padding == EdgeInsets.zero
-        ? widget.child
-        : Padding(padding: widget.padding, child: widget.child),
+    builder: (context) => widget.child,
   );
 
   @override
@@ -1501,16 +1544,26 @@ class _RailOverlayState extends State<_RailOverlay> {
 }
 
 class _PanelGrip extends StatelessWidget {
-  const _PanelGrip({required this.onDrag, required this.reset});
+  const _PanelGrip({
+    required this.onDrag,
+    required this.reset,
+    this.onDragStart,
+    this.onDragEnd,
+  });
   final ValueChanged<double> onDrag;
   final VoidCallback reset;
+  final VoidCallback? onDragStart;
+  final VoidCallback? onDragEnd;
   @override
   Widget build(BuildContext context) => MouseRegion(
     cursor: SystemMouseCursors.resizeColumn,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onDoubleTap: reset,
+      onHorizontalDragStart: onDragStart == null ? null : (_) => onDragStart!(),
       onHorizontalDragUpdate: (event) => onDrag(event.delta.dx),
+      onHorizontalDragEnd: onDragEnd == null ? null : (_) => onDragEnd!(),
+      onHorizontalDragCancel: onDragEnd,
     ),
   );
 }

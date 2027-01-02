@@ -9,8 +9,8 @@ class LyricRenderer {
  public:
   LyricRenderer();
   ~LyricRenderer();
-  void SetFont(std::wstring path, std::wstring family);
-  bool Begin(HDC dc, const RECT& bounds);
+  void SetFont(std::wstring directory, std::wstring path, std::wstring family);
+  bool Begin(HDC dc, const RECT& bounds, int dpi = 96);
   void Line(const std::wstring& text, RECT rect, int size, bool bold,
             int start = 0, int end = 0, int fill = -1,
             const DesktopLyricVisual& visual = {});

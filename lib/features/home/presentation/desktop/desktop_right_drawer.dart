@@ -17,6 +17,7 @@ import '../../../../core/widgets/koyze_song_tile.dart' show formatSongDuration;
 import '../../../../core/widgets/song_artwork.dart';
 import '../../../../core/widgets/tv_focusable.dart';
 import '../../../../core/widgets/root_shell_layout.dart';
+import '../../../../l10n/app_strings.dart';
 import '../../../../router/app_router.dart'
     show rootNavigatorKey, pushPlayerRoute;
 import '../../../lyric/presentation/lyric_view.dart';
@@ -88,7 +89,7 @@ class DesktopRightDrawer extends ConsumerWidget {
                   const SizedBox(width: 6),
                   if (song != null)
                     CupertinoTooltip(
-                      message: '专注听歌',
+                      message: S.of(context).desktopFocusPlayer,
                       child: TvFocusable(
                         onTap: () => unawaited(
                           pushPlayerRoute(
@@ -129,13 +130,14 @@ class _DrawerLyricsPane extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = S.of(context);
     final song = ref.watch(currentMusicProvider);
     if (song == null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            '播放任意歌曲后，这里会实时同步歌词',
+            s.desktopLyricsEmptyHint,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: AppColors.mutedText(context)),
           ),
@@ -159,7 +161,7 @@ class _DrawerLyricsPane extends ConsumerWidget {
                 padding: const EdgeInsets.only(top: 4, bottom: 12),
                 child: TvFocusable(
                   onTap: open,
-                  semanticLabel: '专注听歌',
+                  semanticLabel: s.desktopFocusPlayer,
                   child: Container(
                     width: side,
                     height: side,
@@ -219,31 +221,34 @@ class _DrawerLyricsPane extends ConsumerWidget {
                       ),
                     ),
                     FavoriteButton(song: song, buttonExtent: 30, iconSize: 18),
-                    TvFocusable(
-                      semanticLabel: '更多歌曲操作',
-                      onTap: () {
-                        final box = context.findRenderObject()! as RenderBox;
-                        unawaited(
-                          showDesktopSongContextMenu(
-                            context: rootNavigatorKey.currentContext ?? context,
-                            ref: ref,
-                            globalPosition: box.localToGlobal(
-                              Offset(
-                                box.size.width - 20,
-                                box.size.height * .42,
+                    Builder(
+                      builder: (buttonContext) => TvFocusable(
+                        semanticLabel: s.desktopMoreSongActions,
+                        onTap: () {
+                          final box =
+                              buttonContext.findRenderObject() as RenderBox?;
+                          if (box == null || !box.attached) return;
+                          unawaited(
+                            showDesktopSongContextMenu(
+                              context:
+                                  rootNavigatorKey.currentContext ??
+                                  buttonContext,
+                              ref: ref,
+                              globalPosition: box.localToGlobal(
+                                box.size.center(Offset.zero),
                               ),
+                              song: song,
                             ),
-                            song: song,
-                          ),
-                        );
-                      },
-                      child: SizedBox.square(
-                        dimension: 28,
-                        child: Center(
-                          child: KoyzeIcon(
-                            CupertinoIcons.ellipsis,
-                            size: 17,
-                            color: AppColors.mutedText(context),
+                          );
+                        },
+                        child: SizedBox.square(
+                          dimension: 28,
+                          child: Center(
+                            child: KoyzeIcon(
+                              CupertinoIcons.ellipsis,
+                              size: 17,
+                              color: AppColors.mutedText(context),
+                            ),
                           ),
                         ),
                       ),
@@ -275,12 +280,13 @@ class _DrawerQueuePane extends ConsumerWidget {
         ref.watch(playbackQueueProvider).valueOrNull ?? playerService.queue;
     final currentIndex = playerService.currentIndex;
 
+    final s = S.of(context);
     if (queue.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            '待播队列为空',
+            s.desktopQueueEmpty,
             style: TextStyle(fontSize: 13, color: AppColors.mutedText(context)),
           ),
         ),
@@ -320,7 +326,7 @@ class _DrawerQueuePane extends ConsumerWidget {
           song: song,
           onPlay: play,
           onRemove: index == currentIndex ? null : remove,
-          removeLabel: '从队列移除',
+          removeLabel: s.desktopRemoveFromQueue,
         ),
       );
     }
@@ -332,11 +338,11 @@ class _DrawerQueuePane extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (playing) ...[
-            caption('正在播放'),
+            caption(s.nowPlaying),
             SizedBox(height: 56, child: tile(currentIndex)),
           ],
           if (remaining > 0) ...[
-            caption('接下来 · $remaining 首'),
+            caption(s.desktopUpNextCount(remaining)),
             Expanded(
               child: ListView.builder(
                 key: ValueKey(currentIndex),
@@ -521,11 +527,13 @@ class _DesktopPanelSwitchState extends State<DesktopPanelSwitch> {
         },
         child: CupertinoTooltip(
           message: DesktopShellScope.isTvOf(context)
-              ? '按确认切换歌词和队列'
-              : '切换歌词 / 队列  Q',
+              ? S.of(context).desktopSwitchLyricsQueueTv
+              : S.of(context).desktopSwitchLyricsQueueShortcut,
           child: TvFocusable(
             onTap: widget.onToggle,
-            semanticLabel: lyrics ? '显示队列' : '显示歌词',
+            semanticLabel: lyrics
+                ? S.of(context).desktopShowQueue
+                : S.of(context).desktopShowLyrics,
             child: Container(
               width: 150,
               height: 34,
@@ -563,8 +571,8 @@ class _DesktopPanelSwitchState extends State<DesktopPanelSwitch> {
                   Row(
                     children: [
                       for (final item in [
-                        ('歌词', lyrics),
-                        ('队列 ${widget.count}', !lyrics),
+                        (S.of(context).lyrics, lyrics),
+                        (S.of(context).desktopQueueCount(widget.count), !lyrics),
                       ])
                         Expanded(
                           child: Center(

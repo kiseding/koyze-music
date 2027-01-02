@@ -18,6 +18,7 @@ class TaskbarControls {
   UINT created_;
   bool ready_ = false;
   bool added_ = false;
+  bool tasks_installed_ = false;
   bool active_ = false;
   bool playing_ = false;
   bool previous_ = false;

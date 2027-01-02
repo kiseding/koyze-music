@@ -75,7 +75,8 @@ struct LyricRenderer::Impl {
   ComPtr<ID2D1SolidColorBrush> brush;
   ComPtr<ID2D1StrokeStyle> stroke;
   ComPtr<IDWriteFontCollection1> fonts;
-  std::wstring path, family;
+  std::wstring requested_directory, requested_path, requested_family;
+  std::wstring resolved_family;
   CachedLine lines[2];
   int dpi = 96;
 
@@ -97,7 +98,7 @@ struct LyricRenderer::Impl {
     line = {};
     ComPtr<IDWriteTextFormat> format;
     if (FAILED(write->CreateTextFormat(
-        fonts ? family.c_str() : L"Microsoft YaHei UI", fonts.Get(),
+        fonts ? resolved_family.c_str() : L"Microsoft YaHei UI", fonts.Get(),
         bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
         DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"zh-CN",
         &format))) return false;
@@ -135,44 +136,79 @@ struct LyricRenderer::Impl {
 LyricRenderer::LyricRenderer() : impl_(std::make_unique<Impl>()) {}
 LyricRenderer::~LyricRenderer() = default;
 
-void LyricRenderer::SetFont(std::wstring path, std::wstring family) {
+void LyricRenderer::SetFont(std::wstring directory, std::wstring path,
+                            std::wstring family) {
   auto& p = *impl_;
-  if (p.path == path && p.family == family) return;
-  p.path = path;
-  p.family = family;
+  if (p.requested_directory == directory && p.requested_path == path &&
+      p.requested_family == family) {
+    return;
+  }
+  p.requested_directory = directory;
+  p.requested_path = path;
+  p.requested_family = family;
+  p.resolved_family.clear();
   p.fonts.Reset();
   for (auto& line : p.lines) line = {};
-  if (!p.write || path.empty()) return;
+  if (!p.write || (path.empty() && directory.empty())) return;
+  std::replace(directory.begin(), directory.end(), L'/', L'\\');
   std::replace(path.begin(), path.end(), L'/', L'\\');
   ComPtr<IDWriteFactory5> factory;
-  ComPtr<IDWriteFontFile> file;
   ComPtr<IDWriteFontSetBuilder1> builder;
+  if (FAILED(p.write.As(&factory)) ||
+      FAILED(factory->CreateFontSetBuilder(&builder))) {
+    return;
+  }
+  auto add_file = [&](const std::wstring& file_path) {
+    if (file_path.empty()) return false;
+    ComPtr<IDWriteFontFile> file;
+    if (FAILED(factory->CreateFontFileReference(file_path.c_str(), nullptr,
+                                                &file))) {
+      return false;
+    }
+    return SUCCEEDED(builder->AddFontFile(file.Get()));
+  };
+  bool added = false;
+  if (!path.empty()) {
+    added = add_file(path);
+  }
+  if (!directory.empty()) {
+    const std::wstring sep =
+        (!directory.empty() && directory.back() == L'\\') ? L"" : L"\\";
+    added = add_file(directory + sep + L"SourceHanSansCN-VF.ttf") || added;
+    added = add_file(directory + sep + L"Inter-VF.ttf") || added;
+  }
+  if (!added) return;
   ComPtr<IDWriteFontSet> set;
   ComPtr<IDWriteFontCollection1> fonts;
-  if (FAILED(p.write.As(&factory)) ||
-      FAILED(factory->CreateFontFileReference(path.c_str(), nullptr, &file)) ||
-      FAILED(factory->CreateFontSetBuilder(&builder)) ||
-      FAILED(builder->AddFontFile(file.Get())) ||
-      FAILED(builder->CreateFontSet(&set)) ||
-      FAILED(factory->CreateFontCollectionFromFontSet(set.Get(), &fonts))) return;
+  if (FAILED(builder->CreateFontSet(&set)) ||
+      FAILED(factory->CreateFontCollectionFromFontSet(set.Get(), &fonts))) {
+    return;
+  }
+  const std::wstring desired =
+      !family.empty() ? family : L"Source Han Sans CN VF";
   UINT32 index = 0;
   BOOL found = FALSE;
-  if (FAILED(fonts->FindFamilyName(family.c_str(), &index, &found))) return;
-  if (!found) {
-    ComPtr<IDWriteFontFamily> first;
-    ComPtr<IDWriteLocalizedStrings> names;
-    UINT32 length = 0;
-    if (FAILED(fonts->GetFontFamily(0, &first)) ||
-        FAILED(first->GetFamilyNames(&names)) ||
-        FAILED(names->GetStringLength(0, &length))) return;
-    std::vector<wchar_t> name(length + 1);
-    if (FAILED(names->GetString(0, name.data(), length + 1))) return;
-    p.family = name.data();
+  if (SUCCEEDED(fonts->FindFamilyName(desired.c_str(), &index, &found)) &&
+      found) {
+    p.resolved_family = desired;
+    p.fonts = fonts;
+    return;
   }
+  ComPtr<IDWriteFontFamily> first;
+  ComPtr<IDWriteLocalizedStrings> names;
+  UINT32 length = 0;
+  if (FAILED(fonts->GetFontFamily(0, &first)) ||
+      FAILED(first->GetFamilyNames(&names)) ||
+      FAILED(names->GetStringLength(0, &length))) {
+    return;
+  }
+  std::vector<wchar_t> name(length + 1);
+  if (FAILED(names->GetString(0, name.data(), length + 1))) return;
+  p.resolved_family = name.data();
   p.fonts = fonts;
 }
 
-bool LyricRenderer::Begin(HDC dc, const RECT& bounds) {
+bool LyricRenderer::Begin(HDC dc, const RECT& bounds, int dpi) {
   auto& p = *impl_;
   if (!p.write || !p.factory) return false;
   if (!p.target) {
@@ -184,7 +220,7 @@ bool LyricRenderer::Begin(HDC dc, const RECT& bounds) {
   if (!p.brush && FAILED(p.target->CreateSolidColorBrush(
           D2D1::ColorF(0u), &p.brush))) return false;
   if (FAILED(p.target->BindDC(dc, &bounds))) return false;
-  p.dpi = GetDeviceCaps(dc, LOGPIXELSY);
+  p.dpi = dpi > 0 ? dpi : GetDeviceCaps(dc, LOGPIXELSY);
   p.target->BeginDraw();
   p.target->Clear(D2D1::ColorF(0u, 0.f));
   return true;
@@ -204,9 +240,11 @@ void LyricRenderer::Line(const std::wstring& text, RECT rect, int size, bool bol
   auto& line = p.lines[bold ? 0 : 1];
   const float width = static_cast<float>(rect.right - rect.left);
   const float height = static_cast<float>(rect.bottom - rect.top);
+  if (width <= 0.f || height <= 0.f) return;
   const float pixels = static_cast<float>(MulDiv(size, p.dpi, 72)) * v.zoom / 1000.f;
   if (!p.Prepare(line, text, width, height, pixels, bold)) return;
-  const float top = static_cast<float>(rect.top + v.offset);
+  const int clamped_fill = fill < 0 ? -1 : std::clamp(fill, 0, 1000);
+  const float top = static_cast<float>(rect.top + MulDiv(v.offset, p.dpi, 96));
   const float left = static_cast<float>(rect.left);
   const auto target = p.target.Get();
   auto brush = p.brush.Get();
@@ -215,11 +253,17 @@ void LyricRenderer::Line(const std::wstring& text, RECT rect, int size, bool bol
     x0 = std::clamp(std::round(x0), 0.f, width);
     x1 = std::clamp(std::round(x1), 0.f, width);
     if (x1 <= x0) return;
-    target->PushAxisAlignedClip(D2D1::RectF(left + x0, top, left + x1, top + height),
-                                D2D1_ANTIALIAS_MODE_ALIASED);
+    target->PushAxisAlignedClip(
+        D2D1::RectF(left + x0, std::max(0.f, top - height), left + x1,
+                    top + 2.f * height),
+        D2D1_ANTIALIAS_MODE_ALIASED);
     const float scale = active ? v.scale / 1000.f : 1.f;
     const float lift = active ? line.em * v.lift / 1000.f : 0.f;
-    const int fog = v.blur + (v.mist && !lit ? (active ? 2 - fill / 500 : 2) : 0);
+    const int fog =
+        v.blur +
+        (v.mist && !lit
+             ? (active ? 2 - std::max(0, clamped_fill) / 500 : 2)
+             : 0);
     for (const auto& run : line.outlines->runs) {
       target->SetTransform(D2D1::Matrix3x2F(1, 0, 0, scale, left + run.x,
           top + height * .5f + (run.y - height * .5f) * scale - lift));
@@ -251,14 +295,15 @@ void LyricRenderer::Line(const std::wstring& text, RECT rect, int size, bool bol
     line.layout->HitTestTextPosition(index, trailing, &x, &y, &hit);
     return x;
   };
-  if (fill < 0 || start < 0 || end <= start || end > static_cast<int>(text.size())) {
+  if (clamped_fill < 0 || start < 0 || end <= start ||
+      end > static_cast<int>(text.size())) {
     draw(0, width, false, false, base);
     return;
   }
   const float a = position(start, FALSE);
   const float b = position(end - 1, TRUE);
   const float from = std::min(a, b), to = std::max(a, b);
-  const float edge = from + (to - from) * std::clamp(fill, 0, 1000) / 1000.f;
+  const float edge = from + (to - from) * clamped_fill / 1000.f;
   const float band = std::min({4.f, edge - from, to - edge});
   draw(0, from, false, true, v.accent);
   draw(from, edge - band, true, true, v.accent);

@@ -41,16 +41,19 @@ class DesktopLyricWindow {
   void EmitEvent(const char* event,
                  const flutter::EncodableMap* payload = nullptr);
   void EmitPosition();
+  int CurrentDpi() const;
   void Draw();
   void ChangeFontSize(int delta);
   void ShowMenu(POINT point);
   static LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wparam,
                                      LPARAM lparam);
 
+  std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
   std::function<void()> present_main_;
   flutter::EncodableMap labels_;
   int wheel_remainder_ = 0;
+  int render_retry_count_ = 0;
   HWND window_ = nullptr;
   std::wstring current_;
   std::wstring next_;

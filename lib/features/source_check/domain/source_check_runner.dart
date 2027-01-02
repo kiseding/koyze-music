@@ -312,7 +312,11 @@ class SourceCheckRunner {
             vipResult = await check(vipSample, vipQuality, 'VIP');
           }
         }
-        if (qualities.isNotEmpty || vipResult != null) {
+        final platformComplete =
+            limited ||
+            ((sample == null || qualities.length == tiers.length) &&
+                (vipSample == null || vipResult != null));
+        if (platformComplete && (qualities.isNotEmpty || vipResult != null)) {
           perPlatform[platform] = SourceCheckPlatformReport(
             platform: platform,
             qualities: qualities,
@@ -326,6 +330,8 @@ class SourceCheckRunner {
       // 取消立即生效：在途的取链/探测不再等，整次检测就此收工。
       return null;
     }
+
+    if (cancelled() && perPlatform.isEmpty) return null;
 
     return SourceCheckReport(
       sourceId: source.id,

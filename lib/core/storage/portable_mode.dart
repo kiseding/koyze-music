@@ -37,14 +37,16 @@ final class PortablePreferencesStore extends SharedPreferencesStorePlatform {
   Future<void> _load() => _loading ??= _readFile();
 
   Future<void> _readFile() async {
-    final file = File(path);
-    if (!await file.exists()) return;
     try {
+      final file = File(path);
+      if (!await file.exists()) return;
       final decoded = jsonDecode(await file.readAsString());
       if (decoded is Map) {
-        _data = decoded.map<String, Object>(
-          (key, value) => MapEntry(key.toString(), value as Object),
-        );
+        final next = <String, Object>{};
+        decoded.forEach((key, value) {
+          if (value != null) next[key.toString()] = value as Object;
+        });
+        _data = next;
       }
     } catch (_) {
       _data = <String, Object>{};

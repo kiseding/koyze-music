@@ -19,19 +19,33 @@ constexpr int kMinFontSize = 16;
 constexpr int kMaxFontSize = 72;
 constexpr RECT kLockRect{6, 6, 32, 32};
 
-void DrawLock(HDC dc) {
+int ScaleDip(int dip, int dpi) {
+  return MulDiv(dip, dpi > 0 ? dpi : 96, 96);
+}
+
+RECT LockRectForDpi(int dpi) {
+  return {ScaleDip(kLockRect.left, dpi), ScaleDip(kLockRect.top, dpi),
+          ScaleDip(kLockRect.right, dpi), ScaleDip(kLockRect.bottom, dpi)};
+}
+
+void DrawLock(HDC dc, int dpi) {
+  const RECT rect = LockRectForDpi(dpi);
   const auto old_pen = SelectObject(dc, GetStockObject(NULL_PEN));
   const auto old_brush = SelectObject(dc, GetStockObject(DC_BRUSH));
   SetDCBrushColor(dc, RGB(45, 48, 57));
-  Ellipse(dc, kLockRect.left, kLockRect.top, kLockRect.right, kLockRect.bottom);
+  Ellipse(dc, rect.left, rect.top, rect.right, rect.bottom);
   SetDCBrushColor(dc, RGB(245, 248, 255));
-  RoundRect(dc, 14, 18, 24, 26, 4, 4);
-  HPEN pen = CreatePen(PS_SOLID, 2, RGB(245, 248, 255));
+  RoundRect(dc, ScaleDip(14, dpi), ScaleDip(18, dpi), ScaleDip(24, dpi),
+            ScaleDip(26, dpi), ScaleDip(4, dpi), ScaleDip(4, dpi));
+  HPEN pen = CreatePen(PS_SOLID, std::max(1, ScaleDip(2, dpi)),
+                       RGB(245, 248, 255));
   if (pen) {
     SelectObject(dc, pen);
-    Arc(dc, 16, 12, 23, 21, 24, 16, 15, 16);
-    MoveToEx(dc, 16, 16, nullptr);
-    LineTo(dc, 16, 20);
+    Arc(dc, ScaleDip(16, dpi), ScaleDip(12, dpi), ScaleDip(23, dpi),
+        ScaleDip(21, dpi), ScaleDip(24, dpi), ScaleDip(16, dpi),
+        ScaleDip(15, dpi), ScaleDip(16, dpi));
+    MoveToEx(dc, ScaleDip(16, dpi), ScaleDip(16, dpi), nullptr);
+    LineTo(dc, ScaleDip(16, dpi), ScaleDip(20, dpi));
     SelectObject(dc, old_pen);
     DeleteObject(pen);
   } else {
@@ -92,9 +106,15 @@ DesktopLyricWindow::DesktopLyricWindow(flutter::BinaryMessenger* messenger,
 }
 
 DesktopLyricWindow::~DesktopLyricWindow() {
+  *alive_ = false;
   if (channel_) channel_->SetMethodCallHandler(nullptr);
   DestroyWindow();
+}
 
+int DesktopLyricWindow::CurrentDpi() const {
+  if (window_ == nullptr) return 96;
+  const UINT dpi = GetDpiForWindow(window_);
+  return dpi > 0 ? static_cast<int>(dpi) : 96;
 }
 
 bool DesktopLyricWindow::EnsureWindow() {
@@ -181,12 +201,15 @@ void DesktopLyricWindow::ApplyUpdate(const flutter::EncodableMap& args) {
   fill_ = static_cast<int>(IntOf(args, "fill", -1));
   current_ = current;
   next_ = next;
+  render_retry_count_ = 0;
   Redraw();
 }
 
 void DesktopLyricWindow::ApplyStyle(const flutter::EncodableMap& args) {
-  renderer_.SetFont(WideFromUtf8(StringOf(args, "fontPath")),
+  renderer_.SetFont(WideFromUtf8(StringOf(args, "fontDirectory")),
+                    WideFromUtf8(StringOf(args, "fontPath")),
                     WideFromUtf8(StringOf(args, "fontFamily")));
+  render_retry_count_ = 0;
   if (!StringOf(args, "settingsLabel").empty()) labels_ = args;
   const int64_t requested = IntOf(args, "fontSize", font_size_);
   font_size_ = static_cast<int>(std::clamp<int64_t>(requested, kMinFontSize,
@@ -226,10 +249,14 @@ void DesktopLyricWindow::ApplyPosition(const flutter::EncodableMap& args) {
   if (x == LONG_MIN || y == LONG_MIN) return;
   RECT rect{};
   GetWindowRect(window_, &rect);
-  SetWindowPos(window_, HWND_TOPMOST,
-               static_cast<int>(x) + (kWindowWidth - (rect.right - rect.left)) / 2,
-               static_cast<int>(y) + (kWindowHeight - (rect.bottom - rect.top)) / 2,
-               0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+  const int dpi = CurrentDpi();
+  SetWindowPos(
+      window_, HWND_TOPMOST,
+      static_cast<int>(x) +
+          (ScaleDip(kWindowWidth, dpi) - (rect.right - rect.left)) / 2,
+      static_cast<int>(y) +
+          (ScaleDip(kWindowHeight, dpi) - (rect.bottom - rect.top)) / 2,
+      0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
 void DesktopLyricWindow::ResizeForFont() {
@@ -241,8 +268,11 @@ void DesktopLyricWindow::ResizeForFont() {
   if (!GetMonitorInfoW(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST),
                        &monitor)) return;
   const RECT& work = monitor.rcWork;
-  const LONG width = std::min<LONG>(work.right - work.left, font_size_ * 23 + 76);
-  const LONG height = std::min<LONG>(work.bottom - work.top, font_size_ * 3 + 32);
+  const int dpi = CurrentDpi();
+  const LONG width = std::min<LONG>(work.right - work.left,
+                                    ScaleDip(font_size_ * 23 + 76, dpi));
+  const LONG height = std::min<LONG>(work.bottom - work.top,
+                                     ScaleDip(font_size_ * 3 + 32, dpi));
   const LONG x = std::clamp(rect.left + (rect.right - rect.left - width) / 2,
                             work.left, work.right - width);
   const LONG y = std::clamp(rect.top + (rect.bottom - rect.top - height) / 2,
@@ -273,10 +303,15 @@ void DesktopLyricWindow::EmitPosition() {
   // EncodableValue 的变体里只有 int32/int64/double，而 RECT 的成员是 LONG
   // （Windows 上是 long）。不做窄化转换的话，变体构造会因为多个候选同样可
   // 转换而报歧义。
-  payload[flutter::EncodableValue("x")] =
-      flutter::EncodableValue(static_cast<int32_t>(rect.left + (rect.right - rect.left - kWindowWidth) / 2));
-  payload[flutter::EncodableValue("y")] =
-      flutter::EncodableValue(static_cast<int32_t>(rect.top + (rect.bottom - rect.top - kWindowHeight) / 2));
+  const int dpi = CurrentDpi();
+  payload[flutter::EncodableValue("x")] = flutter::EncodableValue(
+      static_cast<int32_t>(
+          rect.left +
+          (rect.right - rect.left - ScaleDip(kWindowWidth, dpi)) / 2));
+  payload[flutter::EncodableValue("y")] = flutter::EncodableValue(
+      static_cast<int32_t>(
+          rect.top +
+          (rect.bottom - rect.top - ScaleDip(kWindowHeight, dpi)) / 2));
   EmitEvent("position", &payload);
 }
 
@@ -288,6 +323,11 @@ void DesktopLyricWindow::Draw() {
   GetClientRect(window_, &client);
   const int width = client.right;
   const int height = client.bottom;
+  if (width <= 0 || height <= 0) {
+    EndPaint(window_, &paint);
+    return;
+  }
+  const int dpi = CurrentDpi();
   // 同一帧合成描边、歌词和高亮，避免清屏与绘字之间的闪烁。
   HDC dc = CreateCompatibleDC(target);
   BITMAPINFO info{};
@@ -301,7 +341,7 @@ void DesktopLyricWindow::Draw() {
                                     nullptr, 0);
   if (dc && bitmap) {
     const auto previous = SelectObject(dc, bitmap);
-    if (!renderer_.Begin(dc, client)) {
+    if (!renderer_.Begin(dc, client, dpi)) {
       SelectObject(dc, previous);
       DeleteObject(bitmap);
       DeleteDC(dc);
@@ -309,8 +349,13 @@ void DesktopLyricWindow::Draw() {
       return;
     }
     const int split = height * 3 / 5;
-    RECT current{36, 6, width - 36, next_.empty() ? height - 6 : split};
-    RECT next{18, split + 2, width - 18, height - 6};
+    const int pad_x = ScaleDip(36, dpi);
+    const int pad_next_x = ScaleDip(18, dpi);
+    const int pad_y = ScaleDip(6, dpi);
+    const int gap_y = ScaleDip(2, dpi);
+    RECT current{pad_x, pad_y, width - pad_x,
+                 next_.empty() ? height - pad_y : split};
+    RECT next{pad_next_x, split + gap_y, width - pad_next_x, height - pad_y};
     renderer_.Line(current_.empty() ? L"Koyze" : current_, current,
                    font_size_, true, word_start_, word_end_, fill_, visual_);
     renderer_.Line(next_, next, std::max(13, font_size_ * 2 / 3), false);
@@ -319,11 +364,16 @@ void DesktopLyricWindow::Draw() {
       DeleteObject(bitmap);
       DeleteDC(dc);
       EndPaint(window_, &paint);
-      Redraw();
+      if (render_retry_count_ < 1) {
+        ++render_retry_count_;
+        Redraw();
+      }
       return;
     }
+    render_retry_count_ = 0;
     const bool show_lock = hovered_ && !locked_;
-    if (show_lock) DrawLock(dc);
+    const RECT lock_rect = LockRectForDpi(dpi);
+    if (show_lock) DrawLock(dc, dpi);
     GdiFlush();
     // Keep Direct2D's premultiplied coverage. Only the GDI lock needs alpha.
     if (!locked_) {
@@ -331,7 +381,8 @@ void DesktopLyricWindow::Draw() {
       for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
           DWORD& pixel = pixels[y * width + x];
-          if (show_lock && x < kLockRect.right && y < kLockRect.bottom && pixel)
+          if (show_lock && x >= lock_rect.left && x < lock_rect.right &&
+              y >= lock_rect.top && y < lock_rect.bottom && pixel)
             pixel |= 0xff000000u;
           if (!pixel) pixel = 0x01000000u;
         }
@@ -377,13 +428,14 @@ void DesktopLyricWindow::ShowMenu(POINT point) {
   add(settings, "settingsLabel");
   add(lock, "lockLabel");
   add(close, "closeLabel");
+  const auto alive = alive_;
   const HWND owner = window_;
   SetForegroundWindow(owner);
   const int command = TrackPopupMenu(
       menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, point.x, point.y,
       0, owner, nullptr);
   DestroyMenu(menu);
-  if (window_ != owner || locked_) return;
+  if (!*alive || window_ != owner || locked_) return;
   PostMessageW(owner, WM_NULL, 0, 0);
   switch (command) {
     case larger: ChangeFontSize(2); break;
@@ -417,7 +469,8 @@ LRESULT CALLBACK DesktopLyricWindow::WindowProc(HWND hwnd, UINT message,
     case WM_LBUTTONDOWN:
       if (!self->locked_) {
         const POINT local{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
-        if (self->hovered_ && PtInRect(&kLockRect, local)) {
+        const RECT lock_rect = LockRectForDpi(self->CurrentDpi());
+        if (self->hovered_ && PtInRect(&lock_rect, local)) {
           self->EmitEvent("lock");
           return 0;
         }
@@ -466,6 +519,18 @@ LRESULT CALLBACK DesktopLyricWindow::WindowProc(HWND hwnd, UINT message,
         self->ResizeForFont();
         self->EmitPosition();
       }
+      return 0;
+    case WM_CAPTURECHANGED:
+      if (self->dragging_) {
+        self->dragging_ = false;
+        self->ResizeForFont();
+        self->EmitPosition();
+      }
+      return 0;
+    case WM_DPICHANGED:
+      self->render_retry_count_ = 0;
+      self->ResizeForFont();
+      self->Redraw();
       return 0;
     case WM_RBUTTONUP: {
       POINT point{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};

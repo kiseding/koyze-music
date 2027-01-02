@@ -53,12 +53,21 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   private static var files: FlutterMethodChannel?
+  private static var filesReady = false
   private static var pending: [String] = []
 
   static func bindFiles(_ messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "koyze/audio_files", binaryMessenger: messenger)
     files = channel
+    filesReady = false
     channel.setMethodCallHandler { call, result in
+      if call.method == "takePending" {
+        filesReady = true
+        let queued = pending
+        pending.removeAll()
+        result(queued)
+        return
+      }
       guard call.method == "associate", let ext = call.arguments as? String else {
         result(FlutterMethodNotImplemented)
         return
@@ -77,15 +86,15 @@ class AppDelegate: FlutterAppDelegate {
         }
       }
     }
-    if !pending.isEmpty {
-      channel.invokeMethod("open", arguments: pending)
-      pending.removeAll()
-    }
   }
 
   override func application(_ sender: NSApplication, openFiles filenames: [String]) {
-    if let channel = Self.files {
-      channel.invokeMethod("open", arguments: filenames)
+    if Self.filesReady, let channel = Self.files {
+      channel.invokeMethod("open", arguments: filenames) { response in
+        if response is FlutterMethodNotImplemented {
+          Self.pending.append(contentsOf: filenames)
+        }
+      }
     } else {
       Self.pending.append(contentsOf: filenames)
     }

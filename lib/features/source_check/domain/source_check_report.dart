@@ -59,7 +59,7 @@ class SourceCheckResult {
   final String? extension;
 
   static final _rateLimit = RegExp(
-    r'\b429\b|too many requests|rate[ -]?limit|限流|请求过速|(?:请求|操作|访问)(?:过于|太|过)?频繁',
+    r'(?:(?:http|status|code|err(?:or)?)\D{0,8}\b429\b|\b429\s+too\s+many|^429\b)|too many requests|rate[ -]?limit|限流|请求过速|(?:请求|操作|访问)(?:过于|太|过)?频繁',
     caseSensitive: false,
   );
 
@@ -133,7 +133,8 @@ class SourceCheckPlatformReport {
 
   /// VIP 单独展示，失败不影响普通音质；仅 VIP 成功也不能标为全档可用。
   bool get partiallyAvailable =>
-      anyOk && qualities.values.any((result) => !result.ok);
+      anyOk &&
+      (qualities.isEmpty || qualities.values.any((result) => !result.ok));
 
   bool get rateLimited =>
       regularResults.any((r) => r.rateLimited) || vipResult?.rateLimited == true;

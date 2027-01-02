@@ -377,6 +377,7 @@ Future<void> _bootstrapUnsafe(
         // 恢复上次播放会话：默认只加载队列并暂停，自动恢复由设置控制。
         // 异步执行，不阻塞 runApp：否则音源不可用时 URL 解析会卡住首帧
         // 渲染，造成启动白屏。
+        disposals.register(() async => _files.detach());
         unawaited(
           _files
               .attach(

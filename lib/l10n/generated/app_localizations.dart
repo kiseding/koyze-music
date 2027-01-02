@@ -7960,6 +7960,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Example: Coldplay - Parachutes - Yellow.flac'**
   String get downloadFileNamingSampleSingerAlbumSong;
+
+  /// No description provided for @desktopSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search songs, artists, albums'**
+  String get desktopSearchHint;
+
+  /// No description provided for @desktopToggleTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle theme'**
+  String get desktopToggleTheme;
+
+  /// No description provided for @desktopFocusPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Now playing view'**
+  String get desktopFocusPlayer;
+
+  /// No description provided for @desktopLyricsEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Play any song to sync live lyrics here'**
+  String get desktopLyricsEmptyHint;
+
+  /// No description provided for @desktopMoreSongActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More song actions'**
+  String get desktopMoreSongActions;
+
+  /// No description provided for @desktopQueueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue is empty'**
+  String get desktopQueueEmpty;
+
+  /// No description provided for @desktopRemoveFromQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from queue'**
+  String get desktopRemoveFromQueue;
+
+  /// No description provided for @desktopUpNextCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Up next · {count}'**
+  String desktopUpNextCount(int count);
+
+  /// No description provided for @desktopSwitchLyricsQueueTv.
+  ///
+  /// In en, this message translates to:
+  /// **'Press OK to switch lyrics & queue'**
+  String get desktopSwitchLyricsQueueTv;
+
+  /// No description provided for @desktopSwitchLyricsQueueShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch lyrics / queue  Q'**
+  String get desktopSwitchLyricsQueueShortcut;
+
+  /// No description provided for @desktopShowQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Show queue'**
+  String get desktopShowQueue;
+
+  /// No description provided for @desktopShowLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Show lyrics'**
+  String get desktopShowLyrics;
+
+  /// No description provided for @desktopQueueCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue {count}'**
+  String desktopQueueCount(int count);
+
+  /// No description provided for @desktopChartPlayFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to play this chart'**
+  String get desktopChartPlayFailed;
+
+  /// No description provided for @desktopChartPlayNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Play {name}'**
+  String desktopChartPlayNamed(String name);
+
+  /// No description provided for @desktopChartRemoveSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from saved'**
+  String get desktopChartRemoveSaved;
+
+  /// No description provided for @desktopChartAddSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Save chart'**
+  String get desktopChartAddSaved;
+
+  /// No description provided for @desktopChartLoadFailedRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load, tap to retry'**
+  String get desktopChartLoadFailedRetry;
+
+  /// No description provided for @desktopChartPlayAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Play entire chart'**
+  String get desktopChartPlayAll;
+
+  /// No description provided for @desktopChartReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get desktopChartReload;
+
+  /// No description provided for @desktopChartView.
+  ///
+  /// In en, this message translates to:
+  /// **'View chart'**
+  String get desktopChartView;
 }
 
 class _AppLocalizationsDelegate

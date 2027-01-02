@@ -407,10 +407,18 @@ class KoyzePageAppBar extends StatelessWidget
               ));
 
     // 播放器上方的详情页占满窗口。底层页面仍在右侧窗格，转场时保持原位。
-    final view = View.of(context);
+    // 不能拿 MediaQuery.sizeOf(context).width 与物理窗宽对比：DesktopSubpageDensityFrame
+    // 会把子页逻辑宽度放大 1 / 0.84 ≈ 1.19×，导致右侧窗格误判为全窗并多出红绿灯留白；
+    // 无 SideRailTransitionScope 的独立页面仍按视口宽度判断。
+    final sideScope = SideRailTransitionScope.maybeOf(context);
     final fullWindow = !kIsWeb &&
         !DesktopShellScope.isTvOf(context) &&
-        MediaQuery.sizeOf(context).width >= view.physicalSize.width / MediaQuery.devicePixelRatioOf(context) - 0.5;
+        (sideScope != null
+            ? sideScope.active
+            : MediaQuery.sizeOf(context).width >=
+                  View.of(context).physicalSize.width /
+                          MediaQuery.devicePixelRatioOf(context) -
+                      0.5);
     final leadingInset = fullWindow && WindowsCaptionFrame.enabled
         ? WindowsCaptionFrame.controlsWidth + 8
         : fullWindow && defaultTargetPlatform == TargetPlatform.macOS
@@ -476,7 +484,12 @@ class KoyzePageAppBar extends StatelessWidget
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [headerRow, bottom!],
+                  children: [
+                    fullWindow
+                        ? WindowsCaptionDragArea(child: headerRow)
+                        : headerRow,
+                    bottom!,
+                  ],
                 ),
         ),
       ),

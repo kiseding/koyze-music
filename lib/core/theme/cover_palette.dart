@@ -193,7 +193,12 @@ class CoverPaletteService {
   static Uint8List? decodeCoverRgba(Uint8List bytes) {
     final decoder = img.findDecoderForData(bytes);
     final info = decoder?.startDecode(bytes);
-    if (info == null || info.width * info.height > 16000000) return null;
+    if (info == null ||
+        info.width <= 0 ||
+        info.height <= 0 ||
+        info.width * info.height > 16000000) {
+      return null;
+    }
     final frame = decoder!.decodeFrame(0);
     if (frame == null) return null;
     final small = img.copyResize(frame, width: 48, height: 48);

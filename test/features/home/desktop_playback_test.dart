@@ -48,6 +48,9 @@ void main() {
           currentMusicProvider.overrideWithValue(null),
         ],
         child: CupertinoApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: CupertinoPageScaffold(
             child: SizedBox(
               width: 240,
@@ -150,5 +153,77 @@ void main() {
         );
       }
     }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('桌面播控栏连续点击进度条直接走 seekProvider，不触发悬空 scrub', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(const {});
+    StorageService.resetInstanceForTesting();
+    final seeks = <Duration>[];
+    var beginScrubCalls = 0;
+    final song = MusicItem(
+      id: 'track-seek',
+      name: '点选进度测试',
+      singer: '测试歌手',
+      album: '测试专辑',
+      source: 'src',
+      duration: const Duration(seconds: 200),
+    );
+    await tester.binding.setSurfaceSize(const Size(1280, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          playerServiceProvider.overrideWithValue(_QueuePlayer()),
+          currentMusicProvider.overrideWithValue(song),
+          platformDisplayNamesProvider.overrideWithValue(const {}),
+          playModeProvider.overrideWithValue(PlayMode.sequential),
+          isPlayingProvider.overrideWithValue(const AsyncData(true)),
+          durationProvider.overrideWithValue(
+            const AsyncData(Duration(seconds: 200)),
+          ),
+          favoriteSongsProvider.overrideWith((ref) async => const []),
+          beginScrubProvider.overrideWithValue(() async {
+            beginScrubCalls++;
+            return beginScrubCalls;
+          }),
+          seekProvider.overrideWithValue((target) async {
+            seeks.add(target);
+          }),
+        ],
+        child: CupertinoApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: CupertinoPageScaffold(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                height: DesktopPlaybackBar.barHeight,
+                child: DesktopPlaybackBar(
+                  drawerOpen: false,
+                  drawerTab: DesktopRightDrawerTab.lyrics,
+                  onToggleDrawerTab: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final barRect = tester.getRect(find.byType(DesktopPlaybackBar));
+    // 点击进度条区域（底栏下半部中央）两次，验证均直达 seekProvider 且不走 beginScrub
+    final y = barRect.bottom - 14;
+    await tester.tapAt(Offset(barRect.center.dx - 40, y));
+    await tester.pump();
+    await tester.tapAt(Offset(barRect.center.dx + 40, y));
+    await tester.pump();
+
+    expect(beginScrubCalls, 0);
+    expect(seeks.length, 2);
+    expect(seeks[1], greaterThan(seeks[0]));
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }

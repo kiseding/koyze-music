@@ -146,6 +146,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     const auto files = GetCommandLineArguments();
     if (!files.empty()) {
       HWND target = FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Koyze");
+      for (int attempt = 0; !target && attempt < 10; ++attempt) {
+        Sleep(50);
+        target = FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Koyze");
+      }
       for (const auto& file : files) {
         if (!target || file.empty() || file.size() > 131072) continue;
         COPYDATASTRUCT data{audio_files::kOpen, static_cast<DWORD>(file.size()),

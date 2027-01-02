@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -29,7 +30,10 @@ Future<List<MusicItem>> localAudioItems(Iterable<String> paths) async {
   for (final path in paths.toSet()) {
     if (path.isEmpty || path.contains('\x00')) continue;
     final file = File(path);
-    if (!file.isAbsolute || (Platform.isWindows && path.startsWith(r'\\'))) {
+    if (!file.isAbsolute ||
+        (Platform.isWindows &&
+            (RegExp(r'^[/\\]{2}').hasMatch(path) ||
+                file.uri.host.isNotEmpty))) {
       continue;
     }
     final name = file.uri.pathSegments.last;
@@ -115,13 +119,15 @@ Future<void> ensureLinuxLauncher() async {
   if (!Platform.isLinux) return;
   final env = Platform.environment;
   final home = env['HOME'];
-  if (home == null) return;
+  if (home == null || home.isEmpty) return;
   final data = env['XDG_DATA_HOME'];
   final base = data != null && data.startsWith('/') ? data : '$home/.local/share';
   final file = File('$base/applications/com.koyze.app.desktop');
   try {
-    final executable = env['APPIMAGE'] ?? Platform.resolvedExecutable;
-    final icon = env.containsKey('APPIMAGE')
+    final appImage = env['APPIMAGE'];
+    final useAppImage = appImage != null && appImage.isNotEmpty;
+    final executable = useAppImage ? appImage : Platform.resolvedExecutable;
+    final icon = useAppImage
         ? 'com.koyze.app'
         : '${File(executable).parent.path}/data/app_icon.png';
     final entry = linuxLauncherEntry(executable, icon);
@@ -131,8 +137,9 @@ Future<void> ensureLinuxLauncher() async {
     }
     await file.parent.create(recursive: true);
     await file.writeAsString(entry);
-  } on FileSystemException {
-    // Read-only home directories still support MPRIS.
+  } on Object catch (error) {
+    // Read-only home directories or malformed launcher files still support MPRIS.
+    debugPrint('Linux launcher install skipped: $error');
   }
 }
 
@@ -153,12 +160,20 @@ Future<void> associateAudio([String? extension]) async {
   if (!Platform.isLinux) throw UnsupportedError('desktop only');
   final env = Platform.environment;
   final data = env['XDG_DATA_HOME'];
+  final home = env['HOME'];
+  if ((data == null || !data.startsWith('/')) &&
+      (home == null || home.isEmpty)) {
+    throw StateError('HOME is not set');
+  }
   final base = data != null && data.startsWith('/')
       ? data
-      : '${env['HOME']!}/.local/share';
+      : '$home/.local/share';
   final dir = await Directory('$base/applications').create(recursive: true);
   const id = 'koyze-audio.desktop';
-  final executable = env['APPIMAGE'] ?? Platform.resolvedExecutable;
+  final appImage = env['APPIMAGE'];
+  final executable = (appImage != null && appImage.isNotEmpty)
+      ? appImage
+      : Platform.resolvedExecutable;
   await File('${dir.path}/$id').writeAsString(audioDesktopEntry(executable));
   final result = await Process.run('xdg-mime', ['default', id, mime]);
   final check = await Process.run('xdg-mime', ['query', 'default', mime]);
@@ -170,33 +185,74 @@ Future<void> associateAudio([String? extension]) async {
 class AudioFileInbox {
   final _pending = <String>[];
   Future<void> Function(List<MusicItem>)? _play;
+  Future<bool>? _draining;
+  bool _pulledNativePending = false;
 
   void listen(List<String> args) {
     _pending.addAll(args);
     audioFilesChannel.setMethodCallHandler((call) async {
       if (call.method != 'open') throw MissingPluginException();
-      _pending.addAll((call.arguments as List).cast<String>());
+      final raw = call.arguments;
+      if (raw is List) {
+        _pending.addAll(raw.whereType<String>());
+      }
       if (_play != null) await _drain();
     });
   }
 
+  Future<void> _pullNativePending() async {
+    if (_pulledNativePending) return;
+    _pulledNativePending = true;
+    try {
+      final nativePending = await audioFilesChannel.invokeListMethod<String>(
+        'takePending',
+      );
+      if (nativePending != null && nativePending.isNotEmpty) {
+        _pending.addAll(nativePending);
+      }
+    } on Object {
+      // Platforms without buffered native cold-start files ignore this call.
+    }
+  }
+
   Future<bool> attach(Future<void> Function(List<MusicItem>) play) async {
     _play = play;
+    await _pullNativePending();
     return _drain();
   }
 
-  Future<bool> _drain() async {
-    if (_pending.isEmpty) return false;
-    final paths = List.of(_pending);
-    _pending.clear();
-    try {
-      final songs = await localAudioItems(paths);
-      if (songs.isEmpty) return false;
-      await _play!(songs);
-      return true;
-    } on Object catch (error) {
-      debugPrint('Local audio open failed: $error');
-      return false;
+  void detach() {
+    _play = null;
+  }
+
+  Future<bool> _drain() {
+    final active = _draining;
+    if (active != null) return active;
+    final run = _drainLoop();
+    _draining = run;
+    return run.whenComplete(() {
+      if (identical(_draining, run)) _draining = null;
+    });
+  }
+
+  Future<bool> _drainLoop() async {
+    var playedAny = false;
+    while (_pending.isNotEmpty && _play != null) {
+      final paths = List.of(_pending);
+      _pending.clear();
+      final play = _play;
+      if (play == null) break;
+      try {
+        final songs = await localAudioItems(paths);
+        if (songs.isEmpty) continue;
+        final currentPlay = _play;
+        if (currentPlay == null) break;
+        await currentPlay(songs);
+        playedAny = true;
+      } on Object catch (error) {
+        debugPrint('Local audio open failed: $error');
+      }
     }
+    return playedAny;
   }
 }

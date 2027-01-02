@@ -99,7 +99,9 @@ class DesktopSummaryBanner extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: FractionallySizedBox(
-                    widthFactor: progress!,
+                    widthFactor: progress!.isFinite
+                        ? progress!.clamp(0.0, 1.0)
+                        : 0.0,
                     child: Container(height: 4, color: const Color(0xff24de93)),
                   ),
                 ),

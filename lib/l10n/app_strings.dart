@@ -1556,6 +1556,28 @@ class S {
       _l10n.downloadFileNamingSampleSongOnly;
   String get downloadFileNamingSampleSingerAlbumSong =>
       _l10n.downloadFileNamingSampleSingerAlbumSong;
+  String get desktopSearchHint => _l10n.desktopSearchHint;
+  String get desktopToggleTheme => _l10n.desktopToggleTheme;
+  String get desktopFocusPlayer => _l10n.desktopFocusPlayer;
+  String get desktopLyricsEmptyHint => _l10n.desktopLyricsEmptyHint;
+  String get desktopMoreSongActions => _l10n.desktopMoreSongActions;
+  String get desktopQueueEmpty => _l10n.desktopQueueEmpty;
+  String get desktopRemoveFromQueue => _l10n.desktopRemoveFromQueue;
+  String desktopUpNextCount(int count) => _l10n.desktopUpNextCount(count);
+  String get desktopSwitchLyricsQueueTv => _l10n.desktopSwitchLyricsQueueTv;
+  String get desktopSwitchLyricsQueueShortcut =>
+      _l10n.desktopSwitchLyricsQueueShortcut;
+  String get desktopShowQueue => _l10n.desktopShowQueue;
+  String get desktopShowLyrics => _l10n.desktopShowLyrics;
+  String desktopQueueCount(int count) => _l10n.desktopQueueCount(count);
+  String get desktopChartPlayFailed => _l10n.desktopChartPlayFailed;
+  String desktopChartPlayNamed(String name) => _l10n.desktopChartPlayNamed(name);
+  String get desktopChartRemoveSaved => _l10n.desktopChartRemoveSaved;
+  String get desktopChartAddSaved => _l10n.desktopChartAddSaved;
+  String get desktopChartLoadFailedRetry => _l10n.desktopChartLoadFailedRetry;
+  String get desktopChartPlayAll => _l10n.desktopChartPlayAll;
+  String get desktopChartReload => _l10n.desktopChartReload;
+  String get desktopChartView => _l10n.desktopChartView;
 }
 
 /// Maps a runtime message produced by the audio layer (currently Chinese,

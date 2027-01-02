@@ -68,6 +68,29 @@ class DesktopFontNotifier extends AsyncNotifier<DesktopFont> {
   static const storageKey = 'desktop_font_v1';
   final Directory? bundleDirectory;
   final Directory? customDirectory;
+  Future<void> _selectQueue = Future<void>.value();
+
+  Future<void> _pruneUnusedCustomFonts({String? keepPath}) async {
+    try {
+      final dir = await _customDirectory();
+      if (!await dir.exists()) return;
+      final keepName = keepPath == null
+          ? null
+          : File(keepPath).uri.pathSegments.last;
+      await for (final entity in dir.list()) {
+        if (entity is! File) continue;
+        final name = entity.uri.pathSegments.last;
+        if (name == keepName) continue;
+        try {
+          await entity.delete();
+        } on FileSystemException {
+          // Windows may still hold a handle on a previously loaded font.
+        }
+      }
+    } on Object {
+      // Best-effort cleanup only.
+    }
+  }
 
   Future<Directory> _customDirectory() async {
     if (customDirectory != null) return customDirectory!;
@@ -102,7 +125,10 @@ class DesktopFontNotifier extends AsyncNotifier<DesktopFont> {
     try {
       final storage = await StorageService.instance;
       final saved = storage.getJson(storageKey);
-      if (saved?['mode'] == 'system') return const DesktopFont.system();
+      if (saved?['mode'] == 'system') {
+        await _pruneUnusedCustomFonts();
+        return const DesktopFont.system();
+      }
       final directory = await _loadBundle();
       if (saved?['mode'] == 'custom') {
         try {
@@ -116,6 +142,7 @@ class DesktopFontNotifier extends AsyncNotifier<DesktopFont> {
             saved['name'] as String,
             restoring: true,
           );
+          await _pruneUnusedCustomFonts(keepPath: font.path);
           return DesktopFont.bundled(directory, custom: font);
         } on Object catch (e) {
           AppLog.instance.record(
@@ -125,6 +152,7 @@ class DesktopFontNotifier extends AsyncNotifier<DesktopFont> {
           );
         }
       }
+      await _pruneUnusedCustomFonts();
       return DesktopFont.bundled(directory);
     } on Object catch (e) {
       AppLog.instance.record(
@@ -174,9 +202,20 @@ class DesktopFontNotifier extends AsyncNotifier<DesktopFont> {
     );
   }
 
-  Future<void> select(DesktopFontMode mode, {File? file}) async {
+  Future<void> select(DesktopFontMode mode, {File? file}) {
+    final op = _selectQueue.then((_) => _selectSerialized(mode, file: file));
+    _selectQueue = op.then<void>((_) {}, onError: (Object _) {});
+    return op;
+  }
+
+  Future<void> _selectSerialized(DesktopFontMode mode, {File? file}) async {
     if (mode == DesktopFontMode.custom && file == null) {
       throw const LyricFontException(LyricFontIssue.unavailablePath);
+    }
+    try {
+      await future;
+    } on Object {
+      // Proceed even if initial restore fell back.
     }
     final storage = await StorageService.instance;
     final previous = state.valueOrNull?.custom;
@@ -198,7 +237,7 @@ class DesktopFontNotifier extends AsyncNotifier<DesktopFont> {
       try {
         await File(previous.path).delete();
       } on FileSystemException {
-        // Windows may still be releasing the native lyric font.
+        // Windows may still be releasing the native lyric font; pruned on next boot.
       }
     }
   }

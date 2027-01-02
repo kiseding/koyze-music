@@ -200,11 +200,12 @@ Future<T?> showKoyzeMenu<T>({
     isTv: isTv,
   );
   // 侧栏和队列位于页面 Navigator 外，弹出路由本身无法恢复它们的焦点。
+  // 无论取消还是执行就地动作（下一首播放、收藏、下载）都先恢复来源焦点；
+  // 若后续动作推入新弹窗/路由，新路由的 autofocus 会自然接管焦点。
   final origin = isTv ? FocusManager.instance.primaryFocus : null;
   final result = await navigator.push<T>(route);
   await route.completed;
-  if (result == null &&
-      navigator.mounted &&
+  if (navigator.mounted &&
       origin != null &&
       origin.context?.mounted == true &&
       origin.canRequestFocus &&

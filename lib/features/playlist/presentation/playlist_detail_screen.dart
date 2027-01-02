@@ -421,36 +421,54 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
         navigationBar: KoyzePageAppBar(
             toolbarHeight: songListToolbarHeight(context),
             showDesktopDivider: _isEditing,
-            // 普通浏览态不传 leading，直接使用 KoyzePageAppBar 默认的 36x36
-            // 圆形液态玻璃返回键 + SF Symbols 图标；多选/编辑态使用同款玻璃 × 键。
+            // 普通浏览态不传 leading，直接使用 KoyzePageAppBar 默认返回键；
+            // 桌面端多选/编辑态传 FxIconButton（避免被 KoyzePageAppBar 过滤掉 GlassButton），
+            // 移动端保持圆形液态玻璃 × 键。
             leading: isSelectionMode || _isEditing
-                ? GlassButton(
-                    icon: KoyzeIcon(
-                      SFIcons.sf_xmark,
-                      size: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.onScaffold(context),
-                    ),
-                    label: isSelectionMode
-                        ? S.of(context).exitMultiSelect
-                        : S.of(context).cancelEdit,
-                    width: 36,
-                    height: 36,
-                    iconSize: 16,
-                    iconColor: AppColors.onScaffold(context),
-                    useOwnLayer: true,
-                    stretch: 0.15,
-                    onTap: () {
-                      if (isSelectionMode) {
-                        setState(_resetSelection);
-                      } else if (_isEditing) {
-                        setState(() {
-                          _isEditing = false;
-                          _syncReorderedSongs(playlist, force: true);
-                        });
-                      }
-                    },
-                  )
+                ? (DesktopShellScope.isDesktopOf(context)
+                      ? FxIconButton(
+                          tooltip: isSelectionMode
+                              ? S.of(context).exitMultiSelect
+                              : S.of(context).cancelEdit,
+                          onPressed: () {
+                            if (isSelectionMode) {
+                              setState(_resetSelection);
+                            } else if (_isEditing) {
+                              setState(() {
+                                _isEditing = false;
+                                _syncReorderedSongs(playlist, force: true);
+                              });
+                            }
+                          },
+                          icon: const KoyzeIcon(CupertinoIcons.xmark, size: 17),
+                        )
+                      : GlassButton(
+                          icon: KoyzeIcon(
+                            SFIcons.sf_xmark,
+                            size: 16,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.onScaffold(context),
+                          ),
+                          label: isSelectionMode
+                              ? S.of(context).exitMultiSelect
+                              : S.of(context).cancelEdit,
+                          width: 36,
+                          height: 36,
+                          iconSize: 16,
+                          iconColor: AppColors.onScaffold(context),
+                          useOwnLayer: true,
+                          stretch: 0.15,
+                          onTap: () {
+                            if (isSelectionMode) {
+                              setState(_resetSelection);
+                            } else if (_isEditing) {
+                              setState(() {
+                                _isEditing = false;
+                                _syncReorderedSongs(playlist, force: true);
+                              });
+                            }
+                          },
+                        ))
                 : null,
             centerTitle: !isSelectionMode,
             desktopTitleSize: !DesktopShellScope.isTvOf(context) &&

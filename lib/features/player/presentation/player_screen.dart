@@ -483,10 +483,10 @@ class _PlayerProgress extends ConsumerWidget {
                       : null,
                   child: ExcludeSemantics(
                     child: DesktopShellScope.isTvOf(context) && hasDuration
-                        ? TvAdjustableTrack(
-                            onStep: (step) => ref.read(seekProvider)(
-                              adjusted(effectivePos, step * 10),
-                            ),
+                        ? _TvSteppedSeekTrack(
+                            basePosition: effectivePos,
+                            duration: duration,
+                            onSeek: (target) => ref.read(seekProvider)(target),
                             child: interactiveTrack,
                           )
                         : interactiveTrack,
@@ -6523,5 +6523,52 @@ class _DesktopStudioQueueRowState extends State<_DesktopStudioQueueRow> {
         );
       },
     );
+  }
+}
+
+/// TV 遥控器长按左右方向键快速步进时，在 `seekConfirmed` 返回前累加目标位置，
+/// 避免每次按键都从同一冻结位置重复计算导致卡步。
+class _TvSteppedSeekTrack extends StatefulWidget {
+  const _TvSteppedSeekTrack({
+    required this.basePosition,
+    required this.duration,
+    required this.onSeek,
+    required this.child,
+  });
+
+  final Duration basePosition;
+  final Duration duration;
+  final ValueChanged<Duration> onSeek;
+  final Widget child;
+
+  @override
+  State<_TvSteppedSeekTrack> createState() => _TvSteppedSeekTrackState();
+}
+
+class _TvSteppedSeekTrackState extends State<_TvSteppedSeekTrack> {
+  Duration? _pendingTarget;
+  DateTime? _lastStepAt;
+
+  void _handleStep(int step) {
+    final now = DateTime.now();
+    final base =
+        (_pendingTarget != null &&
+            _lastStepAt != null &&
+            now.difference(_lastStepAt!) < const Duration(milliseconds: 900))
+        ? _pendingTarget!
+        : widget.basePosition;
+    final nextMs = (base.inMilliseconds + step * 10 * 1000).clamp(
+      0,
+      widget.duration.inMilliseconds,
+    );
+    final next = Duration(milliseconds: nextMs);
+    _pendingTarget = next;
+    _lastStepAt = now;
+    widget.onSeek(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TvAdjustableTrack(onStep: _handleStep, child: widget.child);
   }
 }

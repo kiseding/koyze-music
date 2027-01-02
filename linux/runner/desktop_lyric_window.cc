@@ -46,6 +46,21 @@ int64_t IntOf(FlValue* map, const char* key, int64_t fallback) {
   return fallback;
 }
 
+double DoubleOf(FlValue* map, const char* key, double fallback) {
+  if (map == nullptr || fl_value_get_type(map) != FL_VALUE_TYPE_MAP) {
+    return fallback;
+  }
+  FlValue* value = fl_value_lookup_string(map, key);
+  if (value == nullptr) return fallback;
+  if (fl_value_get_type(value) == FL_VALUE_TYPE_FLOAT) {
+    return fl_value_get_float(value);
+  }
+  if (fl_value_get_type(value) == FL_VALUE_TYPE_INT) {
+    return static_cast<double>(fl_value_get_int(value));
+  }
+  return fallback;
+}
+
 bool BoolOf(FlValue* map, const char* key, bool fallback) {
   if (map == nullptr || fl_value_get_type(map) != FL_VALUE_TYPE_MAP) {
     return fallback;
@@ -104,11 +119,14 @@ void DrawLine(cairo_t* cr, PangoFontMap* map, const std::string& families,
   if (w > available) {
     font_size = std::max(13, font_size * available / w);
     set_size(font_size);
-    pango_layout_set_width(layout, available * PANGO_SCALE);
-    pango_layout_set_alignment(layout, PANGO_ALIGN_CENTER);
-    pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
-    pango_layout_set_height(layout, -1);
     pango_layout_get_pixel_size(layout, &w, &h);
+    if (w > available) {
+      pango_layout_set_width(layout, available * PANGO_SCALE);
+      pango_layout_set_alignment(layout, PANGO_ALIGN_LEFT);
+      pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
+      pango_layout_set_height(layout, -1);
+      pango_layout_get_pixel_size(layout, &w, &h);
+    }
   }
   cairo_save(cr);
   alpha *= visual.alpha / 1000.0;
@@ -126,7 +144,7 @@ void DrawLine(cairo_t* cr, PangoFontMap* map, const std::string& families,
   const double left = timed ? x_at(start) : 0;
   const double right = timed ? x_at(end) : 0;
   const double lo = std::min(left, right), hi = std::max(left, right);
-  const double t = fill / 1000.0;
+  const double t = timed ? std::clamp(fill, 0, 1000) / 1000.0 : 0.0;
   auto ink = [&](int rgb, double opacity) {
     cairo_set_source_rgba(cr, (rgb >> 16) / 255.0, ((rgb >> 8) & 255) / 255.0,
                           (rgb & 255) / 255.0, opacity);
@@ -335,11 +353,7 @@ void DesktopLyricWindow::HandleMethodCall(FlMethodCall* method_call) {
     }
     ApplyFonts(args);
     ApplyStyle(IntOf(args, "fontSize", font_size_),
-               fl_value_get_type(args) == FL_VALUE_TYPE_MAP &&
-                       fl_value_lookup_string(args, "opacity") != nullptr
-                   ? fl_value_get_float(
-                         fl_value_lookup_string(args, "opacity"))
-                   : opacity_,
+               DoubleOf(args, "opacity", opacity_),
                BoolOf(args, "locked", locked_));
     fl_method_call_respond_success(method_call, nullptr, &error);
     return;
@@ -352,8 +366,9 @@ void DesktopLyricWindow::ApplyPosition(FlValue* args) {
   const auto x = IntOf(args, "x", G_MININT);
   const auto y = IntOf(args, "y", G_MININT);
   if (x == G_MININT || y == G_MININT) return;
-  const int width = gtk_widget_get_allocated_width(window_);
-  const int height = gtk_widget_get_allocated_height(window_);
+  gint width = kDefaultWidth;
+  gint height = kDefaultHeight;
+  gtk_window_get_size(GTK_WINDOW(window_), &width, &height);
   gtk_window_move(GTK_WINDOW(window_), static_cast<int>(x) + (kDefaultWidth - width) / 2,
                   static_cast<int>(y) + (kDefaultHeight - height) / 2);
 }
@@ -435,14 +450,17 @@ void DesktopLyricWindow::ApplyStyle(int64_t font_size, double opacity,
 void DesktopLyricWindow::ResizeForFont() {
   if (!window_) return;
   gint x = 0, y = 0;
+  gint current_w = kDefaultWidth, current_h = kDefaultHeight;
   gtk_window_get_position(GTK_WINDOW(window_), &x, &y);
-  const int cx = x + gtk_widget_get_allocated_width(window_) / 2;
-  const int cy = y + gtk_widget_get_allocated_height(window_) / 2;
+  gtk_window_get_size(GTK_WINDOW(window_), &current_w, &current_h);
+  const int cx = x + current_w / 2;
+  const int cy = y + current_h / 2;
   GdkMonitor* monitor = gdk_display_get_monitor_at_point(
       gtk_widget_get_display(window_), cx, cy);
   if (!monitor) return;
   GdkRectangle work{};
   gdk_monitor_get_workarea(monitor, &work);
+  if (work.width <= 0 || work.height <= 0) return;
   const int width = std::min(work.width, font_size_ * 23 + 76);
   const int height = std::min(work.height, 2 * ((font_size_ * 23 + 19) / 20 + 14));
   gtk_widget_set_size_request(area_, width, height);
@@ -460,10 +478,13 @@ void DesktopLyricWindow::EmitPosition() {
   if (window_ == nullptr) return;
   gint x = 0;
   gint y = 0;
+  gint width = kDefaultWidth;
+  gint height = kDefaultHeight;
   gtk_window_get_position(GTK_WINDOW(window_), &x, &y);
+  gtk_window_get_size(GTK_WINDOW(window_), &width, &height);
   // 沿用固定尺寸时的坐标基准，重开后按中心还原。
-  x += (gtk_widget_get_allocated_width(window_) - kDefaultWidth) / 2;
-  y += (gtk_widget_get_allocated_height(window_) - kDefaultHeight) / 2;
+  x += (width - kDefaultWidth) / 2;
+  y += (height - kDefaultHeight) / 2;
   g_autoptr(FlValue) payload = fl_value_new_map();
   fl_value_set_string_take(payload, "x", fl_value_new_int(x));
   fl_value_set_string_take(payload, "y", fl_value_new_int(y));

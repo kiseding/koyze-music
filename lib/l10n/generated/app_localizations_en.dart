@@ -4472,4 +4472,73 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get downloadFileNamingSampleSingerAlbumSong =>
       'Example: Coldplay - Parachutes - Yellow.flac';
+
+  @override
+  String get desktopSearchHint => 'Search songs, artists, albums';
+
+  @override
+  String get desktopToggleTheme => 'Toggle theme';
+
+  @override
+  String get desktopFocusPlayer => 'Now playing view';
+
+  @override
+  String get desktopLyricsEmptyHint => 'Play any song to sync live lyrics here';
+
+  @override
+  String get desktopMoreSongActions => 'More song actions';
+
+  @override
+  String get desktopQueueEmpty => 'Queue is empty';
+
+  @override
+  String get desktopRemoveFromQueue => 'Remove from queue';
+
+  @override
+  String desktopUpNextCount(int count) {
+    return 'Up next · $count';
+  }
+
+  @override
+  String get desktopSwitchLyricsQueueTv => 'Press OK to switch lyrics & queue';
+
+  @override
+  String get desktopSwitchLyricsQueueShortcut => 'Switch lyrics / queue  Q';
+
+  @override
+  String get desktopShowQueue => 'Show queue';
+
+  @override
+  String get desktopShowLyrics => 'Show lyrics';
+
+  @override
+  String desktopQueueCount(int count) {
+    return 'Queue $count';
+  }
+
+  @override
+  String get desktopChartPlayFailed => 'Unable to play this chart';
+
+  @override
+  String desktopChartPlayNamed(String name) {
+    return 'Play $name';
+  }
+
+  @override
+  String get desktopChartRemoveSaved => 'Remove from saved';
+
+  @override
+  String get desktopChartAddSaved => 'Save chart';
+
+  @override
+  String get desktopChartLoadFailedRetry => 'Failed to load, tap to retry';
+
+  @override
+  String get desktopChartPlayAll => 'Play entire chart';
+
+  @override
+  String get desktopChartReload => 'Reload';
+
+  @override
+  String get desktopChartView => 'View chart';
 }

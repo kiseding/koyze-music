@@ -32,6 +32,7 @@ abstract final class DesktopType {
   // fractional display scales without overriding accessibility text scaling.
   static double height(BuildContext context, double size, double ratio) {
     final pixels = size * MediaQuery.devicePixelRatioOf(context);
+    if (pixels <= 0) return ratio;
     return (pixels * ratio).round() / pixels;
   }
 }

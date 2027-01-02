@@ -19,4 +19,13 @@ void main() {
     });
     expect(File('$path.part').existsSync(), isFalse);
   });
+
+  test('null JSON values do not wipe sibling portable preferences', () async {
+    final dir = await Directory.systemTemp.createTemp('koyze-prefs-null');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/config.json';
+    await File(path).writeAsString('{"flutter.keep":"ok","flutter.bad":null}');
+    final store = PortablePreferencesStore(path);
+    expect(await store.getAll(), {'flutter.keep': 'ok'});
+  });
 }

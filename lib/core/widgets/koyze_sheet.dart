@@ -154,6 +154,21 @@ class _KoyzeSheetRoute<T> extends PopupRoute<T> {
   final bool centeredDesktop;
 
   bool dismissLocked = false;
+  CurvedAnimation? _curved;
+  Animation<double>? _curvedParent;
+
+  CurvedAnimation _curveFor(Animation<double> animation) {
+    if (_curved != null && identical(_curvedParent, animation)) {
+      return _curved!;
+    }
+    _curved?.dispose();
+    _curvedParent = animation;
+    return _curved = CurvedAnimation(
+      parent: animation,
+      curve: centeredDesktop ? Curves.easeOutCubic : MotionCurve.sheetIn,
+      reverseCurve: centeredDesktop ? Curves.easeInCubic : MotionCurve.easeOut,
+    );
+  }
 
   @override
   bool get barrierDismissible => true;
@@ -182,6 +197,9 @@ class _KoyzeSheetRoute<T> extends PopupRoute<T> {
 
   @override
   void dispose() {
+    _curved?.dispose();
+    _curved = null;
+    _curvedParent = null;
     animation?.removeListener(_syncSideRailScrim);
     RootModalScrimController.instance.remove(this);
     super.dispose();
@@ -231,12 +249,8 @@ class _KoyzeSheetRoute<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    final curved = _curveFor(animation);
     if (centeredDesktop) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      );
       return FadeTransition(
         opacity: curved,
         child: ScaleTransition(
@@ -245,11 +259,6 @@ class _KoyzeSheetRoute<T> extends PopupRoute<T> {
         ),
       );
     }
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: MotionCurve.sheetIn,
-      reverseCurve: MotionCurve.easeOut,
-    );
     return SlideTransition(
       position: Tween<Offset>(
         begin: const Offset(0, 1),

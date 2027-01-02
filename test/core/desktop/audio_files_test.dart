@@ -63,6 +63,37 @@ void main() {
       isFalse,
     );
   });
+  test('原生冷启动 takePending 优先播放，detach 后不再回调', () async {
+    final other = await File('${dir.path}/C.mp3').create();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(audioFilesChannel, (call) async {
+          if (call.method == 'takePending') return <String>[song.path];
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(audioFilesChannel, null),
+    );
+    final played = <String>[];
+    final inbox = AudioFileInbox()..listen(const []);
+    expect(
+      await inbox.attach((songs) async {
+        played.addAll(songs.map((s) => s.name));
+      }),
+      isTrue,
+    );
+    expect(played, ['测试 #1']);
+    inbox.detach();
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          audioFilesChannel.name,
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall('open', [other.path]),
+          ),
+          (_) {},
+        );
+    expect(played, ['测试 #1']);
+  });
   test('Linux 启动器提供三个独立 MPRIS 操作，正确引用程序路径', () {
     final entry = linuxLauncherEntry('/opt/100% Music/koyze', '/opt/icon.png');
     expect(entry, contains('StartupWMClass=com.koyze.app'));

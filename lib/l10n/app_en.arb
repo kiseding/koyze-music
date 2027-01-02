@@ -2321,5 +2321,47 @@
   "downloadFileNamingSampleSingerSong": "Example: Coldplay - Yellow.flac",
   "downloadFileNamingSampleSongSinger": "Example: Yellow - Coldplay.flac",
   "downloadFileNamingSampleSongOnly": "Example: Yellow.flac",
-  "downloadFileNamingSampleSingerAlbumSong": "Example: Coldplay - Parachutes - Yellow.flac"
+  "downloadFileNamingSampleSingerAlbumSong": "Example: Coldplay - Parachutes - Yellow.flac",
+  "desktopSearchHint": "Search songs, artists, albums",
+  "desktopToggleTheme": "Toggle theme",
+  "desktopFocusPlayer": "Now playing view",
+  "desktopLyricsEmptyHint": "Play any song to sync live lyrics here",
+  "desktopMoreSongActions": "More song actions",
+  "desktopQueueEmpty": "Queue is empty",
+  "desktopRemoveFromQueue": "Remove from queue",
+  "desktopUpNextCount": "Up next · {count}",
+  "@desktopUpNextCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "desktopSwitchLyricsQueueTv": "Press OK to switch lyrics & queue",
+  "desktopSwitchLyricsQueueShortcut": "Switch lyrics / queue  Q",
+  "desktopShowQueue": "Show queue",
+  "desktopShowLyrics": "Show lyrics",
+  "desktopQueueCount": "Queue {count}",
+  "@desktopQueueCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "desktopChartPlayFailed": "Unable to play this chart",
+  "desktopChartPlayNamed": "Play {name}",
+  "@desktopChartPlayNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopChartRemoveSaved": "Remove from saved",
+  "desktopChartAddSaved": "Save chart",
+  "desktopChartLoadFailedRetry": "Failed to load, tap to retry",
+  "desktopChartPlayAll": "Play entire chart",
+  "desktopChartReload": "Reload",
+  "desktopChartView": "View chart"
 }

@@ -4307,4 +4307,73 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get downloadFileNamingSampleSingerAlbumSong =>
       '示例：周杰伦 - 叶惠美 - 晴天.flac';
+
+  @override
+  String get desktopSearchHint => '搜索歌曲、歌手、专辑';
+
+  @override
+  String get desktopToggleTheme => '切换深浅色';
+
+  @override
+  String get desktopFocusPlayer => '专注听歌';
+
+  @override
+  String get desktopLyricsEmptyHint => '播放任意歌曲后，这里会实时同步歌词';
+
+  @override
+  String get desktopMoreSongActions => '更多歌曲操作';
+
+  @override
+  String get desktopQueueEmpty => '待播队列为空';
+
+  @override
+  String get desktopRemoveFromQueue => '从队列移除';
+
+  @override
+  String desktopUpNextCount(int count) {
+    return '接下来 · $count 首';
+  }
+
+  @override
+  String get desktopSwitchLyricsQueueTv => '按确认切换歌词和队列';
+
+  @override
+  String get desktopSwitchLyricsQueueShortcut => '切换歌词 / 队列  Q';
+
+  @override
+  String get desktopShowQueue => '显示队列';
+
+  @override
+  String get desktopShowLyrics => '显示歌词';
+
+  @override
+  String desktopQueueCount(int count) {
+    return '队列 $count';
+  }
+
+  @override
+  String get desktopChartPlayFailed => '暂时无法播放该榜单';
+
+  @override
+  String desktopChartPlayNamed(String name) {
+    return '播放$name';
+  }
+
+  @override
+  String get desktopChartRemoveSaved => '从常看移除';
+
+  @override
+  String get desktopChartAddSaved => '加入常看';
+
+  @override
+  String get desktopChartLoadFailedRetry => '加载失败，点击重试';
+
+  @override
+  String get desktopChartPlayAll => '播放整个榜单';
+
+  @override
+  String get desktopChartReload => '重新加载';
+
+  @override
+  String get desktopChartView => '查看榜单';
 }

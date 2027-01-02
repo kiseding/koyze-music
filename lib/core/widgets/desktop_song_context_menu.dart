@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/download/presentation/download_provider.dart';
@@ -88,11 +89,12 @@ Future<void> showDesktopSongContextMenu({
           child: _menuRow(context, CupertinoIcons.music_albums, '查看专辑'),
         ),
       const PopupMenuDivider(),
-      PopupMenuItem<_DesktopSongAction>(
-        value: _DesktopSongAction.download,
-        height: 40,
-        child: _menuRow(context, CupertinoIcons.arrow_down_circle, '下载到本地'),
-      ),
+      if (!kIsWeb)
+        PopupMenuItem<_DesktopSongAction>(
+          value: _DesktopSongAction.download,
+          height: 40,
+          child: _menuRow(context, CupertinoIcons.arrow_down_circle, '下载到本地'),
+        ),
       PopupMenuItem<_DesktopSongAction>(
         value: _DesktopSongAction.info,
         height: 40,

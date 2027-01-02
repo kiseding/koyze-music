@@ -28,6 +28,9 @@ class _PlayerVolumeButtonState extends ConsumerState<PlayerVolumeButton>
   final OverlayPortalController _portal = OverlayPortalController();
   final LayerLink _link = LayerLink();
   late final AnimationController _panel;
+  late final CurvedAnimation _slideCurve;
+  late final CurvedAnimation _scaleCurve;
+  late final CurvedAnimation _opacityCurve;
   bool _open = false;
   int _sequence = 0;
   double? _unmuteLevel;
@@ -40,10 +43,28 @@ class _PlayerVolumeButtonState extends ConsumerState<PlayerVolumeButton>
       duration: MotionDuration.normal,
       reverseDuration: MotionDuration.micro,
     );
+    _slideCurve = CurvedAnimation(
+      parent: _panel,
+      curve: MotionCurve.easeOut,
+      reverseCurve: MotionCurve.easeIn,
+    );
+    _scaleCurve = CurvedAnimation(
+      parent: _panel,
+      curve: MotionCurve.iosSpring,
+      reverseCurve: MotionCurve.easeIn,
+    );
+    _opacityCurve = CurvedAnimation(
+      parent: _panel,
+      curve: MotionCurve.easeOut,
+      reverseCurve: MotionCurve.easeIn,
+    );
   }
 
   @override
   void dispose() {
+    _slideCurve.dispose();
+    _scaleCurve.dispose();
+    _opacityCurve.dispose();
     _panel.dispose();
     super.dispose();
   }
@@ -118,38 +139,21 @@ class _PlayerVolumeButtonState extends ConsumerState<PlayerVolumeButton>
               // 液态玻璃着色器退化成纯虚化、直到 opacity==1 才瞬间跳回液态。
               // 改为仅让面板内部控件淡入，玻璃层从首帧即直接以液态玻璃渲染。
               child: SlideTransition(
-                position:
-                    Tween<Offset>(
-                      begin: widget.horizontal
-                          ? const Offset(0, 0.35)
-                          : Offset.zero,
-                      end: Offset.zero,
-                    ).animate(
-                      CurvedAnimation(
-                        parent: _panel,
-                        curve: MotionCurve.easeOut,
-                        reverseCurve: MotionCurve.easeIn,
-                      ),
-                    ),
+                position: Tween<Offset>(
+                  begin: widget.horizontal
+                      ? const Offset(0, 0.35)
+                      : Offset.zero,
+                  end: Offset.zero,
+                ).animate(_slideCurve),
                 child: ScaleTransition(
                   alignment: widget.horizontal
                       ? Alignment.bottomRight
                       : Alignment.bottomCenter,
-                  scale: Tween<double>(begin: 0.92, end: 1).animate(
-                    CurvedAnimation(
-                      parent: _panel,
-                      curve: MotionCurve.iosSpring,
-                      reverseCurve: MotionCurve.easeIn,
-                    ),
-                  ),
+                  scale: Tween<double>(begin: 0.92, end: 1).animate(_scaleCurve),
                   child: _VolumePanel(
                     volume: volume,
                     horizontal: widget.horizontal,
-                    contentOpacity: CurvedAnimation(
-                      parent: _panel,
-                      curve: MotionCurve.easeOut,
-                      reverseCurve: MotionCurve.easeIn,
-                    ),
+                    contentOpacity: _opacityCurve,
                     onChanged: _setVolume,
                     onMute: () => _toggleMute(volume),
                   ),

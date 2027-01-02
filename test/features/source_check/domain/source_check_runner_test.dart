@@ -580,6 +580,52 @@ void main() {
     expect(roundTrip.forPlatform('wy')!.vipOk, isFalse);
     expect(roundTrip.vipOkPlatformCount, 1);
   });
+
+  test('仅 VIP 成功时 partiallyAvailable 为 true，普通数字 429 不误判限流', () {
+    final vipOnly = SourceCheckPlatformReport(
+      platform: 'tx',
+      qualities: const {},
+      testedAt: DateTime.utc(2026),
+      vipResult: const SourceCheckResult(
+        platform: 'tx',
+        quality: '320k',
+        verdict: SourceCheckVerdict.ok,
+        latencyMs: 120,
+      ),
+    );
+    expect(vipOnly.anyOk, isTrue);
+    expect(vipOnly.partiallyAvailable, isTrue);
+
+    expect(SourceCheckResult.isRateLimit('HTTP 429 · Too Many Requests'), isTrue);
+    expect(SourceCheckResult.isRateLimit('status=429'), isTrue);
+    expect(SourceCheckResult.isRateLimit('429'), isTrue);
+    expect(SourceCheckResult.isRateLimit('song 429 failed at line 429'), isFalse);
+  });
+
+  test('请求间隙取消检测时返回 null，不落盘残缺报告', () async {
+    final source = _source('s-cancel-between');
+    var calls = 0;
+    var cancelled = false;
+    final service = _FakeService(
+      capabilities: _capabilities({
+        'tx': ['flac', '320k'],
+      }),
+      respond: (_, _) async {
+        calls++;
+        // 第一档完成后、第二档开始前触发取消
+        cancelled = true;
+        return (url: 'https://example.com/ok.flac', type: 'flac');
+      },
+    );
+
+    final report = await _runner(
+      service: service,
+      probe: _okProbe(),
+    ).runScript(source, isCancelled: () => cancelled);
+
+    expect(calls, 1);
+    expect(report, isNull);
+  });
 }
 
 /// 检测样本来自平台配置的试听关键词，测试里给固定的几首即可。

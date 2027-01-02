@@ -9,6 +9,7 @@ import '../core/card_expand.dart';
 import '../core/player_route_progress.dart';
 import '../core/motion/motion_tokens.dart';
 import '../core/motion/transition_snapshot.dart';
+import '../core/performance/low_memory.dart';
 import '../core/theme/app_colors.dart';
 import '../core/widgets/root_shell_layout.dart';
 import '../l10n/app_strings.dart';
@@ -208,22 +209,74 @@ String? _mapDeepLinkHost(String host) => switch (host) {
 
 /// 桌面播放条位于根 Navigator 下方。播放器铺满窗口时，CupertinoPage 默认的
 /// 黑色遮罩也会扩大到底栏，直到路由移除才消失。桌面根页交由播放器管理景深。
+/// 始终返回同一 [Page] 子类，避免 Web 缩放跨 720px 或切换 TV 模式时触发
+/// `Page.canUpdate == false` 导致根路由替换和 `Duplicate GlobalKey` 崩溃。
+class _RootShellPage extends Page<void> {
+  const _RootShellPage({
+    super.key,
+    super.name,
+    super.arguments,
+    super.restorationId,
+    required this.child,
+  });
+
+  final Widget child;
+
+  @override
+  Route<void> createRoute(BuildContext context) =>
+      _RootShellRoute(page: this);
+}
+
+class _RootShellRoute extends CupertinoPageRoute<void> {
+  _RootShellRoute({required _RootShellPage page})
+    : super(settings: page, builder: (_) => page.child);
+
+  // 根壳永远是栈底路由，不需要 CupertinoPageRoute 默认的 0x18000000 遮罩，
+  // 否则桌面播放器展开/收起时黑色遮罩会盖到底部播放条上。
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition {
+    final base = super.delegatedTransition;
+    if (base == null) return null;
+    return (
+      BuildContext context,
+      Animation<double> animation,
+      Animation<double> secondaryAnimation,
+      bool allowSnapshotting,
+      Widget? child,
+    ) {
+      if (DesktopShellScope.isDesktopOf(context)) return child;
+      return base(
+        context,
+        animation,
+        secondaryAnimation,
+        allowSnapshotting,
+        child,
+      );
+    };
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (DesktopShellScope.isDesktopOf(context)) return child;
+    return super.buildTransitions(context, animation, secondaryAnimation, child);
+  }
+}
+
 Page<void> buildRootShellPage(
   BuildContext context,
   GoRouterState state,
   Widget child,
 ) {
   final arguments = {...state.pathParameters, ...state.uri.queryParameters};
-  if (DesktopShellScope.isDesktopOf(context)) {
-    return NoTransitionPage<void>(
-      key: state.pageKey,
-      name: state.name ?? state.path,
-      arguments: arguments,
-      restorationId: state.pageKey.value,
-      child: child,
-    );
-  }
-  return CupertinoPage<void>(
+  return _RootShellPage(
     key: state.pageKey,
     name: state.name ?? state.path,
     arguments: arguments,
@@ -909,6 +962,7 @@ class _PlayerTransitionRoute extends PageRoute<void> {
         ? const Color(0xff000000)
         : const Color(0xFF11131A);
     final scrimAlpha = isDark ? 0.42 : 0.14;
+    final useSaveLayer = !LowMemory.active && !reduceMotion(context);
     final underlay = AnimatedBuilder(
       animation: Listenable.merge([secondaryAnimation, playerRouteProgress]),
       child: pinnedChild,
@@ -922,6 +976,7 @@ class _PlayerTransitionRoute extends PageRoute<void> {
           depth: p,
           targetRadius: targetRadius,
           desktopWindow: desktopWindow,
+          useSaveLayer: useSaveLayer,
           background: scaffoldBg,
           scrim: scrimColor.withValues(alpha: scrimAlpha * p),
           child: child!,

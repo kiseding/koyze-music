@@ -1445,6 +1445,7 @@ class CustomSourceEngine {
       final errMsg = 'JS调用异常: ${evalResult.stringResult}';
       _eventController.add({'type': 'error', 'message': errMsg});
       _pendingRequests.remove(reqId);
+      if (rethrowTimeout) throw Exception(errMsg);
       return null;
     }
 

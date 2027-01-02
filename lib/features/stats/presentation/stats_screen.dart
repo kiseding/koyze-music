@@ -111,37 +111,43 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                           ),
                         ),
                         if (hasHistory)
-                          CupertinoButton(
-                            sizeStyle: CupertinoButtonSize.small,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            color: AppColors.accentOf(
-                              context,
-                            ).withValues(alpha: .12),
-                            onPressed: () => showListeningReportSheet(
+                          TvFocusable(
+                            semanticLabel: strings.statsPosterGenerate,
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => showListeningReportSheet(
                               context,
                               buildListeningReportData(store, _range),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                KoyzeIcon(
-                                  CupertinoIcons.photo,
-                                  size: 15,
-                                  color: AppColors.accentTextOf(context),
+                            builder: (context, focused, hovered) => Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.accentOf(context).withValues(
+                                  alpha: (focused || hovered) ? .20 : .12,
                                 ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  strings.statsPosterGenerate,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  KoyzeIcon(
+                                    CupertinoIcons.photo,
+                                    size: 15,
                                     color: AppColors.accentTextOf(context),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    strings.statsPosterGenerate,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.accentTextOf(context),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                       ],

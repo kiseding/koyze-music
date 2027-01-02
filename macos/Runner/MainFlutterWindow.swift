@@ -73,7 +73,8 @@ class MainFlutterWindow: NSWindow {
 
     super.awakeFromNib()
     for event in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
-                  NSWindow.didBecomeKeyNotification, NSWindow.didEnterFullScreenNotification,
+                  NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
+                  NSWindow.didDeminiaturizeNotification, NSWindow.didEnterFullScreenNotification,
                   NSWindow.didExitFullScreenNotification] {
       NotificationCenter.default.addObserver(self, selector: #selector(alignWindowButtons),
                                              name: event, object: self)
@@ -156,6 +157,7 @@ private final class MacDesktopLyricWindow {
   private let channel: FlutterMethodChannel
   private var panel: NSPanel?
   private var lyricView: MacDesktopLyricView?
+  private var labels: [String: String] = [:]
   private var fontSize: CGFloat = 28
   private var opacity: CGFloat = 0.92
   private var locked: Bool = false
@@ -204,7 +206,10 @@ private final class MacDesktopLyricWindow {
     case "setStyle":
       if let args = args {
         for key in ["increaseLabel", "decreaseLabel", "settingsLabel", "lockLabel", "closeLabel"] {
-          if let title = args[key] as? String { lyricView?.labels[key] = title }
+          if let title = args[key] as? String {
+            labels[key] = title
+            lyricView?.labels[key] = title
+          }
         }
         if let size = (args["fontSize"] as? NSNumber)?.doubleValue {
           fontSize = min(max(CGFloat(size), Self.minFontSize), Self.maxFontSize)
@@ -293,6 +298,7 @@ private final class MacDesktopLyricWindow {
     floatingPanel.contentView = view
     panel = floatingPanel
     lyricView = view
+    view.labels = labels
     view.wantsLayer = true
     applyStyle()
   }
@@ -453,7 +459,8 @@ private struct LyricRun {
       context.setFillColor(ink.cgColor)
       if radius > 0 {
         // 只让柔化后的阴影落在窗口内，避免每帧重建字形或位图。
-        context.setShadow(offset: CGSize(width: 4096, height: 0),
+        // setShadow 的 offset 在基础用户空间生效，需乘以 zoom 抵消 CTM 缩放。
+        context.setShadow(offset: CGSize(width: 4096 * zoom, height: 0),
                           blur: radius, color: ink.cgColor)
         context.textPosition = CGPoint(x: -4096, y: 0)
       } else {
@@ -492,7 +499,7 @@ private struct LyricRun {
       let mist = visual.mist ? (upcoming ? 2.1 : active ? 2.1 * (1 - h.fill) : 0) : 0
       if active && visual.glow > 0 {
         context.saveGState()
-        context.setShadow(offset: CGSize(width: 4096, height: 0), blur: 3 + 8 * visual.glow,
+        context.setShadow(offset: CGSize(width: 4096 * zoom, height: 0), blur: 3 + 8 * visual.glow,
                           color: visual.edge.withAlphaComponent(visual.glow).cgColor)
         context.setFillColor(visual.edge.cgColor)
         context.setTextDrawingMode(.fill)
@@ -578,6 +585,7 @@ private final class MacDesktopLyricView: NSView {
   }
   private var trackingAreaRef: NSTrackingArea?
   private var dragOffset: NSPoint?
+  private var scrollRemainder: CGFloat = 0
 
   private var closeButtonRect: NSRect {
     NSRect(x: bounds.maxX - 30, y: bounds.maxY - 30, width: 22, height: 22)
@@ -655,6 +663,20 @@ private final class MacDesktopLyricView: NSView {
 
   override func scrollWheel(with event: NSEvent) {
     guard !locked else { return }
+    if !event.momentumPhase.isEmpty { return }
+    if event.phase == .began || event.phase == .ended || event.phase == .cancelled {
+      scrollRemainder = 0
+    }
+    if event.hasPreciseScrollingDeltas {
+      scrollRemainder += event.scrollingDeltaY
+      let stepThreshold: CGFloat = 18
+      let steps = Int((scrollRemainder / stepThreshold).rounded(.towardZero))
+      if steps != 0 {
+        scrollRemainder -= CGFloat(steps) * stepThreshold
+        onFontSizeDelta?(CGFloat(steps * 2))
+      }
+      return
+    }
     if event.scrollingDeltaY > 0.5 {
       onFontSizeDelta?(2)
     } else if event.scrollingDeltaY < -0.5 {
@@ -663,7 +685,7 @@ private final class MacDesktopLyricView: NSView {
   }
 
   override func rightMouseDown(with event: NSEvent) {
-    guard !locked else { return }
+    guard !locked, !labels.isEmpty else { return }
     let menu = NSMenu()
     func add(_ key: String, _ action: Selector) {
       guard let title = labels[key] else { return }

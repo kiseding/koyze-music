@@ -10,6 +10,10 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  GtkWindow* window;
+  FlMethodChannel* files_channel;
+  GPtrArray* pending_files;
+  gboolean files_ready;
   // MPRIS 媒体面板集成。Dart 侧通过 koyze/desktop_media 通道驱动它。
   DesktopMedia* desktop_media;
   DesktopLyricWindow* desktop_lyric_window;
@@ -128,6 +132,65 @@ static gboolean on_window_state(GtkWidget*, GdkEventWindowState* event,
   return FALSE;
 }
 
+static gboolean on_button_press(GtkWidget* widget, GdkEventButton* event,
+                                gpointer) {
+  if (event != nullptr && event->button == 1) {
+    g_object_set_data(G_OBJECT(widget), "koyze-last-button-time",
+                      GUINT_TO_POINTER(event->time));
+  }
+  return FALSE;
+}
+
+static void send_pending_or_open_files(MyApplication* self,
+                                       GPtrArray* paths) {
+  if (paths == nullptr || paths->len == 0) return;
+  if (self->files_ready && self->files_channel != nullptr) {
+    g_autoptr(FlValue) list = fl_value_new_list();
+    for (guint i = 0; i < paths->len; ++i) {
+      const gchar* path = static_cast<const gchar*>(g_ptr_array_index(paths, i));
+      if (path != nullptr && *path != '\0') {
+        fl_value_append_take(list, fl_value_new_string(path));
+      }
+    }
+    if (fl_value_get_length(list) > 0) {
+      fl_method_channel_invoke_method(self->files_channel, "open", list,
+                                      nullptr, nullptr, nullptr);
+    }
+    return;
+  }
+  if (self->pending_files == nullptr) {
+    self->pending_files = g_ptr_array_new_with_free_func(g_free);
+  }
+  for (guint i = 0; i < paths->len; ++i) {
+    const gchar* path = static_cast<const gchar*>(g_ptr_array_index(paths, i));
+    if (path != nullptr && *path != '\0') {
+      g_ptr_array_add(self->pending_files, g_strdup(path));
+    }
+  }
+}
+
+static void on_files_method_call(FlMethodChannel*, FlMethodCall* call,
+                                 gpointer data) {
+  MyApplication* self = MY_APPLICATION(data);
+  if (g_strcmp0(fl_method_call_get_name(call), "takePending") != 0) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  self->files_ready = TRUE;
+  g_autoptr(FlValue) list = fl_value_new_list();
+  if (self->pending_files != nullptr) {
+    for (guint i = 0; i < self->pending_files->len; ++i) {
+      const gchar* path = static_cast<const gchar*>(
+          g_ptr_array_index(self->pending_files, i));
+      if (path != nullptr && *path != '\0') {
+        fl_value_append_take(list, fl_value_new_string(path));
+      }
+    }
+    g_ptr_array_set_size(self->pending_files, 0);
+  }
+  fl_method_call_respond_success(call, list, nullptr);
+}
+
 static void on_window_method_call(FlMethodChannel*, FlMethodCall* call,
                                   gpointer data) {
   GtkWindow* window = GTK_WINDOW(data);
@@ -146,15 +209,29 @@ static void on_window_method_call(FlMethodChannel*, FlMethodCall* call,
     return;
   } else if (g_strcmp0(method, "startDragging") == 0) {
     GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
-    GdkDevice* pointer = gdk_seat_get_pointer(gdk_display_get_default_seat(display));
+    GdkSeat* seat =
+        display != nullptr ? gdk_display_get_default_seat(display) : nullptr;
+    GdkDevice* pointer =
+        seat != nullptr ? gdk_seat_get_pointer(seat) : nullptr;
     if (pointer != nullptr) {
       gint x = 0, y = 0;
       gdk_device_get_position(pointer, nullptr, &x, &y);
-      gtk_window_begin_move_drag(window, 1, x, y, GDK_CURRENT_TIME);
+      const guint32 last_time = GPOINTER_TO_UINT(
+          g_object_get_data(G_OBJECT(window), "koyze-last-button-time"));
+      gtk_window_begin_move_drag(
+          window, 1, x, y, last_time != 0 ? last_time : GDK_CURRENT_TIME);
     }
   } else if (g_strcmp0(method, "restartForPatch") == 0) {
     g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
     if (executable != nullptr) {
+      // 主动断开单实例 D-Bus 连接，确保新进程映像启动时能立刻接管主实例身份。
+      GtkApplication* app = gtk_window_get_application(window);
+      GDBusConnection* conn =
+          app != nullptr ? g_application_get_dbus_connection(G_APPLICATION(app))
+                         : nullptr;
+      if (conn != nullptr) {
+        g_dbus_connection_close_sync(conn, nullptr, nullptr);
+      }
       execl(executable, executable, static_cast<char*>(nullptr));
     }
     g_autoptr(FlValue) failed = fl_value_new_bool(FALSE);
@@ -167,26 +244,41 @@ static void on_window_method_call(FlMethodChannel*, FlMethodCall* call,
   fl_method_call_respond_success(call, nullptr, nullptr);
 }
 
+static void on_main_window_destroy(GtkWidget*, gpointer data) {
+  MyApplication* self = MY_APPLICATION(data);
+  self->window = nullptr;
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  if (self->window != nullptr) {
+    gtk_window_present(self->window);
+    return;
+  }
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  self->window = window;
+  g_signal_connect(window, "destroy", G_CALLBACK(on_main_window_destroy), self);
 
   // Use GTK client-side resize borders with the title controls inside Flutter.
   gtk_window_set_title(window, "Koyze");
   // Let Flutter clip the whole frame, including the caption, on X11 and Wayland.
   GtkWidget* root = GTK_WIDGET(window);
-  GdkVisual* rgba = gdk_screen_get_rgba_visual(gtk_widget_get_screen(root));
+  GdkScreen* screen = gtk_widget_get_screen(root);
+  GdkVisual* rgba = gdk_screen_get_rgba_visual(screen);
   if (rgba) gtk_widget_set_visual(root, rgba);
+  gtk_style_context_add_class(gtk_widget_get_style_context(root), "koyze-main");
   g_autoptr(GtkCssProvider) css = gtk_css_provider_new();
   gtk_css_provider_load_from_data(css,
-      "window { background: transparent; }"
-      "decoration { background: transparent; border-radius: 17px; }"
-      "window.maximized decoration, window.fullscreen decoration { border-radius: 0; }",
+      "window.koyze-main { background: transparent; }"
+      "window.koyze-main decoration { background: transparent; border-radius: 17px; }"
+      "window.koyze-main.maximized decoration, window.koyze-main.fullscreen decoration { border-radius: 0; }",
       -1, nullptr);
-  gtk_style_context_add_provider(gtk_widget_get_style_context(root),
-      GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  gtk_style_context_add_provider_for_screen(
+      screen, GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  g_signal_connect(root, "button-press-event", G_CALLBACK(on_button_press),
+                   nullptr);
   GtkWidget* titlebar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
   gtk_widget_set_no_show_all(titlebar, TRUE);
   gtk_window_set_titlebar(window, titlebar);
@@ -244,30 +336,64 @@ static void my_application_activate(GApplication* application) {
         lyric_channel, DesktopLyricWindow::OnMethodCall,
         self->desktop_lyric_window, nullptr);
     g_object_unref(lyric_channel);
+
+    self->files_channel = fl_method_channel_new(
+        fl_engine_get_binary_messenger(engine), "koyze/audio_files",
+        FL_METHOD_CODEC(codec));
+    fl_method_channel_set_method_call_handler(
+        self->files_channel, on_files_method_call, self, nullptr);
   }
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
-// Implements GApplication::local_command_line.
-static gboolean my_application_local_command_line(GApplication* application,
-                                                  gchar*** arguments,
-                                                  int* exit_status) {
+// Implements GApplication::command_line.
+// 单实例模式：首次启动传参给 Dart 入口并拉起主窗；再次从文件管理器打开音频时，
+// 由主实例唤醒窗口并通过 koyze/audio_files 通道转发文件路径。
+static gint my_application_command_line(GApplication* application,
+                                        GApplicationCommandLine* command_line) {
   MyApplication* self = MY_APPLICATION(application);
-  // Strip out the first argument as it is the binary name.
-  self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
-
-  g_autoptr(GError) error = nullptr;
-  if (!g_application_register(application, nullptr, &error)) {
-    g_warning("Failed to register: %s", error->message);
-    *exit_status = 1;
-    return TRUE;
+  gint argc = 0;
+  g_auto(GStrv) argv =
+      g_application_command_line_get_arguments(command_line, &argc);
+  if (self->window == nullptr) {
+    g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+    if (argc > 1) {
+      GPtrArray* args = g_ptr_array_new_with_free_func(g_free);
+      for (gint i = 1; i < argc; ++i) {
+        if (argv[i][0] != '-') {
+          g_autoptr(GFile) file =
+              g_application_command_line_create_file_for_arg(command_line,
+                                                             argv[i]);
+          gchar* path = file != nullptr ? g_file_get_path(file) : nullptr;
+          g_ptr_array_add(args, path != nullptr ? path : g_strdup(argv[i]));
+        } else {
+          g_ptr_array_add(args, g_strdup(argv[i]));
+        }
+      }
+      g_ptr_array_add(args, nullptr);
+      self->dart_entrypoint_arguments =
+          reinterpret_cast<char**>(g_ptr_array_free(args, FALSE));
+    }
+    g_application_activate(application);
+    return 0;
   }
 
-  g_application_activate(application);
-  *exit_status = 0;
-
-  return TRUE;
+  gtk_window_present(self->window);
+  if (argc > 1) {
+    g_autoptr(GPtrArray) paths = g_ptr_array_new_with_free_func(g_free);
+    for (gint i = 1; i < argc; ++i) {
+      if (argv[i][0] == '-') continue;
+      g_autoptr(GFile) file =
+          g_application_command_line_create_file_for_arg(command_line, argv[i]);
+      gchar* path = file != nullptr ? g_file_get_path(file) : nullptr;
+      if (path != nullptr) {
+        g_ptr_array_add(paths, path);
+      }
+    }
+    send_pending_or_open_files(self, paths);
+  }
+  return 0;
 }
 
 // Implements GApplication::startup.
@@ -292,6 +418,14 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_pointer(&self->pending_files, g_ptr_array_unref);
+  if (self->files_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(self->files_channel, nullptr,
+                                              nullptr, nullptr);
+    g_clear_object(&self->files_channel);
+  }
+  self->files_ready = FALSE;
+  self->window = nullptr;
   delete self->desktop_lyric_window;
   self->desktop_lyric_window = nullptr;
   delete self->desktop_media;
@@ -301,8 +435,7 @@ static void my_application_dispose(GObject* object) {
 
 static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->activate = my_application_activate;
-  G_APPLICATION_CLASS(klass)->local_command_line =
-      my_application_local_command_line;
+  G_APPLICATION_CLASS(klass)->command_line = my_application_command_line;
   G_APPLICATION_CLASS(klass)->startup = my_application_startup;
   G_APPLICATION_CLASS(klass)->shutdown = my_application_shutdown;
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
@@ -310,6 +443,10 @@ static void my_application_class_init(MyApplicationClass* klass) {
 
 static void my_application_init(MyApplication* self) {
   self->dart_entrypoint_arguments = nullptr;
+  self->window = nullptr;
+  self->files_channel = nullptr;
+  self->pending_files = nullptr;
+  self->files_ready = FALSE;
   self->desktop_media = nullptr;
   self->desktop_lyric_window = nullptr;
 }
@@ -323,5 +460,6 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     G_APPLICATION_HANDLES_COMMAND_LINE,
+                                     nullptr));
 }

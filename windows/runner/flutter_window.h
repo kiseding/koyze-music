@@ -7,6 +7,7 @@
 #include <flutter/standard_method_codec.h>
 
 #include <memory>
+#include <optional>
 
 #include "desktop_media.h"
 #include "desktop_lyric_window.h"
@@ -41,6 +42,7 @@ class FlutterWindow : public Win32Window {
   // channel 用的是引擎的 messenger。
   std::unique_ptr<DesktopMedia> desktop_media_;
   std::unique_ptr<DesktopLyricWindow> desktop_lyric_window_;
+  std::optional<bool> last_maximized_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

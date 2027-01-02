@@ -145,9 +145,15 @@ class TvRemoteNavigation {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  void leaveDrawer() {
-    if (!_focus(_beforeDrawer)) focusContent();
+  void leaveDrawer({bool preferContent = false}) {
+    final target = _beforeDrawer;
     _beforeDrawer = null;
+    if (target != null &&
+        (!preferContent || !target.ancestors.contains(bar)) &&
+        _focus(target)) {
+      return;
+    }
+    focusContent();
   }
 
   void rememberPlayerOrigin() {

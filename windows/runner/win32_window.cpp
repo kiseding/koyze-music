@@ -630,7 +630,7 @@ void Win32Window::RestoreFromTray() {
   }
   hidden_to_tray_ = false;
   RemoveTrayIcon();
-  ShowWindow(window_handle_, SW_RESTORE);
+  ShowWindow(window_handle_, IsIconic(window_handle_) ? SW_RESTORE : SW_SHOW);
   SetForegroundWindow(window_handle_);
 }
 

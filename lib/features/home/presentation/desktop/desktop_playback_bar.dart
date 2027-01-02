@@ -24,6 +24,7 @@ import '../../../leaderboard/presentation/leaderboard_provider.dart'
     show platformDisplayNamesProvider;
 import '../../../player/domain/music_item.dart';
 import '../../../player/presentation/player_provider.dart';
+import '../../../player/presentation/scrub_session.dart';
 import '../../../player/presentation/widgets/mini_player.dart'
     show MiniPlayerCover, miniPlayerSurface;
 import '../../../settings/presentation/settings_provider.dart';
@@ -469,6 +470,11 @@ class _VolumeHoverControlState extends State<_VolumeHoverControl>
     duration: const Duration(milliseconds: 140),
     reverseDuration: const Duration(milliseconds: 110),
   );
+  late final CurvedAnimation _fadeAnimation = CurvedAnimation(
+    parent: _animController,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
 
   OverlayEntry? _entry;
   Timer? _hideTimer;
@@ -535,6 +541,7 @@ class _VolumeHoverControlState extends State<_VolumeHoverControl>
     _hideTimer?.cancel();
     _animController.removeStatusListener(_handleAnimStatus);
     _removeEntry();
+    _fadeAnimation.dispose();
     _animController.dispose();
     super.dispose();
   }
@@ -605,11 +612,7 @@ class _VolumeHoverControlState extends State<_VolumeHoverControl>
       overlaySize.height,
     );
     final volume = widget.volume;
-    final fade = CurvedAnimation(
-      parent: _animController,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
+    final fade = _fadeAnimation;
 
     return Positioned(
       left: left,
@@ -868,17 +871,21 @@ class _DesktopGlassTrackSlider extends StatefulWidget {
   const _DesktopGlassTrackSlider({
     required this.value,
     required this.enabled,
+    this.onPointSeek,
     this.onChangeStart,
     required this.onChanged,
     this.onChangeEnd,
+    this.onChangeCancel,
     this.onRemoteStep,
   });
 
   final double value;
   final bool enabled;
+  final ValueChanged<double>? onPointSeek;
   final ValueChanged<double>? onChangeStart;
   final ValueChanged<double> onChanged;
   final ValueChanged<double>? onChangeEnd;
+  final VoidCallback? onChangeCancel;
   final ValueChanged<int>? onRemoteStep;
 
   @override
@@ -927,16 +934,24 @@ class _DesktopGlassTrackSliderState extends State<_DesktopGlassTrackSlider> {
         }
         if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
           final next = (ratio - 0.05).clamp(0.0, 1.0);
-          widget.onChangeStart?.call(next);
-          widget.onChanged(next);
-          widget.onChangeEnd?.call(next);
+          if (widget.onPointSeek != null) {
+            widget.onPointSeek!(next);
+          } else {
+            widget.onChangeStart?.call(next);
+            widget.onChanged(next);
+            widget.onChangeEnd?.call(next);
+          }
           return KeyEventResult.handled;
         }
         if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
           final next = (ratio + 0.05).clamp(0.0, 1.0);
-          widget.onChangeStart?.call(next);
-          widget.onChanged(next);
-          widget.onChangeEnd?.call(next);
+          if (widget.onPointSeek != null) {
+            widget.onPointSeek!(next);
+          } else {
+            widget.onChangeStart?.call(next);
+            widget.onChanged(next);
+            widget.onChangeEnd?.call(next);
+          }
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
@@ -972,9 +987,13 @@ class _DesktopGlassTrackSliderState extends State<_DesktopGlassTrackSlider> {
                           details.localPosition.dx,
                           width,
                         );
-                        widget.onChangeStart?.call(next);
-                        widget.onChanged(next);
-                        widget.onChangeEnd?.call(next);
+                        if (widget.onPointSeek != null) {
+                          widget.onPointSeek!(next);
+                        } else {
+                          widget.onChangeStart?.call(next);
+                          widget.onChanged(next);
+                          widget.onChangeEnd?.call(next);
+                        }
                       },
                 onHorizontalDragStart: !widget.enabled
                     ? null
@@ -1006,7 +1025,11 @@ class _DesktopGlassTrackSliderState extends State<_DesktopGlassTrackSlider> {
                     ? null
                     : () {
                         setState(() => _dragging = false);
-                        widget.onChangeEnd?.call(ratio);
+                        if (widget.onChangeCancel != null) {
+                          widget.onChangeCancel!();
+                        } else {
+                          widget.onChangeEnd?.call(ratio);
+                        }
                       },
                 child: SizedBox(
                   height: 18,
@@ -1229,8 +1252,22 @@ class _DesktopSeekRow extends ConsumerStatefulWidget {
 
 class _DesktopSeekRowState extends ConsumerState<_DesktopSeekRow> {
   double? _dragRatio;
-  int? _scrubToken;
+  ScrubOperation? _activeScrub;
   bool _wasPlayingBeforeScrub = false;
+  late final ScrubSession _scrubSession = ScrubSession(
+    begin: () => ref.read(beginScrubProvider)(),
+    finish: (generation, position, {required bool resumeAfter}) => ref.read(
+      finishScrubProvider,
+    )(generation, position, resumeAfter: resumeAfter),
+    cancel: (generation) => ref.read(cancelScrubProvider)(generation),
+  );
+
+  @override
+  void dispose() {
+    _activeScrub = null;
+    _scrubSession.dispose();
+    super.dispose();
+  }
 
   String _fmt(Duration d) {
     final secs = d.inSeconds < 0 ? 0 : d.inSeconds;
@@ -1290,29 +1327,43 @@ class _DesktopSeekRowState extends ConsumerState<_DesktopSeekRow> {
                   final ms = ((posSecs + seconds) * 1000).clamp(0, totalMs);
                   unawaited(ref.read(seekProvider)(Duration(milliseconds: ms)));
                 },
-                onChangeStart: (value) async {
+                onPointSeek: (value) {
+                  final target = Duration(
+                    milliseconds: (value * totalMs).round(),
+                  );
+                  unawaited(ref.read(seekProvider)(target));
+                },
+                onChangeStart: (value) {
                   _wasPlayingBeforeScrub =
                       ref.read(isPlayingProvider).value ?? false;
                   setState(() => _dragRatio = value);
-                  _scrubToken = await ref.read(beginScrubProvider)();
+                  _activeScrub = _scrubSession.begin();
                 },
                 onChanged: (value) => setState(() => _dragRatio = value),
                 onChangeEnd: (value) async {
                   final target = Duration(
                     milliseconds: (value * totalMs).round(),
                   );
-                  final token = _scrubToken;
+                  final operation = _activeScrub;
                   final resumeAfter = _wasPlayingBeforeScrub;
-                  _scrubToken = null;
+                  _activeScrub = null;
                   setState(() => _dragRatio = null);
-                  if (token != null) {
-                    await ref.read(finishScrubProvider)(
-                      token,
+                  if (operation != null) {
+                    await _scrubSession.finish(
+                      operation,
                       target,
                       resumeAfter: resumeAfter,
                     );
                   } else {
                     await ref.read(seekProvider)(target);
+                  }
+                },
+                onChangeCancel: () {
+                  final operation = _activeScrub;
+                  _activeScrub = null;
+                  setState(() => _dragRatio = null);
+                  if (operation != null) {
+                    _scrubSession.cancel(operation);
                   }
                 },
               ),

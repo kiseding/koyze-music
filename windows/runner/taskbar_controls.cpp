@@ -1,6 +1,7 @@
 #include "taskbar_controls.h"
 
 #pragma warning(push, 0)
+#include <shellapi.h>
 #include <shobjidl.h>
 #include <initguid.h>
 #include <propkey.h>
@@ -9,6 +10,7 @@
 #pragma warning(pop)
 
 #include <cwchar>
+#include <string>
 
 #include "resource.h"
 
@@ -32,9 +34,11 @@ const wchar_t* Label(UINT index, bool playing, bool toggle) {
 
 // Jump List tasks use the same button IDs as the thumbnail toolbar.
 void InstallTasks() {
-  wchar_t exe[32768]{};
-  const DWORD length = GetModuleFileNameW(nullptr, exe, 32768);
-  if (!length || length >= 32768) return;
+  std::wstring exe(32768, L'\0');
+  const DWORD length =
+      GetModuleFileNameW(nullptr, exe.data(), static_cast<DWORD>(exe.size()));
+  if (!length || length >= exe.size()) return;
+  exe.resize(length);
   ComPtr<ICustomDestinationList> list;
   ComPtr<IObjectCollection> tasks;
   if (FAILED(CoCreateInstance(CLSID_DestinationList, nullptr, CLSCTX_INPROC_SERVER,
@@ -46,8 +50,9 @@ void InstallTasks() {
     ComPtr<IPropertyStore> properties;
     if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
                                 IID_PPV_ARGS(&link))) ||
-        FAILED(link->SetPath(exe)) || FAILED(link->SetArguments(kArgs[i])) ||
-        FAILED(link->SetIconLocation(exe, -kIcons[i])) ||
+        FAILED(link->SetPath(exe.c_str())) ||
+        FAILED(link->SetArguments(kArgs[i])) ||
+        FAILED(link->SetIconLocation(exe.c_str(), -kIcons[i])) ||
         FAILED(link.As(&properties))) return;
     PROPVARIANT title{};
     if (FAILED(InitPropVariantFromString(Label(i, false, true), &title))) return;
@@ -69,16 +74,25 @@ TaskbarControls::TaskbarControls(HWND window)
     : window_(window), created_(RegisterWindowMessageW(L"TaskbarButtonCreated")) {}
 
 bool TaskbarControls::ForwardAction(const wchar_t* arguments) {
-  if (!arguments) return false;
-  for (UINT i = 0; i < kCount; ++i) {
-    if (std::wcscmp(arguments, kArgs[i]) != 0) continue;
-    HWND target = FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Koyze");
-    if (target) {
-      PostMessageW(target, WM_COMMAND, MAKEWPARAM(kFirst + i, THBN_CLICKED), 0);
+  if (!arguments || !*arguments) return false;
+  int argc = 0;
+  LPWSTR* argv = CommandLineToArgvW(arguments, &argc);
+  if (!argv) return false;
+  bool matched = false;
+  if (argc == 1) {
+    for (UINT i = 0; i < kCount; ++i) {
+      if (std::wcscmp(argv[0], kArgs[i]) != 0) continue;
+      HWND target = FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Koyze");
+      if (target) {
+        PostMessageW(target, WM_COMMAND, MAKEWPARAM(kFirst + i, THBN_CLICKED),
+                     0);
+      }
+      matched = true;
+      break;
     }
-    return true;
   }
-  return false;
+  LocalFree(argv);
+  return matched;
 }
 
 bool TaskbarControls::HandleMessage(UINT message) {
@@ -87,7 +101,10 @@ bool TaskbarControls::HandleMessage(UINT message) {
   ready_ = true;
   added_ = false;
   Refresh();
-  InstallTasks();
+  if (!tasks_installed_) {
+    tasks_installed_ = true;
+    InstallTasks();
+  }
   return true;
 }
 

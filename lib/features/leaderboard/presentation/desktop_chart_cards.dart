@@ -20,6 +20,7 @@ import '../../../core/widgets/root_shell_layout.dart';
 import '../../../core/widgets/koyze_song_tile.dart' show watchIsCurrentSong;
 import '../../../core/widgets/song_artwork.dart';
 import '../../../core/widgets/tv_focusable.dart';
+import '../../../l10n/app_strings.dart';
 import '../../../router/app_routes.dart';
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
@@ -65,14 +66,15 @@ final desktopSavedChartsProvider =
 class DesktopSavedCharts extends Notifier<List<String>> {
   static const _key = 'desktop_saved_charts_v1';
   Future<void> _pending = Future.value();
+  bool _disposed = false;
   @override
   List<String> build() {
-    var disposed = false;
-    ref.onDispose(() => disposed = true);
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
     _pending = () async {
       try {
         final store = await StorageService.instance;
-        if (!disposed) state = store.getStringList(_key);
+        if (!_disposed) state = store.getStringList(_key);
       } catch (e) {
         AppLog.instance.record(
           'desktop.charts',
@@ -86,14 +88,16 @@ class DesktopSavedCharts extends Notifier<List<String>> {
 
   Future<void> toggle(String id) {
     return _pending = _pending.then((_) async {
+      if (_disposed) return;
       final before = state;
-      state = before.contains(id)
+      final next = before.contains(id)
           ? before.where((key) => key != id).toList()
           : [id, ...before];
+      state = next;
       try {
-        await (await StorageService.instance).setStringList(_key, state);
+        await (await StorageService.instance).setStringList(_key, next);
       } catch (e) {
-        state = before;
+        if (!_disposed) state = before;
         showAppNotification('常看榜单保存失败', type: AppNotificationType.error);
       }
     });
@@ -277,6 +281,7 @@ class _ChartTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = S.of(context);
     final data = ref.watch(leaderboardSongsProvider(chart.id));
     final songs = data.valueOrNull ?? const <MusicItem>[];
     final saved = ref.watch(
@@ -334,7 +339,10 @@ class _ChartTile extends ConsumerWidget {
             );
       } catch (e) {
         if (context.mounted) {
-          showAppNotification('暂时无法播放该榜单', type: AppNotificationType.error);
+          showAppNotification(
+            s.desktopChartPlayFailed,
+            type: AppNotificationType.error,
+          );
         }
       }
     }
@@ -389,13 +397,13 @@ class _ChartTile extends ConsumerWidget {
       ),
     );
     final playButton = button(
-      '播放${chart.name}',
+      s.desktopChartPlayNamed(chart.name),
       CupertinoIcons.play_fill,
       () => unawaited(play(0)),
       primary: true,
     );
     final pin = button(
-      saved ? '从常看移除' : '加入常看',
+      saved ? s.desktopChartRemoveSaved : s.desktopChartAddSaved,
       saved ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark,
       () => unawaited(
         ref.read(desktopSavedChartsProvider.notifier).toggle(chart.id),
@@ -461,7 +469,7 @@ class _ChartTile extends ConsumerWidget {
             onTap: () => ref.invalidate(leaderboardSongsProvider(chart.id)),
             child: Center(
               child: Text(
-                '加载失败，点击重试',
+                s.desktopChartLoadFailedRetry,
                 style: TextStyle(color: ink, fontSize: 12),
               ),
             ),
@@ -469,7 +477,7 @@ class _ChartTile extends ConsumerWidget {
         }
         if (!data.isLoading) {
           return Center(
-            child: Text('暂无歌曲', style: TextStyle(color: ink, fontSize: 12)),
+            child: Text(s.noSongs, style: TextStyle(color: ink, fontSize: 12)),
           );
         }
         return Column(
@@ -534,13 +542,18 @@ class _ChartTile extends ConsumerWidget {
         context: context,
         anchor: Rect.fromCenter(center: position, width: 1, height: 1),
         items: [
-          const PopupMenuItem(value: _ChartAction.play, child: Text('播放整个榜单')),
+          PopupMenuItem(value: _ChartAction.play, child: Text(s.desktopChartPlayAll)),
           PopupMenuItem(
             value: _ChartAction.pin,
-            child: Text(saved ? '从常看移除' : '加入常看'),
+            child: Text(
+              saved ? s.desktopChartRemoveSaved : s.desktopChartAddSaved,
+            ),
           ),
           if (data.hasError)
-            const PopupMenuItem(value: _ChartAction.retry, child: Text('重新加载')),
+            PopupMenuItem(
+              value: _ChartAction.retry,
+              child: Text(s.desktopChartReload),
+            ),
         ],
       );
       if (!context.mounted || action == null) return;
@@ -699,7 +712,7 @@ class _ChartTile extends ConsumerWidget {
                             child: Row(
                               children: [
                                 Text(
-                                  '查看榜单',
+                                  s.desktopChartView,
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: ink.withValues(alpha: .83),

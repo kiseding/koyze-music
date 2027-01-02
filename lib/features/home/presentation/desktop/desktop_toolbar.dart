@@ -40,6 +40,7 @@ class DesktopToolbar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = S.of(context);
     final dark = AppColors.isDark(context);
     final song = ref.watch(currentMusicProvider);
     final muted = AppColors.mutedText(context);
@@ -58,7 +59,7 @@ class DesktopToolbar extends ConsumerWidget {
                   alignment: Alignment.centerLeft,
                   child: TvFocusable(
                     onTap: onSearch,
-                    semanticLabel: '搜索歌曲、歌手、专辑',
+                    semanticLabel: s.desktopSearchHint,
                     child: Container(
                       height: 34,
                       constraints: const BoxConstraints(maxWidth: 360),
@@ -81,7 +82,7 @@ class DesktopToolbar extends ConsumerWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '搜索歌曲、歌手、专辑',
+                              s.desktopSearchHint,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 13, color: muted),
@@ -103,7 +104,7 @@ class DesktopToolbar extends ConsumerWidget {
               const SizedBox(width: 8),
               _toolbarAction(
                 dark ? CupertinoIcons.sun_max : CupertinoIcons.moon,
-                '切换深浅色',
+                s.desktopToggleTheme,
                 () {
                   final notifier = ref.read(themeModeProvider.notifier);
                   unawaited(
@@ -120,7 +121,7 @@ class DesktopToolbar extends ConsumerWidget {
               if (!small)
                 _toolbarAction(
                   CupertinoIcons.arrow_up_left_arrow_down_right,
-                  '专注听歌',
+                  s.desktopFocusPlayer,
                   song == null
                       ? null
                       : () => unawaited(
@@ -132,7 +133,7 @@ class DesktopToolbar extends ConsumerWidget {
                 ),
               _toolbarAction(
                 CupertinoIcons.gear,
-                S.of(context).settings,
+                s.settings,
                 onSettings,
                 selected: settingsActive,
               ),

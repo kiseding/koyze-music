@@ -76,7 +76,8 @@ final ValueNotifier<double> playerRouteProgress = ValueNotifier<double>(0);
 double playerUnderlayDepth(double routeProgress) =>
     routeProgress.clamp(0.0, 1.0).toDouble();
 
-/// 移动端先合成底页的玻璃、迷你栏和遮罩，再统一裁剪四角。
+/// 移动端先合成底页的玻璃、迷你栏和遮罩，再统一裁剪四角；低内存或精简动效
+/// 模式下退回 `Clip.antiAlias`，避免转场每帧分配全屏离屏图层。
 Widget playerUnderlaySurface({
   required double depth,
   required double targetRadius,
@@ -84,6 +85,7 @@ Widget playerUnderlaySurface({
   required Color background,
   required Color scrim,
   required Widget child,
+  bool useSaveLayer = true,
 }) {
   final scale = 1 - 0.06 * depth;
   final radius = targetRadius * depth / scale;
@@ -98,7 +100,7 @@ Widget playerUnderlaySurface({
         borderRadius: BorderRadius.circular(radius),
         clipBehavior: radius <= 0
             ? Clip.none
-            : desktopWindow
+            : (desktopWindow || !useSaveLayer)
             ? Clip.antiAlias
             : Clip.antiAliasWithSaveLayer,
         child: DecoratedBox(

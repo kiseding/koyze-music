@@ -63,9 +63,9 @@ bool FlutterWindow::OnCreate() {
           result->Success(flutter::EncodableValue(started));
           if (started) ExitApplication();
         } else if (call.method_name() == "startDragging") {
+          result->Success();
           ReleaseCapture();
           SendMessage(GetHandle(), WM_NCLBUTTONDOWN, HTCAPTION, 0);
-          result->Success();
         } else if (call.method_name() == "minimize") {
           ShowWindow(GetHandle(), SW_MINIMIZE);
           result->Success();
@@ -109,6 +109,9 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   // 先放掉 SMTC：它持有的 channel 引用引擎的 messenger，
   // 引擎一销毁就成悬空指针。
+  if (files_channel_) {
+    files_channel_->SetMethodCallHandler(nullptr);
+  }
   files_channel_.reset();
   desktop_lyric_window_.reset();
   desktop_media_.reset();
@@ -161,11 +164,14 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     return 0;
   }
 
-  if (message == WM_SIZE && window_channel_) {
+  if (message == WM_SIZE && wparam != SIZE_MINIMIZED && window_channel_) {
     const bool maximized = wparam == SIZE_MAXIMIZED;
-    window_channel_->InvokeMethod(
-        "windowState",
-        std::make_unique<flutter::EncodableValue>(maximized));
+    if (!last_maximized_.has_value() || *last_maximized_ != maximized) {
+      last_maximized_ = maximized;
+      window_channel_->InvokeMethod(
+          "windowState",
+          std::make_unique<flutter::EncodableValue>(maximized));
+    }
   }
 
   switch (message) {

@@ -25,6 +25,7 @@ import 'package:koyze/features/settings/presentation/settings_entry.dart';
 import 'package:koyze/features/stats/data/play_history_store.dart';
 import 'package:koyze/features/stats/presentation/play_history_provider.dart';
 import 'package:koyze/features/sync/presentation/cloud_sync_provider.dart';
+import 'package:koyze/l10n/generated/app_localizations.dart';
 
 class _FixedLeaderboardCategoriesNotifier
     extends LeaderboardCategoriesNotifier {
@@ -595,6 +596,9 @@ void main() {
     var current = DesktopRightDrawerTab.lyrics;
     await tester.pumpWidget(
       CupertinoApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: StatefulBuilder(
           builder: (context, update) => DesktopPanelSwitch(
             selected: current,

@@ -1407,8 +1407,6 @@ class _ArtistAvatarButton extends ConsumerStatefulWidget {
 }
 
 class _ArtistAvatarButtonState extends ConsumerState<_ArtistAvatarButton> {
-  bool _hover = false;
-
   static const _palettes = [
     (Color(0xFFB87349), Color(0xFF2B1C15)),
     (Color(0xFF3D6385), Color(0xFF13202E)),
@@ -1459,50 +1457,50 @@ class _ArtistAvatarButtonState extends ConsumerState<_ArtistAvatarButton> {
       onTap: widget.onTap,
       borderRadius: BorderRadius.circular(14),
       focusScale: 1.04,
-      onFocusChange: (focused) {
-        if (_hover != focused && mounted) setState(() => _hover = focused);
+      builder: (context, focused, hovered) {
+        final active = focused || hovered;
+        return SizedBox(
+          width: 72,
+          child: Column(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                width: 56,
+                height: 56,
+                foregroundDecoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: active ? Border.all(color: accent, width: 2) : null,
+                ),
+                child: ClipOval(
+                  child: avatarUrl != null
+                      ? ArtworkImage(
+                          avatarUrl,
+                          width: 56,
+                          height: 56,
+                          fit: BoxFit.cover,
+                          deferDuringEntrance: false,
+                          placeholder: fallbackBadge,
+                          errorBuilder: (_, _, _) => fallbackBadge,
+                        )
+                      : fallbackBadge,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                widget.artist.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: active ? accent : AppColors.onScaffold(context),
+                ),
+              ),
+            ],
+          ),
+        );
       },
-      builder: (context, focused, hovered) => SizedBox(
-        width: 72,
-        child: Column(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              width: 56,
-              height: 56,
-              foregroundDecoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: _hover ? Border.all(color: accent, width: 2) : null,
-              ),
-              child: ClipOval(
-                child: avatarUrl != null
-                    ? ArtworkImage(
-                        avatarUrl,
-                        width: 56,
-                        height: 56,
-                        fit: BoxFit.cover,
-                        deferDuringEntrance: false,
-                        placeholder: fallbackBadge,
-                        errorBuilder: (_, _, _) => fallbackBadge,
-                      )
-                    : fallbackBadge,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              widget.artist.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
-                color: _hover ? accent : AppColors.onScaffold(context),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1551,7 +1549,7 @@ class _PrimaryPillButton extends StatelessWidget {
   }
 }
 
-class _SectionLink extends StatefulWidget {
+class _SectionLink extends StatelessWidget {
   const _SectionLink({
     required this.label,
     required this.onTap,
@@ -1563,39 +1561,32 @@ class _SectionLink extends StatefulWidget {
   final bool muted;
 
   @override
-  State<_SectionLink> createState() => _SectionLinkState();
-}
-
-class _SectionLinkState extends State<_SectionLink> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
-    final color = widget.muted
-        ? (_hover
-              ? AppColors.onScaffold(context)
-              : AppColors.mutedText(context))
-        : AppColors.accentOf(context);
     return TvFocusable(
-      onTap: widget.onTap,
+      onTap: onTap,
       borderRadius: BorderRadius.circular(8),
-      onFocusChange: (focused) {
-        if (_hover != focused && mounted) setState(() => _hover = focused);
-      },
-      builder: (context, focused, hovered) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        child: Text(
-          widget.label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w500,
-            color: color,
-            decoration: (_hover || focused || hovered) && !widget.muted
-                ? TextDecoration.underline
-                : TextDecoration.none,
+      builder: (context, focused, hovered) {
+        final active = focused || hovered;
+        final color = muted
+            ? (active
+                  ? AppColors.onScaffold(context)
+                  : AppColors.mutedText(context))
+            : AppColors.accentOf(context);
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: color,
+              decoration: active && !muted
+                  ? TextDecoration.underline
+                  : TextDecoration.none,
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
