@@ -590,6 +590,61 @@ void main() {
     expect(handler.mediaItem.value?.id, 'B');
   });
 
+  test('切换随机后立即下一首使用重排后的曲目', () async {
+    final pending = Completer<List<MediaItem>>();
+    handler.configureLazyQueue(
+      loadMore: (_) async => const [],
+      rebuildForShuffle: (_, _, _) => pending.future,
+    );
+    await handler.setPlaylist([localTrack('A'), localTrack('B')]);
+    final toggled = handler.setShuffleMode(AudioServiceShuffleMode.all);
+    final skip = handler.skipToNext();
+    await pumpEventQueue();
+    pending.complete([localTrack('C')]);
+    await Future.wait([toggled, skip]);
+    expect(handler.mediaItem.value?.id, 'C');
+    expect((player.loadedSource as ProgressiveAudioSource).tag.id, 'C');
+  });
+
+  test('切换随机后窗口首项也可以切上一首', () async {
+    handler.configureLazyQueue(
+      loadMore: (_) async => const [],
+      rebuildForShuffle: (_, _, _) async => [localTrack('C')],
+    );
+    await handler.setPlaylist([localTrack('A'), localTrack('B')]);
+    await handler.setShuffleMode(AudioServiceShuffleMode.all);
+    await handler.skipToPrevious();
+    expect(handler.mediaItem.value?.id, 'C');
+    expect((player.loadedSource as ProgressiveAudioSource).tag.id, 'C');
+  });
+
+  test('随机重排失败时保留可切换的队列', () async {
+    handler.configureLazyQueue(
+      loadMore: (_) async => const [],
+      rebuildForShuffle: (_, _, _) async => throw StateError('page failed'),
+    );
+    await handler.setPlaylist([localTrack('A'), localTrack('B')]);
+    await handler.setShuffleMode(AudioServiceShuffleMode.all);
+    await handler.skipToNext();
+    expect(handler.mediaItem.value?.id, 'B');
+  });
+
+  test('等待随机重排时换了歌单，旧切歌请求不能作用于新歌单', () async {
+    final pending = Completer<List<MediaItem>>();
+    handler.configureLazyQueue(
+      loadMore: (_) async => const [],
+      rebuildForShuffle: (_, _, _) => pending.future,
+    );
+    await handler.setPlaylist([localTrack('A'), localTrack('B')]);
+    final toggled = handler.setShuffleMode(AudioServiceShuffleMode.all);
+    final skip = handler.skipToNext();
+    handler.clearLazyQueue();
+    await handler.setPlaylist([localTrack('X'), localTrack('Y')]);
+    pending.complete([localTrack('C')]);
+    await Future.wait([toggled, skip]);
+    expect(handler.mediaItem.value?.id, 'X');
+  });
+
   test('迟到的随机队列不能覆盖已经切回的顺序队列', () async {
     final pending = Completer<List<MediaItem>>();
     final started = Completer<void>();
@@ -1554,6 +1609,46 @@ void main() {
       expect(service.currentIndex, 1);
       await handler.skipToNext();
       expect(service.mediaItem?.title, 'Track 0');
+    });
+
+    test('大歌单展示完整顺序，移除和跨页跳转保留分页播放', () async {
+      audioHandler = handler;
+      final service = PlayerService();
+      final songs = List.generate(896, song);
+      await service.playPagedPlaylist(
+        songCount: songs.length,
+        startIndex: 200,
+        playlistId: 'list',
+        loadPage: (offset, limit) async =>
+            songs.skip(offset).take(limit).toList(),
+      );
+      List<int> order() =>
+          service.pagedQueueOrder(service.queue, service.currentIndex)!;
+      expect(service.queue.length, 9);
+      expect(order(), List.generate(896, (i) => (200 + i) % 896));
+      await service.removePagedQueueItem('list', 202);
+      await service.removePagedQueueItem('list', 510);
+      expect(order().length, 894);
+      expect(titles(), isNot(contains('Track 202')));
+      await service.playPagedQueueItem('list', 500);
+      expect(order().first, 500);
+      expect(order().length, 894);
+      for (var i = 0; i < 10; i++) {
+        await handler.skipToNext();
+      }
+      expect(service.mediaItem?.title, 'Track 511');
+      await service.setShuffleMode(true);
+      final shuffled = order();
+      expect(shuffled.toSet().length, 894);
+      expect(
+        shuffled.take(9),
+        service.queue
+            .skip(service.currentIndex)
+            .take(9)
+            .map((m) => m.extras!['_lazyPlaylistIndex']),
+      );
+      await service.playPagedQueueItem('list', shuffled[100]);
+      expect(order().take(9), shuffled.skip(100).take(9));
     });
 
     test('分页插播未加载的歌曲后继续原队列，本轮跳过原位置', () async {

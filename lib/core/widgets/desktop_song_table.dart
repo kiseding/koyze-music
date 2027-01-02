@@ -161,6 +161,8 @@ class DesktopSongTable extends ConsumerWidget {
     this.scrollController,
     this.storageKey,
     this.bottomPadding,
+    this.footer,
+    this.firstRowBuilder,
     this.rankOffset = 0,
     this.highlightTopThree = false,
     this.focusedSongId,
@@ -185,6 +187,8 @@ class DesktopSongTable extends ConsumerWidget {
   final ScrollController? scrollController;
   final Key? storageKey;
   final double? bottomPadding;
+  final Widget? footer;
+  final Widget Function(Widget row)? firstRowBuilder;
   final int rankOffset;
   final bool highlightTopThree;
   final String? focusedSongId;
@@ -492,10 +496,16 @@ class DesktopSongTable extends ConsumerWidget {
                               child: ListView.builder(
                                 key: storageKey,
                                 controller: scrollController,
-                                itemCount: songs.length,
+                                itemCount: songs.length + (footer == null ? 0 : 1),
                                 itemExtent: rowExtent,
                                 padding: padding,
-                                itemBuilder: buildRow,
+                                itemBuilder: (context, index) {
+                                  if (index == songs.length) return footer!;
+                                  final row = buildRow(context, index);
+                                  return index == 0 && firstRowBuilder != null
+                                      ? firstRowBuilder!(row)
+                                      : row;
+                                },
                               ),
                             ),
                           ],

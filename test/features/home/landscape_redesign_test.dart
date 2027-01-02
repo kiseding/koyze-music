@@ -650,6 +650,46 @@ void main() {
     );
   });
 
+  for (final (width, fullscreen, tv, three) in [
+    (1024.0, false, false, false),
+    (1024.0, true, false, true),
+    (1200.0, false, false, true),
+    (960.0, false, true, true),
+  ]) {
+    testWidgets('桌面三分区 width=$width fullscreen=$fullscreen tv=$tv', (
+      tester,
+    ) async {
+      final size = Size(width, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.view.display.size = fullscreen ? size : const Size(1920, 1080);
+      addTearDown(tester.view.reset);
+      addTearDown(tester.view.display.reset);
+      final music = MusicItem(
+        id: 'desktop',
+        name: 'Desktop Track',
+        singer: 'Artist',
+        source: 'local',
+      );
+      await tester.pumpWidget(DesktopShellScope(
+        isDesktopShell: true,
+        isTv: tv,
+        child: playerHarness(music: music),
+      ));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byKey(const ValueKey('cockpit-player-body')),
+          three ? findsOneWidget : findsNothing);
+      if (three) {
+        final cover = tester.getRect(find.byKey(const ValueKey('full-player-artwork-reveal')));
+        final controls = tester.getRect(find.byType(PlayPulseButton));
+        final lyrics = tester.getRect(find.byKey(const ValueKey('studio-player-right-stage')));
+        expect(cover.right, lessThan(controls.left));
+        expect(controls.right, lessThan(lyrics.left));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('威朗 Pro 1920×720 (1.5x 带车机栏 998×432) 启用三分区座舱全屏播放器', (
     tester,
   ) async {

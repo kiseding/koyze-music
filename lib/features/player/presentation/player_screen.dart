@@ -747,10 +747,21 @@ bool _isCockpitLandscape(
   required double screenW,
   required double screenH,
 }) {
-  return landscape &&
-      screenH >= 300 &&
-      (isUltraWideCockpitOf(context) ||
-          (screenW >= 860 && screenW / screenH >= 2.0));
+  if (!landscape || screenH < 300) return false;
+  if (isUltraWideCockpitOf(context) ||
+      (screenW >= 860 && screenW / screenH >= 2.0)) {
+    return true;
+  }
+  if (DesktopShellScope.isTvOf(context)) return true;
+  if (!DesktopShellScope.isDesktopOf(context)) return false;
+  if (screenW - MediaQuery.paddingOf(context).horizontal >= 1200) return true;
+  // 比较当前窗口与所在屏幕的物理尺寸，避免把桌面布局缩放当成全屏。
+  final view = View.of(context);
+  final display = view.display.size;
+  final window = view.physicalSize;
+  return !display.isEmpty &&
+      (display.width - window.width).abs() <= 1 &&
+      (display.height - window.height).abs() <= 1;
 }
 
 const double _kCockpitAppBarHeight = 46.0;
@@ -834,8 +845,8 @@ Rect _fullArtworkRect(
   const topGap = 12.0;
   const infoHeight = 128.0;
   const controlsHeight = 170.0;
-  // 横屏：8:3 超宽车机屏走「左封面 + 中播控 + 右歌词」三分区座舱；
-  // 平板/桌面宽屏（>=780×460）走 Studio 左播控+右歌词双栏；
+  // 桌面全屏、宽窗口、TV 及超宽车机走「左封面 + 中播控 + 右歌词」三分区座舱；
+  // 其余平板/桌面横屏（>=780×460）走 Studio 左播控+右歌词双栏；
   // 手机矮横屏走左封面 6 : 右播控 5。
   if (screenW > screenH) {
     final safeLeft = media.padding.left;
@@ -4471,6 +4482,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
   static const double _queueTileHeight = 56.0;
 
   late int _pageIndex;
+  final _pageFocus = PageTurnFocus();
   ScrollController get _queueScrollController => widget.dragScrollController;
   int? _focusedPageForScroll;
   PlaylistSongPage? _displayedPage;
@@ -4682,6 +4694,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
       );
       return;
     }
+    final library = ref.read(playlistServiceProvider);
     await widget.playerService.playPagedPlaylist(
       songCount: widget.playerService.currentLazyPlaylistSongCount > 0
           ? widget.playerService.currentLazyPlaylistSongCount
@@ -4690,10 +4703,27 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
       playlistId: playlistId,
       manual: true,
       loadPage: (offset, limit) async {
-        final page = await ref
-            .read(playlistServiceProvider)
-            .getSongsPage(playlistId, offset: offset, limit: limit);
+        final page = await library.getSongsPage(
+          playlistId,
+          offset: offset,
+          limit: limit,
+        );
         return page.songs;
+      },
+    );
+  }
+
+  Widget _inlineQueuePager(PageRange range, {bool enabled = true}) {
+    return PageNavigationBar(
+      inline: true,
+      enabled: enabled,
+      pageIndex: range.pageIndex,
+      pageCount: range.pageCount,
+      onPageChanged: (page) {
+        _pageFocus.prepare(context);
+        _focusedPageForScroll = page;
+        if (_queueScrollController.hasClients) _queueScrollController.jumpTo(0);
+        setState(() => _pageIndex = page);
       },
     );
   }
@@ -4707,14 +4737,18 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
     required bool loading,
   }) {
     final queueItems = page.songs;
+    final desktop = DesktopShellScope.isDesktopOf(context);
+    final inline = desktop && range.pageCount > 1;
     // 页面级一次性读取收藏集合，避免滚动时每行创建异步查询。
     final favoriteSongs =
         ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
-    _scrollToCurrentIfNeeded(
-      _displayedPageIndex ?? range.pageIndex,
-      currentIndex,
-      pageStart,
-    );
+    if (!desktop || !loading) {
+      _scrollToCurrentIfNeeded(
+        _displayedPageIndex ?? range.pageIndex,
+        currentIndex,
+        pageStart,
+      );
+    }
     return Expanded(
       child: Stack(
         children: [
@@ -4722,20 +4756,23 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
             child: _wrapQueueScrollable(
               ListView.builder(
                 controller: _queueScrollController,
-                itemCount: queueItems.length,
+                itemCount: queueItems.length + (inline ? 1 : 0),
                 itemExtent: _queueTileHeight,
                 padding: EdgeInsets.only(
-                  bottom: range.pageCount > 1
+                  bottom: !desktop && range.pageCount > 1
                       ? PageNavigationBar.listBottomPadding
                       : MediaQuery.paddingOf(context).bottom + 12,
                 ),
                 itemBuilder: (context, index) {
+                  if (index == queueItems.length) {
+                    return _inlineQueuePager(range, enabled: !loading);
+                  }
                   final item = queueItems[index];
                   final globalIndex = pageStart + index;
                   final isPlaying = globalIndex == currentIndex;
                   final isDark = AppColors.isDark(context);
                   final accentText = AppColors.accentTextOf(context);
-                  return _swipeNext(
+                  final row = _swipeNext(
                     itemKey: (globalIndex, item.identityKey),
                     enabled: !isPlaying && !loading,
                     schedule: () => widget.playerService.queueNextFromPage(
@@ -4832,6 +4869,9 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                       ),
                     ),
                   );
+                  return desktop && !loading && index == 0
+                      ? _pageFocus.firstRow(row)
+                      : row;
                 },
               ),
             ),
@@ -4843,7 +4883,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
               right: 0,
               child: CupertinoLinearProgress(minHeight: 2),
             ),
-          Positioned(
+          if (!desktop) Positioned(
             left: 0,
             right: 0,
             bottom: 0,
@@ -4879,15 +4919,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
       final itemCount = lazySongCount > 0
           ? lazySongCount
           : _currentQueue.length;
-      final isDesktop = DesktopShellScope.isDesktopOf(context);
-      final pageSize = isDesktop && itemCount > 0
-          ? itemCount
-          : PageRange.defaultPageSize;
-      final range = PageRange(
-        itemCount: itemCount,
-        pageIndex: isDesktop ? 0 : _pageIndex,
-        pageSize: pageSize,
-      );
+      final range = PageRange(itemCount: itemCount, pageIndex: _pageIndex);
       final songsPage = ref.watch(
         playlistSongsPageProvider(
           PlaylistSongsPageRequest(
@@ -5135,13 +5167,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
   }) {
     final items = _currentQueue;
     final isDesktop = DesktopShellScope.isDesktopOf(context);
-    final range = PageRange(
-      itemCount: items.length,
-      pageIndex: isDesktop ? 0 : _pageIndex,
-      pageSize: isDesktop && items.isNotEmpty
-          ? items.length
-          : PageRange.defaultPageSize,
-    );
+    final range = PageRange(itemCount: items.length, pageIndex: _pageIndex);
     final queue = pageSlice(items, range);
     _scrollToCurrentIfNeeded(range.pageIndex, currentIndex, range.start);
     final hasMultiplePages = range.pageCount > 1;
@@ -5174,14 +5200,15 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                     child: _wrapQueueScrollable(
                       ListView.builder(
                         controller: _queueScrollController,
-                        itemCount: queue.length,
+                        itemCount: queue.length + (isDesktop && hasMultiplePages ? 1 : 0),
                         itemExtent: _queueTileHeight,
                         padding: EdgeInsets.only(
-                          bottom: range.pageCount > 1
+                          bottom: !isDesktop && range.pageCount > 1
                               ? PageNavigationBar.listBottomPadding
                               : MediaQuery.paddingOf(context).bottom + 12,
                         ),
                         itemBuilder: (context, index) {
+                          if (index == queue.length) return _inlineQueuePager(range);
                           final item = queue[index];
                           final queueIndex = range.start + index;
                           final isPlaying = queueIndex == currentIndex;
@@ -5190,7 +5217,7 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                           final song = MusicItem.fromJson(
                             item.extras ?? const {},
                           );
-                          return _swipeNext(
+                          final row = _swipeNext(
                             itemKey: (queueIndex, item.id),
                             enabled: !isPlaying,
                             schedule: () => widget.playerService.queueNextAt(
@@ -5299,11 +5326,14 @@ class _PlaybackQueueSheetState extends ConsumerState<_PlaybackQueueSheet> {
                               ),
                             ),
                           );
+                          return isDesktop && index == 0
+                              ? _pageFocus.firstRow(row)
+                              : row;
                         },
                       ),
                     ),
                   ),
-                  if (hasMultiplePages)
+                  if (!isDesktop && hasMultiplePages)
                     Positioned(
                       left: 0,
                       right: 0,
@@ -5523,6 +5553,10 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
   String? _trackedPlaylistId;
   int _trackedTotalCount = 0;
   int _activeCurrentIndex = -1;
+  int? _desktopPage;
+  final _pageFocus = PageTurnFocus();
+  int _pageStart = 0;
+  int _pageEnd = 0;
   int _columns = 1;
   double _activeTileExtent = _tileExtent;
   int _loadGeneration = 0;
@@ -5590,6 +5624,7 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
     _trackedTotalCount = totalCount;
     if (playlistChanged) {
       _loadGeneration++;
+      _desktopPage = null;
       _pageCache.clear();
       _pageLru.clear();
       _loadingPages.clear();
@@ -5666,7 +5701,7 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
       return;
     }
     final position = _scrollController.position;
-    final row = _activeCurrentIndex ~/ _columns;
+    final row = (_activeCurrentIndex - _pageStart) ~/ _columns;
     final extent = _activeTileExtent;
     final itemTop = row * extent;
     final itemBottom = itemTop + extent;
@@ -5674,6 +5709,7 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
     final viewBottom = viewTop + position.viewportDimension;
     final margin = position.viewportDimension * 0.35;
     final offscreen =
+        _activeCurrentIndex < _pageStart || _activeCurrentIndex >= _pageEnd ||
         itemBottom < viewTop - margin || itemTop > viewBottom + margin;
     if (_showLocateCurrent.value != offscreen) {
       _showLocateCurrent.value = offscreen;
@@ -5710,8 +5746,15 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
         _trackedTotalCount,
       );
     }
+    if (_activeCurrentIndex < _pageStart || _activeCurrentIndex >= _pageEnd) {
+      setState(() {
+        _desktopPage = _activeCurrentIndex ~/ _pageSize;
+        _hasAutoCentered = false;
+      });
+      return;
+    }
     _scrollController.animateTo(
-      _targetOffsetFor(_activeCurrentIndex),
+      _targetOffsetFor(_activeCurrentIndex - _pageStart),
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOutCubic,
     );
@@ -5722,15 +5765,18 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
     int songCount,
     int globalIndex,
   ) async {
+    final library = ref.read(playlistServiceProvider);
     await widget.playerService.playPagedPlaylist(
       songCount: songCount,
       startIndex: globalIndex,
       playlistId: playlistId,
       manual: true,
       loadPage: (offset, limit) async {
-        final page = await ref
-            .read(playlistServiceProvider)
-            .getSongsPage(playlistId, offset: offset, limit: limit);
+        final page = await library.getSongsPage(
+          playlistId,
+          offset: offset,
+          limit: limit,
+        );
         return page.songs;
       },
     );
@@ -5876,7 +5922,11 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
     );
   }
 
-  Widget _wrapWithLocateButton(BuildContext context, Widget list) {
+  Widget _wrapWithLocateButton(
+    BuildContext context,
+    Widget list, {
+    required double footerHeight,
+  }) {
     final isDark = AppColors.isDark(context);
     final accentText = AppColors.accentTextOf(context);
     final surface = (isDark ? const Color(0xFF1E222A) : CupertinoColors.white)
@@ -5886,7 +5936,7 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
         Positioned.fill(child: list),
         Positioned(
           right: 8,
-          bottom: 10,
+          bottom: 10 + footerHeight,
           child: ValueListenableBuilder<bool>(
             valueListenable: _showLocateCurrent,
             builder: (context, visible, child) {
@@ -6124,16 +6174,41 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
           _hasAutoCentered = false;
         }
         _activeCurrentIndex = currentIndex;
-        _autoCenterIfNeeded(currentIndex);
-        final rowCount = (totalCount + columns - 1) ~/ columns;
+        final range = PageRange(
+          itemCount: totalCount,
+          pageIndex: isDesktop ? (_desktopPage ??= currentIndex < 0 ? 0 : currentIndex ~/ _pageSize) : 0,
+          pageSize: isDesktop ? _pageSize : totalCount,
+        );
+        _pageStart = range.start;
+        _pageEnd = range.end;
+        if (currentIndex >= range.start && currentIndex < range.end) {
+          _autoCenterIfNeeded(currentIndex - range.start);
+        }
+        final rowCount = (range.length + columns - 1) ~/ columns;
         final listView = ListView.builder(
           controller: _scrollController,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           itemExtent: tileExtent,
-          itemCount: rowCount,
+          itemCount: rowCount + (range.pageCount > 1 ? 1 : 0),
           itemBuilder: (context, rowIndex) {
+            if (rowIndex == rowCount) {
+              return PageNavigationBar(
+                inline: true, pageIndex: range.pageIndex, pageCount: range.pageCount,
+                onPageChanged: (page) {
+                  _pageFocus.prepare(context);
+                  _scrollController.jumpTo(0);
+                  setState(() => _desktopPage = page);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _updateLocateVisibility();
+                  });
+                },
+              );
+            }
             if (columns == 1) {
-              return itemBuilder(context, rowIndex, isDesktop, showAlbum);
+              final row = itemBuilder(context, range.start + rowIndex, isDesktop, showAlbum);
+              return rowIndex == 0 && row is _DesktopStudioQueueRow
+                  ? _pageFocus.firstRow(row)
+                  : row;
             }
             final start = rowIndex * columns;
             return Row(
@@ -6155,7 +6230,11 @@ class _StudioInlineQueueState extends ConsumerState<_StudioInlineQueue> {
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child: listView,
         );
-        final wrapped = _wrapWithLocateButton(context, list);
+        final wrapped = _wrapWithLocateButton(
+          context,
+          list,
+          footerHeight: range.pageCount > 1 ? tileExtent : 0,
+        );
         if (!isDesktop) return wrapped;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

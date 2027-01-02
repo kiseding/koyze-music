@@ -149,6 +149,46 @@ class PlayerService {
     bool userInitiated = true,
     bool manual = false,
     int? queueGeneration,
+  }) => _playPagedPlaylist(
+    songCount: songCount,
+    startIndex: startIndex,
+    loadPage: loadPage,
+    playlistId: playlistId,
+    autoplay: autoplay,
+    userInitiated: userInitiated,
+    manual: manual,
+    queueGeneration: queueGeneration,
+  );
+
+  Future<void> playPagedQueueItem(String playlistId, int index) async {
+    final window = _lazyWindow;
+    if (window == null || currentLazyPlaylistId != playlistId) return;
+    final order = pagedQueueOrder(queue, currentIndex);
+    if (order == null) return;
+    final position = order.indexOf(index);
+    if (position < 0) return;
+    await _playPagedPlaylist(
+      songCount: window.length,
+      startIndex: index,
+      playlistId: playlistId,
+      loadPage: window.loadPage,
+      manual: true,
+      previousOrder: order.sublist(position),
+      removed: window.removed,
+    );
+  }
+
+  Future<void> _playPagedPlaylist({
+    required int songCount,
+    required int startIndex,
+    required Future<List<MusicItem>> Function(int offset, int limit) loadPage,
+    String? playlistId,
+    bool autoplay = true,
+    bool userInitiated = true,
+    bool manual = false,
+    int? queueGeneration,
+    List<int>? previousOrder,
+    Set<int> removed = const {},
   }) async {
     final generation = queueGeneration ?? beginQueueReplacement();
     if (!ownsQueueReplacement(generation)) return;
@@ -170,7 +210,8 @@ class PlayerService {
       initialIndex: startIndex,
       shuffle: shuffle,
       loadPage: loadPage,
-    );
+      initialOrder: shuffle ? previousOrder : null,
+    )..removed.addAll(removed);
     currentLazyPlaylistId = playlistId;
     _lazyWindow = window;
     currentLazyPlaylistSongCount = songCount;
@@ -180,7 +221,8 @@ class PlayerService {
       List<LazyPlaylistEntry> entries,
     ) async => [
       for (final entry in entries)
-        if (!await _isSongDisliked(entry.song))
+        if (!await _isSongDisliked(entry.song) &&
+            !window.removed.contains(entry.index))
           _convertToMediaItemSync(entry.song, lazyPlaylistIndex: entry.index),
     ];
 
@@ -655,6 +697,48 @@ class PlayerService {
   int get currentIndex {
     if (audioHandler is! LxAudioHandler) return -1;
     return (audioHandler as LxAudioHandler).currentQueueIndex;
+  }
+
+  /// 侧栏只展开序号。已排好的下一批（含插播）优先，其后是本轮
+  /// 尚未加载的序号，再补回已播放部分。相同歌曲在不同位置仍各占一行。
+  List<int>? pagedQueueOrder(List<MediaItem> items, int current) {
+    final total = currentLazyPlaylistSongCount;
+    if (currentLazyPlaylistId == null ||
+        total <= 0 ||
+        current < 0 ||
+        current >= items.length) {
+      return null;
+    }
+    final start = items[current].extras?['_lazyPlaylistIndex'];
+    if (start is! int || start < 0 || start >= total) return null;
+    final window = _lazyWindow;
+    final order = <int>{start};
+    for (final item in items.skip(current + 1)) {
+      final index = item.extras?['_lazyPlaylistIndex'];
+      if (index is int && index >= 0 && index < total) order.add(index);
+    }
+    if (window != null) order.addAll(window.remaining);
+    for (var i = 1; i < total; i++) {
+      order.add((start + i) % total);
+    }
+    if (window != null) order.removeAll(window.removed);
+    return order.toList(growable: false);
+  }
+
+  Future<void> removePagedQueueItem(String playlistId, int index) async {
+    final window = _lazyWindow;
+    if (window == null ||
+        playlistId != currentLazyPlaylistId ||
+        index < 0 ||
+        index >= window.length ||
+        mediaItem?.extras?['_lazyPlaylistIndex'] == index) {
+      return;
+    }
+    window.removed.add(index);
+    await audioHandler.updateQueue([
+      for (final item in queue)
+        if (item.extras?['_lazyPlaylistIndex'] != index) item,
+    ]);
   }
 
   /// 从现有队列切歌，保留分页窗口和榜单来源。菜单打开期间队列可能已变更。

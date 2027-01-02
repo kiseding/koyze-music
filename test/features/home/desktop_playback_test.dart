@@ -1,3 +1,4 @@
+import 'package:koyze/features/playlist/data/playlist_repository.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,7 +35,100 @@ class _QueuePlayer extends PlayerService {
   }
 }
 
+MusicItem _track(int i) =>
+    MusicItem(id: '$i', name: '曲目$i', singer: '歌手', source: 'test');
+
+class _PagedPlayer extends _QueuePlayer {
+  _PagedPlayer() {
+    currentLazyPlaylistId = 'favorites';
+    currentLazyPlaylistSongCount = 896;
+  }
+  @override
+  int get currentIndex => 0;
+  @override
+  List<MediaItem> get queue => [
+    for (final i in [893, 894, 895])
+      MediaItem(
+        id: '$i',
+        title: '曲目$i',
+        extras: {..._track(i).toJson(), '_lazyPlaylistIndex': i},
+      ),
+  ];
+  @override
+  Future<void> playPagedQueueItem(String playlistId, int index) async {
+    expect(playlistId, 'favorites');
+    jumps.add(index);
+  }
+}
+
 void main() {
+  testWidgets('分页队列展示全部收藏，按需加载并使用歌单序号点播', (tester) async {
+    final player = _PagedPlayer();
+    final pages = <int>{};
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          playlistSongsPageProvider.overrideWith((ref, request) async {
+            pages.add(request.pageIndex);
+            return PlaylistSongPage(
+              total: 896,
+              offset: request.offset,
+              songs: List.generate(
+                896,
+                _track,
+              ).skip(request.offset).take(request.pageSize).toList(),
+            );
+          }),
+          playerServiceProvider.overrideWithValue(player),
+          playbackQueueProvider.overrideWith(
+            (ref) => Stream.value(player.queue),
+          ),
+          playbackStateProvider.overrideWith((ref) => const Stream.empty()),
+          currentMusicProvider.overrideWithValue(null),
+        ],
+        child: CupertinoApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: CupertinoPageScaffold(
+            child: SizedBox(
+              width: 240,
+              child: DesktopRightDrawer(
+                activeTab: DesktopRightDrawerTab.queue,
+                onSelectTab: (_) {},
+                onClose: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('队列 896'), findsOneWidget);
+    expect(find.text('接下来 · 895 首'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('曲目895')).dy,
+      lessThan(tester.getTopLeft(find.text('曲目0')).dy),
+    );
+    expect(pages, {0});
+    expect(find.text('1  /  9'), findsNothing);
+    final scroll = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    scroll.jumpTo(scroll.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(find.text('曲目96'), findsOneWidget);
+    expect(find.text('曲目97'), findsNothing);
+    await tester.tap(find.text('1  /  9'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('6'));
+    await tester.pumpAndSettle();
+    expect(find.text('曲目497'), findsOneWidget);
+    expect(pages, contains(5));
+    expect(pages, isNot(contains(2)));
+    await tester.tap(find.text('曲目500'));
+    expect(player.jumps, [500]);
+  });
   testWidgets('当前歌曲固定在队列上方，点歌沿用原队列序号', (tester) async {
     final player = _QueuePlayer();
     await tester.pumpWidget(
@@ -155,9 +249,7 @@ void main() {
     }
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-  testWidgets('桌面播控栏连续点击进度条直接走 seekProvider，不触发悬空 scrub', (
-    tester,
-  ) async {
+  testWidgets('桌面播控栏连续点击进度条直接走 seekProvider，不触发悬空 scrub', (tester) async {
     SharedPreferences.setMockInitialValues(const {});
     StorageService.resetInstanceForTesting();
     final seeks = <Duration>[];

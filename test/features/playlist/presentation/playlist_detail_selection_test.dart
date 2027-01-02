@@ -1,9 +1,11 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koyze/core/widgets/desktop_song_table.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
 import 'package:koyze/core/widgets/root_shell_layout.dart';
+import 'package:koyze/core/widgets/page_navigation_bar.dart';
 import 'package:koyze/features/playlist/data/playlist_repository.dart';
 import 'package:koyze/features/playlist/domain/playlist.dart';
 import 'package:koyze/features/playlist/presentation/playlist_detail_screen.dart';
@@ -42,6 +44,7 @@ void main() {
     WidgetTester tester,
     Playlist playlist, {
     bool desktop = false,
+    bool tv = false,
   }) async {
     final container = ProviderContainer(
       overrides: [
@@ -70,7 +73,7 @@ void main() {
                       builder: (_) {
                         final page = PlaylistDetailScreen(playlistId: playlist.id);
                         return desktop
-                            ? DesktopShellScope(isDesktopShell: true, child: page)
+                            ? DesktopShellScope(isDesktopShell: true, isTv: tv, child: page)
                             : page;
                       },
                     ),
@@ -88,6 +91,47 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
   }
+
+  testWidgets('电视遥控器切页后焦点落在新页第一首', (tester) async {
+    await pumpFavorites(tester, favoritesWith(201), desktop: true, tv: true);
+    final scroll = tester.widget<DesktopSongTable>(
+      find.byType(DesktopSongTable),
+    ).scrollController!;
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    final second = find.descendant(
+      of: find.byType(PageNavigationBar), matching: find.text('2'),
+    );
+    Focus.of(tester.element(second)).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 0);
+    expect(Focus.of(tester.element(find.text('Song 100'))).hasFocus, isTrue);
+  });
+
+  testWidgets('桌面收藏按百首分页，页码跟在最后一行并能跳转尾页', (tester) async {
+    await pumpFavorites(tester, favoritesWith(201), desktop: true);
+    DesktopSongTable table() => tester.widget(find.byType(DesktopSongTable));
+    expect(table().songs.length, 100);
+    expect(find.byType(PageNavigationBar), findsNothing);
+    final scroll = table().scrollController!;
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    final pager = find.byType(PageNavigationBar);
+    expect(tester.getTopLeft(pager).dy, greaterThanOrEqualTo(
+        tester.getBottomLeft(find.text('Song 99')).dy));
+    await tester.tap(find.descendant(of: pager, matching: find.text('3')));
+    await tester.pumpAndSettle();
+    expect(table().rankOffset, 200);
+    expect(table().songs.single.name, 'Song 200');
+    expect(scroll.offset, 0);
+    await tester.tap(find.descendant(of: pager, matching: find.text('2')));
+    await tester.pumpAndSettle();
+    expect(table().songs.first.name, 'Song 100');
+    expect(table().songs.last.name, 'Song 199');
+    expect(find.byType(PageNavigationBar), findsNothing);
+  });
 
   testWidgets('桌面收藏列表可以从零首进入多选、勾选、全选和退出', (tester) async {
     await pumpFavorites(tester, favoritesWith(3), desktop: true);

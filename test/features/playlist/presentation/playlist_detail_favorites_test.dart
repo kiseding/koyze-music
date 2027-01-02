@@ -53,7 +53,7 @@ void main() {
       expect(source, isNot(contains('一键取消收藏')));
       final itemBuilder = source.substring(
         source.indexOf('itemBuilder: (context) {'),
-        source.indexOf('body: playlist.songCount == 0'),
+        source.indexOf('playlist.songCount == 0', source.indexOf('itemBuilder: (context) {')),
       );
       expect(itemBuilder, contains("value: 'duplicates'"));
       expect(itemBuilder, contains('S.of(context).duplicateSongs'));

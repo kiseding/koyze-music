@@ -4,10 +4,13 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 
+import '../../../../core/widgets/app_notification.dart';
 import '../../../../core/widgets/favorite_button.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/pagination/page_range.dart';
+import '../../../../core/widgets/page_navigation_bar.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/cupertino_kit.dart' show CupertinoTooltip;
 import '../../../../core/theme/app_tokens.dart';
@@ -23,8 +26,24 @@ import '../../../../router/app_router.dart'
 import '../../../lyric/presentation/lyric_view.dart';
 import '../../../player/domain/music_item.dart';
 import '../../../player/presentation/player_provider.dart';
+import '../../../playlist/presentation/playlist_provider.dart';
 import 'desktop_shell_state.dart';
 import 'desktop_toolbar.dart';
+
+// 标题和列表共享同一份队列快照，避免把预加载窗口长度当作歌单长度。
+final _drawerQueueProvider = Provider.autoDispose((ref) {
+  final player = ref.watch(playerServiceProvider);
+  ref.watch(playbackStateProvider.select((s) => s.valueOrNull?.queueIndex));
+  final items = ref.watch(playbackQueueProvider).valueOrNull ?? player.queue;
+  final current = player.currentIndex;
+  final order = player.pagedQueueOrder(items, current);
+  return (
+    items: items,
+    current: current,
+    order: order,
+    count: order?.length ?? items.length,
+  );
+});
 
 /// 桌面端右侧可折叠抽屉：常驻实时歌词 / 待播队列。
 class DesktopRightDrawer extends ConsumerWidget {
@@ -72,13 +91,7 @@ class DesktopRightDrawer extends ConsumerWidget {
                   Flexible(
                     child: DesktopPanelSwitch(
                       selected: activeTab,
-                      count:
-                          ref.watch(
-                            playbackQueueProvider.select(
-                              (q) => q.valueOrNull?.length,
-                            ),
-                          ) ??
-                          ref.read(playerServiceProvider).queue.length,
+                      count: ref.watch(_drawerQueueProvider).count,
                       onToggle: () => onSelectTab(
                         activeTab == DesktopRightDrawerTab.lyrics
                             ? DesktopRightDrawerTab.queue
@@ -117,7 +130,7 @@ class DesktopRightDrawer extends ConsumerWidget {
           Expanded(
             child: activeTab == DesktopRightDrawerTab.lyrics
                 ? const _DrawerLyricsPane()
-                : const _DrawerQueuePane(),
+                : const _DrawerPagedQueuePane(),
           ),
         ],
       ),
@@ -268,17 +281,33 @@ class _DrawerLyricsPane extends ConsumerWidget {
   }
 }
 
-class _DrawerQueuePane extends ConsumerWidget {
-  const _DrawerQueuePane();
+class _DrawerPagedQueuePane extends ConsumerStatefulWidget {
+  const _DrawerPagedQueuePane();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(playbackStateProvider.select((s) => s.valueOrNull?.queueIndex));
-    ref.watch(currentMusicProvider);
+  ConsumerState<_DrawerPagedQueuePane> createState() => _DrawerPagedQueuePaneState();
+}
+
+class _DrawerPagedQueuePaneState extends ConsumerState<_DrawerPagedQueuePane> {
+  final _pageFocus = PageTurnFocus();
+  int _page = 0;
+  (String?, int)? _anchor;
+
+  @override
+  Widget build(BuildContext context) {
     final playerService = ref.watch(playerServiceProvider);
-    final queue =
-        ref.watch(playbackQueueProvider).valueOrNull ?? playerService.queue;
-    final currentIndex = playerService.currentIndex;
+    final snapshot = ref.watch(_drawerQueueProvider);
+    final queue = snapshot.items;
+    final currentIndex = snapshot.current;
+    final order = snapshot.order;
+    final playlistId = playerService.currentLazyPlaylistId;
+    final loaded = <int, int>{};
+    if (order != null) {
+      for (var i = currentIndex + 1; i < queue.length; i++) {
+        final index = queue[i].extras?['_lazyPlaylistIndex'];
+        if (index is int) loaded.putIfAbsent(index, () => i);
+      }
+    }
 
     final s = S.of(context);
     if (queue.isEmpty) {
@@ -306,6 +335,11 @@ class _DrawerQueuePane extends ConsumerWidget {
       final song = _musicFromMediaItem(item);
       void play() => unawaited(playerService.playQueueItemAt(index, item));
       void remove() {
+        final global = item.extras?['_lazyPlaylistIndex'];
+        if (order != null && playlistId != null && global is int) {
+          unawaited(playerService.removePagedQueueItem(playlistId, global));
+          return;
+        }
         final queue = playerService.queue;
         if (index < queue.length &&
             queue[index].id == item.id &&
@@ -331,7 +365,17 @@ class _DrawerQueuePane extends ConsumerWidget {
       );
     }
 
-    final remaining = queue.length - (playing ? 1 : 0);
+    final remaining = snapshot.count - (playing ? 1 : 0);
+    final anchor = (playlistId, order?.first ?? currentIndex);
+    if (_anchor != anchor) {
+      _anchor = anchor;
+      _page = 0;
+    }
+    // 正在播放固定在上方，计入第一页的 100 首，不在后续页重复占位。
+    final range = PageRange(itemCount: snapshot.count, pageIndex: _page);
+    final pinned = playing && range.pageIndex == 0 ? 1 : 0;
+    final rows = range.length - pinned;
+    final paged = range.pageCount > 1;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Column(
@@ -345,12 +389,39 @@ class _DrawerQueuePane extends ConsumerWidget {
             caption(s.desktopUpNextCount(remaining)),
             Expanded(
               child: ListView.builder(
-                key: ValueKey(currentIndex),
+                key: ValueKey((anchor, range.pageIndex)),
                 padding: const EdgeInsets.only(bottom: 12),
-                itemCount: remaining,
+                itemCount: rows + (paged ? 1 : 0),
                 itemExtent: 56,
-                itemBuilder: (context, i) =>
-                    tile(playing ? (currentIndex + 1 + i) % queue.length : i),
+                itemBuilder: (context, row) {
+                  if (row == rows) {
+                    return PageNavigationBar(
+                      inline: true,
+                      pageIndex: range.pageIndex,
+                      pageCount: range.pageCount,
+                      onPageChanged: (page) {
+                        _pageFocus.prepare(context);
+                        setState(() => _page = page);
+                      },
+                    );
+                  }
+                  Widget ready(Widget child) =>
+                      row == 0 ? _pageFocus.firstRow(child) : child;
+                  final i = range.start + row + pinned - (playing ? 1 : 0);
+                  if (order == null || playlistId == null) {
+                    return ready(
+                      tile(playing ? (currentIndex + 1 + i) % queue.length : i),
+                    );
+                  }
+                  final index = order[i + 1];
+                  final nativeIndex = loaded[index];
+                  if (nativeIndex != null) return ready(tile(nativeIndex));
+                  return _PagedDrawerTile(
+                    playlistId: playlistId,
+                    index: index,
+                    pageFocus: row == 0 ? _pageFocus : null,
+                  );
+                },
               ),
             ),
           ],
@@ -373,6 +444,73 @@ class _DrawerQueuePane extends ConsumerWidget {
       source: 'unknown',
       artwork: item.artUri?.toString(),
     );
+  }
+}
+
+class _PagedDrawerTile extends ConsumerWidget {
+  const _PagedDrawerTile({
+    required this.playlistId,
+    required this.index,
+    this.pageFocus,
+  });
+  final PageTurnFocus? pageFocus;
+
+  final String playlistId;
+  final int index;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const size = PageRange.defaultPageSize;
+    final page = playlistSongsPageProvider(
+      PlaylistSongsPageRequest(
+        playlistId: playlistId,
+        pageIndex: index ~/ size,
+        pageSize: size,
+      ),
+    );
+    final result = ref.watch(page);
+    final songs = result.valueOrNull?.songs;
+    if (songs == null && result.isLoading) {
+      return const Center(child: CupertinoActivityIndicator(radius: 7));
+    }
+    if (songs == null || index % size >= songs.length) {
+      return TvFocusable(
+        onTap: () => ref.invalidate(page),
+        child: Center(child: Text(S.of(context).queueLoadFailed)),
+      );
+    }
+    final song = songs[index % size];
+    final player = ref.read(playerServiceProvider);
+    Future<void> play() async {
+      if (!context.mounted) return;
+      final message = S.of(context).loadSongsFailed;
+      try {
+        await player.playPagedQueueItem(playlistId, index);
+      } catch (error) {
+        showAppNotification(
+          '$message: $error',
+          type: AppNotificationType.error,
+        );
+      }
+    }
+
+    void remove() => unawaited(player.removePagedQueueItem(playlistId, index));
+    final tile = _QueueDrawerTile(
+      song: song,
+      playing: false,
+      onTap: play,
+      onRemove: remove,
+      onContextMenu: (pos) => showDesktopSongContextMenu(
+        context: rootNavigatorKey.currentContext ?? context,
+        ref: ref,
+        globalPosition: pos,
+        song: song,
+        onPlay: play,
+        onRemove: remove,
+        removeLabel: S.of(context).desktopRemoveFromQueue,
+      ),
+    );
+    return pageFocus?.firstRow(tile) ?? tile;
   }
 }
 
@@ -572,7 +710,10 @@ class _DesktopPanelSwitchState extends State<DesktopPanelSwitch> {
                     children: [
                       for (final item in [
                         (S.of(context).lyrics, lyrics),
-                        (S.of(context).desktopQueueCount(widget.count), !lyrics),
+                        (
+                          S.of(context).desktopQueueCount(widget.count),
+                          !lyrics,
+                        ),
                       ])
                         Expanded(
                           child: Center(

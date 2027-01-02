@@ -99,8 +99,12 @@ class MpvEngine implements PlaybackEngine {
   @override
   double get speed => _player.state.rate;
 
+  // mpv 只装载单曲，随机顺序由 AudioHandler 维护。向单曲列表发送
+  // playlist-shuffle 会干扰原生播放状态，也会阻塞后续的串行切歌命令。
+  bool _shuffleEnabled = false;
+
   @override
-  bool get shuffleModeEnabled => _player.state.shuffle;
+  bool get shuffleModeEnabled => _shuffleEnabled;
 
   /// 状态变化流（用于驱动 handler 广播系统媒体状态与校验播通进度）。
   ///
@@ -446,8 +450,9 @@ class MpvEngine implements PlaybackEngine {
   }
 
   @override
-  Future<void> setShuffleModeEnabled(bool enabled) =>
-      _player.setShuffle(enabled);
+  Future<void> setShuffleModeEnabled(bool enabled) async {
+    _shuffleEnabled = enabled;
+  }
 
   @override
   Future<void> dispose() async {

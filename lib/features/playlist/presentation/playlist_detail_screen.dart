@@ -77,6 +77,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   int? _pendingPageScrollReset;
   int _lastListColumns = 1;
   int _pageIndex = 0;
+  final _pageFocus = PageTurnFocus();
   final Set<String> _selectedFavoriteIds = {};
   bool _desktopSelecting = false;
   bool _selectionBusy = false;
@@ -92,6 +93,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.playlistId != widget.playlistId) {
       _resetSelection();
+      _pageIndex = 0;
+      _initialFocusStarted = false;
+      _pendingCenteredSongIndex = null;
+      _pendingPageScrollReset = null;
       _desktopSort = null;
       _swipeController.close();
     }
@@ -164,7 +169,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
 
   void _centerInitialSong(PageRange range) {
     final pageToReset = _pendingPageScrollReset;
-    if (pageToReset == range.pageIndex && _scrollController.hasClients) {
+    if (pageToReset == range.pageIndex) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_scrollController.hasClients) return;
         _scrollController.jumpTo(0);
@@ -209,20 +214,11 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   }
 
   PageRange _pageRangeFor(int itemCount) {
-    final isDesktop = DesktopShellScope.isDesktopOf(context);
-    if (isDesktop) {
-      // 桌面端虚拟列表性能充裕，整张歌单直接一页顺滑滚动，不分页。
-      final fullPageSize = itemCount > 0 ? itemCount : PageRange.defaultPageSize;
-      return PageRange(
-        itemCount: itemCount,
-        pageIndex: 0,
-        pageSize: fullPageSize,
-      );
-    }
     return PageRange(itemCount: itemCount, pageIndex: _pageIndex);
   }
 
   void _setPage(int pageIndex, int itemCount) {
+    _pageFocus.prepare(context);
     final targetPage = PageRange(
       itemCount: itemCount,
       pageIndex: pageIndex,
@@ -232,10 +228,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       _pendingPageScrollReset = targetPage;
       _resetSelection();
       _swipeController.close();
-      _pageIndex = PageRange(
-        itemCount: itemCount,
-        pageIndex: pageIndex,
-      ).pageIndex;
+      _pageIndex = targetPage;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) _scrollController.jumpTo(0);
@@ -324,6 +317,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
 
   Widget _buildPageNavigation(PageRange range) {
     return PageNavigationBar(
+      inline: DesktopShellScope.isDesktopOf(context),
       pageIndex: range.pageIndex,
       pageCount: range.pageCount,
       onPageChanged: (pageIndex) => _setPage(pageIndex, range.itemCount),
@@ -358,10 +352,12 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     final isFavorites = playlist.id == 'favorites';
     final isSelectionMode = isFavorites &&
         (_desktopSelecting || _selectedFavoriteIds.isNotEmpty);
+    // 表头排序作用于整张歌单，仅在显式排序时读取全量数据。
+    final sorting = DesktopShellScope.isDesktopOf(context) && _desktopSort != null;
     final songsRequest = PlaylistSongsPageRequest(
       playlistId: playlist.id,
-      pageIndex: range.pageIndex,
-      pageSize: range.pageSize,
+      pageIndex: sorting ? 0 : range.pageIndex,
+      pageSize: sorting && playlist.songCount > 0 ? playlist.songCount : range.pageSize,
     );
     // 先要同步页：列表必须和页面一起出现在第一帧，不能等异步 provider
     // 补上来——那一下会落在入场动画放到一半的位置，看起来就是卡一下。
@@ -393,8 +389,13 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               ],
             ),
           );
-    final currentPageSongs =
-        visibleSongsPage?.valueOrNull?.songs ?? const <MusicItem>[];
+    final available = visibleSongsPage?.valueOrNull?.songs ?? const <MusicItem>[];
+    final sorted = sorting
+        ? _sortDesktopEntries(available, _desktopSort, ref.watch(platformDisplayNamesProvider))
+        : null;
+    final currentPageSongs = sorted == null
+        ? available
+        : sorted.skip(range.start).take(range.length).map((e) => e.song).toList();
     final currentPageIds = currentPageSongs
         .map((song) => song.identityKey)
         .toSet();
@@ -793,9 +794,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                   data: (page) => _buildNormalList(
                     playerService,
                     playlist,
-                    page.songs,
+                    sorted == null ? page.songs : currentPageSongs,
                     range,
                     focusId,
+                    sorted: sorted,
                     isFavorites: isFavorites,
                     isSelectionMode: isSelectionMode,
                   ),
@@ -811,6 +813,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   Widget _buildEditableList(Playlist playlist) {
     final range = _pageRangeFor(_reorderedSongs.length);
     final songs = pageSlice(_reorderedSongs, range);
+    final inline = DesktopShellScope.isDesktopOf(context) && range.pageCount > 1;
     // 列表可滚动到栏内部；顶部/底部预留栏空间，避免内容被栏遮挡。
     final topInset = _listTopInset(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
@@ -819,24 +822,32 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
         Positioned.fill(
           child: ShellContentFrame(
             child: ReorderableList(
-              itemCount: songs.length,
+              key: ValueKey(range.pageIndex),
+              itemCount: songs.length + (inline ? 1 : 0),
               padding: EdgeInsets.only(
                 top: topInset,
                 // 页码栏是悬浮控件，列表继续延伸到屏幕底部；
                 // 不再按页码栏整块高度扣除，避免胶囊下方出现空白。
                 bottom:
                     bottomInset +
-                    (range.pageCount > 1
+                    (range.pageCount > 1 && !inline
                         ? PageNavigationBar.listBottomPaddingOf(context)
                         : 0),
               ),
               onReorderItem: (oldIndex, newIndex) {
                 setState(() {
                   final item = _reorderedSongs.removeAt(range.start + oldIndex);
-                  _reorderedSongs.insert(range.start + newIndex, item);
+                  _reorderedSongs.insert(range.start + newIndex.clamp(0, songs.length - 1), item);
                 });
               },
               itemBuilder: (context, index) {
+                if (index == songs.length) {
+                  return SizedBox(
+                    key: const ValueKey('edit-pager'),
+                    height: 64,
+                    child: _buildPageNavigation(range),
+                  );
+                }
                 final entry = songs[index];
                 final song = entry.song;
                 return Padding(
@@ -952,7 +963,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
             ),
           ),
         ),
-        Positioned(
+        if (!DesktopShellScope.isDesktopOf(context)) Positioned(
           left: 0,
           right: 0,
           bottom: 0,
@@ -970,6 +981,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     String? focusId, {
     required bool isFavorites,
     required bool isSelectionMode,
+    required List<({int origIndex, MusicItem song})>? sorted,
   }) {
     _centerInitialSong(range);
     // 页面级一次性读取收藏集合，行内直接查 Set，避免滚动时每行创建异步查询。
@@ -993,6 +1005,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
         songs,
         range,
         focusId,
+        sorted: sorted,
         favoriteSongs: favoriteSongs,
         isFavorites: isFavorites,
         isSelectionMode: isSelectionMode,
@@ -1107,7 +1120,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
           ),
         ),
         // 底栏悬浮在列表之上（栏高度不变），列表可滚动到栏内部。
-        Positioned(
+        if (!DesktopShellScope.isDesktopOf(context)) Positioned(
           left: 0,
           right: 0,
           bottom: 0,
@@ -1117,7 +1130,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     );
   }
 
-  /// 按桌面表头选中的属性列对当前页曲目做非破坏性视图排序（保留原始下标映射）。
+  /// 按桌面表头选中的属性列对整张歌单做非破坏性视图排序（保留原始下标映射）。
   List<({int origIndex, MusicItem song})> _sortDesktopEntries(
     List<MusicItem> songs,
     DesktopSongSort? sort,
@@ -1189,6 +1202,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     PageRange range,
     String? focusId, {
     required List<MusicItem> favoriteSongs,
+    required List<({int origIndex, MusicItem song})>? sorted,
     required bool isFavorites,
     required bool isSelectionMode,
   }) {
@@ -1197,33 +1211,23 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     final obscuredBottom = RootShellLayout.obscuredBottomOf(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final listBottomPad =
-        (obscuredBottom > bottomInset ? obscuredBottom : bottomInset) +
-        (range.pageCount > 1
-            ? PageNavigationBar.listBottomPaddingOf(context) + 12
-            : 24);
-
-    final platformNames = ref.watch(platformDisplayNamesProvider);
-    final sortedEntries = _sortDesktopEntries(
-      songs,
-      _desktopSort,
-      platformNames,
-    );
-    final displayedSongs = [for (final e in sortedEntries) e.song];
+        (obscuredBottom > bottomInset ? obscuredBottom : bottomInset) + 16;
+    final displayedSongs = songs;
 
     Future<void> playAtDisplayIndex(int displayIndex) async {
-      if (_desktopSort == null) {
+      if (sorted == null) {
         await _playSong(
           playerService,
           playlist,
-          range.start + sortedEntries[displayIndex].origIndex,
+          range.start + displayIndex,
         );
         return;
       }
       if (displayedSongs.isEmpty) return;
       try {
         await playerService.setQueue(
-          displayedSongs,
-          startIndex: displayIndex,
+          [for (final entry in sorted) entry.song],
+          startIndex: range.start + displayIndex,
           manualPlayName: displayedSongs[displayIndex].name,
         );
       } catch (error) {
@@ -1244,6 +1248,8 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
             ),
             bottomPadding: listBottomPad,
             rankOffset: range.start,
+            firstRowBuilder: _pageFocus.firstRow,
+            footer: range.pageCount > 1 ? _buildPageNavigation(range) : null,
             focusedSongId: focusId,
             isSelectionMode: isSelectionMode,
             selectedIds: _selectedFavoriteIds,
@@ -1265,17 +1271,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                 ? null
                 : (index) => _removeSongFromPlaylist(
                     playlist.id,
-                    range.start + sortedEntries[index].origIndex,
+                    sorted?[range.start + index].origIndex ?? range.start + index,
                   ),
           ),
         ),
-        if (range.pageCount > 1)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: obscuredBottom > 0 ? obscuredBottom + 6 : 0,
-            child: _buildPageNavigation(range),
-          ),
       ],
     );
   }
@@ -1298,7 +1297,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
             ),
           ),
         ),
-        Positioned(
+        if (!DesktopShellScope.isDesktopOf(context)) Positioned(
           left: 0,
           right: 0,
           bottom: 0,
@@ -1394,15 +1393,18 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   ) async {
     try {
       if (playlist.songCount <= 0) return;
+      final library = ref.read(playlistServiceProvider);
       await playerService.playPagedPlaylist(
         songCount: playlist.songCount,
         startIndex: index,
         playlistId: playlist.id,
         manual: true,
         loadPage: (offset, limit) async {
-          final page = await ref
-              .read(playlistServiceProvider)
-              .getSongsPage(playlist.id, offset: offset, limit: limit);
+          final page = await library.getSongsPage(
+            playlist.id,
+            offset: offset,
+            limit: limit,
+          );
           return page.songs;
         },
       );

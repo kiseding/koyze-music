@@ -493,11 +493,13 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     required LazyQueueLoader loadMore,
     required LazyQueueShuffleRebuilder rebuildForShuffle,
   }) {
+    _lazyQueueRebuild = null;
     _lazyQueueLoader = loadMore;
     _lazyQueueShuffleRebuilder = rebuildForShuffle;
   }
 
   void clearLazyQueue() {
+    _lazyQueueRebuild = null;
     _lazyQueueLoader = null;
     _lazyQueueShuffleRebuilder = null;
     _lazyQueueRefill = null;
@@ -1405,8 +1407,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   bool get _shuffleActive =>
       !_usesLazyQueue &&
-      (_player.shuffleModeEnabled ||
-          playbackState.value.shuffleMode == AudioServiceShuffleMode.all);
+      _shuffleMode == AudioServiceShuffleMode.all;
 
   /// 失败后要跳去的下标。
   ///
@@ -2122,10 +2123,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         );
         return;
       }
-      final shuffle =
-          !_usesLazyQueue &&
-          (_player.shuffleModeEnabled ||
-              playbackState.value.shuffleMode == AudioServiceShuffleMode.all);
+      final shuffle = _shuffleActive;
       final preparedShuffle =
           shuffle &&
               playbackState.value.repeatMode != AudioServiceRepeatMode.one
@@ -2967,8 +2965,25 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     );
   }
 
+  // 模式重排期间旧窗口仍有相邻曲目，不能据此提前选中旧目标。
+  // 若等待期间换了播放列表或发生了另一笔切歌，丢弃过期操作。
+  Future<bool> _awaitSkipWindow() async {
+    final loader = _lazyQueueLoader;
+    final current = _activeOccurrenceId;
+    while (_lazyQueueRebuild != null) {
+      await _lazyQueueRebuild;
+      if (_disposed ||
+          !identical(loader, _lazyQueueLoader) ||
+          current != _activeOccurrenceId) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   Future<void> _skipToNext({bool seamless = false}) async {
     if (_disposed) return;
+    if (_lazyQueueRebuild != null && !await _awaitSkipWindow()) return;
     _resetAutomaticTrackFailureChain();
     AppLog.instance.record(
       'audio.command',
@@ -3191,6 +3206,7 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> _skipToPrevious() async {
     if (_disposed) return;
+    if (_lazyQueueRebuild != null && !await _awaitSkipWindow()) return;
     _resetAutomaticTrackFailureChain();
     AppLog.instance.record(
       'audio.command',
@@ -3201,6 +3217,14 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final provenance = _captureStartProvenance();
     _recordExplicitPlayIntent();
     unawaited(_commands.recordExplicitPlayIntent());
+    // 分页随机重排后当前曲目在窗口首位，没有可回退的历史。
+    // 消费下一条随机候选，后续再按上一首即可沿实际播放历史回退。
+    if (_usesLazyQueue &&
+        _shuffleMode == AudioServiceShuffleMode.all &&
+        _currentIndex == 0) {
+      await _skipToNextInternal(provenance: provenance);
+      return;
+    }
     await _skipToPreviousInternal(provenance: provenance);
   }
 
@@ -3424,9 +3448,12 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   ) async {
     List<MediaItem> following = const [];
     try {
-      following = await rebuild(current, enabled, _lazyQueueAhead);
+      // 重排只是为了预先准备窗口。慢分页不能无限期挡住手动切歌。
+      following = await rebuild(current, enabled, _lazyQueueAhead)
+          .timeout(const Duration(seconds: 3));
     } catch (error) {
       debugPrint('[AudioHandler] lazy queue shuffle rebuild failed: $error');
+      return;
     }
     if (_disposed ||
         epoch != _lazyQueueEpoch ||
@@ -3435,6 +3462,8 @@ class LxAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         !identical(mediaItem.value, current)) {
       return;
     }
+    // 随机重排取不到新曲目时，保住已加载且可切换的窗口。
+    if (enabled && following.isEmpty && _queue.length > 1) return;
     _lazyQueueEpoch++;
     _queue
       ..clear()

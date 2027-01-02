@@ -15,8 +15,12 @@ final class LazyPlaylistOrder {
          random: random ?? Random(),
        );
 
+  LazyPlaylistOrder._fromIndices(this._indices);
+
   final List<int> _indices;
   int _cursor = 0;
+
+  Iterable<int> get remaining => _indices.skip(_cursor);
 
   void skipRemaining(int index) {
     final position = _indices.indexOf(index, _cursor);
@@ -63,12 +67,17 @@ final class LazyPlaylistWindow {
     required int initialIndex,
     required bool shuffle,
     required this.loadPage,
+    List<int>? initialOrder,
     this.pageSize = 100,
     this.maxCachedPages = 4,
     Random? random,
   }) : assert(pageSize > 0),
        assert(maxCachedPages > 0),
        _random = random ?? Random() {
+    if (initialOrder != null) {
+      _order = LazyPlaylistOrder._fromIndices(initialOrder);
+      return;
+    }
     _restart(
       initialIndex: initialIndex,
       shuffle: shuffle,
@@ -85,6 +94,10 @@ final class LazyPlaylistWindow {
   late LazyPlaylistOrder _order;
   int? _lastLoadedIndex;
 
+  // 只保存本次队列移除的原始序号，不修改收藏或歌单。
+  final Set<int> removed = {};
+  Iterable<int> get remaining => _order.remaining;
+
   int? get lastLoadedIndex => _lastLoadedIndex;
 
   void skipRemaining(int index) => _order.skipRemaining(index);
@@ -99,7 +112,10 @@ final class LazyPlaylistWindow {
     while (entries.length < count) {
       final index = _order.takeNext();
       if (index == null) break;
-      entries.add(LazyPlaylistEntry(index, await _songAt(index)));
+      if (removed.contains(index)) continue;
+      final song = await _songAt(index);
+      if (removed.contains(index)) continue;
+      entries.add(LazyPlaylistEntry(index, song));
       _lastLoadedIndex = index;
     }
     return entries;

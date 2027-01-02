@@ -46,6 +46,9 @@ class LyricView extends ConsumerStatefulWidget {
 class _LyricViewState extends ConsumerState<LyricView>
     with SingleTickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
+
+  // 切换舞台或曲目时，新旧列表可能在同一帧挂载。
+  bool get _hasSinglePosition => _scrollController.positions.length == 1;
   int _lastScrolledIndex = -1;
   int _wheelFocusedIndex = -1;
   double _lastStageWidth = 0.0;
@@ -136,7 +139,7 @@ class _LyricViewState extends ConsumerState<LyricView>
     final resolvedLyrics = lyrics ?? ref.read(displayLyricsProvider);
     if (resolvedLyrics == null ||
         resolvedLyrics.isEmpty ||
-        !_scrollController.hasClients) {
+        !_hasSinglePosition) {
       return -1;
     }
     final resolvedExtent =
@@ -209,7 +212,7 @@ class _LyricViewState extends ConsumerState<LyricView>
   }
 
   void _scrollToLine(int index, {double? extent, double? align}) {
-    if (!_scrollController.hasClients) {
+    if (!_hasSinglePosition) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _scrollToLine(index, extent: extent, align: align);
       });
@@ -585,7 +588,7 @@ class _LyricViewState extends ConsumerState<LyricView>
                       animation: _scrollController,
                       child: lineContent,
                       builder: (context, child) {
-                        if (!_scrollController.hasClients) return child!;
+                        if (!_hasSinglePosition) return child!;
                         final pos = _scrollController.position;
                         final vp = pos.viewportDimension;
                         if (vp <= 0) return child!;
@@ -717,7 +720,7 @@ class _LyricViewState extends ConsumerState<LyricView>
           animation: Listenable.merge([_focusBlurController, _scrollController]),
           builder: (context, _) {
             final wheel = (1.0 - _focusBlurController.value).clamp(0.0, 1.0);
-            if (wheel <= 0.001 || viewport <= 0 || !_scrollController.hasClients) {
+            if (wheel <= 0.001 || viewport <= 0 || !_hasSinglePosition) {
               return const SizedBox.shrink();
             }
             final focusedIndex = _nearestWheelIndex(
@@ -834,7 +837,7 @@ class _LyricViewState extends ConsumerState<LyricView>
                   child: AnimatedBuilder(
                     animation: _scrollController,
                     builder: (context, _) {
-                      if (!_scrollController.hasClients) {
+                      if (!_hasSinglePosition) {
                         return const SizedBox.shrink();
                       }
                       // 下一行的槽位（列表按固定行高排布，可以算术定位）。
