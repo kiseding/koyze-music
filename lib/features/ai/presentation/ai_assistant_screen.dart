@@ -10,12 +10,14 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_themes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/origo_chrome.dart';
 import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../l10n/app_strings.dart';
 import '../domain/ai_agent.dart';
 import '../domain/ai_chat.dart';
@@ -82,6 +84,10 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
         _scrollToBottom();
       }
     });
+
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return _buildDesktopView(context, s, chat, config);
+    }
 
     final media = MediaQuery.of(context);
     final isLandscape =
@@ -257,6 +263,230 @@ class _AiAssistantScreenState extends ConsumerState<AiAssistantScreen> {
                 ),
               ],
             ),
+    );
+  }
+
+  Widget _buildDesktopView(
+    BuildContext context,
+    S s,
+    AiChatState chat,
+    AiConfig config,
+  ) {
+    final accent = AppColors.accentOf(context);
+    final (Color? badgeColor, String badgeLabel) = config.model.trim().isEmpty
+        ? (AppColors.error, s.aiNotConfigured)
+        : config.allowActions
+        ? (accent, config.model.trim())
+        : (null, s.aiAssistantReadOnly);
+
+    return DesktopSubpageScaffold(
+      title: s.aiAssistantTitle,
+      maxWidth: 1040,
+      badge: DesktopStatusPill(
+        label: badgeLabel,
+        color: badgeColor,
+        showDot: true,
+      ),
+      actions: [
+        DesktopActionButton(
+          icon: CupertinoIcons.chat_bubble_text,
+          label: s.aiAssistantNewChat,
+          onTap: chat.isEmpty
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  ref.read(aiChatProvider.notifier).clear();
+                },
+        ),
+        DesktopActionButton(
+          icon: CupertinoIcons.clock_fill,
+          label: s.aiSchedulesTitle,
+          onTap: () => context.push('/ai-schedules'),
+        ),
+        DesktopActionButton(
+          icon: CupertinoIcons.slider_horizontal_3,
+          label: s.aiSettingsTitle,
+          onTap: () => context.push('/ai-settings'),
+        ),
+      ],
+      topBanner: config.isConfigured
+          ? null
+          : DesktopWorkbenchCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  KoyzeIcon(
+                    CupertinoIcons.info_circle,
+                    size: 16,
+                    color: AppColors.accentTextOf(context),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      s.aiNotConfigured,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.onScaffold(context),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  DesktopActionButton(
+                    icon: CupertinoIcons.slider_horizontal_3,
+                    label: s.aiSettingsTitle,
+                    compact: true,
+                    primary: true,
+                    onTap: () => context.push('/ai-settings'),
+                  ),
+                ],
+              ),
+            ),
+      fixedBody: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final maxBubbleWidth = (constraints.maxWidth * 0.76).clamp(
+                  0.0,
+                  760.0,
+                );
+                return ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(
+                    context,
+                  ).copyWith(scrollbars: false),
+                  child: CustomScrollView(
+                    controller: _scroll,
+                    slivers: [
+                      if (chat.entries.isEmpty && !chat.busy)
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(4, 16, 4, 16),
+                          sliver: SliverList.list(
+                            children: _emptyState(
+                              context,
+                              s,
+                              config: config,
+                              maxWidth: constraints.maxWidth - 8,
+                              isLandscape: true,
+                              isCompactLandscape: false,
+                            ),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
+                          sliver: SliverList.builder(
+                            itemCount: chat.entries.length + (chat.busy ? 1 : 0),
+                            itemBuilder: (context, index) {
+                              if (index >= chat.entries.length) {
+                                return _busyBubble(
+                                  context,
+                                  s,
+                                  chat.activeTool,
+                                  showAvatar: true,
+                                );
+                              }
+                              final entry = chat.entries[index];
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: entry.isUser
+                                    ? _userBubble(
+                                        context,
+                                        s,
+                                        entry,
+                                        maxBubbleWidth,
+                                      )
+                                    : _assistantBubble(
+                                        context,
+                                        s,
+                                        entry,
+                                        maxBubbleWidth,
+                                        showAvatar: true,
+                                      ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
+          DesktopWorkbenchCard(
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+            borderRadius: 16,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: TvTextEntry(
+                    builder: (field) => CupertinoTextField(
+                      focusNode: field,
+                      controller: _input,
+                      enabled: !chat.busy,
+                      minLines: 1,
+                      maxLines: 4,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
+                      placeholder: s.aiAssistantPlaceholder,
+                      placeholderStyle: TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.mutedText(context),
+                      ),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.onScaffold(context),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 9,
+                      ),
+                      decoration: null,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _input,
+                  builder: (context, value, _) {
+                    final ready = value.text.trim().isNotEmpty && !chat.busy;
+                    return TvFocusable(
+                      semanticLabel: s.en ? 'Send' : '发送',
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: ready
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              _send();
+                            }
+                          : null,
+                      builder: (context, focused, hovered) => AnimatedContainer(
+                        duration: const Duration(milliseconds: 120),
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: ready
+                              ? (hovered || focused
+                                    ? accent.withValues(alpha: 0.88)
+                                    : accent)
+                              : accent.withValues(alpha: 0.28),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: KoyzeIcon(
+                          CupertinoIcons.arrow_up,
+                          size: 18,
+                          color: AppThemes.onAccentColor(accent),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

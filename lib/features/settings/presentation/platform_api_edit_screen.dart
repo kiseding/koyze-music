@@ -9,9 +9,12 @@ import '../../../core/music_source/platform/platform_api_import.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/koyze_sheet.dart';
+import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../l10n/app_strings.dart';
 import 'imported_platform_provider.dart';
 
@@ -58,6 +61,94 @@ class _PlatformApiEditScreenState extends ConsumerState<PlatformApiEditScreen> {
     final s = S.of(context);
     final configurations = ref.watch(importedPlatformsProvider);
     final canEdit = _entry != null && configurations.contains(_entry);
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return DesktopSubpageScaffold(
+        title: s.platformApiEdit,
+        subtitle: canEdit ? _current.name : null,
+        maxWidth: 1180,
+        actions: [
+          if (canEdit)
+            DesktopActionButton(
+              icon: CupertinoIcons.checkmark,
+              label: s.save,
+              primary: true,
+              loading: _saving,
+              onTap: _saving ? null : _save,
+            ),
+        ],
+        fixedBody: !canEdit ? Center(child: Text(s.noData)) : null,
+        body: !canEdit
+            ? null
+            : DesktopSplitWorkbench(
+                breakpoint: 820,
+                leftFlex: 5,
+                rightFlex: 7,
+                left: DesktopWorkbenchCard(
+                  title: s.en ? 'Platform Identity' : '平台基本信息',
+                  icon: CupertinoIcons.tag,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _HintCard(text: s.platformApiEditHint(_current.name)),
+                      const SizedBox(height: 16),
+                      _SectionLabel(s.platformApiEditName),
+                      TvTextEntry(
+                        builder: (field) => _EditField(
+                          fieldKey: const ValueKey('platform-api-edit-name'),
+                          controller: _name,
+                          focusNode: field,
+                          hint: _current.name,
+                          textInputAction: TextInputAction.next,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _SectionLabel(s.platformApiEditShortName),
+                      TvTextEntry(
+                        builder: (field) => _EditField(
+                          fieldKey: const ValueKey(
+                            'platform-api-edit-short-name',
+                          ),
+                          controller: _shortName,
+                          focusNode: field,
+                          hint: _current.shortName,
+                          textInputAction: TextInputAction.done,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        s.platformApiEditShortNameHint,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.mutedText(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                right: DesktopWorkbenchCard(
+                  title: s.platformApiCallsCount(_calls.length),
+                  icon: CupertinoIcons.chevron_left_slash_chevron_right,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final call in _current.calls)
+                        if (_calls[call.id] case final edited?)
+                          TvFocusable(
+                            key: ValueKey('platform-api-edit-${call.id}'),
+                            semanticLabel: edited.label,
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => _editCall(call.id),
+                            child: _CallRow(
+                              call: edited,
+                              onTap: () => _editCall(call.id),
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+      );
+    }
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(
@@ -520,6 +611,7 @@ class _SectionLabel extends StatelessWidget {
 class _EditField extends StatelessWidget {
   const _EditField({
     required this.controller,
+    this.focusNode,
     this.fieldKey,
     this.hint,
     this.monospace = false,
@@ -530,6 +622,7 @@ class _EditField extends StatelessWidget {
   });
 
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final Key? fieldKey;
   final String? hint;
   final bool monospace;
@@ -543,6 +636,7 @@ class _EditField extends StatelessWidget {
     return CupertinoTextField(
       key: fieldKey,
       controller: controller,
+      focusNode: focusNode,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       minLines: minLines,

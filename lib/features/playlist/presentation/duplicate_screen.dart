@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/root_shell_layout.dart';
 import '../../player/domain/music_item.dart';
@@ -37,6 +38,9 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
   @override
   Widget build(BuildContext context) {
     final playlistsAsync = ref.watch(hydratedPlaylistsProvider);
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return _buildDesktopView(context, playlistsAsync);
+    }
 
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
@@ -86,6 +90,268 @@ class _DuplicateScreenState extends ConsumerState<DuplicateScreen> {
             );
           },
         ),
+    );
+  }
+
+  Widget _buildDesktopView(
+    BuildContext context,
+    AsyncValue<List<Playlist>> playlistsAsync,
+  ) {
+    final s = S.of(context);
+    return playlistsAsync.when(
+      loading: () => DesktopSubpageScaffold(
+        title: s.duplicateSongs,
+        body: const KoyzeSongListSkeleton(padding: EdgeInsets.zero),
+      ),
+      error: (_, __) => DesktopSubpageScaffold(
+        title: s.duplicateSongs,
+        fixedBody: Center(
+          child: EmptyWidget(
+            icon: CupertinoIcons.exclamationmark_circle,
+            message: s.loadFailed,
+          ),
+        ),
+      ),
+      data: (playlists) {
+        final groups = _detectGroups(playlists);
+        if (groups.isEmpty) {
+          return DesktopSubpageScaffold(
+            title: s.duplicateSongs,
+            badge: DesktopStatusPill(
+              label: s.en ? 'Clean' : '无重复',
+              color: AppColors.success,
+              showDot: true,
+            ),
+            fixedBody: Center(
+              child: EmptyWidget(
+                icon: CupertinoIcons.checkmark_seal_fill,
+                message: s.noDuplicateFavorites,
+              ),
+            ),
+          );
+        }
+        final selected = _selectionFor(groups);
+        return DesktopSubpageScaffold(
+          title: s.duplicateSongs,
+          badge: DesktopStatusPill(
+            label: s.en
+                ? '${groups.length} groups · ${selected.length} selected'
+                : '${groups.length} 组 · 已选 ${selected.length} 首',
+            color: selected.isNotEmpty ? AppColors.warning : null,
+          ),
+          actions: [
+            if (_userSelection != null)
+              DesktopActionButton(
+                icon: CupertinoIcons.sparkles,
+                label: s.selectRecommended,
+                onTap: _removing
+                    ? null
+                    : () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _userSelection = null);
+                      },
+              ),
+            DesktopActionButton(
+              icon: CupertinoIcons.trash,
+              label: _removing
+                  ? s.working
+                  : '${s.removeSelected} (${selected.length})',
+              tone: AppColors.error,
+              loading: _removing,
+              onTap: _removing || selected.isEmpty
+                  ? null
+                  : () => _removeSongIds(selected.toList(growable: false)),
+            ),
+          ],
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              final twoCols = constraints.maxWidth >= 880;
+              if (!twoCols) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < groups.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 12),
+                      _buildDesktopGroupCard(
+                        context,
+                        groups[i],
+                        groups,
+                        selected,
+                      ),
+                    ],
+                  ],
+                );
+              }
+              final left = <DuplicateGroup>[];
+              final right = <DuplicateGroup>[];
+              for (var i = 0; i < groups.length; i++) {
+                (i.isEven ? left : right).add(groups[i]);
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < left.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 12),
+                          _buildDesktopGroupCard(
+                            context,
+                            left[i],
+                            groups,
+                            selected,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < right.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 12),
+                          _buildDesktopGroupCard(
+                            context,
+                            right[i],
+                            groups,
+                            selected,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDesktopGroupCard(
+    BuildContext context,
+    DuplicateGroup group,
+    List<DuplicateGroup> groups,
+    Set<String> selected,
+  ) {
+    final s = S.of(context);
+    final groupSelected = [
+      for (final song in group.songs)
+        if (selected.contains(song.identityKey)) song.identityKey,
+    ];
+    return DesktopWorkbenchCard(
+      title: group.title,
+      subtitle: s.duplicateGroup(group.artist, group.count),
+      icon: CupertinoIcons.music_note_list,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DesktopActionButton(
+            icon: CupertinoIcons.play_fill,
+            label: s.play,
+            compact: true,
+            onTap: () => ref
+                .read(playerServiceProvider)
+                .playPlaylist(
+                  group.songs,
+                  index: 0,
+                  manualPlayName: group.songs.first.name,
+                ),
+          ),
+          if (groupSelected.isNotEmpty) ...[
+            const SizedBox(width: 6),
+            DesktopActionButton(
+              icon: CupertinoIcons.trash,
+              label: '${groupSelected.length}',
+              tone: AppColors.error,
+              compact: true,
+              onTap: _removing ? null : () => _removeSongIds(groupSelected),
+            ),
+          ],
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < group.songs.length; i++) ...[
+            if (i > 0) const SizedBox(height: 4),
+            _buildDesktopSongRow(
+              context,
+              group,
+              group.songs[i],
+              groups,
+              selected,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopSongRow(
+    BuildContext context,
+    DuplicateGroup group,
+    MusicItem song,
+    List<DuplicateGroup> groups,
+    Set<String> selected,
+  ) {
+    final isBest = song.identityKey == group.bestSong.identityKey;
+    final isSelected = selected.contains(song.identityKey);
+    final accent = AppColors.accentOf(context);
+    final accentText = AppColors.accentTextOf(context);
+
+    return DesktopInteractiveRow(
+      semanticLabel: _songLabel(song),
+      selected: isSelected,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      onTap: _removing ? null : () => _toggleSelected(song, groups),
+      child: Row(
+        children: [
+          KoyzeIcon(
+            isSelected
+                ? CupertinoIcons.checkmark_square_fill
+                : CupertinoIcons.square,
+            size: 18,
+            color: isSelected ? accent : AppColors.mutedText(context),
+          ),
+          const SizedBox(width: 10),
+          AnimatedIconSwitch(
+            icon: isBest
+                ? CupertinoIcons.star_fill
+                : CupertinoIcons.music_note,
+            keyValue: isBest
+                ? CupertinoIcons.star_fill
+                : CupertinoIcons.music_note,
+            size: 16,
+            color: isBest ? accentText : AppColors.mutedText(context),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _songLabel(song),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isBest ? FontWeight.w600 : FontWeight.w400,
+                color: AppColors.onScaffold(context),
+              ),
+            ),
+          ),
+          if (isBest) ...[
+            const SizedBox(width: 8),
+            DesktopStatusPill(
+              label: S.of(context).keepSuggested,
+              color: accent,
+            ),
+          ],
+        ],
+      ),
     );
   }
 

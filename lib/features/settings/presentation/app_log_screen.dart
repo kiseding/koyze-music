@@ -8,7 +8,10 @@ import '../../../core/platform/app_clipboard.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/fx_icon_button.dart';
+import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
 OverlayEntry? _diagnosticLogEntry;
@@ -118,8 +121,8 @@ class _DiagnosticLogOverlayState extends State<_DiagnosticLogOverlay>
             child: Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: 760,
-                  maxHeight: media.size.height * (compact ? 0.92 : 0.82),
+                  maxWidth: media.size.width >= 980 ? 960 : 760,
+                  maxHeight: media.size.height * (compact ? 0.92 : 0.84),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(compact ? 20 : 18),
@@ -226,8 +229,10 @@ enum _LevelFilter { all, warning, error }
 
 class _AppLogScreenState extends State<AppLogScreen> {
   final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
   bool _followLatest = true;
   _LevelFilter _filter = _LevelFilter.all;
+  String _query = '';
 
   @override
   void initState() {
@@ -239,6 +244,7 @@ class _AppLogScreenState extends State<AppLogScreen> {
   void dispose() {
     widget.log.entries.removeListener(_onEntriesChanged);
     _scrollController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -288,17 +294,25 @@ class _AppLogScreenState extends State<AppLogScreen> {
   }
 
   List<AppLogEntry> _apply(List<AppLogEntry> entries) {
-    return switch (_filter) {
+    final Iterable<AppLogEntry> byLevel = switch (_filter) {
       _LevelFilter.all => entries,
-      _LevelFilter.warning =>
-        entries
-            .where((entry) => entry.level == AppLogLevel.warning)
-            .toList(growable: false),
-      _LevelFilter.error =>
-        entries
-            .where((entry) => entry.level == AppLogLevel.error)
-            .toList(growable: false),
+      _LevelFilter.warning => entries.where(
+        (entry) => entry.level == AppLogLevel.warning,
+      ),
+      _LevelFilter.error => entries.where(
+        (entry) => entry.level == AppLogLevel.error,
+      ),
     };
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return byLevel.toList(growable: false);
+    return byLevel
+        .where(
+          (e) =>
+              e.category.toLowerCase().contains(q) ||
+              e.message.toLowerCase().contains(q) ||
+              (e.stackTrace?.toLowerCase().contains(q) ?? false),
+        )
+        .toList(growable: false);
   }
 
   @override
@@ -400,31 +414,51 @@ class _AppLogScreenState extends State<AppLogScreen> {
             ),
           ),
           if (widget.onMinimize != null)
-            FxIconButton(
-              tooltip: s.minimize,
-              onPressed: widget.onMinimize,
-              icon: const KoyzeIcon(CupertinoIcons.minus),
+            TvFocusable(
+              semanticLabel: s.minimize,
+              borderRadius: BorderRadius.circular(8),
+              onTap: widget.onMinimize,
+              child: FxIconButton(
+                tooltip: s.minimize,
+                onPressed: widget.onMinimize,
+                icon: const KoyzeIcon(CupertinoIcons.minus),
+              ),
             ),
-          FxIconButton(
-            // 文案从「复制全部」改成「复制当前标签」：按钮只复制筛出来的那部分，
-            // tooltip 还写「全部」就是在骗人。
-            tooltip: s.copyVisible,
-            onPressed: visible.isEmpty ? null : () => _copyLogs(visible),
-            icon: const KoyzeIcon(CupertinoIcons.doc_on_doc),
+          TvFocusable(
+            semanticLabel: s.copyVisible,
+            borderRadius: BorderRadius.circular(8),
+            onTap: visible.isEmpty ? null : () => _copyLogs(visible),
+            child: FxIconButton(
+              // 文案从「复制全部」改成「复制当前标签」：按钮只复制筛出来的那部分，
+              // tooltip 还写「全部」就是在骗人。
+              tooltip: s.copyVisible,
+              onPressed: visible.isEmpty ? null : () => _copyLogs(visible),
+              icon: const KoyzeIcon(CupertinoIcons.doc_on_doc),
+            ),
           ),
-          FxIconButton(
-            tooltip: s.clearMemoryLog,
-            onPressed: entries.isEmpty ? null : widget.log.clear,
-            icon: const KoyzeIcon(CupertinoIcons.trash),
+          TvFocusable(
+            semanticLabel: s.clearMemoryLog,
+            borderRadius: BorderRadius.circular(8),
+            onTap: entries.isEmpty ? null : widget.log.clear,
+            child: FxIconButton(
+              tooltip: s.clearMemoryLog,
+              onPressed: entries.isEmpty ? null : widget.log.clear,
+              icon: const KoyzeIcon(CupertinoIcons.trash),
+            ),
           ),
           if (widget.onClose != null)
-            FxIconButton(
-              tooltip: s.closeDiagnostics,
-              onPressed: widget.onClose,
-              // 关闭键用 error 红：这一排四颗图标都是描边灰，只有位置能区分
-              // 「最小化 / 复制 / 清空 / 关闭」，而按错的代价是整块面板消失。
-              color: AppColors.error,
-              icon: const KoyzeIcon(CupertinoIcons.xmark),
+            TvFocusable(
+              semanticLabel: s.closeDiagnostics,
+              borderRadius: BorderRadius.circular(8),
+              onTap: widget.onClose,
+              child: FxIconButton(
+                tooltip: s.closeDiagnostics,
+                onPressed: widget.onClose,
+                // 关闭键用 error 红：这一排四颗图标都是描边灰，只有位置能区分
+                // 「最小化 / 复制 / 清空 / 关闭」，而按错的代价是整块面板消失。
+                color: AppColors.error,
+                icon: const KoyzeIcon(CupertinoIcons.xmark),
+              ),
             ),
         ],
       ),
@@ -434,32 +468,51 @@ class _AppLogScreenState extends State<AppLogScreen> {
   Widget _buildFilters(BuildContext context, S s, List<AppLogEntry> entries) {
     int count(AppLogLevel level) =>
         entries.where((entry) => entry.level == level).length;
+    final showSearch =
+        DesktopShellScope.isDesktopOf(context) ||
+        MediaQuery.sizeOf(context).width >= 600;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-      child: Row(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
         children: [
-          _LevelPill(
-            label: s.diagnosticsFilterAll,
-            count: entries.length,
-            selected: _filter == _LevelFilter.all,
-            onTap: () => _selectFilter(_LevelFilter.all),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _LevelPill(
+                label: s.diagnosticsFilterAll,
+                count: entries.length,
+                selected: _filter == _LevelFilter.all,
+                onTap: () => _selectFilter(_LevelFilter.all),
+              ),
+              const SizedBox(width: 8),
+              _LevelPill(
+                label: s.diagnosticsFilterWarnings,
+                count: count(AppLogLevel.warning),
+                tone: AppColors.warning,
+                selected: _filter == _LevelFilter.warning,
+                onTap: () => _selectFilter(_LevelFilter.warning),
+              ),
+              const SizedBox(width: 8),
+              _LevelPill(
+                label: s.diagnosticsFilterErrors,
+                count: count(AppLogLevel.error),
+                tone: AppColors.error,
+                selected: _filter == _LevelFilter.error,
+                onTap: () => _selectFilter(_LevelFilter.error),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          _LevelPill(
-            label: s.diagnosticsFilterWarnings,
-            count: count(AppLogLevel.warning),
-            tone: AppColors.warning,
-            selected: _filter == _LevelFilter.warning,
-            onTap: () => _selectFilter(_LevelFilter.warning),
-          ),
-          const SizedBox(width: 8),
-          _LevelPill(
-            label: s.diagnosticsFilterErrors,
-            count: count(AppLogLevel.error),
-            tone: AppColors.error,
-            selected: _filter == _LevelFilter.error,
-            onTap: () => _selectFilter(_LevelFilter.error),
-          ),
+          if (showSearch)
+            DesktopSearchField(
+              controller: _searchController,
+              width: 220,
+              placeholder: s.en ? 'Filter logs…' : '筛选分类或关键词…',
+              onChanged: (value) => setState(() => _query = value),
+            ),
         ],
       ),
     );
@@ -589,15 +642,19 @@ class _LevelPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = tone ?? AppColors.accentOf(context);
     final dim = count == 0;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TvFocusable(
+      semanticLabel: '$label $count',
+      selected: selected,
+      borderRadius: BorderRadius.circular(999),
       onTap: onTap,
-      child: Container(
+      builder: (context, focused, hovered) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         decoration: BoxDecoration(
           color: selected
               ? accent.withValues(alpha: 0.14)
-              : AppColors.fill2(context),
+              : ((hovered || focused)
+                    ? AppColors.fill(context)
+                    : AppColors.fill2(context)),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: selected

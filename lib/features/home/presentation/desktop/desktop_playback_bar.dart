@@ -11,6 +11,7 @@ import '../../../../core/player_route_progress.dart'
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/desktop_type.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/artwork_image.dart';
 import '../../../../core/widgets/cupertino_kit.dart';
 import '../../../../core/widgets/favorite_button.dart';
 import '../../../../core/widgets/koyze_icon.dart';
@@ -1128,19 +1129,12 @@ class _NowPlayingSummaryState extends State<_NowPlayingSummary> {
     if (song == null) {
       return Row(
         children: [
-          Container(
+          ClipRRect(
             key: miniPlayerCoverKey,
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: AppColors.fill(context),
-              borderRadius: corners,
-            ),
-            alignment: Alignment.center,
-            child: KoyzeIcon(
-              CupertinoIcons.music_note,
-              size: 20,
-              color: AppColors.mutedText(context),
+            borderRadius: corners,
+            child: SizedBox.square(
+              dimension: size,
+              child: ArtworkPlaceholder(extent: size),
             ),
           ),
           SizedBox(width: gap),

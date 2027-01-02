@@ -32,16 +32,7 @@ class _CoverStyleSheet extends ConsumerWidget {
     final s = S.of(context);
     final current = ref.watch(playerCoverStyleProvider);
     final url = ref.watch(playerArtworkUrlProvider);
-    const fallback = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEDB18C), Color(0xFF98668F), Color(0xFF364D78)],
-        ),
-      ),
-      child: KoyzeIcon(CupertinoIcons.music_note, color: CupertinoColors.white, size: 28),
-    );
+    const fallback = ArtworkPlaceholder(extent: 120);
     final artwork = url == null || url.isEmpty
         ? fallback
         : ArtworkImage(

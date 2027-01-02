@@ -10,13 +10,14 @@ import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/audio/equalizer_bridge.dart';
 import 'package:koyze/core/theme/app_tokens.dart';
 import 'package:koyze/core/widgets/cupertino_kit.dart';
+import 'package:koyze/core/widgets/desktop_subpage_kit.dart';
 import 'package:koyze/core/widgets/fx_icon_button.dart';
 import 'package:koyze/core/widgets/fx_switch.dart';
 import 'package:koyze/core/widgets/app_notification.dart';
 import 'package:koyze/core/widgets/gradient_bar_backgrounds.dart';
-import 'package:koyze/core/widgets/koyze_glass_slider.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
 import 'package:koyze/core/widgets/root_shell_layout.dart';
+import 'package:koyze/core/widgets/tv_focusable.dart';
 import 'package:koyze/features/equalizer/domain/equalizer_preset.dart';
 import 'package:koyze/features/equalizer/presentation/equalizer_provider.dart';
 import 'package:koyze/features/player/presentation/player_provider.dart';
@@ -86,6 +87,9 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(equalizerProvider);
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return _buildDesktopView(context, state);
+    }
 
     return Container(
       color: AppColors.scaffold(context),
@@ -176,6 +180,279 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
                   ],
                 ),
               ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopView(BuildContext context, EqualizerState state) {
+    final s = S.of(context);
+    final accent = AppColors.accentOf(context);
+    final enhancementSupported = ref.watch(audioEnhancementSupportedProvider);
+    final (String badgeText, Color? badgeColor) = !state.supported
+        ? (s.unavailableOnPlatform, AppColors.warning)
+        : state.settings.enabled
+        ? (s.en ? 'Active' : '已开启', AppColors.success)
+        : (s.en ? 'Off' : '已关闭', null);
+
+    return DesktopSubpageScaffold(
+      title: s.equalizer,
+      subtitle: state.supported ? s.equalizerHint : s.unavailableOnPlatform,
+      badge: DesktopStatusPill(
+        label: badgeText,
+        color: badgeColor,
+        showDot: true,
+      ),
+      actions: [
+        DesktopActionButton(
+          icon: CupertinoIcons.doc,
+          label: s.autoEqImport,
+          onTap: state.supported ? _importAutoEq : null,
+        ),
+        DesktopActionButton(
+          icon: CupertinoIcons.refresh_circled,
+          label: s.reset,
+          onTap: state.supported
+              ? () {
+                  HapticFeedback.selectionClick();
+                  ref.read(equalizerProvider.notifier).resetToFlat();
+                }
+              : null,
+        ),
+      ],
+      fixedBody: state.loading ? _buildLoadingSkeleton(context) : null,
+      body: state.loading
+          ? null
+          : DesktopSplitWorkbench(
+              breakpoint: 840,
+              leftFlex: 5,
+              rightFlex: 7,
+              left: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DesktopWorkbenchCard(
+                    padding: const EdgeInsets.all(6),
+                    child: DesktopInteractiveRow(
+                      semanticLabel: s.equalizer,
+                      onTap: state.supported
+                          ? () => ref
+                                .read(equalizerProvider.notifier)
+                                .setEnabled(!state.settings.enabled)
+                          : null,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          const SettingsRowIconBadge(
+                            icon: CupertinoIcons.slider_horizontal_3,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.equalizer,
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.onScaffold(context),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  state.supported
+                                      ? s.equalizerHint
+                                      : s.unavailableOnPlatform,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.secondaryText(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          FxSwitch(
+                            value: state.settings.enabled,
+                            onChanged: state.supported
+                                ? (v) => ref
+                                      .read(equalizerProvider.notifier)
+                                      .setEnabled(v)
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (state.supported) ...[
+                    const SizedBox(height: 14),
+                    DesktopWorkbenchCard(
+                      title: s.presets,
+                      icon: CupertinoIcons.sparkles,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final preset in equalizerPresets)
+                            TvFocusable(
+                              semanticLabel: s.presetName(preset.id),
+                              selected: state.settings.presetId == preset.id,
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                ref
+                                    .read(equalizerProvider.notifier)
+                                    .selectPreset(preset.id);
+                              },
+                              builder: (context, focused, hovered) {
+                                final selected =
+                                    state.settings.presetId == preset.id;
+                                return AnimatedContainer(
+                                  duration: const Duration(milliseconds: 120),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? accent.withValues(
+                                            alpha: AppColors.isDark(context)
+                                                ? 0.24
+                                                : 0.14,
+                                          )
+                                        : (hovered || focused
+                                              ? AppColors.fill(context)
+                                              : AppColors.scaffold(context)),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: selected
+                                          ? accent.withValues(alpha: 0.5)
+                                          : AppColors.hairline(context),
+                                      width: selected ? 1.0 : 0.6,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    s.presetName(preset.id),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: selected
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: selected
+                                          ? AppColors.accentTextOf(context)
+                                          : AppColors.onScaffold(context),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          if (state.settings.isCustom)
+                            DesktopStatusPill(
+                              label: s.customPreset,
+                              color: accent,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (enhancementSupported) ...[
+                    const SizedBox(height: 14),
+                    _buildDesktopEnhancementCard(context),
+                  ],
+                ],
+              ),
+              right: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!state.supported)
+                    _buildUnsupportedNotice(context, state)
+                  else ...[
+                    if (state.settings.usesParametricAutoEq) ...[
+                      _buildParametricCard(context, state),
+                      const SizedBox(height: 14),
+                    ],
+                    DesktopWorkbenchCard(
+                      title: s.en ? 'Frequency Bands' : '频段增益调节',
+                      subtitle: state.interactive
+                          ? s.gainDb
+                          : s.enableEqualizerToAdjust,
+                      icon: CupertinoIcons.tuningfork,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < state.effectiveLayout.bandCount; i++)
+                            _BandSlider(
+                              gain: state.gains[i],
+                              minDecibels: state.effectiveLayout.minDecibels,
+                              maxDecibels: state.effectiveLayout.maxDecibels,
+                              centerFrequency:
+                                  state.effectiveLayout.centerFrequencies[i],
+                              enabled: state.interactive,
+                              onChanged: (value) => ref
+                                  .read(equalizerProvider.notifier)
+                                  .setBandGain(i, value),
+                            ),
+                          const SizedBox(height: 10),
+                          _buildFootnote(context, state),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _buildDesktopEnhancementCard(BuildContext context) {
+    final s = S.of(context);
+    final settings = ref.watch(audioEnhancementProvider);
+    final notifier = ref.read(audioEnhancementProvider.notifier);
+
+    return DesktopWorkbenchCard(
+      title: s.audioEnhancementSection,
+      subtitle: s.audioEnhancementSectionHint,
+      icon: CupertinoIcons.waveform,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+      child: _DividedColumn(
+        children: [
+          _SwitchRow(
+            icon: CupertinoIcons.speaker_2,
+            tone: const Color(0xFF3E8BFF),
+            title: s.crossfeed,
+            subtitle: s.crossfeedSubtitle,
+            value: settings.crossfeedEnabled,
+            onChanged: notifier.setCrossfeedEnabled,
+          ),
+          if (settings.crossfeedEnabled)
+            _SliderRow(
+              title: s.crossfeedStrength,
+              value: settings.crossfeedStrength,
+              min: 0,
+              max: 1,
+              divisions: 20,
+              label: '${(settings.crossfeedStrength * 100).round()}%',
+              onChanged: notifier.setCrossfeedStrength,
+            ),
+          _SwitchRow(
+            icon: CupertinoIcons.waveform,
+            tone: const Color(0xFF34C759),
+            title: s.loudnessLeveling,
+            subtitle: s.loudnessLevelingSubtitle,
+            value: settings.loudnessEnabled,
+            onChanged: notifier.setLoudnessEnabled,
+          ),
+          _SwitchRow(
+            icon: CupertinoIcons.shield,
+            tone: const Color(0xFFFF9F2E),
+            title: s.limiterProtection,
+            subtitle: s.limiterProtectionSubtitle,
+            value: settings.limiterEnabled,
+            onChanged: notifier.setLimiterEnabled,
+          ),
+        ],
       ),
     );
   }
@@ -423,7 +700,7 @@ class _EqualizerScreenState extends ConsumerState<EqualizerScreen> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: KoyzeGlassSlider(
+                  child: DesktopTvSlider(
                     value: settings.preampDb.clamp(-24.0, 12.0),
                     min: -24,
                     max: 12,
@@ -641,46 +918,55 @@ class _SwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      child: Row(
+        children: [
+          SettingsRowIconBadge(icon: icon, tone: tone),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.onScaffold(context),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.3,
+                    color: AppColors.secondaryText(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          FxSwitch(value: value, onChanged: onChanged),
+        ],
+      ),
+    );
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return DesktopInteractiveRow(
+        semanticLabel: title,
+        padding: EdgeInsets.zero,
+        onTap: () => onChanged(!value),
+        child: content,
+      );
+    }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onChanged(!value),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-        child: Row(
-          children: [
-            SettingsRowIconBadge(icon: icon, tone: tone),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.onScaffold(context),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      height: 1.3,
-                      color: AppColors.secondaryText(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            FxSwitch(value: value, onChanged: onChanged),
-          ],
-        ),
-      ),
+      child: content,
     );
   }
 }
@@ -744,7 +1030,7 @@ class _SliderRow extends StatelessWidget {
           ),
           SizedBox(
             width: double.infinity,
-            child: KoyzeGlassSlider(
+            child: DesktopTvSlider(
               value: value.clamp(min, max),
               min: min,
               max: max,
@@ -827,7 +1113,7 @@ class _BandSlider extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: KoyzeGlassSlider(
+            child: DesktopTvSlider(
               min: minDecibels,
               max: maxDecibels,
               divisions: divisions,

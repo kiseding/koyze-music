@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
@@ -16,6 +17,7 @@ import '../../../core/widgets/koyze_modal.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../l10n/app_strings.dart';
 import '../domain/ai_config.dart';
 import '../domain/ai_schedule.dart';
@@ -35,6 +37,140 @@ class AiSchedulesScreen extends ConsumerWidget {
     final s = S.of(context);
     final tasks = ref.watch(aiSchedulesProvider);
     final onSurface = AppColors.onScaffold(context);
+
+    if (DesktopShellScope.isDesktopOf(context)) {
+      final enabledCount = tasks.where((t) => t.enabled).length;
+      return DesktopSubpageScaffold(
+        title: s.aiSchedulesTitle,
+        subtitle: s.aiSchedulesIntro,
+        maxWidth: 1200,
+        badge: DesktopStatusPill(
+          label: s.en
+              ? '$enabledCount / ${tasks.length} active'
+              : '$enabledCount / ${tasks.length} 已启用',
+          color: enabledCount > 0 ? AppColors.success : null,
+          showDot: enabledCount > 0,
+        ),
+        actions: [
+          DesktopActionButton(
+            icon: CupertinoIcons.add,
+            label: s.aiSchedulesNew,
+            primary: true,
+            onTap: () => showAiScheduleEditor(context),
+          ),
+        ],
+        fixedBody: tasks.isEmpty
+            ? Center(
+                child: DesktopWorkbenchCard(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 54,
+                          height: 54,
+                          decoration: BoxDecoration(
+                            color: AppColors.accentOf(
+                              context,
+                            ).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: KoyzeIcon(
+                            CupertinoIcons.alarm,
+                            size: 26,
+                            color: AppColors.accentOf(context),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          s.aiSchedulesEmpty,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          s.aiSchedulesEmptyHint,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.5,
+                            color: AppColors.mutedText(context),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        DesktopActionButton(
+                          icon: CupertinoIcons.add,
+                          label: s.aiSchedulesNew,
+                          primary: true,
+                          onTap: () => showAiScheduleEditor(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            : null,
+        body: tasks.isEmpty
+            ? null
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  final twoCols = constraints.maxWidth >= 740;
+                  if (!twoCols) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final task in tasks)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _ScheduleCard(task: task),
+                          ),
+                      ],
+                    );
+                  }
+                  final left = <AiScheduledTask>[];
+                  final right = <AiScheduledTask>[];
+                  for (var i = 0; i < tasks.length; i++) {
+                    (i.isEven ? left : right).add(tasks[i]);
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final task in left)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _ScheduleCard(task: task),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final task in right)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _ScheduleCard(task: task),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+      );
+    }
 
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
@@ -298,7 +434,7 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
     final onSurface = AppColors.onScaffold(context);
     final status = _statusLine(task, s, context);
 
-    return GlassSurface(
+    final card = GlassSurface(
       style: AppGlassStyle.regular,
       solidBehind: true,
       borderRadius: BorderRadius.circular(18),
@@ -495,6 +631,13 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> {
           ),
         ),
       ),
+    );
+    if (!DesktopShellScope.isDesktopOf(context)) return card;
+    return TvFocusable(
+      semanticLabel: '${task.title} ${task.timeLabel}',
+      borderRadius: BorderRadius.circular(18),
+      onTap: () => showAiScheduleEditor(context, task: task),
+      child: card,
     );
   }
 

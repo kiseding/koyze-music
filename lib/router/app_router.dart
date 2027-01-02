@@ -454,6 +454,7 @@ final appRouter = GoRouter(
       pageBuilder: (context, state) => expandablePage(
         state.pageKey,
         const LeaderboardScreen(standalone: true),
+        applyDesktopDensity: false,
       ),
     ),
     GoRoute(
@@ -471,6 +472,7 @@ final appRouter = GoRouter(
           initialAction: state.uri.queryParameters['action'],
           standalone: true,
         ),
+        applyDesktopDensity: false,
       ),
     ),
     GoRoute(
@@ -494,14 +496,20 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/local-music',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const LocalMusicScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const LocalMusicScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/local-file-manager',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const LocalFileManagerScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const LocalFileManagerScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/download',
@@ -517,21 +525,30 @@ final appRouter = GoRouter(
       // 目录组成"，下载目录本来就是不可手动移除的那一条。
       path: '/download-folder',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const DownloadFolderScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const DownloadFolderScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/custom-source',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const CustomSourceScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const CustomSourceScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       // 只读接口一览：内置平台的地址、参数与响应字段。
       path: '/platform-apis',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const PlatformApiScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const PlatformApiScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       // 内置平台（酷狗）的接口编辑页。
@@ -542,6 +559,7 @@ final appRouter = GoRouter(
         PlatformApiEditScreen(
           platformId: state.uri.queryParameters['id'] ?? '',
         ),
+        applyDesktopDensity: false,
       ),
     ),
     // AI 三个页面都有输入框和可滚动的聊天/列表内容。这里刻意不用
@@ -550,26 +568,38 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/ai-assistant',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const AiAssistantScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const AiAssistantScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/ai-schedules',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const AiSchedulesScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const AiSchedulesScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/ai-settings',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const AiSettingsScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const AiSettingsScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/equalizer',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const EqualizerScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const EqualizerScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/subsonic-settings',
@@ -583,13 +613,17 @@ final appRouter = GoRouter(
                   ? state.extra as SelfHostedKind
                   : null),
         ),
+        applyDesktopDensity: false,
       ),
     ),
     GoRoute(
       path: '/subsonic',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const SubsonicLibraryScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const SubsonicLibraryScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/subsonic/collection',
@@ -608,6 +642,7 @@ final appRouter = GoRouter(
                     songs: [],
                   ),
           ),
+          applyDesktopDensity: false,
         );
       },
     ),
@@ -631,13 +666,17 @@ final appRouter = GoRouter(
           pageBuilder: (context, state) => expandablePage(
             state.pageKey,
             NasSettingsScreen(kind: kind),
+            applyDesktopDensity: false,
           ),
         ),
         GoRoute(
           path: kind.routePrefix,
           parentNavigatorKey: rootNavigatorKey,
-          pageBuilder: (context, state) =>
-              expandablePage(state.pageKey, NasLibraryScreen(kind: kind)),
+          pageBuilder: (context, state) => expandablePage(
+            state.pageKey,
+            NasLibraryScreen(kind: kind),
+            applyDesktopDensity: false,
+          ),
         ),
         GoRoute(
           path: '${kind.routePrefix}/playlist/:id',
@@ -664,6 +703,7 @@ final appRouter = GoRouter(
         const LeaderboardSettingsScreen(),
         // 页面内容为纯纵向列表，支持整页任意位置右滑返回。
         fullWidthSwipe: true,
+        applyDesktopDensity: false,
       ),
     ),
     GoRoute(
@@ -699,20 +739,29 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/terms',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const TermsScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const TermsScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/lyric-display',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const LyricDisplayScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const LyricDisplayScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/duplicates',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) =>
-          expandablePage(state.pageKey, const DuplicateScreen()),
+      pageBuilder: (context, state) => expandablePage(
+        state.pageKey,
+        const DuplicateScreen(),
+        applyDesktopDensity: false,
+      ),
     ),
     GoRoute(
       path: '/recommend',

@@ -13,12 +13,14 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_menu.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/auto_text_input.dart';
 import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../settings/presentation/settings_section_card.dart';
 import '../domain/custom_source.dart';
 import '../domain/custom_source_export.dart';
@@ -47,6 +49,9 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
   @override
   Widget build(BuildContext context) {
     final sources = ref.watch(customSourcesProvider);
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return _buildDesktopView(context, sources);
+    }
 
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
@@ -185,6 +190,96 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                   );
                 },
               ),
+            ),
+    );
+  }
+
+  Widget _buildDesktopView(BuildContext context, List<CustomSource> sources) {
+    final s = S.of(context);
+    final enabledCount = sources.where((e) => e.isEnabled).length;
+    return DesktopSubpageScaffold(
+      title: s.customSourcesTitle,
+      badge: DesktopStatusPill(
+        label: s.en
+            ? '$enabledCount / ${sources.length} active'
+            : '$enabledCount / ${sources.length} 已启用',
+        color: enabledCount > 0 ? AppColors.success : null,
+        showDot: enabledCount > 0,
+      ),
+      actions: [
+        DesktopActionButton(
+          icon: CupertinoIcons.cloud_download_fill,
+          label: s.importFromLink,
+          primary: true,
+          onTap: () => _showUrlImportDialog(context, ref),
+        ),
+        DesktopActionButton(
+          icon: CupertinoIcons.doc_fill,
+          label: s.importLocalScript,
+          onTap: () => _pickAndImportFile(context, ref),
+        ),
+        DesktopActionButton(
+          icon: CupertinoIcons.doc_on_clipboard,
+          label: s.pasteScript,
+          onTap: () => _showImportDialog(context, ref),
+        ),
+        DesktopActionButton(
+          icon: CupertinoIcons.pencil_ellipsis_rectangle,
+          label: s.addManually,
+          onTap: () => _showAddDialog(context, ref),
+        ),
+      ],
+      fixedBody: sources.isEmpty
+          ? Center(
+              child: EmptyWidget(
+                icon: CupertinoIcons.chevron_left_slash_chevron_right,
+                message: s.noCustomSources,
+                subtitle: s.addCustomSourceHint,
+                actionText: s.importFromLink,
+                onAction: () => _showUrlImportDialog(context, ref),
+              ),
+            )
+          : null,
+      body: sources.isEmpty
+          ? null
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                const gap = 14.0;
+                final twoColumns = constraints.maxWidth >= 780;
+                if (!twoColumns) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final source in sources)
+                        _buildSourceItem(context, ref, source),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < sources.length; i += 2)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _buildSourceItem(context, ref, sources[i]),
+                          ),
+                          const SizedBox(width: gap),
+                          Expanded(
+                            child: i + 1 < sources.length
+                                ? _buildSourceItem(
+                                    context,
+                                    ref,
+                                    sources[i + 1],
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                  ],
+                );
+              },
             ),
     );
   }
@@ -363,9 +458,10 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                     ),
                   )
                 else
-                  FxSwitch(
-                    value: source.isEnabled,
-                    onChanged: (value) async {
+                  TvFocusable(
+                    semanticLabel: source.name,
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () async {
                       setState(() => _initializingSources.add(source.id));
                       bool ok = true;
                       try {
@@ -387,7 +483,7 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                           S.of(context).sourceInitFailed(source.name),
                           type: AppNotificationType.error,
                         );
-                      } else if (value) {
+                      } else if (!source.isEnabled) {
                         final s = S.of(context);
                         showAppNotification(
                           s.en
@@ -396,6 +492,40 @@ class _CustomSourceScreenState extends ConsumerState<CustomSourceScreen> {
                         );
                       }
                     },
+                    child: FxSwitch(
+                      value: source.isEnabled,
+                      onChanged: (value) async {
+                        setState(() => _initializingSources.add(source.id));
+                        bool ok = true;
+                        try {
+                          ok = await ref
+                              .read(customSourcesProvider.notifier)
+                              .toggleSource(source.id);
+                        } catch (_) {
+                          ok = false;
+                        } finally {
+                          if (mounted) {
+                            setState(
+                              () => _initializingSources.remove(source.id),
+                            );
+                          }
+                        }
+                        if (!context.mounted) return;
+                        if (!ok) {
+                          showAppNotification(
+                            S.of(context).sourceInitFailed(source.name),
+                            type: AppNotificationType.error,
+                          );
+                        } else if (value) {
+                          final s = S.of(context);
+                          showAppNotification(
+                            s.en
+                                ? '${source.name} initialized'
+                                : '${source.name} 初始化成功',
+                          );
+                        }
+                      },
+                    ),
                   ),
               ],
             ),

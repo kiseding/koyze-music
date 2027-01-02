@@ -1856,13 +1856,19 @@ class _ArtworkTile extends StatelessWidget {
     );
   }
 
-  Widget _fallback(BuildContext context) => Center(
-    child: KoyzeIcon(
-      fallbackIcon,
-      size: size * 0.42,
-      color: AppColors.secondaryText(context),
-    ),
-  );
+  Widget _fallback(BuildContext context) {
+    if (fallbackIcon == CupertinoIcons.music_note ||
+        fallbackIcon == CupertinoIcons.music_albums) {
+      return ArtworkPlaceholder(extent: size);
+    }
+    return Center(
+      child: KoyzeIcon(
+        fallbackIcon,
+        size: size * 0.42,
+        color: AppColors.secondaryText(context),
+      ),
+    );
+  }
 }
 
 /// 搜索历史胶囊。Material 的 ActionChip 自带一层灰底和 8pt 圆角，夹在

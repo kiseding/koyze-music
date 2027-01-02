@@ -3,6 +3,8 @@ import 'package:flutter/cupertino.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
+import '../../../core/widgets/root_shell_layout.dart';
 import '../../settings/presentation/settings_section_card.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
@@ -82,6 +84,14 @@ class LocalMusicSettingsRow extends StatelessWidget {
       ),
     );
     if (onTap == null) return row;
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return DesktopInteractiveRow(
+        semanticLabel: title,
+        padding: EdgeInsets.zero,
+        onTap: enabled ? onTap : null,
+        child: row,
+      );
+    }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: enabled ? onTap : null,
@@ -114,31 +124,40 @@ class LocalFileActionRow extends StatelessWidget {
         final stack =
             constraints.maxWidth <
             100 + MediaQuery.textScalerOf(context).scale(14) * 13;
-        final button = CupertinoButton(
-          onPressed: onPressed,
-          padding: EdgeInsets.zero,
-          minimumSize: const Size(64, 40),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: onPressed == null
-                  ? AppColors.fill(context)
-                  : AppColors.accentOf(context).withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-                color: onPressed == null
-                    ? AppColors.mutedText(context)
-                    : AppColors.accentTextOf(context),
-              ),
-            ),
-          ),
-        );
+        final button = DesktopShellScope.isDesktopOf(context)
+            ? DesktopActionButton(
+                label: label,
+                compact: true,
+                onTap: onPressed,
+              )
+            : CupertinoButton(
+                onPressed: onPressed,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(64, 40),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: onPressed == null
+                        ? AppColors.fill(context)
+                        : AppColors.accentOf(context).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: onPressed == null
+                          ? AppColors.mutedText(context)
+                          : AppColors.accentTextOf(context),
+                    ),
+                  ),
+                ),
+              );
         final row = LocalMusicSettingsRow(
           icon: icon,
           title: title,

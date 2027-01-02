@@ -30,11 +30,13 @@ import 'package:koyze/features/settings/presentation/settings_section_card.dart'
 import 'package:koyze/l10n/app_strings.dart';
 import 'package:koyze/router/app_routes.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../core/logging/app_log.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
@@ -98,6 +100,18 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
       ],
     ].join(' · ');
 
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return _buildDesktopView(
+        context,
+        s: s,
+        fs: fs,
+        library: library,
+        dirs: dirs,
+        songCount: songCount,
+        summary: summary,
+      );
+    }
+
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(title: s.localMusicSettings),
@@ -145,6 +159,215 @@ class _LocalMusicScreenState extends ConsumerState<LocalMusicScreen> {
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopView(
+    BuildContext context, {
+    required S s,
+    required LocalFileSystem fs,
+    required LocalMusicLibrary? library,
+    required Set<String> dirs,
+    required int songCount,
+    required String summary,
+  }) {
+    final canImport = fs is AppleFileSystem;
+    final hasSongs = songCount > 0;
+    final download = library?.downloadDirectory;
+    final imported = library?.importedFilesDirectory;
+    final mediaStore = library?.androidMediaStoreEnabled ?? false;
+
+    return DesktopSubpageScaffold(
+      title: s.localMusicSettings,
+      subtitle: summary,
+      badge: DesktopStatusPill(
+        label: s.localSongCount(songCount),
+        color: hasSongs ? AppColors.accentOf(context) : null,
+      ),
+      actions: [
+        if (hasSongs)
+          DesktopActionButton(
+            icon: CupertinoIcons.music_albums_fill,
+            label: s.openLocalPlaylist,
+            onTap: () => context.push(AppRoutes.playlistDetailUri('local')),
+          ),
+        DesktopActionButton(
+          icon: CupertinoIcons.refresh,
+          label: s.rescanEntryTitle,
+          loading: _scanning,
+          onTap: _busy ? null : _rescan,
+        ),
+        if (canImport) ...[
+          DesktopActionButton(
+            icon: CupertinoIcons.folder_badge_plus,
+            label: s.addLocalMusicFolder,
+            onTap: _busy ? null : _pickDirectory,
+          ),
+          DesktopActionButton(
+            icon: CupertinoIcons.music_note_2,
+            label: s.importAudioFiles,
+            primary: true,
+            onTap: _busy ? null : _importAudioFiles,
+          ),
+        ] else
+          DesktopActionButton(
+            icon: CupertinoIcons.folder_badge_plus,
+            label: s.addLocalMusicFolder,
+            primary: true,
+            onTap: _busy ? null : _pickDirectory,
+          ),
+      ],
+      topBanner: (_busy || _lastResult != null)
+          ? DesktopWorkbenchCard(
+              padding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
+              child: _buildFeedback(context),
+            )
+          : null,
+      body: DesktopSplitWorkbench(
+        breakpoint: 800,
+        leftFlex: 6,
+        rightFlex: 6,
+        left: DesktopWorkbenchCard(
+          title: s.localMusicSources,
+          icon: CupertinoIcons.folder_fill,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LocalMusicSettingsRow(
+                icon: CupertinoIcons.slider_horizontal_3,
+                title: s.scanRules,
+                subtitle: s.scanRulesSubtitle,
+                onTap: () => showScanRulesSheet(context, ref),
+              ),
+              if (mediaStore) ...[
+                CupertinoDivider(
+                  height: 1,
+                  indent: 58,
+                  endIndent: 12,
+                  color: AppColors.hairline(context),
+                ),
+                LocalMusicSettingsRow(
+                  icon: CupertinoIcons.music_albums_fill,
+                  title: s.androidMediaStore,
+                ),
+              ],
+              for (final path in dirs) ...[
+                CupertinoDivider(
+                  height: 1,
+                  indent: 58,
+                  endIndent: 12,
+                  color: AppColors.hairline(context),
+                ),
+                if (path == download)
+                  LocalMusicSettingsRow(
+                    icon: CupertinoIcons.arrow_down_to_line,
+                    title: s.downloadFolder,
+                    subtitle: path,
+                    isPath: true,
+                    onTap: () => context.push(AppRoutes.downloadFolder),
+                  )
+                else
+                  _buildDesktopFolderRow(
+                    context,
+                    path,
+                    imported: path == imported,
+                  ),
+              ],
+            ],
+          ),
+        ),
+        right: DesktopWorkbenchCard(
+          title: s.localFileActions,
+          icon: CupertinoIcons.wrench,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasSongs) ...[
+                LocalMusicSettingsRow(
+                  icon: CupertinoIcons.sparkles,
+                  title: s.scrapeArtworkLyrics,
+                  subtitle: s.localScrapeSubtitle,
+                  enabled: !_busy,
+                  onTap: () => _rescan(scrapeOnly: true),
+                ),
+                CupertinoDivider(
+                  height: 1,
+                  indent: 58,
+                  endIndent: 12,
+                  color: AppColors.hairline(context),
+                ),
+              ],
+              if (fs.isSupported)
+                LocalMusicSettingsRow(
+                  icon: CupertinoIcons.folder_fill,
+                  title: s.fileManagerEntry,
+                  subtitle: s.fileManagerEntrySubtitle,
+                  onTap: () =>
+                      unawaited(context.push(AppRoutes.localFileManager)),
+                ),
+              if (fs.isSupported && fs.supportsPublicDownloadsExport) ...[
+                CupertinoDivider(
+                  height: 1,
+                  indent: 58,
+                  endIndent: 12,
+                  color: AppColors.hairline(context),
+                ),
+                const ExportDownloadsCard(),
+              ],
+              if (fs.isSupported && hasSongs) ...[
+                CupertinoDivider(
+                  height: 1,
+                  indent: 58,
+                  endIndent: 12,
+                  color: AppColors.hairline(context),
+                ),
+                LocalFileActionRow(
+                  icon: CupertinoIcons.pencil_ellipsis_rectangle,
+                  title: s.writeTags,
+                  subtitle: _tagWriting ? _status : s.writeTagsHint,
+                  label: s.writeTagsAction,
+                  onPressed: _busy ? null : _writeScrapedTags,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopFolderRow(
+    BuildContext context,
+    String path, {
+    required bool imported,
+  }) {
+    final s = S.of(context);
+    final title = imported ? s.importedFiles : _folderName(path);
+    return LocalMusicSettingsRow(
+      key: ValueKey(path),
+      icon: imported ? CupertinoIcons.music_note_2 : CupertinoIcons.folder_fill,
+      title: title,
+      subtitle: imported || title == path ? null : path,
+      isPath: true,
+      trailing: TvFocusable(
+        semanticLabel: '${s.remove} · $title',
+        borderRadius: BorderRadius.circular(8),
+        onTap: _busy ? null : () => _removeDirectory(path),
+        builder: (context, focused, hovered) => Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: (hovered || focused) ? AppColors.fill(context) : null,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: KoyzeIcon(
+            CupertinoIcons.xmark,
+            size: 15,
+            color: AppColors.mutedText(context),
+          ),
         ),
       ),
     );

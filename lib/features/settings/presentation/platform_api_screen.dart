@@ -21,6 +21,7 @@ import '../../../core/theme/platform_colors.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/auto_text_input.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_menu.dart';
@@ -29,6 +30,7 @@ import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/platform_icon.dart';
 import '../../../core/widgets/loading_widget.dart';
+import '../../../core/widgets/root_shell_layout.dart';
 import '../../../l10n/app_strings.dart';
 import '../../search/presentation/search_provider.dart';
 import 'imported_platform_provider.dart';
@@ -570,6 +572,9 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
         ? ref.watch(importedPlatformsProvider)
         : const <ImportedPlatform>[];
     final apis = _apisOf(imported);
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return _buildDesktopView(context, s, imported, apis);
+    }
     if (apis.isEmpty) {
       // 零内置：用户还没导入任何平台配置。给出空状态和导入入口。
       return CupertinoPageScaffold(
@@ -728,6 +733,252 @@ class _PlatformApiScreenState extends ConsumerState<PlatformApiScreen> {
                 }),
                 onCopy: () => _copy(_callPayload(api, call)),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopView(
+    BuildContext context,
+    S s,
+    List<ImportedPlatform> imported,
+    List<PlatformApi> apis,
+  ) {
+    if (apis.isEmpty) {
+      return DesktopSubpageScaffold(
+        title: s.platformApis,
+        actions: [
+          if (widget.apis == null)
+            DesktopActionButton(
+              icon: CupertinoIcons.add,
+              label: s.platformApiImport,
+              primary: true,
+              onTap: _showImportSheet,
+            ),
+        ],
+        fixedBody: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                KoyzeIcon(
+                  CupertinoIcons.cube,
+                  size: 48,
+                  color: AppColors.mutedText(context),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  s.en ? 'No platform imported' : '还没有导入平台',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onScaffold(context),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  s.en
+                      ? 'Import a platform API configuration to search and browse charts. One file can bundle several platforms.'
+                      : '导入平台接口配置后即可搜索与查看榜单，一份配置可带多个平台。',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.5,
+                    color: AppColors.secondaryText(context),
+                  ),
+                ),
+                if (widget.apis == null) ...[
+                  const SizedBox(height: 20),
+                  DesktopActionButton(
+                    icon: CupertinoIcons.add,
+                    label: s.platformApiImport,
+                    primary: true,
+                    onTap: _showImportSheet,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final api = _currentOf(apis);
+    final importedEntry = _importedOf(imported, api.platformId);
+    final editable = widget.apis == null && importedEntry != null;
+
+    return DesktopSubpageScaffold(
+      title: s.platformApis,
+      maxWidth: 1280,
+      badge: DesktopStatusPill(
+        label: s.en ? '${apis.length} platforms' : '${apis.length} 个平台',
+      ),
+      actions: [
+        if (imported.isNotEmpty) _refreshButton(imported),
+        if (widget.apis == null)
+          DesktopActionButton(
+            icon: CupertinoIcons.add,
+            label: s.platformApiImport,
+            primary: true,
+            onTap: _showImportSheet,
+          ),
+      ],
+      body: DesktopSplitWorkbench(
+        breakpoint: 840,
+        leftWidth: 300,
+        left: DesktopWorkbenchCard(
+          title: s.en ? 'Platforms' : '已导入平台',
+          icon: CupertinoIcons.cube,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final item in apis) ...[
+                Builder(
+                  builder: (context) {
+                    final active = item.platformId == api.platformId;
+                    final brand = platformBrandColor(context, item.platformId);
+                    final isDark = AppColors.isDark(context);
+                    final badgeText = item.shortName.trim().isNotEmpty
+                        ? item.shortName.trim().characters.first
+                        : item.name.trim().characters.first;
+                    return DesktopInteractiveRow(
+                      semanticLabel: item.name,
+                      selected: active,
+                      borderRadius: 12,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 11,
+                      ),
+                      onTap: () => setState(() {
+                        _selectedId = item.platformId;
+                        _expanded.clear();
+                      }),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: brand.withValues(
+                                alpha: active
+                                    ? (isDark ? 0.24 : 0.16)
+                                    : (isDark ? 0.14 : 0.10),
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            alignment: Alignment.center,
+                            child: item.iconUrl.isNotEmpty
+                                ? PlatformIcon(url: item.iconUrl, size: 22)
+                                : Text(
+                                    badgeText,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: brand,
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  item.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: active
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: AppColors.onScaffold(context),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  s.platformApiCallsCount(item.calls.length),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.mutedText(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          KoyzeIcon(
+                            CupertinoIcons.chevron_right,
+                            size: 14,
+                            color: active
+                                ? AppColors.accentOf(context)
+                                : AppColors.mutedText(context).withValues(
+                                    alpha: 0.6,
+                                  ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 6),
+              ],
+            ],
+          ),
+        ),
+        right: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PlatformSummary(
+              api: api,
+              imported: importedEntry,
+              onReplace: editable ? () => _showImportSheet(target: api) : null,
+              onUpdate:
+                  !_fetching &&
+                      importedEntry != null &&
+                      importedEntry.url.isNotEmpty
+                  ? () =>
+                        _loadSavedLink(importedEntry.url, target: importedEntry)
+                  : null,
+              updating: _updatingPlatformId == api.platformId,
+              onExport: () => _exportAsJson(api),
+              onEdit: editable
+                  ? () => context.push(
+                      AppRoutes.platformApiEditUri(api.platformId),
+                    )
+                  : null,
+              onDelete: importedEntry != null
+                  ? () => _confirmDelete(importedEntry)
+                  : null,
+            ),
+            const SizedBox(height: 16),
+            DesktopWorkbenchCard(
+              title: s.platformApiCallsSection,
+              subtitle: s.platformApiCallsCount(api.calls.length),
+              icon: CupertinoIcons.chevron_left_slash_chevron_right,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final call in api.calls)
+                    _ApiCallCard(
+                      key: ValueKey('platform-api-${api.platformId}-${call.id}'),
+                      api: api,
+                      call: call,
+                      expanded: _expanded.contains(call.id),
+                      onToggle: () => setState(() {
+                        if (!_expanded.remove(call.id)) _expanded.add(call.id);
+                      }),
+                      onCopy: () => _copy(_callPayload(api, call)),
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

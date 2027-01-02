@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
+import '../../../core/widgets/root_shell_layout.dart';
 import '../../../l10n/app_strings.dart';
 import '../../local_music/domain/local_file_system.dart';
 import '../../local_music/presentation/local_file_manager_provider.dart';
@@ -125,6 +127,119 @@ class _DownloadFolderScreenState extends ConsumerState<DownloadFolderScreen> {
     final custom = info?.custom;
     final current =
         info?.current ?? ref.watch(downloadServiceProvider).downloadDirectory;
+
+    if (DesktopShellScope.isDesktopOf(context)) {
+      final (String statusLabel, Color statusColor) =
+          (info != null && info.isFallbackActive)
+          ? (s.en ? 'Fallback' : '已降级默认', AppColors.warning)
+          : (custom != null
+                ? (s.en ? 'Custom' : '自定义目录', AppColors.accentOf(context))
+                : (s.en ? 'Default' : '默认目录', AppColors.success));
+
+      return DesktopSubpageScaffold(
+        title: s.downloadLocation,
+        maxWidth: 1040,
+        badge: DesktopStatusPill(
+          label: statusLabel,
+          color: statusColor,
+          showDot: true,
+        ),
+        actions: [
+          if (canSwitchDirectory && custom != null)
+            DesktopActionButton(
+              icon: CupertinoIcons.refresh,
+              label: s.resetToDefault,
+              onTap: _busy ? null : () => _apply(null, restoreDefault: true),
+            ),
+          if (canSwitchDirectory)
+            DesktopActionButton(
+              icon: CupertinoIcons.folder,
+              label: s.downloadDirectoryChoose,
+              primary: true,
+              loading: _busy,
+              onTap: _busy ? null : _pick,
+            ),
+        ],
+        body: DesktopSplitWorkbench(
+          breakpoint: 760,
+          leftFlex: 7,
+          rightFlex: 5,
+          left: DesktopWorkbenchCard(
+            title: canSwitchDirectory
+                ? s.downloadDirectoryCurrent
+                : s.downloadLocationPrivate,
+            icon: CupertinoIcons.folder_fill,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _DownloadPathBox(
+                  label: canSwitchDirectory
+                      ? s.downloadDirectoryCurrent
+                      : s.downloadLocationPrivate,
+                  path: current,
+                ),
+                if (canSwitchDirectory && info != null && !info.isDefault) ...[
+                  const SizedBox(height: 10),
+                  _DownloadPathBox(
+                    label: s.downloadDirectoryDefaultLocation,
+                    path: info.defaultPath,
+                    subtle: true,
+                  ),
+                ],
+                if (info != null && info.isFallbackActive) ...[
+                  const SizedBox(height: 12),
+                  _DownloadDirectoryHint(
+                    icon: CupertinoIcons.exclamationmark_triangle_fill,
+                    text: s.downloadDirectoryFallbackActive,
+                    error: true,
+                  ),
+                  const SizedBox(height: 8),
+                  _DownloadPathBox(
+                    label: s.downloadDirectoryUnavailable,
+                    path: info.custom,
+                    subtle: true,
+                  ),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  _DownloadDirectoryHint(
+                    icon: CupertinoIcons.exclamationmark_circle,
+                    text: _error!,
+                    error: true,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          right: DesktopWorkbenchCard(
+            title: s.en ? 'Notes' : '说明与影响范围',
+            icon: CupertinoIcons.info_circle,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (canSwitchDirectory)
+                  _DownloadDirectoryHint(
+                    icon: CupertinoIcons.info_circle,
+                    text: s.downloadDirectoryNote,
+                  )
+                else
+                  _DownloadDirectoryHint(
+                    icon: CupertinoIcons.info_circle,
+                    text: exportDownloadsExplanation(s),
+                  ),
+                if (canExport) ...[
+                  const SizedBox(height: 10),
+                  _DownloadDirectoryHint(
+                    icon: CupertinoIcons.square_arrow_down,
+                    text: s.downloadDirectoryExportMoved,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),

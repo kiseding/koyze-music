@@ -663,10 +663,8 @@ class KoyzeSheetHeader extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(isDesktop ? 8 : 10),
-                child: Container(
-                  width: coverSize,
-                  height: coverSize,
-                  color: AppColors.accentOf(context).withValues(alpha: 0.16),
+                child: SizedBox.square(
+                  dimension: coverSize,
                   child: hasCover
                       ? ArtworkImage(
                           artwork!,
@@ -675,16 +673,34 @@ class KoyzeSheetHeader extends StatelessWidget {
                           cacheWidth: 120,
                           fit: BoxFit.cover,
                           deferDuringEntrance: false,
-                          errorBuilder: (_, _, _) => KoyzeIcon(
-                            icon ?? CupertinoIcons.music_note,
-                            size: isDesktop ? 16 : 19,
-                            color: primary,
-                          ),
+                          errorBuilder: (_, _, _) => icon == null
+                              ? ArtworkPlaceholder(extent: coverSize)
+                              : ColoredBox(
+                                  color: AppColors.accentOf(
+                                    context,
+                                  ).withValues(alpha: 0.16),
+                                  child: Center(
+                                    child: KoyzeIcon(
+                                      icon!,
+                                      size: isDesktop ? 16 : 19,
+                                      color: primary,
+                                    ),
+                                  ),
+                                ),
                         )
-                      : KoyzeIcon(
-                          icon ?? CupertinoIcons.music_note,
-                          size: isDesktop ? 16 : 19,
-                          color: primary,
+                      : icon == null
+                      ? ArtworkPlaceholder(extent: coverSize)
+                      : ColoredBox(
+                          color: AppColors.accentOf(
+                            context,
+                          ).withValues(alpha: 0.16),
+                          child: Center(
+                            child: KoyzeIcon(
+                              icon!,
+                              size: isDesktop ? 16 : 19,
+                              color: primary,
+                            ),
+                          ),
                         ),
                 ),
               ),

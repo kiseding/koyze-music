@@ -142,9 +142,11 @@ class DesktopSyncView extends ConsumerWidget {
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1140),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(hPad, 22, hPad, 18),
-                        child: Wrap(
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(hPad, 22, hPad, 18),
+                          child: Wrap(
                           alignment: WrapAlignment.spaceBetween,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           spacing: 14,
@@ -238,6 +240,7 @@ class DesktopSyncView extends ConsumerWidget {
                     ),
                   ),
                 ),
+              ),
 
                 // 实时同步进度条或反馈消息条
                 if (isSyncing || message != null)

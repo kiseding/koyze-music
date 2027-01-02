@@ -49,10 +49,10 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final horizontalPad = constraints.maxWidth >= 980 ? 32.0 : 20.0;
-        final columnCount = constraints.maxWidth >= (tv ? 1120 : 860)
+        final horizontalPad = constraints.maxWidth >= 980 ? 28.0 : 20.0;
+        final columnCount = constraints.maxWidth >= (tv ? 1280 : 1140)
             ? 3
-            : (constraints.maxWidth >= (tv ? 620 : 500) ? 2 : 1);
+            : (constraints.maxWidth >= (tv ? 640 : 600) ? 2 : 1);
 
         return Align(
           alignment: Alignment.topCenter,
@@ -64,7 +64,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
               widget.bottomPadding,
             ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
+              constraints: const BoxConstraints(maxWidth: 1200),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -76,8 +76,8 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
                         style: DesktopType.pageTitle(
                           context,
                           TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
+                            fontSize: tv ? 23 : 20,
+                            fontWeight: FontWeight.w800,
                             letterSpacing: -0.3,
                             color: AppColors.onScaffold(context),
                           ),
@@ -85,30 +85,30 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
                       ),
                       const Spacer(),
                       SizedBox(
-                        width: 230,
-                        height: tv ? 38 : 28,
+                        width: 240,
+                        height: tv ? 38 : 31,
                         child: TvTextEntry(
                           builder: (field) => CupertinoTextField(
                             focusNode: field,
                             controller: _searchController,
                             placeholder: '筛选设置项…',
                             placeholderStyle: TextStyle(
-                              fontSize: 12,
+                              fontSize: 12.5,
                               color: AppColors.mutedText(context),
                             ),
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 12.5,
                               color: AppColors.onScaffold(context),
                             ),
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
+                              horizontal: 8,
+                              vertical: 4,
                             ),
                             prefix: Padding(
-                              padding: const EdgeInsets.only(left: 8),
+                              padding: const EdgeInsets.only(left: 9),
                               child: KoyzeIcon(
                                 CupertinoIcons.search,
-                                size: 13,
+                                size: 13.5,
                                 color: AppColors.mutedText(context),
                               ),
                             ),
@@ -121,17 +121,17 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
                                       setState(() => _query = '');
                                     },
                                     child: Padding(
-                                      padding: const EdgeInsets.only(right: 6),
+                                      padding: const EdgeInsets.only(right: 7),
                                       child: KoyzeIcon(
                                         CupertinoIcons.clear_circled_solid,
-                                        size: 13,
+                                        size: 13.5,
                                         color: AppColors.mutedText(context),
                                       ),
                                     ),
                                   ),
                             decoration: BoxDecoration(
                               color: AppColors.card(context),
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(9),
                               border: Border.all(
                                 color: AppColors.hairline(context),
                                 width: 0.6,
@@ -144,7 +144,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   if (isSearching)
                     _buildSearchResults(context, matches)
                   else
@@ -169,7 +169,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
     for (final section in sections) {
       final weight = section.entries.length + 2;
       final card = Padding(
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.only(bottom: 18),
         child: _DesktopSectionBlock(section: section),
       );
       var target = 0;
@@ -211,11 +211,11 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 8),
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
           child: Text(
             '筛选结果（${matches.length}）',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.mutedText(context),
             ),
@@ -223,18 +223,18 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
         ),
         if (matches.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
+            padding: const EdgeInsets.symmetric(vertical: 32),
             child: Text(
               '没有匹配的设置项',
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 13.5,
                 color: AppColors.mutedText(context),
               ),
             ),
           )
         else
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
+            constraints: const BoxConstraints(maxWidth: 820),
             child: _DesktopSettingsGroupCard(
               children: [
                 for (var i = 0; i < matches.length; i++) ...[
@@ -264,13 +264,13 @@ class _DesktopSectionBlock extends StatelessWidget {
       children: [
         if (section.title.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 6),
+            padding: const EdgeInsets.only(left: 4, bottom: 7),
             child: Text(
               section.title,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 12.2,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 0.2,
+                letterSpacing: 0.15,
                 color: AppColors.mutedText(context),
               ),
             ),
@@ -296,11 +296,11 @@ class _DesktopSettingsGroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(13),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: AppColors.card(context),
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(13),
           border: Border.all(
             color: AppColors.hairline(context).withValues(alpha: 0.72),
             width: 0.6,
@@ -324,7 +324,7 @@ class _DividerLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 12),
+      padding: const EdgeInsets.only(left: 50, right: 12),
       child: SizedBox(height: 0.5, child: ColoredBox(color: color)),
     );
   }
@@ -352,8 +352,8 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
     final Widget? subtitleWidget = entry.subtitleBuilder != null
         ? DefaultTextStyle.merge(
             style: TextStyle(
-              fontSize: 11,
-              height: 1.2,
+              fontSize: tv ? 12.5 : 11.5,
+              height: 1.3,
               color: AppColors.mutedText(context),
             ),
             child: entry.subtitleBuilder!(context),
@@ -364,8 +364,8 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
-                    height: 1.2,
+                    fontSize: tv ? 12.5 : 11.5,
+                    height: 1.3,
                     color: AppColors.mutedText(context),
                   ),
                 )
@@ -382,39 +382,44 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
     } else if (entry.onTap != null) {
       trailing = KoyzeIcon(
         CupertinoIcons.chevron_forward,
-        size: 12.5,
+        size: 13,
         color: AppColors.mutedText(context),
       );
     }
 
+    final iconBoxSize = tv ? 32.0 : 26.0;
     return TvFocusable(
       semanticLabel: entry.title,
       canRequestFocus: clickable,
       onTap: entry.isToggle
           ? () => entry.onToggle!(!(entry.toggleValue ?? false))
           : entry.onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(9),
       builder: (context, focused, hovered) {
         return Container(
-          constraints: BoxConstraints(minHeight: tv ? 52 : 38),
+          constraints: BoxConstraints(minHeight: tv ? 54 : 44),
           color: (focused || hovered) && clickable
               ? AppColors.fill(context).withValues(alpha: 0.5)
               : const Color(0x00000000),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Row(
             children: [
               if (entry.icon != null) ...[
                 Container(
-                  width: 22,
-                  height: 22,
+                  width: iconBoxSize,
+                  height: iconBoxSize,
                   decoration: BoxDecoration(
                     color: iconColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(7),
                   ),
                   alignment: Alignment.center,
-                  child: KoyzeIcon(entry.icon!, size: 12.5, color: iconColor),
+                  child: KoyzeIcon(
+                    entry.icon!,
+                    size: tv ? 16 : 14,
+                    color: iconColor,
+                  ),
                 ),
-                const SizedBox(width: 9),
+                const SizedBox(width: 10),
               ],
               Expanded(
                 child: Column(
@@ -429,9 +434,9 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: tv ? 15 : 12.5,
+                              fontSize: tv ? 15 : 13.2,
                               fontWeight: FontWeight.w500,
-                              height: 1.2,
+                              height: 1.25,
                               color: AppColors.onScaffold(context),
                             ),
                           ),
@@ -441,12 +446,12 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
                           const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1,
+                              horizontal: 5.5,
+                              vertical: 1.5,
                             ),
                             decoration: BoxDecoration(
                               color: AppColors.fill(context),
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(4.5),
                             ),
                             child: Text(
                               widget.sectionBadge!,
@@ -460,7 +465,7 @@ class _DesktopSettingRowState extends State<_DesktopSettingRow> {
                       ],
                     ),
                     if (subtitleWidget != null) ...[
-                      const SizedBox(height: 1.5),
+                      const SizedBox(height: 2),
                       subtitleWidget,
                     ],
                   ],

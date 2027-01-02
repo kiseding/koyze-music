@@ -2020,15 +2020,7 @@ class _DesktopSearchAlbumStripCard extends StatelessWidget {
                         fit: BoxFit.cover,
                         deferDuringEntrance: false,
                       )
-                    : Container(
-                        color: AppColors.card(context),
-                        alignment: Alignment.center,
-                        child: KoyzeIcon(
-                          CupertinoIcons.music_albums,
-                          size: 32,
-                          color: AppColors.mutedText(context),
-                        ),
-                      ),
+                    : const ArtworkPlaceholder(extent: 142),
               ),
               const SizedBox(height: 8),
               Text(
@@ -2102,15 +2094,7 @@ class _DesktopSearchAlbumGridCard extends StatelessWidget {
                         fit: BoxFit.cover,
                         deferDuringEntrance: false,
                       )
-                    : Container(
-                        color: AppColors.card(context),
-                        alignment: Alignment.center,
-                        child: KoyzeIcon(
-                          CupertinoIcons.music_albums,
-                          size: 28,
-                          color: AppColors.mutedText(context),
-                        ),
-                      ),
+                    : const ArtworkPlaceholder(extent: 142),
               ),
             ),
             const SizedBox(height: 8),

@@ -207,9 +207,11 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1320),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(hPad, 6, hPad, 16),
-                        child: Wrap(
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(hPad, 6, hPad, 16),
+                          child: Wrap(
                           alignment: WrapAlignment.spaceBetween,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           spacing: 14,
@@ -318,6 +320,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                     ),
                   ),
                 ),
+              ),
 
                 // 顶部概览条（仅存在任务时展示，紧凑不挤占列表视野）
                 if (totalCount > 0)
@@ -434,9 +437,11 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 1320),
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
-                          child: Wrap(
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
+                            child: Wrap(
                             alignment: WrapAlignment.spaceBetween,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             spacing: 12,
@@ -521,6 +526,7 @@ class _DesktopDownloadViewState extends ConsumerState<DesktopDownloadView> {
                       ),
                     ),
                   ),
+                ),
 
                   // 筛选后为空态或统一桌面任务表格
                   if (filtered.isEmpty)

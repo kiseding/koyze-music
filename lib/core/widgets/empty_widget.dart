@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
+import 'root_shell_layout.dart';
+import 'tv_focusable.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 统一的空状态 / 错误提示面板：柔和光晕图标徽章 + 清晰主副文案 + 圆角胶囊 CTA。
@@ -71,24 +73,51 @@ class EmptyWidget extends StatelessWidget {
               ],
               if (actionText != null && onAction != null) ...[
                 const SizedBox(height: 20),
-                SizedBox(
-                  height: 40,
-                  child: CupertinoButton(
-                    onPressed: onAction,
-                    color: AppColors.accentOf(context),
-                    minimumSize: const Size(124, 40),
+                if (DesktopShellScope.isDesktopOf(context))
+                  TvFocusable(
+                    semanticLabel: actionText!,
                     borderRadius: BorderRadius.circular(999),
-                    padding: const EdgeInsets.symmetric(horizontal: 22),
-                    child: Text(
-                      actionText!,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.onAccentOf(context),
+                    onTap: onAction,
+                    builder: (context, focused, hovered) => AnimatedContainer(
+                      duration: const Duration(milliseconds: 120),
+                      height: 38,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      decoration: BoxDecoration(
+                        color: (hovered || focused)
+                            ? AppColors.accentOf(context).withValues(alpha: 0.88)
+                            : AppColors.accentOf(context),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        actionText!,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.onAccentOf(context),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  SizedBox(
+                    height: 40,
+                    child: CupertinoButton(
+                      onPressed: onAction,
+                      color: AppColors.accentOf(context),
+                      minimumSize: const Size(124, 40),
+                      borderRadius: BorderRadius.circular(999),
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      child: Text(
+                        actionText!,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.onAccentOf(context),
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ],
           ),

@@ -1,8 +1,10 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
+import '../../../core/widgets/root_shell_layout.dart';
 import '../../../l10n/app_strings.dart';
 
 /// 用户条款与免责声明。
@@ -18,6 +20,48 @@ class TermsScreen extends StatelessWidget {
     final s = S.of(context);
     final secondary = AppColors.secondaryText(context);
     final bodyStyle = TextStyle(fontSize: 13.5, height: 1.85, color: secondary);
+
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return DesktopSubpageScaffold(
+        title: s.termsTitle,
+        subtitle: s.termsUpdated,
+        maxWidth: 860,
+        body: DesktopWorkbenchCard(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(s.termsPreamble, style: bodyStyle),
+              for (final section in s.termsSections) ...[
+                const SizedBox(height: 22),
+                Text(
+                  section.title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onScaffold(context),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(section.body, style: bodyStyle),
+              ],
+              const SizedBox(height: 24),
+              Container(height: 1, color: AppColors.cardBorder(context)),
+              const SizedBox(height: 14),
+              Text(
+                s.termsFooter,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.7,
+                  color: AppColors.mutedText(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),

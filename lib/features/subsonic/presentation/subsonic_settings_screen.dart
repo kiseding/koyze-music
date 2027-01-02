@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/origo_chrome.dart';
@@ -13,6 +14,8 @@ import '../../../core/widgets/auto_text_input.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/koyze_modal.dart';
+import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../nas/domain/nas_client.dart';
 import '../../nas/domain/nas_config.dart';
 import '../../nas/domain/nas_kind.dart';
@@ -564,6 +567,21 @@ class _SubsonicSettingsScreenState
         : nasConfig!.username;
     final on = AppColors.onScaffold(context);
     final muted = AppColors.mutedText(context);
+
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return _buildDesktopView(
+        context,
+        kind: kind,
+        nasConfig: nasConfig,
+        savedServers: savedServers,
+        currentBaseUrl: currentBaseUrl,
+        currentQuality: currentQuality,
+        connected: connected,
+        hostLabel: hostLabel,
+        username: username,
+      );
+    }
+
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
       navigationBar: KoyzePageAppBar(title: S.of(context).nasServerTitle),
@@ -1001,6 +1019,487 @@ class _SubsonicSettingsScreenState
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopView(
+    BuildContext context, {
+    required SelfHostedKind kind,
+    required NasConfig? nasConfig,
+    required List<_SavedServer> savedServers,
+    required String currentBaseUrl,
+    required String currentQuality,
+    required bool connected,
+    required String hostLabel,
+    required String username,
+  }) {
+    final s = S.of(context);
+    final on = AppColors.onScaffold(context);
+    final muted = AppColors.mutedText(context);
+
+    return DesktopSubpageScaffold(
+      title: s.nasServerTitle,
+      maxWidth: 1220,
+      badge: DesktopStatusPill(
+        label: connected
+            ? '${kind.title} · ${s.en ? 'Connected' : '已连接'}'
+            : kind.title,
+        color: connected ? AppColors.success : null,
+        showDot: true,
+      ),
+      actions: [
+        if (connected)
+          DesktopActionButton(
+            icon: CupertinoIcons.wifi_slash,
+            label: s.disconnect,
+            tone: AppColors.error,
+            onTap: _busy ? null : _disconnect,
+          ),
+        DesktopActionButton(
+          icon: CupertinoIcons.link,
+          label: connected ? s.reconnect : s.connect,
+          primary: true,
+          loading: _busy,
+          onTap: _busy ? null : _connect,
+        ),
+      ],
+      body: DesktopSplitWorkbench(
+        breakpoint: 840,
+        leftWidth: 320,
+        left: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DesktopWorkbenchCard(
+              title: s.en ? 'Server Type' : '服务协议',
+              icon: CupertinoIcons.square_grid_2x2,
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final option in SelfHostedKind.values) ...[
+                    DesktopInteractiveRow(
+                      semanticLabel: option.chipLabel,
+                      selected: kind == option,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 9,
+                      ),
+                      onTap: _busy ? null : () => _selectKind(option),
+                      child: Row(
+                        children: [
+                          KoyzeIcon(
+                            option.icon,
+                            size: 17,
+                            color: kind == option
+                                ? AppColors.accentOf(context)
+                                : AppColors.secondaryText(context),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              option.chipLabel,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: kind == option
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: on,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            DesktopWorkbenchCard(
+              title: s.savedServers,
+              icon: CupertinoIcons.tray_2,
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+              trailing: DesktopActionButton(
+                icon: CupertinoIcons.add,
+                label: s.addServer,
+                compact: true,
+                onTap: _busy ? null : _addServer,
+              ),
+              child: savedServers.isEmpty
+                  ? Text(
+                      s.noServersYet,
+                      style: TextStyle(color: muted, fontSize: 12.5),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final server in savedServers) ...[
+                          DesktopInteractiveRow(
+                            semanticLabel: server.label,
+                            selected: server.baseUrl == currentBaseUrl,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            onTap: _busy
+                                ? null
+                                : () => _selectServer(server.baseUrl),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        server.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight:
+                                              server.baseUrl == currentBaseUrl
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          color: on,
+                                        ),
+                                      ),
+                                      if (server.username.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          server.username,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: muted,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                TvFocusable(
+                                  semanticLabel: s.deleteServer,
+                                  borderRadius: BorderRadius.circular(7),
+                                  onTap: _busy
+                                      ? null
+                                      : () => _deleteServer(server),
+                                  builder: (context, focused, hovered) =>
+                                      Container(
+                                        padding: const EdgeInsets.all(5),
+                                        decoration: BoxDecoration(
+                                          color: (hovered || focused)
+                                              ? AppColors.error.withValues(
+                                                  alpha: 0.14,
+                                                )
+                                              : null,
+                                          borderRadius: BorderRadius.circular(
+                                            7,
+                                          ),
+                                        ),
+                                        child: const KoyzeIcon(
+                                          CupertinoIcons.trash,
+                                          size: 14,
+                                          color: AppColors.error,
+                                        ),
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                        ],
+                      ],
+                    ),
+            ),
+          ],
+        ),
+        right: DesktopWorkbenchCard(
+          title: kind.title,
+          subtitle: kind.intro,
+          icon: kind.icon,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _field(
+                label: s.serverAddress,
+                child: TvTextEntry(
+                  builder: (field) => CupertinoTextField(
+                    controller: _urlController,
+                    focusNode: field,
+                    enabled: !_busy,
+                    keyboardType: desktopSafeKeyboardType(TextInputType.url),
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    style: TextStyle(color: on, fontSize: 13.5),
+                    placeholder: kind.urlHint,
+                    placeholderStyle: TextStyle(color: muted, fontSize: 13),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: _fieldDecoration(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (_isWebDav) ...[
+                _field(
+                  label: s.webDavRootPath,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TvTextEntry(
+                          builder: (field) => CupertinoTextField(
+                            controller: _rootPathController,
+                            focusNode: field,
+                            enabled: !_busy,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            style: TextStyle(color: on, fontSize: 13.5),
+                            placeholder: s.webDavRootPathHint,
+                            placeholderStyle: TextStyle(
+                              color: muted,
+                              fontSize: 13,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: _fieldDecoration(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      DesktopActionButton(
+                        icon: CupertinoIcons.folder_open,
+                        label: s.browseDirectory,
+                        onTap: _busy ? null : _browseWebDavRoot,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _field(
+                  label: s.webDavAuthMethod,
+                  child: DesktopFilterPillBar<NasAuthMethod>(
+                    items: [
+                      (
+                        value: NasAuthMethod.basic,
+                        label: s.webDavBasicAuth,
+                        count: null,
+                        icon: null,
+                      ),
+                      (
+                        value: NasAuthMethod.bearer,
+                        label: s.webDavBearerAuth,
+                        count: null,
+                        icon: null,
+                      ),
+                    ],
+                    selected: _webDavAuth,
+                    onSelected: (method) {
+                      if (!_busy) setState(() => _webDavAuth = method);
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (!_isWebDav || _webDavAuth == NasAuthMethod.basic) ...[
+                _field(
+                  label: kind == SelfHostedKind.plex
+                      ? s.usernameOptional
+                      : s.username,
+                  child: TvTextEntry(
+                    builder: (field) => CupertinoTextField(
+                      controller: _usernameController,
+                      focusNode: field,
+                      enabled: !_busy,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      style: TextStyle(color: on, fontSize: 13.5),
+                      placeholder: kind == SelfHostedKind.plex
+                          ? s.plexAccountHint
+                          : s.serverLoginName,
+                      placeholderStyle: TextStyle(color: muted, fontSize: 13),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: _fieldDecoration(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              _field(
+                label: _isWebDav && _webDavAuth == NasAuthMethod.bearer
+                    ? s.webDavBearerAuth
+                    : kind == SelfHostedKind.plex
+                    ? s.passwordOrToken
+                    : s.password,
+                child: TvTextEntry(
+                  builder: (field) => CupertinoTextField(
+                    controller: _passwordController,
+                    focusNode: field,
+                    enabled: !_busy,
+                    obscureText: _obscurePassword,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    style: TextStyle(color: on, fontSize: 13.5),
+                    placeholder: connected
+                        ? s.passwordSaved
+                        : _isWebDav && _webDavAuth == NasAuthMethod.bearer
+                        ? s.webDavTokenHint
+                        : kind == SelfHostedKind.plex
+                        ? s.passwordOrPlexToken
+                        : s.serverPassword,
+                    placeholderStyle: TextStyle(color: muted, fontSize: 13),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: _fieldDecoration(),
+                    suffix: TvFocusable(
+                      semanticLabel: _obscurePassword
+                          ? s.showPassword
+                          : s.hidePassword,
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: KoyzeIcon(
+                          _obscurePassword
+                              ? CupertinoIcons.eye
+                              : CupertinoIcons.eye_slash,
+                          size: 16,
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (kind == SelfHostedKind.plex) ...[
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: DesktopActionButton(
+                    icon: CupertinoIcons.square_arrow_right,
+                    label: s.plexPinLogin,
+                    onTap: _busy ? null : _loginWithPlex,
+                  ),
+                ),
+              ],
+              if (kind == SelfHostedKind.subsonic) ...[
+                const SizedBox(height: 12),
+                DesktopInteractiveRow(
+                  semanticLabel: s.legacyAuth,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  onTap: _busy
+                      ? null
+                      : () => setState(() => _legacyAuth = !_legacyAuth),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.legacyAuth,
+                              style: TextStyle(
+                                color: on,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              s.legacyAuthHint,
+                              style: TextStyle(color: muted, fontSize: 11.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                      FxSwitch(
+                        value: _legacyAuth,
+                        onChanged: _busy
+                            ? null
+                            : (value) => setState(() => _legacyAuth = value),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (_supportsTranscoding) ...[
+                const SizedBox(height: 14),
+                _field(
+                  label: s.streamQuality,
+                  child: DesktopFilterPillBar<String>(
+                    items: [
+                      for (final quality in kNasQualityOptions)
+                        (
+                          value: quality,
+                          label: _qualityLabel(context, quality),
+                          count: null,
+                          icon: null,
+                        ),
+                    ],
+                    selected: currentQuality,
+                    onSelected: (quality) {
+                      if (!_busy) _setQuality(quality);
+                    },
+                  ),
+                ),
+              ],
+              if (connected) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.success.withValues(
+                      alpha: AppColors.isDark(context) ? 0.14 : 0.08,
+                    ),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: AppColors.success.withValues(alpha: 0.30),
+                      width: 0.7,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.currentConnection(
+                          kind.title,
+                          hostLabel,
+                          username.isEmpty ? null : username,
+                        ),
+                        style: TextStyle(color: on, fontSize: 12.5),
+                      ),
+                      if (_isWebDav) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          '${s.webDavRootPath}: ${nasConfig?.rootPath ?? '/'}'
+                          ' · ${s.webDavAuthMethod}: '
+                          '${(nasConfig?.authMethod ?? NasAuthMethod.basic) == NasAuthMethod.bearer ? s.webDavBearerAuth : s.webDavBasicAuth}',
+                          style: TextStyle(color: muted, fontSize: 11.5),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

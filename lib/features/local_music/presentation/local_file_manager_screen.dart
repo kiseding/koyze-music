@@ -5,11 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:koyze/core/theme/app_colors.dart';
 import 'package:koyze/core/widgets/app_notification.dart';
 import 'package:koyze/core/widgets/cupertino_kit.dart';
+import 'package:koyze/core/widgets/desktop_subpage_kit.dart';
 import 'package:koyze/core/widgets/fx_icon_button.dart';
 import 'package:koyze/core/widgets/gradient_bar_backgrounds.dart';
 import 'package:koyze/core/widgets/koyze_modal.dart';
 import 'package:koyze/core/widgets/koyze_page_app_bar.dart';
 import 'package:koyze/core/widgets/koyze_sheet.dart';
+import 'package:koyze/core/widgets/root_shell_layout.dart';
+import 'package:koyze/core/widgets/tv_focusable.dart';
 import 'package:koyze/features/local_music/domain/local_file_manager.dart';
 import 'package:koyze/features/local_music/domain/local_file_system.dart';
 import 'package:koyze/features/local_music/domain/local_music_debug_log.dart';
@@ -315,6 +318,9 @@ class _LocalFileManagerScreenState
   @override
   Widget build(BuildContext context) {
     final supported = ref.watch(localFileManagerProvider).isSupported;
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return _buildDesktopView(context, supported);
+    }
     return Container(
       color: AppColors.scaffold(context),
       child: CupertinoPageScaffold(
@@ -352,6 +358,267 @@ class _LocalFileManagerScreenState
                   if (_selected.isNotEmpty) _buildActionBar(context),
                 ],
               ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopView(BuildContext context, bool supported) {
+    final s = S.of(context);
+    if (!supported) {
+      return DesktopSubpageScaffold(
+        title: s.fileManagerTitle,
+        fixedBody: _buildUnsupported(context),
+      );
+    }
+    return DesktopSubpageScaffold(
+      title: s.fileManagerTitle,
+      subtitle: _directory,
+      badge: _selected.isNotEmpty
+          ? DesktopStatusPill(
+              label: s.fileManagerSelectedCount(_selected.length),
+              color: AppColors.accentOf(context),
+            )
+          : DesktopStatusPill(
+              label: s.en ? '${_entries.length} items' : '${_entries.length} 项',
+            ),
+      actions: [
+        if (_selectableEntries.isNotEmpty)
+          DesktopActionButton(
+            icon: _allSelected
+                ? CupertinoIcons.checkmark_circle_fill
+                : CupertinoIcons.checkmark_circle,
+            label: _allSelected
+                ? s.fileManagerSelectNone
+                : s.fileManagerSelectAll,
+            onTap: _busy ? null : _toggleAll,
+          ),
+        if (_selected.isNotEmpty) ...[
+          DesktopActionButton(
+            icon: CupertinoIcons.doc_on_doc,
+            label: s.fileManagerCopy,
+            onTap: _busy ? null : _copySelected,
+          ),
+          DesktopActionButton(
+            icon: CupertinoIcons.folder,
+            label: s.fileManagerMove,
+            onTap: _busy ? null : _moveSelected,
+          ),
+          DesktopActionButton(
+            icon: CupertinoIcons.trash,
+            label: s.delete,
+            tone: AppColors.error,
+            onTap: _busy ? null : _deleteSelected,
+          ),
+        ],
+        DesktopActionButton(
+          icon: CupertinoIcons.folder_open,
+          label: s.fileManagerPickFolder,
+          primary: _selected.isEmpty,
+          onTap: _busy ? null : _pickDirectory,
+        ),
+      ],
+      topBanner: _selected.isEmpty
+          ? null
+          : DesktopWorkbenchCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  KoyzeIcon(
+                    CupertinoIcons.info_circle,
+                    size: 15,
+                    color: AppColors.accentOf(context),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      s.fileManagerMoveHint,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.secondaryText(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+      body: DesktopWorkbenchCard(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: _loading
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(child: CupertinoActivityIndicator()),
+              )
+            : _entries.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 48),
+                child: Center(
+                  child: Text(
+                    s.fileManagerEmpty,
+                    style: TextStyle(
+                      color: AppColors.mutedText(context),
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            s.en ? 'Name' : '名称',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.mutedText(context),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 96,
+                          child: Text(
+                            s.en ? 'Size' : '大小',
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.mutedText(context),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 88),
+                      ],
+                    ),
+                  ),
+                  CupertinoDivider(
+                    height: 1,
+                    thickness: 0.6,
+                    color: AppColors.hairline(context),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final entry in _entries) _buildDesktopFileRow(context, entry),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopFileRow(BuildContext context, LocalFileEntry entry) {
+    final s = S.of(context);
+    final selected = _selected.contains(entry.path);
+    return DesktopInteractiveRow(
+      semanticLabel: entry.name,
+      selected: selected,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      onTap: _busy
+          ? null
+          : (entry.isDirectory ? () => _open(entry.path) : () => _toggle(entry)),
+      onContextMenu: (_busy || entry.isDirectory)
+          ? null
+          : (_) => _showEntryMenu(entry),
+      child: Row(
+        children: [
+          entry.isDirectory
+              ? KoyzeIcon(
+                  CupertinoIcons.folder_fill,
+                  size: 19,
+                  color: AppColors.accentOf(context),
+                )
+              : _SelectionMark(selected: selected),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              entry.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: entry.isDirectory
+                    ? FontWeight.w600
+                    : FontWeight.w400,
+                color: AppColors.onScaffold(context),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 96,
+            child: Text(
+              entry.isDirectory ? '—' : _formatSize(entry.size),
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.mutedText(context),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 76,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (entry.isDirectory)
+                  KoyzeIcon(
+                    CupertinoIcons.chevron_right,
+                    size: 16,
+                    color: AppColors.mutedText(context),
+                  )
+                else ...[
+                  TvFocusable(
+                    semanticLabel: s.fileManagerRename,
+                    borderRadius: BorderRadius.circular(7),
+                    onTap: _busy ? null : () => _rename(entry),
+                    builder: (context, focused, hovered) => Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: (hovered || focused)
+                            ? AppColors.fill(context)
+                            : null,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: KoyzeIcon(
+                        CupertinoIcons.pencil,
+                        size: 15,
+                        color: AppColors.secondaryText(context),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  TvFocusable(
+                    semanticLabel: s.delete,
+                    borderRadius: BorderRadius.circular(7),
+                    onTap: _busy
+                        ? null
+                        : () {
+                            _selected
+                              ..clear()
+                              ..add(entry.path);
+                            _deleteSelected();
+                          },
+                    builder: (context, focused, hovered) => Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: (hovered || focused)
+                            ? AppColors.error.withValues(alpha: 0.14)
+                            : null,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: const KoyzeIcon(
+                        CupertinoIcons.trash,
+                        size: 15,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

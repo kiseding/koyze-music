@@ -187,11 +187,18 @@ class _SongArtworkState extends ConsumerState<SongArtwork> {
   Widget build(BuildContext context) {
     final url = _url;
     final placeholder = widget.placeholder;
-    final Widget fallback =
+    final Widget fallbackContent =
         placeholder ??
         ArtworkPlaceholder(
           extent: widget.width ?? widget.height ?? 48,
         );
+    final Widget fallback = (widget.width != null || widget.height != null)
+        ? SizedBox(
+            width: widget.width,
+            height: widget.height,
+            child: fallbackContent,
+          )
+        : fallbackContent;
     if (url == null || url.trim().isEmpty) return fallback;
     return ArtworkImage(
       url,

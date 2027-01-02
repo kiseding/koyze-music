@@ -9,12 +9,13 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
-import '../../../core/widgets/koyze_glass_slider.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../l10n/app_strings.dart';
 import '../../settings/presentation/settings_provider.dart';
 import '../domain/lyric_font.dart';
@@ -56,6 +57,249 @@ class _LyricDisplayScreenState extends ConsumerState<LyricDisplayScreen> {
     final entrance =
         LyricEntranceStyle.values[ref.watch(lyricEntranceProvider).clamp(0, 3)];
     final font = ref.watch(lyricFontProvider);
+
+    void resetAll() {
+      HapticFeedback.selectionClick();
+      _setWordMode(LyricWordMode.timed);
+      _setWordEffect(LyricWordEffect.softSweep);
+      ref
+          .read(lyricOffsetProvider.notifier)
+          .setOffset(LyricOffsetNotifier.defaultOffsetMs);
+      ref.read(lyricScaleProvider.notifier).setScale(1);
+      ref.read(lyricAlignProvider.notifier).setAlign(0.38);
+      ref
+          .read(lyricTextAlignProvider.notifier)
+          .setAlign(LyricTextAlignNotifier.center);
+      ref.read(lyricBlurProvider.notifier).setBlur(LyricBlurNotifier.defaultBlur);
+    }
+
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return DesktopSubpageScaffold(
+        title: s.lyricDisplay,
+        actions: [
+          DesktopActionButton(
+            icon: CupertinoIcons.refresh_circled,
+            label: s.resetToDefault,
+            onTap: resetAll,
+          ),
+        ],
+        body: DesktopSplitWorkbench(
+          breakpoint: 860,
+          leftFlex: 5,
+          rightFlex: 7,
+          left: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DesktopWorkbenchCard(
+                title: s.en ? 'Live Preview' : '实时效果预览',
+                subtitle: s.en
+                    ? 'Click preview to replay entrance animation'
+                    : '点击预览区可重播入场过渡动画',
+                icon: CupertinoIcons.eye,
+                child: LyricPreview(
+                  scale: scale,
+                  blur: blur,
+                  showTranslation: translation,
+                  wordMode: wordMode,
+                  wordEffect: wordEffect,
+                  entrance: entrance,
+                  fontFamily: font.family,
+                  textAlign: textAlign,
+                ),
+              ),
+              const SizedBox(height: 14),
+              DesktopWorkbenchCard(
+                title: s.lyricFont,
+                icon: CupertinoIcons.textformat,
+                child: _FontTile(
+                  fontName: font.displayName,
+                  loading: font.loading || _pickingFont,
+                  onPick: _pickFont,
+                  onClear: font.isCustom
+                      ? () => ref.read(lyricFontProvider.notifier).clear()
+                      : null,
+                  embedded: true,
+                ),
+              ),
+              const SizedBox(height: 14),
+              DesktopWorkbenchCard(
+                title: s.lyricTiming,
+                icon: CupertinoIcons.timer,
+                child: _LyricSlider(
+                  label: s.lyricOffset,
+                  valueText: _offsetLabel(offset),
+                  value: offset.toDouble(),
+                  min: LyricOffsetNotifier.minOffsetMs.toDouble(),
+                  max: LyricOffsetNotifier.maxOffsetMs.toDouble(),
+                  divisions: 40,
+                  onChanged: (value) => ref
+                      .read(lyricOffsetProvider.notifier)
+                      .setOffset(value.round()),
+                  hint: s.lyricOffsetHint,
+                ),
+              ),
+            ],
+          ),
+          right: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DesktopWorkbenchCard(
+                title: s.lyricDistortion,
+                icon: CupertinoIcons.sparkles,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _LyricEffectSelector(
+                      label: s.lyricWordMode,
+                      selected: wordEffect,
+                      wordModeOff: wordMode == LyricWordMode.off,
+                      onSelected: (effect) {
+                        _setWordEffect(effect);
+                        if (wordMode == LyricWordMode.off) {
+                          _setWordMode(LyricWordMode.estimate);
+                        }
+                      },
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: CupertinoDivider(
+                        height: 1,
+                        thickness: 0.6,
+                        color: AppColors.hairline(context),
+                      ),
+                    ),
+                    _LyricChoiceRow(
+                      label: s.en ? 'Word timing source' : '逐字时间',
+                      values: [
+                        (LyricWordMode.off.index, s.lyricWordOff),
+                        (LyricWordMode.timed.index, s.lyricWordTimed),
+                        (LyricWordMode.estimate.index, s.lyricWordEstimate),
+                      ],
+                      selected: wordMode.index,
+                      onSelected: (index) =>
+                          _setWordMode(LyricWordMode.values[index]),
+                      hint: s.lyricWordHint,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: CupertinoDivider(
+                        height: 1,
+                        thickness: 0.6,
+                        color: AppColors.hairline(context),
+                      ),
+                    ),
+                    _LyricSlider(
+                      label: s.lyricBlur,
+                      valueText: '${(blur * 100).round()}%',
+                      value: blur,
+                      min: LyricBlurNotifier.minBlur,
+                      max: LyricBlurNotifier.maxBlur,
+                      divisions: 20,
+                      onChanged: (value) =>
+                          ref.read(lyricBlurProvider.notifier).setBlur(value),
+                      hint: s.lyricBlurHint,
+                    ),
+                    const SizedBox(height: 10),
+                    _LyricSlider(
+                      label: s.lyricFontScale,
+                      valueText: '${(scale * 100).round()}%',
+                      value: scale,
+                      min: LyricScaleNotifier.minScale,
+                      max: LyricScaleNotifier.maxScale,
+                      divisions: 10,
+                      onChanged: (value) =>
+                          ref.read(lyricScaleProvider.notifier).setScale(value),
+                    ),
+                    const SizedBox(height: 10),
+                    _LyricSlider(
+                      label: s.lyricAlign,
+                      valueText: '${(align * 100).round()}%',
+                      value: align,
+                      min: LyricAlignNotifier.minAlign,
+                      max: LyricAlignNotifier.maxAlign,
+                      divisions: 20,
+                      onChanged: (value) =>
+                          ref.read(lyricAlignProvider.notifier).setAlign(value),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: CupertinoDivider(
+                        height: 1,
+                        thickness: 0.6,
+                        color: AppColors.hairline(context),
+                      ),
+                    ),
+                    _LyricChoiceRow(
+                      label: s.lyricTextAlign,
+                      values: [
+                        (0, s.lyricTextAlignLeft),
+                        (1, s.lyricTextAlignCenter),
+                        (2, s.lyricTextAlignRight),
+                      ],
+                      selected: textAlign,
+                      onSelected: (value) => ref
+                          .read(lyricTextAlignProvider.notifier)
+                          .setAlign(value),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              DesktopWorkbenchCard(
+                title: s.lyricExtras,
+                icon: CupertinoIcons.wand_stars,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DesktopInteractiveRow(
+                      semanticLabel: s.lyricTranslation,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      onTap: () => ref
+                          .read(lyricTranslationProvider.notifier)
+                          .setEnabled(!translation),
+                      child: _LyricSwitch(
+                        label: s.lyricTranslation,
+                        value: translation,
+                        onChanged: (value) => ref
+                            .read(lyricTranslationProvider.notifier)
+                            .setEnabled(value),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: CupertinoDivider(
+                        height: 1,
+                        thickness: 0.6,
+                        color: AppColors.hairline(context),
+                      ),
+                    ),
+                    _LyricChoiceRow(
+                      label: s.lyricEntrance,
+                      values: [
+                        (0, s.lyricEntranceSlide),
+                        (1, s.lyricEntranceFade),
+                        (2, s.lyricEntranceZoom),
+                        (3, s.lyricEntranceBlur),
+                      ],
+                      selected: entrance.index,
+                      onSelected: (value) => ref
+                          .read(lyricEntranceProvider.notifier)
+                          .setAnimation(value),
+                      hint: s.en
+                          ? 'Plays whenever a new lyric line enters focus or you switch tracks.'
+                          : '每句歌词切入当前高亮焦点及切换歌曲时的过渡动画，点击左侧预览可重播。',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
@@ -470,7 +714,7 @@ class _LyricSlider extends StatelessWidget {
         const SizedBox(height: 2),
         SizedBox(
           width: double.infinity,
-          child: KoyzeGlassSlider(
+          child: DesktopTvSlider(
             value: value.clamp(min, max).toDouble(),
             min: min,
             max: max,
@@ -642,7 +886,7 @@ class _LyricEffectSelector extends StatelessWidget {
   }
 }
 
-class _EffectChip extends StatefulWidget {
+class _EffectChip extends StatelessWidget {
   const _EffectChip({
     required this.icon,
     required this.label,
@@ -662,32 +906,24 @@ class _EffectChip extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_EffectChip> createState() => _EffectChipState();
-}
-
-class _EffectChipState extends State<_EffectChip> {
-  bool _hover = false;
-
-  @override
   Widget build(BuildContext context) {
-    final bg = widget.selected
-        ? widget.accent.withValues(alpha: widget.isDark ? 0.22 : 0.14)
-        : (_hover ? AppColors.fill(context) : AppColors.card(context));
-    final border = widget.selected
-        ? widget.accent.withValues(alpha: widget.isDark ? 0.60 : 0.48)
+    final border = selected
+        ? accent.withValues(alpha: isDark ? 0.60 : 0.48)
         : AppColors.hairline(context).withValues(alpha: 0.78);
-    final fg = widget.selected
-        ? widget.accentText
-        : AppColors.secondaryText(context);
+    final fg = selected ? accentText : AppColors.secondaryText(context);
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
+    return TvFocusable(
+      semanticLabel: label,
+      selected: selected,
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      builder: (context, focused, hovered) {
+        final bg = selected
+            ? accent.withValues(alpha: isDark ? 0.22 : 0.14)
+            : ((hovered || focused)
+                  ? AppColors.fill(context)
+                  : AppColors.card(context));
+        return AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
           decoration: BoxDecoration(
@@ -695,28 +931,26 @@ class _EffectChipState extends State<_EffectChip> {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: border,
-              width: widget.selected ? 1.1 : 0.75,
+              width: selected ? 1.1 : 0.75,
             ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              KoyzeIcon(widget.icon, size: 14, color: fg),
+              KoyzeIcon(icon, size: 14, color: fg),
               const SizedBox(width: 6),
               Text(
-                widget.label,
+                label,
                 style: TextStyle(
                   fontSize: 12.5,
-                  fontWeight: widget.selected
-                      ? FontWeight.w700
-                      : FontWeight.w600,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                   color: fg,
                 ),
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -742,6 +976,7 @@ class _LyricChoiceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = DesktopShellScope.isDesktopOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -754,31 +989,44 @@ class _LyricChoiceRow extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        GlassSegmentedControl(
-          useOwnLayer: true,
-          height: 36,
-          backgroundColor: AppColors.fill(context),
-          selectedIndex: values
-              .indexWhere((entry) => entry.$1 == selected)
-              .clamp(0, values.length - 1),
-          selectedTextStyle: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.accentTextOf(context),
+        if (isDesktop)
+          DesktopFilterPillBar<int>(
+            items: [
+              for (final (value, text) in values)
+                (value: value, label: text, count: null, icon: null),
+            ],
+            selected: selected,
+            onSelected: (value) {
+              HapticFeedback.selectionClick();
+              onSelected(value);
+            },
+          )
+        else
+          GlassSegmentedControl(
+            useOwnLayer: true,
+            height: 36,
+            backgroundColor: AppColors.fill(context),
+            selectedIndex: values
+                .indexWhere((entry) => entry.$1 == selected)
+                .clamp(0, values.length - 1),
+            selectedTextStyle: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.accentTextOf(context),
+            ),
+            unselectedTextStyle: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.secondaryText(context),
+            ),
+            segments: [
+              for (final (_, text) in values) GlassSegment(label: text),
+            ],
+            onSegmentSelected: (index) {
+              HapticFeedback.selectionClick();
+              onSelected(values[index].$1);
+            },
           ),
-          unselectedTextStyle: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.secondaryText(context),
-          ),
-          segments: [
-            for (final (_, text) in values) GlassSegment(label: text),
-          ],
-          onSegmentSelected: (index) {
-            HapticFeedback.selectionClick();
-            onSelected(values[index].$1);
-          },
-        ),
         if (hint != null) ...[
           const SizedBox(height: 8),
           Text(
@@ -802,18 +1050,129 @@ class _FontTile extends StatelessWidget {
     required this.loading,
     required this.onPick,
     required this.onClear,
+    this.embedded = false,
   });
 
   final String? fontName;
   final bool loading;
   final VoidCallback onPick;
   final VoidCallback? onClear;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     final accent = AppColors.accentOf(context);
     final accentText = AppColors.accentTextOf(context);
+    final row = Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: (fontName == null ? AppColors.mutedText(context) : accent)
+                .withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Center(
+            child: loading
+                ? SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: AppLoadingIndicator(
+                      strokeWidth: 2,
+                      color: accent,
+                    ),
+                  )
+                : KoyzeIcon(
+                    CupertinoIcons.textformat,
+                    size: 19,
+                    color: fontName == null
+                        ? AppColors.secondaryText(context)
+                        : accentText,
+                  ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                fontName ?? s.lyricFontDefaultName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.onScaffold(context),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                s.lyricFontFormats,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.mutedText(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (onClear != null)
+          embedded
+              ? DesktopActionButton(
+                  key: const Key('lyric-font-reset'),
+                  label: s.lyricFontReset,
+                  compact: true,
+                  onTap: loading ? null : onClear,
+                )
+              : CupertinoButton(
+                  key: const Key('lyric-font-reset'),
+                  onPressed: loading ? null : onClear,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(0, 40),
+                  child: Text(
+                    s.lyricFontReset,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.secondaryText(context),
+                    ),
+                  ),
+                ),
+        const SizedBox(width: 6),
+        embedded
+            ? DesktopActionButton(
+                label: s.lyricFontPick,
+                compact: true,
+                primary: true,
+                loading: loading,
+                onTap: loading ? null : onPick,
+              )
+            : CupertinoButton(
+                onPressed: loading ? null : onPick,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                minimumSize: const Size(0, 36),
+                borderRadius: BorderRadius.circular(999),
+                color: accent.withValues(alpha: 0.16),
+                child: Text(
+                  s.lyricFontPick,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: accentText,
+                  ),
+                ),
+              ),
+      ],
+    );
+    if (embedded) return row;
     return GlassSurface(
       style: AppGlassStyle.regular,
       // 这一行是列表里的普通一项，背后只有页面底色——没有别的内容会从它背后
@@ -825,97 +1184,7 @@ class _FontTile extends StatelessWidget {
       border: Border.fromBorderSide(AppGlass.hairline(context)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color:
-                    (fontName == null ? AppColors.mutedText(context) : accent)
-                        .withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Center(
-                child: loading
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: AppLoadingIndicator(
-                          strokeWidth: 2,
-                          color: accent,
-                        ),
-                      )
-                    : KoyzeIcon(
-                        CupertinoIcons.textformat,
-                        size: 19,
-                        color: fontName == null
-                            ? AppColors.secondaryText(context)
-                            : accentText,
-                      ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    fontName ?? s.lyricFontDefaultName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.onScaffold(context),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    s.lyricFontFormats,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: AppColors.mutedText(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (onClear != null)
-              CupertinoButton(
-                key: const Key('lyric-font-reset'),
-                onPressed: loading ? null : onClear,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                minimumSize: const Size(0, 40),
-                child: Text(
-                  s.lyricFontReset,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.secondaryText(context),
-                  ),
-                ),
-              ),
-            const SizedBox(width: 6),
-            CupertinoButton(
-              onPressed: loading ? null : onPick,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              minimumSize: const Size(0, 36),
-              borderRadius: BorderRadius.circular(999),
-              color: accent.withValues(alpha: 0.16),
-              child: Text(
-                s.lyricFontPick,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: accentText,
-                ),
-              ),
-            ),
-          ],
-        ),
+        child: row,
       ),
     );
   }

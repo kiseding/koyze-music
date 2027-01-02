@@ -166,5 +166,35 @@ void main() {
       expect(image.url, 'https://a/cover.jpg');
       expect(calls, 0);
     });
+
+    testWidgets('缺封面在 Row 中仍严格保持指定的正方形宽高', (tester) async {
+      final fill = ArtworkFill((song) async => null);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [artworkFillProvider.overrideWithValue(fill)],
+          child: CupertinoApp(
+            home: CupertinoPageScaffold(
+              child: Center(
+                child: SizedBox(
+                  height: 56,
+                  child: Row(
+                    children: [
+                      SongArtwork(_song('empty'), width: 40, height: 40),
+                      const Expanded(child: Text('无封面歌曲')),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(
+        tester.getSize(find.byType(ArtworkPlaceholder)),
+        const Size(40, 40),
+      );
+    });
   });
 }

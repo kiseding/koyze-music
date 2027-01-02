@@ -5,10 +5,13 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/adaptive_song_list.dart';
 import '../../../core/widgets/desktop_song_table.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/empty_widget.dart';
 import '../../../core/widgets/favorite_button.dart';
 import '../../../core/widgets/koyze_song_tile.dart';
 import '../../../core/widgets/root_shell_layout.dart';
+import '../../leaderboard/presentation/leaderboard_provider.dart'
+    show platformDisplayNamesProvider;
 import '../../player/domain/music_item.dart';
 import '../../player/presentation/player_provider.dart';
 import '../../playlist/presentation/playlist_provider.dart';
@@ -30,6 +33,7 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
   final List<MusicItem> _songs = [];
   bool _isLoading = true;
   String? _error;
+  DesktopSongSort? _desktopSort;
 
   @override
   void initState() {
@@ -72,6 +76,85 @@ class _SongListDetailScreenState extends ConsumerState<SongListDetailScreen> {
   Widget build(BuildContext context) {
     final favoriteSongs =
         ref.watch(favoriteSongsProvider).valueOrNull ?? const <MusicItem>[];
+    if (DesktopShellScope.isDesktopOf(context)) {
+      final s = S.of(context);
+      final platformNames = ref.watch(platformDisplayNamesProvider);
+      final sortedSongs = applyDesktopSongSort(
+        _songs,
+        _desktopSort,
+        platformNames: platformNames,
+      );
+      return DesktopSubpageScaffold(
+        title: widget.songList.name,
+        subtitle: widget.songList.singer.trim().isEmpty
+            ? null
+            : widget.songList.singer.trim(),
+        maxWidth: 1320,
+        badge: (!_isLoading && _error == null && _songs.isNotEmpty)
+            ? DesktopStatusPill(
+                label: s.en ? '${_songs.length} tracks' : '${_songs.length} 首',
+                color: AppColors.accentOf(context),
+              )
+            : null,
+        actions: [
+          if (!_isLoading && _error == null && sortedSongs.isNotEmpty)
+            DesktopActionButton(
+              icon: CupertinoIcons.play_fill,
+              label: s.playAll,
+              primary: true,
+              onTap: () => ref
+                  .read(playerServiceProvider)
+                  .setQueue(
+                    sortedSongs,
+                    startIndex: 0,
+                    manualPlayName: sortedSongs.first.name,
+                  ),
+            ),
+          DesktopActionButton(
+            icon: CupertinoIcons.refresh,
+            label: s.refresh,
+            loading: _isLoading,
+            onTap: _isLoading ? null : _loadDetail,
+          ),
+        ],
+        body: _isLoading
+            ? const KoyzeSongListSkeleton(showIndex: true)
+            : null,
+        fixedBody: _isLoading
+            ? null
+            : _error != null
+            ? EmptyWidget(
+                icon: CupertinoIcons.exclamationmark_circle,
+                iconColor: AppColors.error,
+                message: s.loadFailed,
+                subtitle: _error,
+                actionText: s.retry,
+                onAction: _loadDetail,
+              )
+            : _songs.isEmpty
+            ? EmptyWidget(
+                icon: CupertinoIcons.list_bullet,
+                message: s.playlistEmpty,
+              )
+            : DesktopSongTable(
+                songs: sortedSongs,
+                topInset: 0,
+                bottomPadding: 12,
+                favoriteSongs: favoriteSongs,
+                sort: _desktopSort,
+                onSortChanged: (next) => setState(() => _desktopSort = next),
+                onTapSong: (index) {
+                  ref
+                      .read(playerServiceProvider)
+                      .setQueue(
+                        sortedSongs,
+                        startIndex: index,
+                        manualPlayName: sortedSongs[index].name,
+                      );
+                },
+              ),
+      );
+    }
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final toolbarHeight = songListToolbarHeight(context);
     return CupertinoPageScaffold(

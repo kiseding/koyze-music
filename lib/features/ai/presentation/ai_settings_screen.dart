@@ -7,11 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_notification.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/fx_icon_button.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 import '../../../l10n/app_strings.dart';
 import '../domain/ai_config.dart';
 import 'ai_failure_text.dart';
@@ -240,6 +242,229 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
       borderRadius: BorderRadius.circular(12),
       border: Border.all(color: AppColors.hairline(context), width: 0.8),
     );
+
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return DesktopSubpageScaffold(
+        title: s.aiSettingsTitle,
+        maxWidth: 1180,
+        badge: DesktopStatusPill(
+          label: config.isConfigured
+              ? (config.model.trim().isNotEmpty
+                    ? config.model.trim()
+                    : (s.en ? 'Configured' : '已配置'))
+              : s.aiNotConfigured,
+          color: config.isConfigured ? AppColors.success : AppColors.warning,
+          showDot: true,
+        ),
+        actions: [
+          DesktopActionButton(
+            icon: CupertinoIcons.antenna_radiowaves_left_right,
+            label: _busy ? s.aiTesting : s.aiTestConnection,
+            loading: _busy,
+            onTap: _busy ? null : _test,
+          ),
+          DesktopActionButton(
+            icon: CupertinoIcons.checkmark,
+            label: s.save,
+            primary: true,
+            loading: _busy,
+            onTap: _busy ? null : _save,
+          ),
+        ],
+        body: DesktopSplitWorkbench(
+          breakpoint: 820,
+          leftFlex: 6,
+          rightFlex: 6,
+          left: DesktopWorkbenchCard(
+            title: s.en ? 'Model & Endpoint' : '接口与模型配置',
+            icon: CupertinoIcons.cloud,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(s.aiBaseUrl, style: TextStyle(fontSize: 12, color: muted)),
+                const SizedBox(height: 5),
+                TvTextEntry(
+                  builder: (field) => CupertinoTextField(
+                    focusNode: field,
+                    controller: _baseUrl,
+                    enabled: !_busy,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    placeholder: s.aiBaseUrlHint,
+                    placeholderStyle: TextStyle(color: muted, fontSize: 13.5),
+                    style: TextStyle(color: onSurface, fontSize: 13.5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: fieldDecoration,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(s.aiModel, style: TextStyle(fontSize: 12, color: muted)),
+                const SizedBox(height: 5),
+                TvTextEntry(
+                  builder: (field) => CupertinoTextField(
+                    focusNode: field,
+                    controller: _model,
+                    enabled: !_busy,
+                    autocorrect: false,
+                    placeholder: s.aiModelHint,
+                    placeholderStyle: TextStyle(color: muted, fontSize: 13.5),
+                    style: TextStyle(color: onSurface, fontSize: 13.5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: fieldDecoration,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(s.aiApiKey, style: TextStyle(fontSize: 12, color: muted)),
+                const SizedBox(height: 5),
+                TvTextEntry(
+                  builder: (field) => CupertinoTextField(
+                    focusNode: field,
+                    controller: _apiKey,
+                    enabled: !_busy,
+                    obscureText: _obscure,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    placeholder: _hasStoredKey
+                        ? s.aiApiKeyStoredHint
+                        : s.aiApiKeyHint,
+                    placeholderStyle: TextStyle(color: muted, fontSize: 13.5),
+                    style: TextStyle(color: onSurface, fontSize: 13.5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: fieldDecoration,
+                    suffix: TvFocusable(
+                      semanticLabel: _obscure ? '显示密钥' : '隐藏密钥',
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => setState(() => _obscure = !_obscure),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: KoyzeIcon(
+                          _obscure
+                              ? CupertinoIcons.eye_slash
+                              : CupertinoIcons.eye,
+                          size: 17,
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                    onChanged: (value) {
+                      final has = value.trim().isNotEmpty;
+                      if (has != _hasStoredKey) {
+                        setState(() => _hasStoredKey = _hasStoredKey && !has);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          right: DesktopWorkbenchCard(
+            title: s.en ? 'Permissions' : '工具与权限控制',
+            subtitle: s.aiSettingsIntro,
+            icon: CupertinoIcons.shield,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DesktopInteractiveRow(
+                  semanticLabel: s.aiToolsTitle,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
+                  onTap: _busy
+                      ? null
+                      : () => _applyFlags(
+                          config,
+                          toolsEnabled: !config.toolsEnabled,
+                        ),
+                  child: _buildToggle(
+                    context,
+                    title: s.aiToolsTitle,
+                    subtitle: s.aiToolsSubtitle,
+                    value: config.toolsEnabled,
+                    onChanged: _busy
+                        ? null
+                        : (value) => _applyFlags(config, toolsEnabled: value),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Container(
+                    height: 0.6,
+                    color: AppColors.hairline(context),
+                  ),
+                ),
+                DesktopInteractiveRow(
+                  semanticLabel: s.aiActionsTitle,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
+                  onTap: _busy || !config.toolsEnabled
+                      ? null
+                      : () => _applyFlags(
+                          config,
+                          allowActions: !config.allowActions,
+                        ),
+                  child: _buildToggle(
+                    context,
+                    title: s.aiActionsTitle,
+                    subtitle: s.aiActionsSubtitle,
+                    value: config.allowActions,
+                    enabled: config.toolsEnabled,
+                    onChanged: _busy
+                        ? null
+                        : (value) => _applyFlags(config, allowActions: value),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Container(
+                    height: 0.6,
+                    color: AppColors.hairline(context),
+                  ),
+                ),
+                DesktopInteractiveRow(
+                  semanticLabel: s.aiDestructiveTitle,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
+                  onTap: _busy || !config.toolsEnabled || !config.allowActions
+                      ? null
+                      : () => _applyFlags(
+                          config,
+                          allowDestructiveActions:
+                              !config.allowDestructiveActions,
+                        ),
+                  child: _buildToggle(
+                    context,
+                    title: s.aiDestructiveTitle,
+                    subtitle: s.aiDestructiveSubtitle,
+                    value: config.allowDestructiveActions,
+                    enabled: config.toolsEnabled && config.allowActions,
+                    onChanged: _busy
+                        ? null
+                        : (value) => _applyFlags(
+                            config,
+                            allowDestructiveActions: value,
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     Widget buildConnectionCard({required bool compact}) {
       final fieldPad = EdgeInsets.symmetric(

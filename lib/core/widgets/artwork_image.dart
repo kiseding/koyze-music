@@ -404,7 +404,8 @@ bool artworkIsCached(ImageProvider provider) {
   return key != null && PaintingBinding.instance.imageCache.containsKey(key!);
 }
 
-/// 没有封面时画的中性底色 + 音符。
+/// 没有封面时画的实体黑胶唱片占位图：
+/// 哑光唱片封套底 + 深黑胶片 + 斜向高光与微纹路 + 主题色中心圆标与音符。
 class ArtworkPlaceholder extends StatelessWidget {
   const ArtworkPlaceholder({super.key, required this.extent});
 
@@ -412,21 +413,147 @@ class ArtworkPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = AppColors.onScaffold(context);
-    final side = extent.isFinite && extent > 0
-        ? (extent * 0.42).clamp(12.0, 40.0)
-        : 18.0;
-    return ColoredBox(
-      color: tint.withValues(alpha: 0.06),
+    final dark = AppColors.isDark(context);
+    final accent = AppColors.accentOf(context);
+    final resolvedExtent = extent.isFinite && extent > 0 ? extent : 48.0;
+    final labelColor = dark
+        ? Color.lerp(accent, const Color(0xFF16181C), 0.18)!
+        : Color.lerp(accent, const Color(0xFFFFFFFF), 0.08)!;
+    final iconSize = (resolvedExtent * 0.22).clamp(8.5, 28.0);
+
+    return CustomPaint(
+      painter: _VinylArtworkPlaceholderPainter(
+        sleeveColor: dark ? const Color(0xFF23252B) : const Color(0xFFEDEDEA),
+        borderColor: (dark ? CupertinoColors.white : CupertinoColors.black)
+            .withValues(alpha: dark ? 0.08 : 0.06),
+        discColor: dark ? const Color(0xFF111216) : const Color(0xFF1C1D22),
+        grooveColor: CupertinoColors.white.withValues(alpha: dark ? 0.09 : 0.10),
+        sheenColor: CupertinoColors.white.withValues(alpha: dark ? 0.13 : 0.16),
+        labelColor: labelColor,
+      ),
       child: Center(
         child: KoyzeIcon(
           CupertinoIcons.music_note,
-          size: side,
-          color: tint.withValues(alpha: 0.3),
+          size: iconSize,
+          color: CupertinoColors.white.withValues(alpha: 0.94),
         ),
       ),
     );
   }
+}
+
+class _VinylArtworkPlaceholderPainter extends CustomPainter {
+  const _VinylArtworkPlaceholderPainter({
+    required this.sleeveColor,
+    required this.borderColor,
+    required this.discColor,
+    required this.grooveColor,
+    required this.sheenColor,
+    required this.labelColor,
+  });
+
+  final Color sleeveColor;
+  final Color borderColor;
+  final Color discColor;
+  final Color grooveColor;
+  final Color sheenColor;
+  final Color labelColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final shortest = size.shortestSide;
+    if (shortest <= 0) return;
+
+    // 哑光封套底色
+    canvas.drawRect(rect, Paint()..color = sleeveColor);
+
+    final center = rect.center;
+    final discRadius = shortest * 0.405;
+
+    // 胶片本体与极轻落影
+    canvas.drawCircle(
+      center.translate(0, shortest * 0.014),
+      discRadius,
+      Paint()..color = const Color(0x1E000000),
+    );
+    canvas.drawCircle(
+      center,
+      discRadius,
+      Paint()
+        ..isAntiAlias = true
+        ..color = discColor,
+    );
+
+    // 真实黑胶的对角反光扇面（两个对称高光带）
+    final sheenRect = Rect.fromCircle(center: center, radius: discRadius);
+    final sheenPaint = Paint()
+      ..isAntiAlias = true
+      ..shader = SweepGradient(
+        colors: [
+          const Color(0x00FFFFFF),
+          sheenColor,
+          const Color(0x00FFFFFF),
+          const Color(0x00FFFFFF),
+          sheenColor.withValues(alpha: sheenColor.a * 0.72),
+          const Color(0x00FFFFFF),
+        ],
+        stops: const [0.0, 0.12, 0.26, 0.50, 0.62, 0.76],
+        transform: const GradientRotation(-0.65),
+      ).createShader(sheenRect);
+    canvas.drawCircle(center, discRadius, sheenPaint);
+
+    // 黑胶音轨细纹
+    final grooveStroke = (shortest * 0.014).clamp(0.55, 1.1);
+    final groovePaint = Paint()
+      ..isAntiAlias = true
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = grooveStroke
+      ..color = grooveColor;
+    canvas.drawCircle(center, discRadius * 0.84, groovePaint);
+    canvas.drawCircle(center, discRadius * 0.66, groovePaint);
+    if (shortest >= 72) {
+      canvas.drawCircle(center, discRadius * 0.75, groovePaint);
+      canvas.drawCircle(center, discRadius * 0.56, groovePaint);
+    }
+
+    // 主题色中心圆标
+    final labelRadius = discRadius * 0.44;
+    canvas.drawCircle(
+      center,
+      labelRadius,
+      Paint()
+        ..isAntiAlias = true
+        ..color = labelColor,
+    );
+    canvas.drawCircle(
+      center,
+      labelRadius,
+      Paint()
+        ..isAntiAlias = true
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = (shortest * 0.012).clamp(0.5, 1.0)
+        ..color = const Color(0x28000000),
+    );
+
+    // 封套细边线
+    canvas.drawRect(
+      rect.deflate(0.25),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.5
+        ..color = borderColor,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _VinylArtworkPlaceholderPainter old) =>
+      old.sleeveColor != sleeveColor ||
+      old.borderColor != borderColor ||
+      old.discColor != discColor ||
+      old.grooveColor != grooveColor ||
+      old.sheenColor != sheenColor ||
+      old.labelColor != labelColor;
 }
 
 @immutable

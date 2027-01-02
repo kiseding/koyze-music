@@ -448,17 +448,19 @@ class _SimilarRow extends ConsumerWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: artwork == null || artwork.isEmpty
-                  ? Container(
-                      width: 40,
-                      height: 40,
-                      color: AppColors.fill(context),
-                      child: KoyzeIcon(CupertinoIcons.music_note, size: 18, color: secondary),
+                  ? const SizedBox.square(
+                      dimension: 40,
+                      child: ArtworkPlaceholder(extent: 40),
                     )
                   : ArtworkImage(
                       artwork,
                       width: 40,
                       height: 40,
                       cacheWidth: 120,
+                      errorBuilder: (_, _, _) => const SizedBox.square(
+                        dimension: 40,
+                        child: ArtworkPlaceholder(extent: 40),
+                      ),
                     ),
             ),
             const SizedBox(width: 10),

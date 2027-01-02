@@ -8,12 +8,15 @@ import 'package:koyze/core/theme/platform_colors.dart';
 import 'package:koyze/features/leaderboard/presentation/leaderboard_provider.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../core/widgets/cupertino_kit.dart';
+import '../../../core/widgets/desktop_subpage_kit.dart';
 import '../../../core/widgets/fx_switch.dart';
 import '../../../core/widgets/gradient_bar_backgrounds.dart';
 import '../../../core/widgets/koyze_page_app_bar.dart';
 import '../../../core/widgets/koyze_sheet.dart';
 import '../../../core/widgets/loading_widget.dart';
 import '../../../core/widgets/pressable.dart';
+import '../../../core/widgets/root_shell_layout.dart';
+import '../../../core/widgets/tv_focusable.dart';
 
 import 'package:koyze/core/widgets/koyze_icon.dart';
 /// 打开榜单设置弹窗。
@@ -377,12 +380,17 @@ class _PlatformTabs extends StatelessWidget {
           final hidden = data.isPlatformHidden(platform);
           final color = platformBrandColor(context, platform);
           final isDark = AppColors.isDark(context);
-          return Pressable(
-            key: ValueKey('settings-platform-tab-$platform'),
-            borderRadius: BorderRadius.circular(13),
-            selected: active,
-            onTap: () => onSelect(platform),
-            child: AnimatedContainer(
+    return TvFocusable(
+      key: ValueKey('settings-platform-tab-$platform'),
+      semanticLabel: names[platform] ?? platform,
+      selected: active,
+      borderRadius: BorderRadius.circular(13),
+      onTap: () => onSelect(platform),
+      child: Pressable(
+        borderRadius: BorderRadius.circular(13),
+        selected: active,
+        onTap: () => onSelect(platform),
+        child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
               padding: const EdgeInsets.symmetric(horizontal: 13),
@@ -420,7 +428,8 @@ class _PlatformTabs extends StatelessWidget {
                 ],
               ),
             ),
-          );
+          ),
+        );
         },
       ),
     );
@@ -448,7 +457,7 @@ class _CategoryVisibilityTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final onColor = AppColors.onScaffold(context);
     final muted = AppColors.mutedText(context);
-    return Pressable(
+    final tile = Pressable(
       borderRadius: BorderRadius.circular(12),
       onTap: () => onChanged(!visible),
       semanticLabel: category.name,
@@ -499,6 +508,14 @@ class _CategoryVisibilityTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (!DesktopShellScope.isDesktopOf(context)) return tile;
+    return TvFocusable(
+      semanticLabel: category.name,
+      selected: visible,
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => onChanged(!visible),
+      child: tile,
     );
   }
 }
@@ -609,6 +626,9 @@ class LeaderboardSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (DesktopShellScope.isDesktopOf(context)) {
+      return const _DesktopLeaderboardSettingsView();
+    }
     final accent = AppColors.accentOf(context);
     return CupertinoPageScaffold(
       backgroundColor: AppColors.scaffold(context),
@@ -636,6 +656,303 @@ class LeaderboardSettingsScreen extends ConsumerWidget {
         ],
       ),
       child: const LeaderboardSettingsView(scrollUnderAppBar: true),
+    );
+  }
+}
+
+class _DesktopLeaderboardSettingsView extends ConsumerStatefulWidget {
+  const _DesktopLeaderboardSettingsView();
+
+  @override
+  ConsumerState<_DesktopLeaderboardSettingsView> createState() =>
+      _DesktopLeaderboardSettingsViewState();
+}
+
+class _DesktopLeaderboardSettingsViewState
+    extends ConsumerState<_DesktopLeaderboardSettingsView> {
+  String? _platform;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final categoriesAsync = ref.watch(leaderboardCategoriesProvider);
+    final categories =
+        categoriesAsync.valueOrNull ?? const <LeaderboardCategory>[];
+    final layout = ref.watch(leaderboardLayoutProvider);
+    final data = _LeaderboardSettingsData.from(categories, layout);
+    final names = ref.watch(platformDisplayNamesProvider);
+    final notifier = ref.read(leaderboardLayoutProvider.notifier);
+
+    if (categories.isEmpty) {
+      return DesktopSubpageScaffold(
+        title: s.chartSettings,
+        fixedBody: Center(
+          child: categoriesAsync.isLoading && !categoriesAsync.hasError
+              ? AppLoadingIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    AppColors.accentOf(context),
+                  ),
+                )
+              : Text(
+                  categoriesAsync.hasError
+                      ? s.loadSongsFailed
+                      : s.noChartData,
+                  style: TextStyle(color: AppColors.mutedText(context)),
+                ),
+        ),
+      );
+    }
+
+    final selected = data.platforms.contains(_platform)
+        ? _platform!
+        : data.platforms.first;
+    final charts = data.grouped[selected] ?? const <LeaderboardCategory>[];
+    final platformHidden = data.isPlatformHidden(selected);
+    final color = platformBrandColor(context, selected);
+    final visible = charts.where((c) => !data.isChartHidden(c.id)).length;
+
+    return DesktopSubpageScaffold(
+      title: s.chartSettings,
+      subtitle: s.chartSettingsHint,
+      badge: DesktopStatusPill(
+        label: s.chartVisibilityRatio(data.visibleCharts, data.totalCharts),
+        color: AppColors.accentOf(context),
+      ),
+      actions: [
+        DesktopActionButton(
+          icon: CupertinoIcons.eye_fill,
+          label: s.showAll,
+          onTap: notifier.restoreAll,
+        ),
+      ],
+      body: DesktopSplitWorkbench(
+        breakpoint: 780,
+        leftWidth: 300,
+        left: DesktopWorkbenchCard(
+          title: s.en ? 'Platforms' : '音源平台',
+          icon: CupertinoIcons.square_grid_2x2,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final platform in data.platforms) ...[
+                Builder(
+                  builder: (context) {
+                    final active = platform == selected;
+                    final pColor = platformBrandColor(context, platform);
+                    final pHidden = data.isPlatformHidden(platform);
+                    final pCharts =
+                        data.grouped[platform] ?? const <LeaderboardCategory>[];
+                    final pVisible = pCharts
+                        .where((c) => !data.isChartHidden(c.id))
+                        .length;
+                    final isDark = AppColors.isDark(context);
+                    final badgeColor = pHidden
+                        ? AppColors.mutedText(context)
+                        : pColor;
+                    return DesktopInteractiveRow(
+                      key: ValueKey('settings-platform-tab-$platform'),
+                      semanticLabel: names[platform] ?? platform,
+                      selected: active,
+                      borderRadius: 12,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 11,
+                      ),
+                      onTap: () => setState(() => _platform = platform),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: badgeColor.withValues(
+                                alpha: active
+                                    ? (isDark ? 0.24 : 0.16)
+                                    : (isDark ? 0.14 : 0.10),
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            alignment: Alignment.center,
+                            child: KoyzeIcon(
+                              pHidden
+                                  ? CupertinoIcons.eye_slash_fill
+                                  : CupertinoIcons.music_albums_fill,
+                              size: 16,
+                              color: badgeColor,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  names[platform] ?? platform,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: active
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: active
+                                        ? AppColors.onScaffold(context)
+                                        : AppColors.secondaryText(context),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  s.chartVisibilityRatio(
+                                    pVisible,
+                                    pCharts.length,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.mutedText(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          KoyzeIcon(
+                            CupertinoIcons.chevron_right,
+                            size: 14,
+                            color: active
+                                ? AppColors.accentOf(context)
+                                : AppColors.mutedText(context).withValues(
+                                    alpha: 0.6,
+                                  ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 6),
+              ],
+            ],
+          ),
+        ),
+        right: DesktopWorkbenchCard(
+          title: names[selected] ?? selected,
+          subtitle: s.chartVisibilityRatio(visible, charts.length),
+          icon: CupertinoIcons.music_albums_fill,
+          iconTone: color,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                platformHidden
+                    ? (s.en ? 'Hidden' : '已隐藏')
+                    : (s.en ? 'Visible' : '显示中'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.mutedText(context),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TvFocusable(
+                semanticLabel: names[selected] ?? selected,
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => notifier.setPlatformVisible(
+                  selected,
+                  platformHidden,
+                ),
+                child: FxSwitch(
+                  value: !platformHidden,
+                  accent: color,
+                  onChanged: (enabled) =>
+                      notifier.setPlatformVisible(selected, enabled),
+                ),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (platformHidden) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    children: [
+                      KoyzeIcon(
+                        CupertinoIcons.eye_slash_fill,
+                        size: 14,
+                        color: AppColors.mutedText(context),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          s.hiddenUntil(names[selected] ?? selected),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.mutedText(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 180),
+                opacity: platformHidden ? 0.42 : 1,
+                child: IgnorePointer(
+                  ignoring: platformHidden,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cols = constraints.maxWidth >= 540 ? 2 : 1;
+                      final itemW = cols == 2
+                          ? (constraints.maxWidth - 10) / 2
+                          : constraints.maxWidth;
+                      return Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: [
+                          for (final category in charts)
+                            SizedBox(
+                              width: itemW,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: AppColors.scaffold(context),
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(
+                                    color: AppColors.hairline(context),
+                                    width: 0.6,
+                                  ),
+                                ),
+                                child: _CategoryVisibilityTile(
+                                  category: category,
+                                  color: color,
+                                  visible: !data.isChartHidden(category.id),
+                                  onChanged: (isVis) {
+                                    if (isVis) {
+                                      notifier.restoreItem(
+                                        'category:${category.id}',
+                                      );
+                                    } else {
+                                      notifier.hideCategory(category.id);
+                                    }
+                                  },
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

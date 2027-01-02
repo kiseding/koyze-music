@@ -921,17 +921,9 @@ class _ChartSong extends ConsumerWidget {
                     dimension: coverSize,
                     child: SongArtwork(
                       song,
+                      width: coverSize,
+                      height: coverSize,
                       cacheWidth: 80,
-                      placeholder: ColoredBox(
-                        color: ink.withValues(alpha: .09),
-                        child: Center(
-                          child: KoyzeIcon(
-                            CupertinoIcons.music_note,
-                            size: 13,
-                            color: tint,
-                          ),
-                        ),
-                      ),
                     ),
                   ),
                 ),
